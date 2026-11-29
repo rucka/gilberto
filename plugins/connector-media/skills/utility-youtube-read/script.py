@@ -37,8 +37,18 @@ PROVIDER = "youtube"
 TIMEOUT = 15  # 2 calls x 3 attempts x 15s + backoff < capability-fetch TIMEOUT (120)
 OUT = "_ingest"
 STATE = ".youtube-read/_state.json"
+AUDIO_TIMEOUT = 90  # audio-only download; capability-fetch still kills the whole utility at 120s
 HOSTS = ("youtube.com", "youtu.be")
 _sleep = time.sleep
+MODELS = ("tiny", "base", "small", "medium", "large-v3")  # mirrors _media.whisper.MODELS
+
+
+def _transcribe(path, model, lang):
+    """Lazy: the caption path never needs `_media` nor faster-whisper (tests replace this)."""
+    sys.path.insert(0, os.path.join(_HERE, ".."))
+    from _media import whisper
+
+    return whisper.transcribe(path, model=model, lang=lang)
 
 
 def _binary():
@@ -78,9 +88,9 @@ def _classify(stderr):
     return ConnectorError("provider", reason=reason)
 
 
-def _ytdlp(argv, cwd):
+def _ytdlp(argv, cwd, timeout=TIMEOUT):
     def once():
-        code, out, err = _runner(argv, cwd, TIMEOUT)
+        code, out, err = _runner(argv, cwd, timeout)
         if code:
             e = _classify(err)
             raise e
@@ -163,12 +173,34 @@ def _target(ingest, slug, source):
         n += 1
 
 
+def _audio(source, vid, tmp):
+    """Audio-only download into `tmp` -> file path."""
+    _ytdlp(["-f", "bestaudio", "--no-playlist", "--no-warnings", "-o", "%(id)s.%(ext)s", source], tmp, AUDIO_TIMEOUT)
+    files = sorted(f for f in os.listdir(tmp) if f.startswith(vid) and not f.endswith((".vtt", ".part", ".json")))
+    if not files:
+        raise _bad("no-audio")
+    return os.path.join(tmp, files[0])
+
+
+def _captions(source, info, lang, tmp):
+    """-> (text, 'captions:<kind>'); no usable captions -> not-found `no-captions`."""
+    key, kind = _pick(info, lang)
+    _ytdlp(["--skip-download", "--write-subs", "--write-auto-subs", "--sub-langs", key, "--sub-format", "vtt", "--no-playlist", "--no-warnings", "-o", "%(id)s.%(ext)s", source], tmp)
+    vtts = sorted(f for f in os.listdir(tmp) if f.endswith(".vtt"))
+    text = clean_vtt(open(os.path.join(tmp, vtts[0]), encoding="utf-8", errors="replace").read()) if vtts else ""
+    if not text:
+        raise ConnectorError("not-found", reason="no-captions", lang=key)
+    return text, f"captions:{kind}"
+
+
 def _parse(argv):
     p = result.ArgParser(prog="utility-youtube-read")
     p.add_argument("--url", required=True)
     p.add_argument("--profile", default="default")
     p.add_argument("--lang")
     p.add_argument("--force", action="store_true")
+    p.add_argument("--no-whisper", action="store_true")
+    p.add_argument("--model", default="base")
     return p.parse_args(argv)
 
 
@@ -204,12 +236,14 @@ def _read(argv, env):
         if vid in state.get(source, {}).get("fetched", []) and not a.force:
             result.log("skipped (idempotent)")
             return []
-        key, kind = _pick(info, a.lang)
-        _ytdlp(["--skip-download", "--write-subs", "--write-auto-subs", "--sub-langs", key, "--sub-format", "vtt", "--no-playlist", "--no-warnings", "-o", "%(id)s.%(ext)s", source], tmp)
-        vtts = sorted(f for f in os.listdir(tmp) if f.endswith(".vtt"))
-        text = clean_vtt(open(os.path.join(tmp, vtts[0]), encoding="utf-8", errors="replace").read()) if vtts else ""
-    if not text:
-        raise ConnectorError("not-found", reason="no-captions", lang=key)
+        try:
+            text, origin = _captions(source, info, a.lang, tmp)
+        except ConnectorError as e:
+            if e.extra.get("reason") != "no-captions" or a.no_whisper:
+                raise
+            if a.model not in MODELS:
+                raise _bad("bad-model", model=a.model)
+            text, origin = _transcribe(_audio(source, vid, tmp), model=a.model, lang=a.lang), f"whisper:{a.model}"
     title = str(info.get("title") or "").strip()
     path, exists = _target(ingest, _slug(title) or _slug(vid) or "video", source)
     rel = f"{OUT}/{os.path.basename(path)}"
@@ -217,7 +251,7 @@ def _read(argv, env):
     if exists:
         with open(path, encoding="utf-8") as f:
             created = frontmatter.parse(f.read())[0].get("created")
-    md = frontmatter.dump({"title": title or vid}, (f"# {title}\n\n" if title else "") + text + "\n")
+    md = frontmatter.dump({"title": title or vid, "transcript": origin}, (f"# {title}\n\n" if title else "") + text + "\n")
     out = connector.normalize_item(md, source, profile, created=created)
     connector.new_items(state, source, [{"id": vid}])
     with Transaction() as tx:

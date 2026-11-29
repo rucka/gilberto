@@ -13,7 +13,7 @@
     {
       "name": "connector-media",
       "source": "./plugins/connector-media",
-      "description": "Gilberto media connectors (YouTube captions)"
+      "description": "Gilberto media connectors (YouTube captions + Whisper fallback, local video transcripts)"
     }
   ]
 }

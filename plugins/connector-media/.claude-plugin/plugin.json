@@ -1,10 +1,10 @@
 {
   "name": "connector-media",
-  "description": "Media connectors for Gilberto: YouTube caption transcripts into the ingest inbox.",
+  "description": "Media connectors for Gilberto: YouTube transcripts (captions, local Whisper fallback) and local video/audio transcripts into the ingest inbox.",
   "author": {
     "name": "rucka"
   },
-  "skills": ["./skills/utility-youtube-read"],
+  "skills": ["./skills/utility-youtube-read", "./skills/utility-video-transcript"],
   "gilberto": {
     "kind": "connector"
   }
