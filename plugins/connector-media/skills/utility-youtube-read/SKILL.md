@@ -8,10 +8,12 @@ description: Read a YouTube video's caption transcript by URL and write it as cl
 Run, never reimplement:
 
 ```bash
-python3 "$(dirname "$0")/script.py" --url=<youtube url> [--profile=<p>] [--lang=<code>] [--model=<m>] [--no-whisper] [--force]
+python3 "$(dirname "$0")/script.py" --url=<youtube url> [--profile=<p>] [--lang=<code>] [--model=<m>] [--no-whisper] [--max=<n>] [--force]
 ```
 
-Vault root: `$GILBERTO_ROOT`. Surface stdout JSON as-is; prose on stderr. ADR-0003 utility contract (`_lib/connector`); routed by `gilberto-capability-fetch` for `provider: youtube` when this plugin's `skills/` dir is in `$GILBERTO_UTILITY_PATH`.
+Vault root: `$GILBERTO_ROOT`. Surface stdout JSON as-is; prose on stderr. ADR-0003 utility contract (`_lib/connector`); routed by `gilberto-capability-fetch` for `type`/`provider: youtube` when this plugin is registered in `anatomy/plugins.md` and installed (`$GILBERTO_UTILITY_PATH` also works).
+
+- Channel mode: `--url` = `/@handle`, `/channel/<id>`, `/c/<n>`, `/user/<n>` (optional `/videos`, host allowlist as below) → `yt-dlp --flat-playlist` lists `…/videos` (newest first, 50 max); videos not in `_state.json` are read one by one through the single-video path (captions, Whisper fallback), at most `--max` (default 3, ≥1) per run; stdout `{"items":[{"id","path"}]}`. No new video starts after 90s (`BUDGET`; fetch kills at 120s) — the rest lands on the next run. One video failing → skipped, `skipped <id>: <code>` on stderr, others continue; exit 1 (first error) only when every attempted video failed. Unknown channel → `not-found`; no uploads → `{"items":[]}`; `--force` re-reads seen ids. Playlist and other paths → `provider` `no video id in url`.
 
 - Requires `yt-dlp` pinned in `plugins/connector-media/requirements.txt` (`pip install -r`), found next to the Python interpreter or on `PATH`; run as subprocess; captions path is `--skip-download --write-subs --write-auto-subs --sub-format vtt` (no media download). Its payload never leaves the utility.
 - Needs core `_lib`: `$GILBERTO_CORE_SKILLS` (set by `gilberto-capability-fetch`), else the sibling `plugins/gilberto-core/skills`; absent → `provider`.

@@ -257,7 +257,7 @@ def test_ingest_missing_is_provider(run, tmp_path, ytdlp):
 
 
 # validation — before any call, nothing written
-@pytest.mark.parametrize("url", ["https://example.com/watch?v=abc123XYZ_-", "https://youtube.com.evil.com/watch?v=abc123XYZ_-", "https://notyoutube.com/watch?v=abc123XYZ_-", "ftp://youtube.com/x", "not a url", "https://www.youtube.com/watch", "https://www.youtube.com/@channel"])
+@pytest.mark.parametrize("url", ["https://example.com/watch?v=abc123XYZ_-", "https://youtube.com.evil.com/watch?v=abc123XYZ_-", "https://notyoutube.com/watch?v=abc123XYZ_-", "ftp://youtube.com/x", "not a url", "https://www.youtube.com/watch"])
 def test_invalid_or_foreign_url_provider_no_call(run, root, ytdlp, url):
     r = ytdlp()
     c, out, _ = run(f"--url={url}")

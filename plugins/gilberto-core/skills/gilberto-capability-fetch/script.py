@@ -13,6 +13,7 @@ from _lib.connector import ConnectorError  # noqa: E402
 from _lib.result import MechanicError  # noqa: E402
 
 PLAYBOOKS = "anatomy/playbooks"
+PLUGINS = "anatomy/plugins.md"
 SKILLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROUTES = {"rss": "utility-fetch-rss", "atom": "utility-fetch-rss", "http": "utility-download-html"}
 TIMEOUT = 120
@@ -89,14 +90,50 @@ def resolve_profile(root, entry):
         raise MechanicError("PROFILE_UNRESOLVED", provider=entry["provider"])
 
 
-def _utility_dirs(env):
-    return [d for d in env.get("GILBERTO_UTILITY_PATH", "").split(os.pathsep) if d] + [SKILLS]
+def _registered(root):
+    """Slug names of the rows of `anatomy/plugins.md`."""
+    try:
+        with open(vault_io.resolve(root, PLUGINS), encoding="utf-8") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return []
+    names = [l.strip().strip("|").split("|")[0].strip() for l in lines if l.lstrip().startswith("|")]
+    return [n for n in names if _SLUG.fullmatch(n)]
 
 
-def _script(name, env):
-    for d in _utility_dirs(env):
-        path = os.path.join(d, name, "script.py")
-        if os.path.isfile(path):
+def _install_paths(env):
+    """name -> [installPath] from `$HOME/.claude/plugins/installed_plugins.json`; missing/malformed -> {}."""
+    try:
+        with open(os.path.join(env.get("HOME") or "", ".claude", "plugins", "installed_plugins.json"), encoding="utf-8") as f:
+            plugins = json.load(f)["plugins"]
+        found = {}
+        for key, entries in plugins.items():
+            paths = [e["installPath"] for e in entries if isinstance(e, dict) and isinstance(e.get("installPath"), str) and os.path.isabs(e["installPath"])]
+            found.setdefault(key.partition("@")[0], []).extend(paths)
+        return found
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+
+
+def _plugin_dirs(root, env):
+    """`skills/` of every plugin registered in `anatomy/plugins.md` and installed (marketplace installPath, else repo `plugins/<name>`)."""
+    names = _registered(root)
+    installs = _install_paths(env) if names else {}
+    dirs = []
+    for n in names:
+        for base in installs.get(n, []) + [os.path.join(SKILLS, "..", "..", n)]:
+            d = os.path.realpath(os.path.join(base, "skills"))
+            if os.path.isdir(d):
+                dirs.append(d)
+                break
+    return dirs
+
+
+def _script(name, root, env):
+    explicit = [d for d in env.get("GILBERTO_UTILITY_PATH", "").split(os.pathsep) if d]
+    for d in explicit + _plugin_dirs(root, env) + [SKILLS]:
+        path = os.path.realpath(os.path.join(d, name, "script.py"))
+        if os.path.isfile(path) and (d in explicit or d == SKILLS or path.startswith(d + os.sep)):
             return path
 
 
@@ -137,7 +174,7 @@ def dispatch(root, entry, env):
     if not _SLUG.fullmatch(key):
         raise MechanicError("INVALID_PROVIDER" if by_provider else "INVALID_TYPE", **{"provider" if by_provider else "type": key})
     name = (not by_provider and ROUTES.get(key)) or f"utility-{key}-read"
-    path = _script(name, env)
+    path = _script(name, root, env)
     profile, unresolved = entry.get("profile"), None
     if by_provider and not profile:
         try:

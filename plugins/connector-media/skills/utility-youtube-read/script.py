@@ -37,6 +37,9 @@ PROVIDER = "youtube"
 TIMEOUT = 15  # 2 calls x 3 attempts x 15s + backoff < capability-fetch TIMEOUT (120)
 OUT = "_ingest"
 STATE = ".youtube-read/_state.json"
+BUDGET = 90  # channel mode: no new video starts after this (capability-fetch kills at 120s)
+LIST_LIMIT = 50
+_clock = time.monotonic
 AUDIO_TIMEOUT = 90  # audio-only download; capability-fetch still kills the whole utility at 120s
 HOSTS = ("youtube.com", "youtu.be")
 _sleep = time.sleep
@@ -79,7 +82,7 @@ def _classify(stderr):
     reason = s.strip().splitlines()[-1][:200] if s.strip() else "yt-dlp failed"
     if re.search(r"HTTP Error 429|Too Many Requests", s, re.I):
         return ConnectorError("rate-limit", reason=reason)
-    if re.search(r"Private video|has been removed|Video unavailable|account.*terminated|does not exist|not available", s, re.I):
+    if re.search(r"HTTP Error 404|Private video|has been removed|Video unavailable|account.*terminated|does not exist|not available", s, re.I):
         return ConnectorError("not-found", reason=reason)
     if re.search(r"\bage[- ]?(restrict|gate|verif)|confirm your age|sign in|members-only|join this channel|login required", s, re.I):
         return ConnectorError("auth", reason=reason)
@@ -103,8 +106,8 @@ def _bad(reason, **extra):
     return ConnectorError("provider", reason=reason, **extra)
 
 
-def _video_url(raw):
-    """Validate + host-allowlist before any call -> canonical watch URL."""
+def _parts(raw):
+    """Validate + host-allowlist before any call -> (split url, host, path parts)."""
     try:
         validate_url(raw)
     except MechanicError as e:
@@ -113,7 +116,25 @@ def _video_url(raw):
     host = u.hostname.lower()
     if not any(host == h or host.endswith("." + h) for h in HOSTS):
         raise _bad("host not allowed", host=host)
-    parts = [p for p in u.path.split("/") if p]
+    return u, host, [p for p in u.path.split("/") if p]
+
+
+_CHANNEL = re.compile(r"@[\w.%-]{1,100}|(?:channel|c|user)/[\w.%-]{1,100}")
+
+
+def _channel_url(raw):
+    """Channel URL (`/@h`, `/channel/<id>`, `/c/<n>`, `/user/<n>`, optional `/videos`) -> its `/videos` listing URL, else None."""
+    u, host, parts = _parts(raw)
+    if host == "youtu.be":
+        return None
+    if parts[-1:] == ["videos"]:
+        parts = parts[:-1]
+    path = "/".join(parts)
+    return f"https://www.youtube.com/{path}/videos" if _CHANNEL.fullmatch(path) else None
+
+
+def _video_url(raw):
+    u, host, parts = _parts(raw)
     if host == "youtu.be":
         vid = parts[0] if parts else ""
     elif parts[:1] in (["shorts"], ["embed"], ["live"]):
@@ -198,6 +219,7 @@ def _parse(argv):
     p.add_argument("--url", required=True)
     p.add_argument("--profile", default="default")
     p.add_argument("--lang")
+    p.add_argument("--max", type=int, default=3)
     p.add_argument("--force", action="store_true")
     p.add_argument("--no-whisper", action="store_true")
     p.add_argument("--model", default="base")
@@ -215,14 +237,55 @@ def _run(argv, env):
 
 def _read(argv, env):
     a = _parse(argv)
-    source = _video_url(a.url)
+    listing = _channel_url(a.url)
+    source = None if listing else _video_url(a.url)
     profile = a.profile if ":" in a.profile else f"{PROVIDER}:{a.profile}"
     if not profile.startswith(PROVIDER + ":"):
         raise _bad("profile provider must be youtube", profile=a.profile)
-    connector.normalize_item("", source, profile)
+    connector.normalize_item("", source or listing, profile)
     ingest = os.path.join(vault_io.vault_root(env), OUT)
     if not os.path.isdir(ingest):
         raise _bad("_ingest/ missing")
+    if source:
+        return _video(a, source, profile, ingest)
+    return _channel(a, listing, profile, ingest)
+
+
+def _channel(a, listing, profile, ingest):
+    """Newest unseen uploads (<= --max) through the single-video path; a failing video is skipped and reported, none succeeding re-raises the first error."""
+    if a.max < 1:
+        raise _bad("bad-max", max=a.max)
+    start = _clock()
+    with tempfile.TemporaryDirectory(prefix="gilberto-yt-") as tmp:
+        try:
+            info = json.loads(_ytdlp(["--skip-download", "--flat-playlist", "--dump-single-json", "--playlist-end", str(LIST_LIMIT), "--no-warnings", listing], tmp))
+        except ValueError:
+            raise _bad("yt-dlp returned unreadable channel listing")
+    entries = info.get("entries") if isinstance(info, dict) else None
+    ids = []
+    for e in entries if isinstance(entries, list) else []:
+        vid = e.get("id") if isinstance(e, dict) else None
+        if isinstance(vid, str) and re.fullmatch(r"[A-Za-z0-9_-]{6,32}", vid) and vid not in ids:
+            ids.append(vid)
+    state = connector.load_state(os.path.join(ingest, STATE))
+    seen = lambda vid: vid in state.get(f"https://www.youtube.com/watch?v={vid}", {}).get("fetched", [])
+    items, errors, ok = [], [], 0
+    for vid in [i for i in ids if a.force or not seen(i)][: a.max]:
+        if _clock() - start > BUDGET:
+            result.log(f"budget {BUDGET}s spent; remaining videos next run")
+            break
+        try:
+            items += _video(a, f"https://www.youtube.com/watch?v={vid}", profile, ingest)
+            ok += 1
+        except ConnectorError as e:
+            result.log(f"skipped {vid}: {e.code}")
+            errors.append(e)
+    if errors and not ok:
+        raise errors[0]
+    return items
+
+
+def _video(a, source, profile, ingest):
     state_path = os.path.join(ingest, STATE)
     state = connector.load_state(state_path)
     with tempfile.TemporaryDirectory(prefix="gilberto-yt-") as tmp:
