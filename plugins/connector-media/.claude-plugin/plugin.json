@@ -4,9 +4,7 @@
   "author": {
     "name": "rucka"
   },
-  "skills": [
-    "./skills/utility-youtube-read"
-  ],
+  "skills": ["./skills/utility-youtube-read"],
   "gilberto": {
     "kind": "connector"
   }
