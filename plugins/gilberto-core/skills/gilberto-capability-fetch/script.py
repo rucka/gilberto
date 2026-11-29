@@ -112,7 +112,7 @@ def _run_utility(name, path, root, entry, env, profile):
     argv = [sys.executable, path, f"--url={entry['url']}"] + ([f"--profile={profile}"] if profile else [])
     bad = lambda **x: MechanicError("UTILITY_ERROR", utility=name, **x)
     try:
-        p = subprocess.run(argv, env={**os.environ, **env, "GILBERTO_ROOT": root}, capture_output=True, text=True, timeout=TIMEOUT)
+        p = subprocess.run(argv, env={"GILBERTO_CORE_SKILLS": SKILLS, **os.environ, **env, "GILBERTO_ROOT": root}, capture_output=True, text=True, timeout=TIMEOUT)
     except (OSError, subprocess.TimeoutExpired) as e:
         raise bad(error=str(e))
     try:

@@ -1,0 +1,13 @@
+{
+  "name": "connector-media",
+  "description": "Media connectors for Gilberto: YouTube caption transcripts into the ingest inbox.",
+  "author": {
+    "name": "rucka"
+  },
+  "skills": [
+    "./skills/utility-youtube-read"
+  ],
+  "gilberto": {
+    "kind": "connector"
+  }
+}
