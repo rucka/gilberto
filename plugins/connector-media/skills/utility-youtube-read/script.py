@@ -269,17 +269,18 @@ def _channel(a, listing, profile, ingest):
             ids.append(vid)
     state = connector.load_state(os.path.join(ingest, STATE))
     seen = lambda vid: vid in state.get(f"https://www.youtube.com/watch?v={vid}", {}).get("fetched", [])
-    items, errors = [], []
+    items, errors, ok = [], [], 0
     for vid in [i for i in ids if a.force or not seen(i)][: a.max]:
         if _clock() - start > BUDGET:
             result.log(f"budget {BUDGET}s spent; remaining videos next run")
             break
         try:
             items += _video(a, f"https://www.youtube.com/watch?v={vid}", profile, ingest)
+            ok += 1
         except ConnectorError as e:
             result.log(f"skipped {vid}: {e.code}")
             errors.append(e)
-    if errors and not items and len(errors) == min(len(ids), a.max):
+    if errors and not ok:
         raise errors[0]
     return items
 
