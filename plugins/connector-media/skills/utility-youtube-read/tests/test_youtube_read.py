@@ -180,14 +180,14 @@ def test_error_mapping(run, root, ytdlp, stderr, code):
 
 def test_no_captions_not_found_reason(run, root, ytdlp):
     ytdlp(meta=info(subtitles={}, automatic_captions={}))
-    c, out, _ = run(f"--url={URL}")
+    c, out, _ = run(f"--url={URL}", "--no-whisper")
     assert c == 1 and err(out) == "not-found" and out["errors"][0]["reason"] == "no-captions"
     assert md_files(root) == []
 
 
 def test_empty_caption_file_not_found(run, root, ytdlp):
     ytdlp(vtt="WEBVTT\n\n")
-    c, out, _ = run(f"--url={URL}")
+    c, out, _ = run(f"--url={URL}", "--no-whisper")
     assert c == 1 and err(out) == "not-found" and md_files(root) == []
 
 

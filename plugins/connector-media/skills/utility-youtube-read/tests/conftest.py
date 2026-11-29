@@ -9,6 +9,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from yt_helpers import SCRIPT, Ytdlp
 
 
+class Transcriber:
+    """Fake `_media.whisper.transcribe`: records calls, returns `text` or raises `exc`."""
+
+    def __init__(self, text="whisper words here", exc=None):
+        self.text, self.exc, self.calls, self.files = text, exc, [], []
+
+    def __call__(self, path, model="base", lang=None):
+        self.calls.append((Path(path).name, model, lang))
+        self.files.append(path)
+        if self.exc:
+            raise self.exc
+        return self.text
+
+
 @pytest.fixture
 def mod():
     spec = importlib.util.spec_from_file_location("utility_youtube_read", SCRIPT)
@@ -16,6 +30,7 @@ def mod():
     spec.loader.exec_module(m)
     m._sleep = lambda s: None
     m._runner = Ytdlp()
+    m._transcribe = Transcriber()
     return m
 
 
@@ -43,3 +58,8 @@ def run(mod, root, capsys):
         return code, json.loads(out.out), out.err
 
     return go
+
+
+@pytest.fixture
+def tr(mod):
+    return mod._transcribe
