@@ -21,8 +21,14 @@ describe('US-107 AC1: install the shipped connector-media', () => {
       logger: { debug: noop, info: noop, warn: noop, error: noop },
     })
     expect(readRows(vault).map(r => r.name)).toEqual(['connector-media'])
-    expect(readdirSync(join(vault, 'anatomy')).filter(f => f !== '.plugins').sort()).toEqual(before)
+    expect(
+      readdirSync(join(vault, 'anatomy'))
+        .filter(f => f !== '.plugins')
+        .sort(),
+    ).toEqual(before)
     expect(existsSync(join(vault, 'anatomy/playbooks'))).toBe(false)
-    expect(out.join('')).toContain('connector-media: skills not copied, run: /plugin install connector-media')
+    expect(out.join('')).toContain(
+      'connector-media: skills not copied, run: /plugin install connector-media',
+    )
   })
 })
