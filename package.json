@@ -20,6 +20,8 @@
   "prettier": "@gilberto/prettier-config",
   "scripts": {
     "build": "turbo run build",
+    "pi": "pi",
+    "pair:run": "pair-cli run --engine pi --profile economico-pi",
     "test": "turbo run test",
     "lint": "turbo run lint",
     "lint:fix": "turbo run lint -- --fix",
@@ -51,6 +53,7 @@
   "devDependencies": {
     "@changesets/changelog-github": "catalog:",
     "@changesets/cli": "catalog:",
+    "@earendil-works/pi-coding-agent": "^1.7.0",
     "@foomakers/pair-cli": "catalog:",
     "@gilberto/commitlint-config": "workspace:*",
     "husky": "catalog:",
