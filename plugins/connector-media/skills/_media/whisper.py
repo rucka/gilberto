@@ -25,6 +25,12 @@ def _bad(reason):
     return ConnectorError("provider", reason=reason)
 
 
+def _primary(lang):
+    """pt-BR / PT / pt_BR -> pt; empty -> None."""
+    p = (lang or "").replace("_", "-").split("-")[0].strip().lower()
+    return p or None
+
+
 def transcribe(path, model=DEFAULT_MODEL, lang=None):
     """Audio/video file -> plain text; every failure is `provider` with a `reason`."""
     if model not in MODELS:
@@ -36,7 +42,7 @@ def transcribe(path, model=DEFAULT_MODEL, lang=None):
     except Exception:
         raise _bad("model-unavailable")
     try:
-        segments, _ = m.transcribe(path, language=lang)
+        segments, _ = m.transcribe(path, language=_primary(lang))
         text = " ".join(" ".join(s.text.split()) for s in segments)
     except Exception:
         raise _bad("transcribe-failed")
