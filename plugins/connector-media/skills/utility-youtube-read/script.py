@@ -34,7 +34,7 @@ except ImportError:
     sys.exit(1)
 
 PROVIDER = "youtube"
-TIMEOUT = 120
+TIMEOUT = 15  # 2 calls x 3 attempts x 15s + backoff < capability-fetch TIMEOUT (120)
 OUT = "_ingest"
 STATE = ".youtube-read/_state.json"
 HOSTS = ("youtube.com", "youtu.be")
