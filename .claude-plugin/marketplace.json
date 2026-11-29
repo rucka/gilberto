@@ -9,6 +9,11 @@
       "name": "gilberto-core",
       "source": "./plugins/gilberto-core",
       "description": "Gilberto core skills"
+    },
+    {
+      "name": "connector-media",
+      "source": "./plugins/connector-media",
+      "description": "Gilberto media connectors (YouTube captions)"
     }
   ]
 }
