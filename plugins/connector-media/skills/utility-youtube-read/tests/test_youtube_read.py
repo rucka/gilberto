@@ -24,8 +24,10 @@ def test_manifest_and_marketplace_entry():
     plugin = json.loads((ROOT / "plugins/connector-media/.claude-plugin/plugin.json").read_text())
     assert plugin["name"] == "connector-media" and plugin["gilberto"]["kind"] == "connector"
     assert "version" not in plugin
-    assert plugin["skills"] == ["./skills/utility-youtube-read"]
-    assert (ROOT / "plugins/connector-media" / plugin["skills"][0] / "script.py").is_file()
+    assert plugin["skills"] == ["./skills/utility-youtube-read", "./skills/utility-video-transcript"]
+    assert "_media" not in "".join(plugin["skills"]) and "Whisper" in plugin["description"]
+    for sk in plugin["skills"]:
+        assert (ROOT / "plugins/connector-media" / sk / "script.py").is_file() and (ROOT / "plugins/connector-media" / sk / "SKILL.md").is_file()
     market = json.loads((ROOT / ".claude-plugin/marketplace.json").read_text())
     entry = [e for e in market["plugins"] if e["name"] == "connector-media"]
     assert len(entry) == 1 and entry[0]["source"] == "./plugins/connector-media"
@@ -34,6 +36,15 @@ def test_manifest_and_marketplace_entry():
 def test_requirements_exact_pin():
     lines = (ROOT / "plugins/connector-media/requirements.txt").read_text().split()
     assert any(l.startswith("yt-dlp==") and l.count("==") == 1 and l[8:].replace(".", "").isdigit() for l in lines)
+    assert any(l.startswith("faster-whisper==") and l.count("==") == 1 and l[16:].replace(".", "").isdigit() for l in lines)
+
+
+def test_skill_docs_document_fallback_and_upgrade():
+    for sk in ("utility-youtube-read", "utility-video-transcript"):
+        t = (ROOT / "plugins/connector-media/skills" / sk / "SKILL.md").read_text()
+        assert "faster-whisper" in t and "requirements.txt" in t and "pip install -r" in t and "Upgrade" in t
+    t = (ROOT / "plugins/connector-media/skills/utility-youtube-read/SKILL.md").read_text()
+    assert "--no-whisper" in t and "--model" in t and "transcript" in t and "120s" in t and "no Whisper fallback" not in t
 
 
 # clean_vtt (T-2)
