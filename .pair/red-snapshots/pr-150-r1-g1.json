@@ -1,0 +1,125 @@
+{
+  "$meta": {
+    "pr": "150",
+    "phase": "r1-g1",
+    "base": "49fe2bf88a726452b208b4994a7c424607f8bed9",
+    "trailer": "Pair-RED-Snapshot: pr=150; phase=r1-g1; base=49fe2bf88a726452b208b4994a7c424607f8bed9; manifest=.pair/red-snapshots/pr-150-r1-g1.json",
+    "artifacts": [
+      "plugins/connector-media/skills/utility-youtube-read/tests/test_remediation_r1_g1.py"
+    ]
+  },
+  "fixScope": {
+    "owner": "connector-media tests",
+    "mode": "test",
+    "allowedPaths": []
+  },
+  "sourceOfTruth": {
+    "r0-1": "plugins/connector-media/skills/utility-youtube-read/script.py::_pick",
+    "r0-2": "plugins/gilberto-core/skills/gilberto-capability-fetch/script.py::_run_utility (env GILBERTO_CORE_SKILLS)"
+  },
+  "inventory": [
+    {
+      "id": "r0-1",
+      "producer": "plugins/connector-media/skills/utility-youtube-read/script.py::_pick (manual table scanned before auto; exact lang then lang-* variants)",
+      "inputs": [
+        "info.subtitles",
+        "info.automatic_captions",
+        "--lang/info.language"
+      ],
+      "representations": [
+        "yt-dlp --dump-single-json info",
+        "--sub-langs argv of the subtitle call"
+      ],
+      "consumers": [
+        "_read subtitle call"
+      ],
+      "classes": [
+        "manual exact lang",
+        "manual regional variant (en-US) vs auto exact (en) -> manual wins",
+        "auto only",
+        "manual other lang vs auto requested lang -> auto",
+        "none -> not-found"
+      ],
+      "interactions": [
+        "manual-regional x auto-exact (the only ordering the existing tests cannot distinguish from auto-first)"
+      ]
+    },
+    {
+      "id": "r0-2",
+      "producer": "plugins/gilberto-core/skills/gilberto-capability-fetch/script.py::_run_utility (passes GILBERTO_CORE_SKILLS=SKILLS to the utility subprocess)",
+      "inputs": [
+        "GILBERTO_UTILITY_PATH",
+        "ambient env",
+        "utility copy location"
+      ],
+      "representations": [
+        "utility script resolving _lib via _core_skills(): env var, else sibling gilberto-core plugin"
+      ],
+      "consumers": [
+        "utility-youtube-read import of _lib"
+      ],
+      "classes": [
+        "utility beside sibling gilberto-core (env redundant)",
+        "utility isolated from sibling: _lib only via env passed by fetch"
+      ],
+      "interactions": [
+        "fetch env pass x isolated utility location"
+      ]
+    }
+  ],
+  "matrix": [
+    {
+      "id": "r0-1-w1",
+      "kind": "witness",
+      "baseline": "pass",
+      "file": "plugins/connector-media/skills/utility-youtube-read/tests/test_remediation_r1_g1.py",
+      "command": "python3 -m pytest -q plugins/connector-media/skills/utility-youtube-read/tests/test_remediation_r1_g1.py::test_manual_regional_variant_beats_auto_exact_language",
+      "oracle": "plugins/connector-media/skills/utility-youtube-read/tests/test_remediation_r1_g1.py::test_manual_regional_variant_beats_auto_exact_language",
+      "condition": "info subtitles={en-US}, automatic_captions={en}, language en",
+      "expected": "subtitle call --sub-langs == en-US",
+      "covers": [
+        "r0-1"
+      ],
+      "rationale": "mode test: production correct at head; witness PASSES on head and FAILS on injected mutant (_pick scans automatic_captions before subtitles) -> --sub-langs en"
+    },
+    {
+      "id": "r0-2-w1",
+      "kind": "witness",
+      "baseline": "pass",
+      "file": "plugins/connector-media/skills/utility-youtube-read/tests/test_remediation_r1_g1.py",
+      "command": "python3 -m pytest -q plugins/connector-media/skills/utility-youtube-read/tests/test_remediation_r1_g1.py::test_fetch_env_alone_lets_isolated_utility_resolve_core_lib",
+      "oracle": "plugins/connector-media/skills/utility-youtube-read/tests/test_remediation_r1_g1.py::test_fetch_env_alone_lets_isolated_utility_resolve_core_lib",
+      "condition": "fetch dispatch provider:youtube to a utility copy with no sibling gilberto-core, ambient GILBERTO_CORE_SKILLS unset, fake yt-dlp on PATH",
+      "expected": "kind items with id abc123XYZ_-",
+      "covers": [
+        "r0-2"
+      ],
+      "rationale": "mode test: PASSES on head; FAILS on injected mutant (fetch subprocess env without GILBERTO_CORE_SKILLS) -> MechanicError UTILITY_ERROR (core _lib not found)"
+    }
+  ],
+  "redTests": [
+    {
+      "file": "plugins/connector-media/skills/utility-youtube-read/tests/test_remediation_r1_g1.py",
+      "kind": "test",
+      "baseline": "pass",
+      "sha256": "sha256:fcf5a6aea38484bdc8ebf97b7de255ec6d24e7f3856a6be85d8f115251999f2c",
+      "command": "python3 -m pytest -q plugins/connector-media/skills/utility-youtube-read/tests/test_remediation_r1_g1.py",
+      "observed": "2 passed in 0.24s"
+    }
+  ],
+  "testExempt": false,
+  "injections": [
+    {
+      "row": "r0-1-w1",
+      "isolatedCopy": "git archive HEAD plugins -> /tmp",
+      "mutation": "plugins/connector-media/skills/utility-youtube-read/script.py: _pick iterates (auto, manual) instead of (manual, auto)",
+      "observed": "1 failed (AssertionError on --sub-langs en != en-US), other test passed"
+    },
+    {
+      "row": "r0-2-w1",
+      "isolatedCopy": "git archive HEAD plugins -> /tmp",
+      "mutation": "plugins/gilberto-core/skills/gilberto-capability-fetch/script.py: subprocess env {**os.environ,...} without GILBERTO_CORE_SKILLS",
+      "observed": "1 failed (MechanicError at fetch script.py:125), other test passed"
+    }
+  ]
+}
