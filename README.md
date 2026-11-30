@@ -57,7 +57,7 @@ $GILBERTO_ROOT/
 ├── anatomy/                                 system layer (operating manual)
 │   ├── anatomy.md gilberto.md topics.md plugins.md preferences.md scopes.md
 │   ├── integrations/<provider>.md
-│   ├── playbooks/<domain>/<event>.md
+│   ├── playbooks/<domain>/<event>/<contributor>.md
 │   └── templates/<pillar>/<name>/
 └── .claude/{settings.json,skills/}
 ```
@@ -72,7 +72,7 @@ One person, two dimensions ([ADR-0004](.pair/adoption/tech/adr/0004-scopes.md)):
 
 ### Anatomy: data-driven behavior
 
-Process skills are thin dispatchers: read `anatomy/playbooks/<domain>/<event>.md`, then dispatch.
+Process skills are thin dispatchers: read the files under `anatomy/playbooks/<domain>/<event>/` (`core.md` + contributors, merged by `_lib/playbook.py`; legacy flat `<event>.md` read as core), then dispatch.
 
 - `anatomy.md` — structure, naming, frontmatter, partitioning.
 - `playbooks/` — per-event behavior.
