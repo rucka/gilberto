@@ -101,7 +101,7 @@ export function setEnabled(vault: string, name: string, enabled: boolean): void 
   const i = lines.findIndex(l => isData(l) && cells(l)[0] === name)
   if (i < 0) throw new Error(`plugin "${name}" not installed`)
   const [n = '', v = '', d = '', , r = ''] = cells(lines[i]!)
-  lines[i] = rowLine({ name: n, version: v, installed: d, enabled, routes: parseRoutes(r) })
+  lines[i] = `| ${n} | ${v} | ${d} | ${enabled ? 'yes' : 'no'} | ${r} |`
   write(vault, lines)
 }
 
