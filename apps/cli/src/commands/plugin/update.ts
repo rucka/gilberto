@@ -48,6 +48,11 @@ const inOrderOf = (up: Section[], blocks: Section[]): Section[] => {
   return [...up].sort((x, y) => at(x) - at(y))
 }
 
+const orders = (xs: Section[]): Section[][] =>
+  xs.length < 2
+    ? [xs]
+    : xs.flatMap((x, i) => orders([...xs.slice(0, i), ...xs.slice(i + 1)]).map(r => [x, ...r]))
+
 const sameSections = (a: Section[], b: Section[]): boolean =>
   a.length === b.length &&
   a.every((s, i) => s.section === b[i]!.section && s.body.trim() === b[i]!.body.trim())
@@ -114,7 +119,8 @@ const upHash = (up: Section[]): string =>
 
 const prefsUnchanged = (rec: PluginRecord, blocks: Section[], up: Section[]): boolean =>
   up.length > 0 &&
-  (sameSections(blocks, inOrderOf(up, blocks)) || rec.prefsHash === upHash(inOrderOf(up, blocks)))
+  (sameSections(blocks, inOrderOf(up, blocks)) ||
+    (up.length <= 6 && orders(up).some(o => rec.prefsHash === upHash(o))))
 
 function liveBlocks(vault: string, name: string) {
   const cur = readPrefs(vault)
