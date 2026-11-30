@@ -25,6 +25,8 @@ Threshold: `--threshold` > `ingest-confidence: <0..1>` line under `## Thresholds
 
 `apply` outcomes (JSON, exit 0): `archived` (+ `archived` path) · `kept` (confidence < threshold; file stays, `<name>.classification.json` written, rewritten on re-classification) · `skipped` (`locked` | `unstable`) · `error` (`UNSUPPORTED` | `UNCLASSIFIABLE` | `ARCHIVE_MISSING` | `ARCHIVE_FAILED`; file stays, `<name>.error.md` written). Exit 1: `INVALID_PATH`, `NOT_FOUND`, `INVALID_ARGS` (`--confidence`/`--threshold` outside [0,1], NaN included).
 
+When the run ends and ≥ 1 file was `archived`, invoke `gilberto-process-structure` (STRUCTURE step); otherwise skip it.
+
 ## Confirm / reject
 
 Ask the user about each pending file (`python3 script.py status` → `{status, pending:[{file, sidecar}]}`), then:

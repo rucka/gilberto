@@ -39,10 +39,13 @@ describe('seed file list', () => {
         'anatomy/anatomy.md',
         'anatomy/gilberto.md',
         'anatomy/playbooks/.gitkeep',
+        'anatomy/playbooks/intelligence/sources/ingest.md',
+        'anatomy/playbooks/structure/intelligence-ingested/core.md',
         'anatomy/plugins.md',
         'anatomy/preferences.md',
         'anatomy/scopes.md',
         'anatomy/templates/.gitkeep',
+        'anatomy/templates/intelligence/note/note.md',
         'anatomy/topics.md',
         'hooks/dispatch.sh',
         'launchd/ingest-watch.plist',
@@ -82,12 +85,40 @@ describe('anatomy', () => {
     expect(rows).toHaveLength(2)
   })
 
-  it.each(walk(join(seed, 'anatomy')).filter(f => f.endsWith('.md')))(
-    '%s frontmatter parses',
-    f => {
-      expect(frontmatter(f)).toHaveProperty('type')
-    },
-  )
+  it.each(
+    walk(join(seed, 'anatomy')).filter(
+      f => f.endsWith('.md') && !f.includes('/playbooks/structure/'),
+    ),
+  )('%s frontmatter parses', f => {
+    expect(frontmatter(f)).toHaveProperty('type')
+  })
+})
+
+describe('structure seed (ingest → structure)', () => {
+  it('playbook structure/intelligence-ingested dispatches archive, archive-source, refresh-index', () => {
+    const fm = frontmatter('anatomy/playbooks/structure/intelligence-ingested/core.md')
+    expect(fm['event']).toBe('intelligence-ingested')
+    expect(fm['dispatch_to']).toEqual([
+      'gilberto-capability-intelligence-archive',
+      'gilberto-capability-intelligence-archive-source',
+      'gilberto-capability-intelligence-refresh-index',
+    ])
+    expect(fm['triggers']).toEqual([{ event: 'intelligence-ingested' }])
+    expect(fm['silence_learned']).toEqual([])
+  })
+
+  it('template intelligence/note is a pillar template', () => {
+    const fm = frontmatter('anatomy/templates/intelligence/note/note.md')
+    expect(fm['type']).toBe('intelligence-note')
+    expect(fm['topics']).toEqual([])
+    expect(fm['scope']).toBe('intelligence')
+  })
+
+  it('source ingest is registered', () => {
+    expect(frontmatter('anatomy/playbooks/intelligence/sources/ingest.md')['type']).toBe(
+      'anatomy-sources',
+    )
+  })
 })
 
 describe('skeleton', () => {
