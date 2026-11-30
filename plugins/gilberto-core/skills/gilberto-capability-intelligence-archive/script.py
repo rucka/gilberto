@@ -98,6 +98,9 @@ def _run(argv, env):
 
     rel = f"{PILLAR}/{topic}/{a.source}/{a.entity}.md"
     note = vault_io.resolve(root, rel)
+    promoted = f"{PILLAR}/{topic}/{a.source}/{a.entity}/{a.entity}.md"
+    if not os.path.exists(note) and os.path.isfile(vault_io.resolve(root, promoted)):
+        rel, note = promoted, vault_io.resolve(root, promoted)
     if os.path.exists(note):
         want_fm, want_body = vn.render(root, PILLAR, a.template, supplied, "")
         with open(note, encoding="utf-8") as f:
