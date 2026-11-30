@@ -8,7 +8,7 @@ Provide the data-driven operating manual that governs every skill's behaviour �
 **Key Capabilities:**
 
 - Structure layer (`anatomy/anatomy.md`) — vault structural rules, naming, frontmatter, partitioning
-- Playbooks layer (`anatomy/playbooks/<domain>/<event>.md`) — for each event/type, declares which capability to invoke
+- Playbooks layer (`anatomy/playbooks/<domain>/<event>/<contributor>.md`) — for each event/type, declares which capability to invoke
 - Preferences layer (`anatomy/preferences.md`) — silence learned, thresholds, cadences, integrations
 - Canonical registries (`topics.md`, `plugins.md`, `gilberto.md`)
 - Evolution-check (`gilberto-capability-anatomy-evolution-check`) — daily/weekly/monthly/yearly modification proposals
@@ -22,7 +22,7 @@ Differentiator vs hard-coded systems. Adding a new event type means adding a pla
 High — layered semantics (structure/playbooks/preferences), file-per-contributor merge between core and plugins, non-trivial evolution heuristics (when is a pattern worth crystallising?), conflict resolution during fork-on-write upgrade.
 
 **Data Ownership:**
-Full `$GILBERTO_ROOT/anatomy/`: `anatomy.md`, `gilberto.md`, `topics.md`, `plugins.md`, `preferences.md`, `playbooks/<domain>/<event>.md`, `templates/<pillar>/<name>/`, `migrations/`. Skills `mechanic-forge-*` and `gilberto-capability-anatomy-*`.
+Full `$GILBERTO_ROOT/anatomy/`: `anatomy.md`, `gilberto.md`, `topics.md`, `plugins.md`, `preferences.md`, `playbooks/<domain>/<event>/<contributor>.md`, `templates/<pillar>/<name>/`, `migrations/`. Skills `mechanic-forge-*` and `gilberto-capability-anatomy-*`.
 
 **Dependencies:**
 

@@ -47,7 +47,7 @@ export const pillarManifest = (name: string, extra: Record<string, unknown> = {}
   gilberto: {
     kind: 'pillar',
     pillar: 'pulse',
-    playbooks: { 'pulse/daily': './playbooks/daily.md' },
+    playbooks: { 'surface/daily': './playbooks/daily.md' },
     templates: ['./templates/habit'],
     ...extra,
   },

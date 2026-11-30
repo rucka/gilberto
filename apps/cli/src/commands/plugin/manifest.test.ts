@@ -114,18 +114,30 @@ describe('validateManifest', () => {
     expect(errorsOf(validateManifest(dir))).toContain('pillar mismatch')
   })
 
-  it('AC-4 playbook pillar differs from plugin pillar', () => {
-    const dir = plugin({
-      ...base,
-      gilberto: { kind: 'pillar', pillar: 'pulse', playbooks: { 'projects/daily': './p.md' } },
-    })
-    expect(errorsOf(validateManifest(dir))).toContain('pillar mismatch')
+  it('AC-9 playbook key domain not in domains', () => {
+    for (const key of ['projects/daily', 'pulse/daily']) {
+      const dir = plugin({
+        ...base,
+        gilberto: { kind: 'pillar', pillar: 'pulse', playbooks: { [key]: './p.md' } },
+      })
+      expect(errorsOf(validateManifest(dir))).toContain('invalid playbook domain')
+    }
+  })
+
+  it('AC-9 every domain accepted regardless of plugin pillar', () => {
+    for (const d of ['ingest', 'structure', 'surface', 'act', 'reflect', 'next']) {
+      const dir = plugin({
+        ...base,
+        gilberto: { kind: 'pillar', pillar: 'pulse', playbooks: { [`${d}/daily`]: './p.md' } },
+      })
+      expect(validateManifest(dir).ok).toBe(true)
+    }
   })
 
   it('AC-4 consistent pillar valid', () => {
     const dir = plugin({
       ...base,
-      gilberto: { kind: 'pillar', pillar: 'pulse', playbooks: { 'pulse/daily': './p.md' } },
+      gilberto: { kind: 'pillar', pillar: 'pulse', playbooks: { 'surface/daily': './p.md' } },
     })
     expect(validateManifest(dir).ok).toBe(true)
   })

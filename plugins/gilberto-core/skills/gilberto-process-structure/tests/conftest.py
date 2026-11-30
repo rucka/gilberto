@@ -69,7 +69,8 @@ def playbook(root):
     def put(rel, dispatch_to, raw=None):
         p = root / "anatomy/playbooks/structure" / rel
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(raw if raw is not None else f"---\nevent: \"x\"\ntriggers: []\ndispatch_to: {json.dumps(dispatch_to)}\nsilence_learned: []\n---\n\n# x\n")
+        event = rel.removesuffix(".md").split("/")[0]  # frontmatter event must equal the event folder (resolver AC5)
+        p.write_text(raw if raw is not None else f"---\nevent: \"{event}\"\ntriggers: []\ndispatch_to: {json.dumps(dispatch_to)}\nsilence_learned: []\n---\n\n# x\n")
         return p
 
     return put

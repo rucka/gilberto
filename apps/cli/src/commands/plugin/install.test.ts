@@ -28,9 +28,9 @@ describe('installPlugin', () => {
     const vault = makeVault()
     const dir = makePlugin(pillarManifest('pulse-health'), pillarFiles)
     const r = installPlugin(vault, dir, opts)
-    expect(readFileSync(join(vault, 'anatomy/playbooks/pulse/daily/pulse-health.md'), 'utf8')).toBe(
-      'PLAYBOOK',
-    )
+    expect(
+      readFileSync(join(vault, 'anatomy/playbooks/surface/daily/pulse-health.md'), 'utf8'),
+    ).toBe('PLAYBOOK')
     expect(readFileSync(join(vault, 'anatomy/templates/pulse/habit/sub/b.md'), 'utf8')).toBe('B')
     expect(readRows(vault)).toEqual([
       { name: 'pulse-health', version: '1.2.3', installed: '2026-01-02' },
@@ -62,7 +62,7 @@ describe('installPlugin', () => {
     })
     expect(errorsOf(() => installPlugin(vault, dir2, opts))).toMatch(/already installed/)
     installPlugin(vault, dir2, { ...opts, force: true })
-    expect(readFileSync(join(vault, 'anatomy/playbooks/pulse/daily/p.md'), 'utf8')).toBe('NEW')
+    expect(readFileSync(join(vault, 'anatomy/playbooks/surface/daily/p.md'), 'utf8')).toBe('NEW')
     expect(existsSync(join(vault, 'anatomy/templates/pulse/habit/a.md'))).toBe(false)
     expect(readRows(vault)).toHaveLength(1)
   })
@@ -95,11 +95,11 @@ describe('installPlugin', () => {
 
   it('collision with another contributor file -> refused, even with --force', () => {
     const vault = makeVault()
-    write(vault, 'anatomy/playbooks/pulse/daily/p.md', 'USER')
+    write(vault, 'anatomy/playbooks/surface/daily/p.md', 'USER')
     const dir = makePlugin(pillarManifest('p'), pillarFiles)
     expect(errorsOf(() => installPlugin(vault, dir, opts))).toMatch(/collision/)
     expect(errorsOf(() => installPlugin(vault, dir, { ...opts, force: true }))).toMatch(/collision/)
-    expect(readFileSync(join(vault, 'anatomy/playbooks/pulse/daily/p.md'), 'utf8')).toBe('USER')
+    expect(readFileSync(join(vault, 'anatomy/playbooks/surface/daily/p.md'), 'utf8')).toBe('USER')
   })
 
   it('failure injection mid-move -> vault byte-identical, stage removed', () => {
@@ -135,14 +135,37 @@ describe('installPlugin', () => {
     expect(readFileSync(registryPath(vault), 'utf8')).toContain('| p | 1.2.3 | 2026-01-02 |')
   })
 
+  it('AC8 plugin playbook lands at <domain>/<event>/<plugin>.md', () => {
+    const vault = makeVault()
+    const dir = makePlugin(
+      pillarManifest('my-plugin', { playbooks: { 'structure/intelligence-ingested': './p.md' } }),
+      { 'p.md': 'PB', ...pillarFiles },
+    )
+    installPlugin(vault, dir, opts)
+    expect(
+      readFileSync(
+        join(vault, 'anatomy/playbooks/structure/intelligence-ingested/my-plugin.md'),
+        'utf8',
+      ),
+    ).toBe('PB')
+  })
+
+  it('AC10 plugin named core contributing playbooks -> refused, vault untouched', () => {
+    const vault = makeVault()
+    const before = snapshot(vault)
+    const dir = makePlugin(pillarManifest('core'), pillarFiles)
+    expect(errorsOf(() => installPlugin(vault, dir, opts))).toMatch(/reserved contributor/)
+    expect(snapshot(vault)).toEqual(before)
+  })
+
   it('traversal: playbook path/key escaping plugin dir -> refused', () => {
     const vault = makeVault()
     const before = snapshot(vault)
     const bad = makePlugin(
-      pillarManifest('p', { playbooks: { 'pulse/daily': '../../etc/passwd' } }),
+      pillarManifest('p', { playbooks: { 'surface/daily': '../../etc/passwd' } }),
     )
     expect(errorsOf(() => installPlugin(vault, bad, opts))).toMatch(/playbook path not found/)
-    const key = makePlugin(pillarManifest('p', { playbooks: { 'pulse/../x': './a.md' } }), {
+    const key = makePlugin(pillarManifest('p', { playbooks: { 'surface/../x': './a.md' } }), {
       'a.md': 'x',
     })
     expect(errorsOf(() => installPlugin(vault, key, opts))).toMatch(

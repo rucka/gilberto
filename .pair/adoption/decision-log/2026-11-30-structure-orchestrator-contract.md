@@ -8,7 +8,7 @@
 ## Decision
 
 - Commands: `scan` (pending items + resolved playbook steps), `apply --file=<pillar>/<name> --topic --entity [--source --template]`, `finish`. SKILL.md chooses slugs; `script.py` does all filesystem work and dispatch.
-- Playbook (local resolver until #103): `structure/<pillar>-ingested.md` then `<pillar>-ingested/core.md`, then contributors by filename; `dispatch_to` merged, duplicates dropped. Entries must be `gilberto-capability-<pillar>-*` else `INVALID_PLAYBOOK`; unknown op suffix → `UNSUPPORTED_STEP`.
+- Playbook (resolved by `_lib.playbook`, #103): `structure/<pillar>-ingested.md` then `<pillar>-ingested/core.md`, then contributors by filename; `dispatch_to` merged, duplicates dropped. Entries must be `gilberto-capability-<pillar>-*` else `INVALID_PLAYBOOK`; unknown op suffix → `UNSUPPORTED_STEP`.
 - `-refresh-index` steps are deferred: `apply` records them in `_ingest/.structure.refresh`, `finish` runs each once; on error the marker stays and the next `finish` retries.
 - Chosen args + finished steps live in `<name>.structure.json`; on re-run they win over flags (no duplicate entity). Entity topic is read back from the archive result (`_uncategorized` for unknown topics) for `archive-source`.
 - Loose file + `.ingest.json` removed only after an `archive-source` step completed (original copied to `_sources/`); otherwise kept and reported.

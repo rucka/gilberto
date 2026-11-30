@@ -52,7 +52,7 @@ Single-contributor in v1 (Gianluca). All four subdomains co-evolve at the same p
 | Utility               | A vault-agnostic skill (`utility-*`) that performs a pure function (HTTP fetch, format conversion, OAuth flow).           |
 | Mechanic              | A primitive skill (`mechanic-vault-*`, `mechanic-forge-*`) that mutates vault structure or anatomy in place.              |
 | Anatomy               | The set of files under `anatomy/` that govern runtime behaviour (structure rules + playbooks + preferences + registries). |
-| Playbook              | A markdown file at `anatomy/playbooks/<domain>/<event>.md` declaring which capabilities to call for an event/type.        |
+| Playbook              | A markdown file at `anatomy/playbooks/<domain>/<event>/<contributor>.md` (`core.md` base, merged by `_lib/playbook.py`; legacy flat `<event>.md` read as core) declaring which capabilities to call for an event/type.        |
 | Pillar                | A top-level vault directory mapped to a facet of the user (`me`, `pulse`, `projects`, `intelligence`, `journey`).         |
 | Folder-note           | The markdown file co-named with its containing folder (`<slug>/<slug>.md`); the canonical entry point of an entity.       |
 | Sidecar               | A `.<extension>.<name>` file co-located with a primary artefact, carrying metadata, classification, or notes.             |

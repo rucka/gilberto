@@ -71,16 +71,20 @@ function duplicateSkills(skills: string[]): string[] {
   return errors
 }
 
+// Mirrors DOMAINS in plugins/gilberto-core/skills/_lib/playbook.py (the CLI cannot import Python).
+export const PLAYBOOK_DOMAINS = ['ingest', 'structure', 'surface', 'act', 'reflect', 'next']
+
 function pillarErrors({ kind, pillar, playbooks = {} }: Manifest['gilberto']): string[] {
   if (kind === 'pillar' && !pillar)
     return ['pillar mismatch: kind "pillar" requires gilberto.pillar']
   if (kind !== 'pillar' && pillar)
     return [`pillar mismatch: kind "${kind}" must not declare gilberto.pillar ("${pillar}")`]
-  return Object.keys(playbooks)
-    .filter(key => key.split('/')[0] !== pillar)
-    .map(
-      key => `pillar mismatch: playbook "${key}" does not belong to pillar "${pillar ?? '(none)'}"`,
-    )
+  const keys = Object.keys(playbooks)
+  if (kind !== 'pillar')
+    return keys.map(key => `pillar mismatch: playbook "${key}" requires kind "pillar"`)
+  return keys
+    .filter(key => !PLAYBOOK_DOMAINS.includes(key.split('/')[0] ?? ''))
+    .map(key => `invalid playbook domain: "${key}" (expected one of ${PLAYBOOK_DOMAINS.join('|')})`)
 }
 
 export function insidePluginDir(dir: string, skill: string): boolean {

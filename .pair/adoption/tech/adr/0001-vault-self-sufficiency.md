@@ -52,7 +52,7 @@ All runtime behavior is sourced from inside `$GILBERTO_ROOT`:
 |---|---|
 | Operations | `.claude/skills/<skill-name>/` (process · capability · utility · mechanic) |
 | Structural rules | `anatomy/anatomy.md` |
-| Per-event dispatch | `anatomy/playbooks/<domain>/<event>.md` |
+| Per-event dispatch | `anatomy/playbooks/<domain>/<event>/<contributor>.md` |
 | Preferences | `anatomy/preferences.md` |
 | Canonical registries | `anatomy/topics.md` · `anatomy/plugins.md` · `anatomy/gilberto.md` |
 | Templates | `anatomy/templates/<pillar>/<name>/` |

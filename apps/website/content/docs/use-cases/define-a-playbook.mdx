@@ -13,7 +13,7 @@ python3 script.py --event=morning-briefing --domain=surface --mode=core \
   --frontmatter='{"triggers":[{"cron":"0 7 * * *"}],"dispatch_to":["gilberto-capability-journey-summarize"],"silence_learned":[]}'
 ```
 
-Target layout: `anatomy/playbooks/surface/morning-briefing/core.md` (gilberto-core base). Today `--mode=core` still writes `morning-briefing.md`; realigned by [#103](https://github.com/rucka/gilberto/issues/103). A plugin uses `--mode=contributor --contributor=<plugin>` → `anatomy/playbooks/surface/morning-briefing/<plugin>.md`, leaving other files untouched.
+Target layout: `anatomy/playbooks/surface/morning-briefing/core.md` (gilberto-core base); `--mode=core` skips when `core.md` or a legacy flat `morning-briefing.md` exists. A plugin uses `--mode=contributor --contributor=<plugin>` → `anatomy/playbooks/surface/morning-briefing/<plugin>.md`, leaving other files untouched; `gilberto plugin install` writes the same file from the manifest's `gilberto.playbooks: {"surface/morning-briefing": path}` (plugin name `core` is reserved). The effective playbook is `core.md` + contributors merged by `_lib.playbook.resolve` — order and rules are documented once in `plugins/gilberto-core/skills/_lib/playbook.py` (legacy flat file first, `core.md`, then contributors by filename; lists concatenated, duplicates dropped, first wins).
 
 Triggers: single-key objects `cron` · `keyword` · `file` · `event`. Domains: `ingest structure surface act reflect next`. The mechanic does not check that dispatched skills exist.
 
