@@ -19,7 +19,7 @@ Vault root: `$GILBERTO_ROOT`. No args. Same writer and transaction as `gilberto-
 - Keys from the entity slug only: dated `^\d{4}-\d{2}-\d{2}` → `YYYY`, `YYYY-MM`, `YYYY-MM-DD`, then +1 char; else prefix of 1, 2, 3… chars.
 - `_uncategorized` > N: pillar `## Uncategorized` lists its sources, split the same way.
 - Same marker block, sha256 skip, `updated` rule and atomic rollback as refresh-index; unchanged vault → `skipped (idempotent)`.
-- Never deleted: stale sub-indexes (logged `stale sub-index: <path>`). Unsplittable bucket (slug equals its own key) listed as-is, logged.
+- Never deleted: stale sub-indexes (logged `stale sub-index: <path>`). A slug equal to its bucket key is listed directly in that bucket, beside its sub-bucket links (no unsplittable case).
 - Entities exclude `_*` names; `_index` is never an entity or source.
 - Errors: as refresh-index (`INVALID_INDEX`, `INVALID_ENCODING`, `PILLAR_NOT_FOUND`, `INVALID_PATH`, `WRITE_FAILED`, `INVALID_ARGS`).
 - Out of scope: pulse/projects split, scopes, promoting file → folder entities, deleting stale sub-indexes.
