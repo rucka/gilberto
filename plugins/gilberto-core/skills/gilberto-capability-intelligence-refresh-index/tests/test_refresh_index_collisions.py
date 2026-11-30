@@ -25,7 +25,9 @@ def links(root, rel):
 
 
 def reach(root):
-    """-> (entities reached from s.md via links, max links in one note); every linked bucket note must exist."""
+    """-> (entities reached from s.md via links, max ENTITY links in one note); every linked bucket note must exist.
+
+    Contract: <=N entity links per note; sibling bucket links may exceed N (sealed ac4/ac5)."""
     seen, most, todo, ents = set(), 0, ["intelligence/t/s/s"], []
     while todo:
         note = todo.pop()
@@ -33,7 +35,7 @@ def reach(root):
             continue
         seen.add(note)
         ls = links(root, note)
-        most = max(most, len(ls))
+        most = max(most, len([x for x in ls if "/_index/" not in x]))
         for link in ls:
             if "/_index/" in link:
                 assert (root / f"{link}.md").is_file(), link
