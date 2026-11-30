@@ -32,6 +32,8 @@ def _run(argv, env):
         if v is None:
             raise MechanicError("INVALID_ARGS", reason="--topic, --source, --entity required")
         validate.slug(v)
+    if a.entity == a.source:
+        raise MechanicError("ENTITY_NOT_FOUND", path=f"{PILLAR}/{a.topic}/{a.source}/{a.entity}.md")
     written, skipped = _load("mechanic-vault-promote")._run([f"--path={PILLAR}/{a.topic}/{a.source}/{a.entity}.md"], env)
     try:
         w, s = _load("gilberto-capability-intelligence-refresh-index")._run([], env)
