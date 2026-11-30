@@ -5,10 +5,10 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 from _lib import frontmatter, result, validate, vault_io  # noqa: E402
+from _lib.playbook import DOMAINS  # noqa: E402
 from _lib.atomic_write import Transaction  # noqa: E402
 from _lib.result import MechanicError  # noqa: E402
 
-DOMAINS = ("ingest", "structure", "surface", "act", "reflect", "next")
 MODES = ("core", "contributor")
 TRIGGER_KEYS = ("cron", "keyword", "file", "event")
 REQUIRED = ("triggers", "dispatch_to", "silence_learned")
@@ -69,9 +69,10 @@ def _run(argv, env):
         raise MechanicError("REGISTRY_NOT_FOUND", file="anatomy")
 
     base = f"anatomy/playbooks/{a.domain}"
-    rel = f"{base}/{a.event}/{a.contributor}.md" if a.contributor else f"{base}/{a.event}.md"
+    rel = f"{base}/{a.event}/{a.contributor or 'core'}.md"
     path = vault_io.resolve(root, rel)
-    if os.path.exists(path):
+    legacy = vault_io.resolve(root, f"{base}/{a.event}.md")
+    if os.path.exists(path) or (not a.contributor and os.path.exists(legacy)):
         result.log("skipped (idempotent)")
         return [], [rel]
     title = a.event.replace("-", " ").title()

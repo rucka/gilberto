@@ -27,7 +27,7 @@ def play(mechanic, event="morning-briefing", domain="surface", mode="core", fm=F
 
 def test_ac4_core_mode(mechanic, vault):
     code, out, _ = play(mechanic)
-    rel = "anatomy/playbooks/surface/morning-briefing.md"
+    rel = "anatomy/playbooks/surface/morning-briefing/core.md"
     assert code == 0 and out == {"status": "ok", "written": [rel], "skipped": [], "errors": []}
     fm, body = frontmatter.parse((vault / rel).read_text())
     assert fm == {"event": "morning-briefing", **FM} and list(fm) == ["event", "triggers", "dispatch_to", "silence_learned"]
@@ -38,7 +38,7 @@ def test_ac4_core_mode(mechanic, vault):
 @pytest.mark.parametrize("domain", ["ingest", "structure", "surface", "act", "reflect", "next"])
 def test_all_domains(mechanic, vault, domain):
     assert play(mechanic, domain=domain)[0] == 0
-    assert (vault / f"anatomy/playbooks/{domain}/morning-briefing.md").is_file()
+    assert (vault / f"anatomy/playbooks/{domain}/morning-briefing/core.md").is_file()
 
 
 def test_ac5_contributor_mode_leaves_siblings(mechanic, vault, tree):
@@ -58,8 +58,19 @@ def test_ac5_contributor_mode_leaves_siblings(mechanic, vault, tree):
 def test_contributor_alongside_core_file_of_same_event(mechanic, vault):
     play(mechanic, "wearable-pull", "ingest")
     assert play(mechanic, "wearable-pull", "ingest", "contributor", contributor="p")[0] == 0
-    assert (vault / "anatomy/playbooks/ingest/wearable-pull.md").is_file()
+    assert (vault / "anatomy/playbooks/ingest/wearable-pull/core.md").is_file()
     assert (vault / "anatomy/playbooks/ingest/wearable-pull/p.md").is_file()
+
+
+@pytest.mark.parametrize("existing", ["surface/morning-briefing/core.md", "surface/morning-briefing.md"])
+def test_ac6_existing_core_or_legacy_skips_without_write(mechanic, vault, tree, existing):
+    p = vault / "anatomy/playbooks" / existing
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("USER")
+    before = tree(vault)
+    code, out, err = play(mechanic)
+    assert code == 0 and out["status"] == "skipped" and out["written"] == [] and "skipped (idempotent)" in err
+    assert tree(vault) == before
 
 
 @pytest.mark.parametrize("mode,contributor", [("core", None), ("contributor", "plug")])
