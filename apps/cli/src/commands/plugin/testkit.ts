@@ -10,8 +10,8 @@ type: anatomy-plugins
 
 # Plugins
 
-| Plugin | Version | Installed | Enabled |
-| ------ | ------- | --------- | ------- |
+| Plugin | Version | Installed | Enabled | Routes |
+| ------ | ------- | --------- | ------- | ------ |
 `
 
 export const SEED_PLUGINS = SEED

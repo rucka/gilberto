@@ -13,7 +13,7 @@ import {
   setEnabled,
 } from './registry.js'
 
-const row = (name: string) => ({ name, version: '1.0.0', installed: '2026-01-01' })
+const row = (name: string) => ({ name, version: '1.0.0', installed: '2026-01-01', routes: {} })
 
 describe('registry', () => {
   it('not a vault -> error', () => {
@@ -34,7 +34,7 @@ describe('registry', () => {
     expect(hasPlugin(vault, 'c')).toBe(false)
     expect(readRows(vault).map(r => r.name)).toEqual(['a', 'b'])
     expect(readFileSync(registryPath(vault), 'utf8')).toBe(
-      `${SEED}| a | 1.0.0 | 2026-01-01 | yes |\n| b | 1.0.0 | 2026-01-01 | yes |\n`.replace(
+      `${SEED}| a | 1.0.0 | 2026-01-01 | yes |  |\n| b | 1.0.0 | 2026-01-01 | yes |  |\n`.replace(
         /\n\n$/,
         '\n',
       ),
@@ -47,7 +47,7 @@ describe('registry', () => {
     addRow(vault, row('b'))
     expect(removeRow(vault, 'a')).toBe(true)
     expect(readFileSync(registryPath(vault), 'utf8')).toBe(
-      `${SEED}| b | 1.0.0 | 2026-01-01 | yes |\n`,
+      `${SEED}| b | 1.0.0 | 2026-01-01 | yes |  |\n`,
     )
     expect(removeRow(vault, 'zzz')).toBe(false)
   })
@@ -58,7 +58,8 @@ describe('registry', () => {
     expect(readRows(vault)).toHaveLength(1)
   })
 
-  const LEGACY = SEED.replace(' Enabled |', '').replace(/ ------- \|\n$/, '\n')
+  const LEGACY =
+    '---\ntype: anatomy-plugins\n---\n\n# Plugins\n\n| Plugin | Version | Installed |\n| ------ | ------- | --------- |\n'
 
   it('legacy 3-col rows read as enabled; read does not write', () => {
     const legacy = `${LEGACY}| a | 1.0.0 | 2026-01-01 |\n`
@@ -71,7 +72,7 @@ describe('registry', () => {
     const vault = makeVault(`${LEGACY}| a | 1.0.0 | 2026-01-01 |\n\ntail\n`)
     addRow(vault, row('b'))
     expect(readFileSync(registryPath(vault), 'utf8')).toBe(
-      `${SEED}| a | 1.0.0 | 2026-01-01 | yes |\n| b | 1.0.0 | 2026-01-01 | yes |\n\ntail\n`,
+      `${SEED}| a | 1.0.0 | 2026-01-01 | yes |  |\n| b | 1.0.0 | 2026-01-01 | yes |  |\n\ntail\n`,
     )
   })
 

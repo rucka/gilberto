@@ -163,7 +163,12 @@ function apply(vault: string, p: Prepared, version: string, opts: InstallOptions
     undo.push(() => writeFileSync(registryPath(vault), registry))
     mergePrefs(vault, name, p.prefs, undo)
     removeRow(vault, name)
-    addRow(vault, { name, version, installed: (opts.now ?? today)() })
+    addRow(vault, {
+      name,
+      version,
+      installed: (opts.now ?? today)(),
+      routes: p.manifest.gilberto.routes ?? {},
+    })
   } catch (e) {
     for (const u of undo.reverse()) u()
     throw e
