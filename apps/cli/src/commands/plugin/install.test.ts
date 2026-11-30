@@ -28,9 +28,9 @@ describe('installPlugin', () => {
     const vault = makeVault()
     const dir = makePlugin(pillarManifest('pulse-health'), pillarFiles)
     const r = installPlugin(vault, dir, opts)
-    expect(readFileSync(join(vault, 'anatomy/playbooks/surface/daily/pulse-health.md'), 'utf8')).toBe(
-      'PLAYBOOK',
-    )
+    expect(
+      readFileSync(join(vault, 'anatomy/playbooks/surface/daily/pulse-health.md'), 'utf8'),
+    ).toBe('PLAYBOOK')
     expect(readFileSync(join(vault, 'anatomy/templates/pulse/habit/sub/b.md'), 'utf8')).toBe('B')
     expect(readRows(vault)).toEqual([
       { name: 'pulse-health', version: '1.2.3', installed: '2026-01-02' },
@@ -143,7 +143,10 @@ describe('installPlugin', () => {
     )
     installPlugin(vault, dir, opts)
     expect(
-      readFileSync(join(vault, 'anatomy/playbooks/structure/intelligence-ingested/my-plugin.md'), 'utf8'),
+      readFileSync(
+        join(vault, 'anatomy/playbooks/structure/intelligence-ingested/my-plugin.md'),
+        'utf8',
+      ),
     ).toBe('PB')
   })
 

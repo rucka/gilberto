@@ -35,7 +35,9 @@ describe('removePlugin', () => {
     write(vault, 'anatomy/playbooks/surface/daily/core.md', 'CORE')
     write(vault, 'anatomy/playbooks/surface/daily/other.md', 'OTHER')
     removePlugin(vault, 'p', opts)
-    expect(readFileSync(join(vault, 'anatomy/playbooks/surface/daily/core.md'), 'utf8')).toBe('CORE')
+    expect(readFileSync(join(vault, 'anatomy/playbooks/surface/daily/core.md'), 'utf8')).toBe(
+      'CORE',
+    )
     expect(readFileSync(join(vault, 'anatomy/playbooks/surface/daily/other.md'), 'utf8')).toBe(
       'OTHER',
     )

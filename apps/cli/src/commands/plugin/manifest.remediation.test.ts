@@ -40,7 +40,10 @@ describe('r0-1 gilberto.skills', () => {
 
 describe('r0-2 pillar consistency without gilberto.pillar', () => {
   it('W-r0-2 core + playbooks rejected as pillar mismatch', () => {
-    const dir = plugin({ ...base, gilberto: { kind: 'core', playbooks: { 'surface/daily': './x' } } })
+    const dir = plugin({
+      ...base,
+      gilberto: { kind: 'core', playbooks: { 'surface/daily': './x' } },
+    })
     const r = validateManifest(dir)
     expect(r.ok).toBe(false)
     expect(!r.ok && r.errors.join('\n')).toContain('pillar mismatch')
