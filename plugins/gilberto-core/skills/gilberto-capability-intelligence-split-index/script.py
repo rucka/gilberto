@@ -1,3 +1,4 @@
+import importlib.util
 import os
 import re
 import sys
@@ -64,3 +65,18 @@ def plan(entities, n):
     """-> (list | {key: list | dict}, unsplittable keys). Keys come from the slug only; pure, no I/O."""
     bad = set()
     return _split(sorted(entities), n, None, 0, bad), bad
+
+
+PROG = "gilberto-capability-intelligence-split-index"
+
+
+def main(argv=None, env=None):
+    """Same full split-aware refresh as refresh-index (one writer, one transaction), same JSON contract."""
+    spec = importlib.util.spec_from_file_location("capability_refresh_index", os.path.join(SKILLS, "gilberto-capability-intelligence-refresh-index", "script.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return result.run(lambda a, e: mod._run(a, e, prog=PROG), sys.argv[1:] if argv is None else argv, os.environ if env is None else env)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

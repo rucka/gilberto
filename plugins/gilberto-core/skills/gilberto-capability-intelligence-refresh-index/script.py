@@ -141,8 +141,8 @@ def _merge(rel, text, new, today, created):
     return merged
 
 
-def _run(argv, env):
-    result.ArgParser(prog="gilberto-capability-intelligence-refresh-index").parse_args(argv)
+def _run(argv, env, prog="gilberto-capability-intelligence-refresh-index"):
+    result.ArgParser(prog=prog).parse_args(argv)
     root = vault_io.vault_root(env)
     validate.pillar(root, PILLAR)
     pillar = vault_io.resolve(root, PILLAR)
