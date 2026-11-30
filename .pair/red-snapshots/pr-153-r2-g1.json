@@ -1,0 +1,103 @@
+{
+  "$meta": {
+    "pr": "153",
+    "phase": "r2-g1",
+    "base": "98ccdd50268ab63249a525b440a393aa5a1efc7b",
+    "trailer": "Pair-RED-Snapshot: pr=153; phase=r2-g1; base=98ccdd50268ab63249a525b440a393aa5a1efc7b; manifest=.pair/red-snapshots/pr-153-r2-g1.json",
+    "artifacts": []
+  },
+  "run": "story-109",
+  "story": "109",
+  "pr": 153,
+  "branch": "feature/US-109-capability-intelligence-refresh-index-folder-notes",
+  "phase": "r2-g1",
+  "skill": "red-spec",
+  "inputHead": "98ccdd50268ab63249a525b440a393aa5a1efc7b",
+  "inputsDigest": "158f03251d1c8b03",
+  "attempt": 2,
+  "mode": "repair",
+  "status": "red",
+  "remediationBatchId": "r2",
+  "groupId": "r2-g1",
+  "sourceOfTruth": "plugins/gilberto-core/skills/gilberto-capability-intelligence-refresh-index/script.py MechanicError codes: direct INVALID_INDEX, INVALID_ENCODING, WRITE_FAILED; via _lib PILLAR_NOT_FOUND (validate.py:22), INVALID_PATH (vault_io.py:9,17), INVALID_ARGS (result.py:19 ArgParser.error, script.py:102)",
+  "inventory": [
+    {
+      "id": "r1-3",
+      "producer": "plugins/gilberto-core/skills/gilberto-capability-intelligence-refresh-index/script.py MechanicError codes",
+      "inputs": [
+        "non-UTF-8 folder-note",
+        "unknown argv flag (--bogus)"
+      ],
+      "representations": [
+        "plugins/gilberto-core/skills/gilberto-capability-intelligence-refresh-index/SKILL.md line 21 Errors",
+        "sibling skills mechanic-forge-topic, mechanic-forge-type, utility-download-html list INVALID_ARGS"
+      ],
+      "consumers": [
+        "skill callers reading SKILL.md"
+      ],
+      "classes": [
+        "INVALID_INDEX, PILLAR_NOT_FOUND, INVALID_PATH, WRITE_FAILED emitted and listed (control)",
+        "INVALID_ENCODING emitted, unlisted (defect)",
+        "INVALID_ARGS emitted by argparse via result.ArgParser, unlisted (defect)"
+      ],
+      "interactions": []
+    }
+  ],
+  "fixScope": {
+    "owner": "gilberto-capability-intelligence-refresh-index",
+    "mode": "doc",
+    "allowedPaths": [
+      "plugins/gilberto-core/skills/gilberto-capability-intelligence-refresh-index/SKILL.md"
+    ]
+  },
+  "matrix": [],
+  "checklist": [
+    {
+      "id": "CL-r1-3",
+      "finding": "r1-3",
+      "requirement": "SKILL.md line 21 (Errors) names all six codes script.py can emit: INVALID_INDEX, INVALID_ENCODING, WRITE_FAILED, PILLAR_NOT_FOUND, INVALID_PATH, INVALID_ARGS; INVALID_ENCODING described as non-UTF-8 folder-note, nothing written",
+      "authority": "plugins/gilberto-core/skills/gilberto-capability-intelligence-refresh-index/script.py:130 INVALID_ENCODING; script.py:102 ArgParser -> _lib/result.py:19 INVALID_ARGS; _lib/validate.py:22 PILLAR_NOT_FOUND; _lib/vault_io.py:9,17 INVALID_PATH",
+      "oracle": {
+        "command": "node -e \"const l=require(\\\"fs\\\").readFileSync(\\\"plugins/gilberto-core/skills/gilberto-capability-intelligence-refresh-index/SKILL.md\\\",\\\"utf8\\\").split(\\\"\\\\n\\\")[20];process.exit([\\\"INVALID_INDEX\\\",\\\"INVALID_ENCODING\\\",\\\"WRITE_FAILED\\\",\\\"PILLAR_NOT_FOUND\\\",\\\"INVALID_PATH\\\",\\\"INVALID_ARGS\\\"].every(c=>l.includes(c))?0:1)\"",
+        "expected": "exit 0 (all six codes on line 21)",
+        "observedAtBase": "exit 1 (INVALID_ENCODING, INVALID_ARGS missing)"
+      }
+    }
+  ],
+  "redTests": [],
+  "testExempt": true,
+  "exemptionRationale": "prose-only fix (SKILL.md); doc group carries a checklist, no executable tests",
+  "plan": {
+    "groups": [
+      {
+        "groupId": "r2-g1",
+        "findings": [
+          "r1-3"
+        ],
+        "owner": "gilberto-capability-intelligence-refresh-index",
+        "mode": "doc",
+        "allowedPaths": [
+          "plugins/gilberto-core/skills/gilberto-capability-intelligence-refresh-index/SKILL.md"
+        ],
+        "dependsOn": []
+      }
+    ],
+    "carried": []
+  },
+  "reconciled": [],
+  "preserved": [],
+  "findings": {
+    "received": [
+      "r1-3"
+    ],
+    "covered": [
+      "r1-3"
+    ]
+  },
+  "elapsedMs": 0,
+  "workflowVersion": "4.0.1",
+  "acHash": "x",
+  "changedRows": [
+    "CL-r1-3"
+  ]
+}
