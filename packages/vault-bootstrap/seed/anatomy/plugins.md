@@ -8,5 +8,5 @@ updated: '{{DATE}}'
 
 Installed plugins. Managed by the CLI (`gilberto plugin *`).
 
-| Plugin | Version | Installed |
-| ------ | ------- | --------- |
+| Plugin | Version | Installed | Enabled |
+| ------ | ------- | --------- | ------- |

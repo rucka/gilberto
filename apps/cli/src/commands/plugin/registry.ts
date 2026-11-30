@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 export const PLUGINS_FILE = join('anatomy', 'plugins.md')
 
-export type PluginRow = { name: string; version: string; installed: string }
+export type PluginRow = { name: string; version: string; installed: string; enabled: boolean }
 
 export const registryPath = (vault: string): string => join(vault, PLUGINS_FILE)
 
@@ -26,6 +26,15 @@ const isData = (line: string): boolean => {
   return !/^-+$/.test(first) && !(first === 'Plugin' && third === 'Installed')
 }
 
+const upgrade = (lines: string[]): string[] =>
+  lines.map(l => {
+    if (!isRow(l)) return l
+    const c = cells(l)
+    if (c.length !== 3) return l
+    const cell = c[0] === 'Plugin' ? 'Enabled' : /^-+$/.test(c[0]!) ? '-------' : 'yes'
+    return `${l.trimEnd()} ${cell} |`
+  })
+
 const read = (vault: string): string => {
   assertVault(vault)
   return readFileSync(registryPath(vault), 'utf8')
@@ -36,28 +45,40 @@ export function readRows(vault: string): PluginRow[] {
     .split('\n')
     .filter(isData)
     .map(l => {
-      const [name = '', version = '', installed = ''] = cells(l)
-      return { name, version, installed }
+      const [name = '', version = '', installed = '', enabled = ''] = cells(l)
+      return { name, version, installed, enabled: enabled !== 'no' }
     })
 }
 
 export const hasPlugin = (vault: string, name: string): boolean =>
   readRows(vault).some(r => r.name === name)
 
-export function addRow(vault: string, row: PluginRow): void {
-  const lines = read(vault).split('\n')
-  const line = `| ${row.name} | ${row.version} | ${row.installed} |`
+const write = (vault: string, lines: string[]): void =>
+  writeFileSync(registryPath(vault), lines.join('\n'))
+
+export function addRow(vault: string, row: Omit<PluginRow, 'enabled'>): void {
+  const lines = upgrade(read(vault).split('\n'))
+  const line = `| ${row.name} | ${row.version} | ${row.installed} | yes |`
   const last = lines.map(isRow).lastIndexOf(true)
   if (last >= 0) lines.splice(last + 1, 0, line)
   else lines.push(line)
-  writeFileSync(registryPath(vault), lines.join('\n'))
+  write(vault, lines)
+}
+
+export function setEnabled(vault: string, name: string, enabled: boolean): void {
+  const lines = upgrade(read(vault).split('\n'))
+  const i = lines.findIndex(l => isData(l) && cells(l)[0] === name)
+  if (i < 0) throw new Error(`plugin "${name}" not installed`)
+  const [n, v, d] = cells(lines[i]!)
+  lines[i] = `| ${n} | ${v} | ${d} | ${enabled ? 'yes' : 'no'} |`
+  write(vault, lines)
 }
 
 export function removeRow(vault: string, name: string): boolean {
-  const lines = read(vault).split('\n')
+  const lines = upgrade(read(vault).split('\n'))
   const i = lines.findIndex(l => isData(l) && cells(l)[0] === name)
   if (i < 0) return false
   lines.splice(i, 1)
-  writeFileSync(registryPath(vault), lines.join('\n'))
+  write(vault, lines)
   return true
 }

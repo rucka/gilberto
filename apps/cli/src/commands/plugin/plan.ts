@@ -1,9 +1,10 @@
-import { lstatSync, readdirSync, statSync } from 'node:fs'
+import { lstatSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, join, relative, resolve } from 'node:path'
 import { insidePluginDir, type Manifest } from './manifest.js'
+import { hasMarkers, parseSections, type Section } from './preferences.js'
 
 export type Entry = { src: string; dest: string }
-type Plan = { entries: Entry[]; errors: string[] }
+type Plan = { entries: Entry[]; errors: string[]; prefs: Section[] }
 
 export const SAFE = /^[A-Za-z0-9][\w.-]*$/
 const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/
@@ -61,5 +62,19 @@ export function planContributions(dir: string, name: string, m: Manifest): Plan 
   const dests = entries.map(e => e.dest)
   for (const d of new Set(dests.filter((d, i) => dests.indexOf(d) !== i)))
     errors.push(`duplicate contribution path: ${d}`)
-  return { entries, errors }
+  return { entries, errors, prefs: preferences(dir, m.gilberto.preferences, errors) }
+}
+
+function preferences(dir: string, rel: string | undefined, errors: string[]): Section[] {
+  if (!rel) return []
+  const src = resolve(dir, rel)
+  if (!insidePluginDir(dir, rel) || !statSync(src, { throwIfNoEntry: false })?.isFile())
+    errors.push(`preferences path not found under plugin dir: ${rel}`)
+  else if (lstatSync(src).isSymbolicLink()) errors.push(`symlink not allowed: ${rel}`)
+  else {
+    const md = readFileSync(src, 'utf8')
+    if (hasMarkers(md)) errors.push(`preferences must not contain plugin markers: ${rel}`)
+    else return parseSections(md)
+  }
+  return []
 }

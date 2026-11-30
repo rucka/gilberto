@@ -3,7 +3,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { makeVault, SEED_PLUGINS as SEED } from './testkit.js'
-import { addRow, assertVault, hasPlugin, readRows, registryPath, removeRow } from './registry.js'
+import {
+  addRow,
+  assertVault,
+  hasPlugin,
+  readRows,
+  registryPath,
+  removeRow,
+  setEnabled,
+} from './registry.js'
 
 const row = (name: string) => ({ name, version: '1.0.0', installed: '2026-01-01' })
 
@@ -26,7 +34,10 @@ describe('registry', () => {
     expect(hasPlugin(vault, 'c')).toBe(false)
     expect(readRows(vault).map(r => r.name)).toEqual(['a', 'b'])
     expect(readFileSync(registryPath(vault), 'utf8')).toBe(
-      `${SEED}| a | 1.0.0 | 2026-01-01 |\n| b | 1.0.0 | 2026-01-01 |\n`.replace(/\n\n$/, '\n'),
+      `${SEED}| a | 1.0.0 | 2026-01-01 | yes |\n| b | 1.0.0 | 2026-01-01 | yes |\n`.replace(
+        /\n\n$/,
+        '\n',
+      ),
     )
   })
 
@@ -35,7 +46,9 @@ describe('registry', () => {
     addRow(vault, row('a'))
     addRow(vault, row('b'))
     expect(removeRow(vault, 'a')).toBe(true)
-    expect(readFileSync(registryPath(vault), 'utf8')).toBe(`${SEED}| b | 1.0.0 | 2026-01-01 |\n`)
+    expect(readFileSync(registryPath(vault), 'utf8')).toBe(
+      `${SEED}| b | 1.0.0 | 2026-01-01 | yes |\n`,
+    )
     expect(removeRow(vault, 'zzz')).toBe(false)
   })
 
@@ -43,5 +56,33 @@ describe('registry', () => {
     const vault = makeVault('# Plugins\n')
     addRow(vault, row('a'))
     expect(readRows(vault)).toHaveLength(1)
+  })
+
+  const LEGACY = SEED.replace(' Enabled |', '').replace(/ ------- \|\n$/, '\n')
+
+  it('legacy 3-col rows read as enabled; read does not write', () => {
+    const legacy = `${LEGACY}| a | 1.0.0 | 2026-01-01 |\n`
+    const vault = makeVault(legacy)
+    expect(readRows(vault)).toEqual([{ ...row('a'), enabled: true }])
+    expect(readFileSync(registryPath(vault), 'utf8')).toBe(legacy)
+  })
+
+  it('legacy upgraded on first write, rest byte-exact', () => {
+    const vault = makeVault(`${LEGACY}| a | 1.0.0 | 2026-01-01 |\n\ntail\n`)
+    addRow(vault, row('b'))
+    expect(readFileSync(registryPath(vault), 'utf8')).toBe(
+      `${SEED}| a | 1.0.0 | 2026-01-01 | yes |\n| b | 1.0.0 | 2026-01-01 | yes |\n\ntail\n`,
+    )
+  })
+
+  it('setEnabled round-trip; header never data; unknown throws', () => {
+    const vault = makeVault()
+    addRow(vault, row('a'))
+    const before = readFileSync(registryPath(vault), 'utf8')
+    setEnabled(vault, 'a', false)
+    expect(readRows(vault)).toEqual([{ ...row('a'), enabled: false }])
+    setEnabled(vault, 'a', true)
+    expect(readFileSync(registryPath(vault), 'utf8')).toBe(before)
+    expect(() => setEnabled(vault, 'zzz', true)).toThrow(/not installed/)
   })
 })

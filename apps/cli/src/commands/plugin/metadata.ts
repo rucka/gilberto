@@ -7,8 +7,18 @@ export const pluginMetadata = {
   options: [],
   subcommands: [
     { name: 'list', description: 'list installed plugins', usage: '[options]', options: [] },
-    { name: 'enable', description: 'enable an installed plugin', usage: '<name>', options: [] },
-    { name: 'disable', description: 'disable an installed plugin', usage: '<name>', options: [] },
+    {
+      name: 'enable',
+      description: 'enable a disabled plugin (restore its contributions)',
+      usage: '<name> [options]',
+      options: [{ flags: '--dry-run', description: 'show what would change without writing' }],
+    },
+    {
+      name: 'disable',
+      description: 'disable a plugin (stash its contributions)',
+      usage: '<name> [options]',
+      options: [{ flags: '--dry-run', description: 'show what would change without writing' }],
+    },
     {
       name: 'install',
       description: 'install a plugin from a source',
@@ -36,8 +46,9 @@ export const pluginMetadata = {
   ],
   examples: ['gilberto plugin list', 'gilberto plugin install gilberto-core --dry-run'],
   notes: [
-    'install/remove run in the current directory, which must be a vault',
+    'list/install/remove/enable/disable run in the current directory, which must be a vault',
     'skills are never copied: install them with /plugin install <name>',
-    'list/enable/disable/update are placeholders (issue #15)',
+    'disable stashes contributions under anatomy/.plugins/<name>/; enable restores them',
+    'update is a placeholder (issue #15)',
   ],
 } as const satisfies CommandMetadata

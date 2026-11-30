@@ -1,6 +1,8 @@
 import { installPlugin, PluginInstallError, type InstallResult } from './install.js'
 import { marketplaceHas } from './marketplace.js'
+import { assertVault, readRows } from './registry.js'
 import { removePlugin } from './remove.js'
+import { disablePlugin, enablePlugin } from './toggle.js'
 import { resolveSource } from './source.js'
 import type { CommandDeps } from '../types.js'
 import type { PluginAction, PluginCommandConfig } from './parser.js'
@@ -51,7 +53,28 @@ function remove(config: PluginCommandConfig, deps: CommandDeps): void {
   const r = removePlugin(deps.cwd, name, { purge: config.purge, dryRun: config.dryRun })
   deps.write(`${r.dryRun ? 'would remove' : 'removed'} ${r.name}\n`)
   for (const f of r.removed) deps.write(`  ${f}\n`)
+  for (const w of r.warnings) deps.logger.warn(w)
   for (const f of r.kept) deps.logger.warn(`kept modified file (use --purge to delete): ${f}`)
+}
+
+function list(deps: CommandDeps): void {
+  assertVault(deps.cwd)
+  const rows = readRows(deps.cwd)
+  if (!rows.length) return deps.write('no plugins installed\n')
+  for (const r of rows) deps.write(`${r.name} ${r.version} ${r.enabled ? 'enabled' : 'disabled'}\n`)
+}
+
+function toggle(config: PluginCommandConfig, deps: CommandDeps): void {
+  const [name] = config.args
+  const on = config.action === 'enable'
+  if (!name) throw new Error(`plugin ${config.action}: missing <name>`)
+  const run = on ? enablePlugin : disablePlugin
+  const r = run(deps.cwd, name, { dryRun: config.dryRun })
+  if (!r.changed) return deps.write(`already ${on ? 'enabled' : 'disabled'}\n`)
+  const verb = config.action
+  deps.write(`${r.dryRun ? `would ${verb}` : `${verb}d`} ${r.name}\n`)
+  for (const m of r.moves) deps.write(`  ${m}\n`)
+  for (const w of r.warnings) deps.logger.warn(w)
 }
 
 export const handlePluginCommand = async (
@@ -64,8 +87,10 @@ export const handlePluginCommand = async (
     case 'remove':
       return remove(config, deps)
     case 'list':
+      return list(deps)
     case 'enable':
     case 'disable':
+      return toggle(config, deps)
     case 'update':
       console.error(pluginPlaceholderMessage(config.action))
       return

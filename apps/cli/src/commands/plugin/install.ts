@@ -12,7 +12,8 @@ import { basename, dirname, join } from 'node:path'
 import { validateManifest, type Manifest } from './manifest.js'
 import { planContributions, SAFE, type Entry } from './plan.js'
 import { readRecord, recordRel, sha256 } from './record.js'
-import { addRow, assertVault, hasPlugin, registryPath, removeRow } from './registry.js'
+import { cutBlocks, insertBlocks, PREFS_FILE, readPrefs, type Section } from './preferences.js'
+import { addRow, assertVault, readRows, registryPath, removeRow } from './registry.js'
 
 export type InstallOptions = {
   force: boolean
@@ -58,7 +59,21 @@ const collisions = (
       ({ dest }) => `${name}: collision, ${dest} already exists and is not contributed by ${name}`,
     )
 
-type Prepared = { manifest: Manifest; entries: Entry[]; own: Record<string, string> }
+function checkState(vault: string, name: string, opts: InstallOptions): boolean {
+  const row = readRows(vault).find(r => r.name === name)
+  if (row && !opts.force)
+    throw new PluginInstallError([`${name}: already installed (use --force to overwrite)`])
+  if (row && !row.enabled)
+    throw new PluginInstallError([`${name}: disabled, enable or remove first`])
+  return row !== undefined
+}
+
+type Prepared = {
+  manifest: Manifest
+  entries: Entry[]
+  own: Record<string, string>
+  prefs: Section[]
+}
 
 function prepare(vault: string, dir: string, opts: InstallOptions): Prepared {
   const label = basename(dir)
@@ -72,14 +87,12 @@ function prepare(vault: string, dir: string, opts: InstallOptions): Prepared {
     throw new PluginInstallError([
       `${label}: invalid version (no '|' or newline): ${JSON.stringify(version)}`,
     ])
-  const installed = hasPlugin(vault, name)
-  if (installed && !opts.force)
-    throw new PluginInstallError([`${name}: already installed (use --force to overwrite)`])
-  const { entries, errors } = planContributions(dir, name, manifest)
+  const installed = checkState(vault, name, opts)
+  const { entries, errors, prefs } = planContributions(dir, name, manifest)
   const own = installed ? (readRecord(vault, name)?.files ?? {}) : {}
   errors.push(...collisions(vault, name, entries, own))
   if (errors.length) throw new PluginInstallError(errors)
-  return { manifest, entries, own }
+  return { manifest, entries, own, prefs }
 }
 
 type Undo = (() => void)[]
@@ -113,6 +126,22 @@ function move(vault: string, stage: string, dests: string[], tx: Tx): void {
   })
 }
 
+function mergePrefs(vault: string, name: string, sections: Section[], undo: Undo): void {
+  const before = readPrefs(vault)
+  let next = before ?? '# Preferences\n'
+  if (before !== undefined) {
+    const cut = cutBlocks(next, name)
+    if (cut !== 'missing') next = cut.prefs
+  }
+  if (sections.length) next = insertBlocks(next, name, sections)
+  if (next === (before ?? '# Preferences\n') && (before !== undefined || !sections.length)) return
+  const file = join(vault, PREFS_FILE)
+  undo.push(() =>
+    before === undefined ? rmSync(file, { force: true }) : writeFileSync(file, before),
+  )
+  writeFileSync(file, next)
+}
+
 function apply(vault: string, p: Prepared, version: string, opts: InstallOptions): void {
   const name = p.manifest.name
   const stage = mkdtempSync(join(vault, 'anatomy', '.stage-'))
@@ -122,6 +151,7 @@ function apply(vault: string, p: Prepared, version: string, opts: InstallOptions
     const files = p.entries.map(e => e.dest)
     const record = {
       files: Object.fromEntries(p.entries.map(e => [e.dest, sha256(readFileSync(e.src))])),
+      ...(p.prefs.length ? { preferences: true } : {}),
     }
     writeFileSync(join(stage, 'record.json'), JSON.stringify(record, null, 2))
     const staged = [...p.entries, { src: join(stage, 'record.json'), dest: recordRel(name) }]
@@ -131,6 +161,7 @@ function apply(vault: string, p: Prepared, version: string, opts: InstallOptions
     backup(vault, stage, [...dests, ...stale], undo)
     move(vault, stage, dests, { undo, onMove: opts.onMove })
     undo.push(() => writeFileSync(registryPath(vault), registry))
+    mergePrefs(vault, name, p.prefs, undo)
     removeRow(vault, name)
     addRow(vault, { name, version, installed: (opts.now ?? today)() })
   } catch (e) {
