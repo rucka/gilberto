@@ -14,7 +14,7 @@ from _lib.result import MechanicError  # noqa: E402
 
 PILLAR = "intelligence"
 UNCATEGORIZED = "_uncategorized"
-VOLATILE = ("created", "updated")
+VOLATILE = ("created", "updated", "original")
 KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*")
 
 
