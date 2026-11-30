@@ -15,6 +15,7 @@ Quiet hours and do-not-disturb windows.
 Limits that trigger a notification or a proposal.
 
 - `ingest-confidence: 0.7` — min classification confidence (0..1) to file a drop from `_ingest/`; below it a proposal waits for confirmation.
+- `index-max-entries: 200` — max entity links per index block; above it the index splits into source/bucket sub-indexes.
 
 ## Cadences
 
