@@ -93,3 +93,7 @@ export function prefsHash(prefs: string, name: string): string | undefined {
     ? undefined
     : sha256(JSON.stringify(cut.blocks.map(b => [b.section, b.body])))
 }
+
+/** Order-insensitive hash of upstream sections, for the upstream-unchanged check. */
+export const prefsKey = (up: Section[]): string =>
+  sha256(JSON.stringify(up.map(s => JSON.stringify([s.section, s.body.trim()])).sort()))

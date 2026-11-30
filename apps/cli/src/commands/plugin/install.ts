@@ -16,6 +16,7 @@ import {
   insertBlocks,
   PREFS_FILE,
   prefsHash,
+  prefsKey,
   readPrefs,
   type Section,
 } from './preferences.js'
@@ -217,7 +218,7 @@ function apply(vault: string, p: Prepared, version: string, opts: InstallOptions
   const record: PluginRecord = {
     files: Object.fromEntries(p.entries.map(e => [e.dest, sha256(readFileSync(e.src))])),
     ...(p.prefs.length ? { preferences: true } : {}),
-    ...(hash ? { prefsHash: hash } : {}),
+    ...(hash ? { prefsHash: hash, prefsKey: prefsKey(p.prefs) } : {}),
     ...(opts.source ? { source: opts.source } : {}),
   }
   applyTx(

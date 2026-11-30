@@ -7,6 +7,7 @@ export type PluginRecord = {
   preferences?: boolean
   source?: string
   prefsHash?: string
+  prefsKey?: string
 }
 
 export const recordRel = (name: string): string => join('anatomy', '.plugins', `${name}.json`)

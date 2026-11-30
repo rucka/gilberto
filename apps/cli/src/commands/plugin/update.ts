@@ -11,7 +11,7 @@ import {
   type TxPlan,
 } from './install.js'
 import { planContributions, type Entry } from './plan.js'
-import { cutBlocks, PREFS_FILE, prefsHash, readPrefs, type Section } from './preferences.js'
+import { cutBlocks, PREFS_FILE, prefsHash, prefsKey, readPrefs, type Section } from './preferences.js'
 import { readRecord, sha256, upstreamRel, type PluginRecord } from './record.js'
 import { assertVault, readRows, type PluginRow } from './registry.js'
 import { prune } from './remove.js'
@@ -82,7 +82,11 @@ function openSource(name: string, rec: PluginRecord | undefined, root: string | 
   }
 }
 
-type PrefsFields = { preferences?: boolean | undefined; prefsHash?: string | undefined }
+type PrefsFields = {
+  preferences?: boolean | undefined
+  prefsHash?: string | undefined
+  prefsKey?: string | undefined
+}
 type PrefsPlan = {
   changes: Change[]
   warnings: string[]
@@ -91,7 +95,11 @@ type PrefsPlan = {
   fork?: string | undefined
 }
 
-const NO_PREFS: PrefsFields = { preferences: undefined, prefsHash: undefined }
+const NO_PREFS: PrefsFields = {
+  preferences: undefined,
+  prefsHash: undefined,
+  prefsKey: undefined,
+}
 
 function replacePrefs(vault: string, name: string, up: Section[], base: string): PrefsPlan {
   const next = up.length ? nextPrefs(vault, name, up)! : base
@@ -99,13 +107,15 @@ function replacePrefs(vault: string, name: string, up: Section[], base: string):
     changes: [{ kind: up.length ? 'updated' : 'removed', path: PREFS_FILE }],
     warnings: [],
     next,
-    fields: up.length ? { preferences: true, prefsHash: prefsHash(next, name) } : NO_PREFS,
+    fields: up.length
+      ? { preferences: true, prefsHash: prefsHash(next, name), prefsKey: prefsKey(up) }
+      : NO_PREFS,
   }
 }
 
 function addPrefs(vault: string, name: string, up: Section[]): PrefsPlan {
   const next = nextPrefs(vault, name, up)!
-  const fields = { preferences: true, prefsHash: prefsHash(next, name) }
+  const fields = { preferences: true, prefsHash: prefsHash(next, name), prefsKey: prefsKey(up) }
   return { changes: [{ kind: 'added', path: PREFS_FILE }], warnings: [], next, fields }
 }
 
@@ -120,7 +130,9 @@ const upHash = (up: Section[]): string =>
 const prefsUnchanged = (rec: PluginRecord, blocks: Section[], up: Section[]): boolean =>
   up.length > 0 &&
   (sameSections(blocks, inOrderOf(up, blocks)) ||
-    (up.length <= 6 && orders(up).some(o => rec.prefsHash === upHash(o))))
+    (rec.prefsKey !== undefined
+      ? rec.prefsKey === prefsKey(up)
+      : up.length <= 6 && orders(up).some(o => rec.prefsHash === upHash(o))))
 
 function liveBlocks(vault: string, name: string) {
   const cur = readPrefs(vault)
@@ -128,7 +140,7 @@ function liveBlocks(vault: string, name: string) {
 }
 
 function planPrefs(vault: string, name: string, rec: PluginRecord, up: Section[]): PrefsPlan {
-  const keep = { preferences: rec.preferences, prefsHash: rec.prefsHash }
+  const keep = { preferences: rec.preferences, prefsHash: rec.prefsHash, prefsKey: rec.prefsKey }
   const out: PrefsPlan = { changes: [], warnings: [], fields: keep }
   if (rec.preferences !== true) return up.length ? addPrefs(vault, name, up) : out
   const { cur, cut } = liveBlocks(vault, name)
@@ -222,6 +234,7 @@ const buildRecord = (files: Files['files'], pp: PrefsPlan): PluginRecord => ({
   files,
   ...(pp.fields.preferences ? { preferences: true } : {}),
   ...(pp.fields.prefsHash ? { prefsHash: pp.fields.prefsHash } : {}),
+  ...(pp.fields.prefsKey ? { prefsKey: pp.fields.prefsKey } : {}),
 })
 
 type Ctx = { vault: string; row: PluginRow; rec: PluginRecord; opts: UpdateOptions }
