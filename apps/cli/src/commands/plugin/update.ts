@@ -104,22 +104,44 @@ const markersMissing = (out: PrefsPlan, name: string): PrefsPlan => ({
   warnings: [`${name}: preferences markers missing, preferences not updated`],
 })
 
+const upHash = (up: Section[]): string =>
+  sha256(JSON.stringify(up.map(b => [b.section, b.body.trim()])))
+
+const prefsUnchanged = (rec: PluginRecord, blocks: Section[], up: Section[]): boolean =>
+  up.length > 0 && (sameSections(blocks, up) || rec.prefsHash === upHash(up))
+
+function liveBlocks(vault: string, name: string) {
+  const cur = readPrefs(vault)
+  return { cur, cut: cur === undefined ? ('missing' as const) : cutBlocks(cur, name) }
+}
+
 function planPrefs(vault: string, name: string, rec: PluginRecord, up: Section[]): PrefsPlan {
   const keep = { preferences: rec.preferences, prefsHash: rec.prefsHash }
   const out: PrefsPlan = { changes: [], warnings: [], fields: keep }
   if (rec.preferences !== true) return up.length ? addPrefs(vault, name, up) : out
-  const cur = readPrefs(vault)
-  const cut = cur === undefined ? 'missing' : cutBlocks(cur, name)
+  const { cur, cut } = liveBlocks(vault, name)
   if (cut === 'missing' || cur === undefined) return markersMissing(out, name)
-  if (up.length && sameSections(cut.blocks, up)) return out
-  if (rec.prefsHash !== undefined && prefsHash(cur, name) === rec.prefsHash)
-    return replacePrefs(vault, name, up, cut.prefs)
-  return keepEdited(out, up)
+  if (prefsUnchanged(rec, cut.blocks, up)) return out
+  return pristine(rec, cur, name)
+    ? replacePrefs(vault, name, up, cut.prefs)
+    : keepEdited(out, up, readStash(vault, name))
 }
 
-const keepEdited = (out: PrefsPlan, up: Section[]): PrefsPlan =>
+const pristine = (rec: PluginRecord, cur: string, name: string): boolean =>
+  rec.prefsHash !== undefined && prefsHash(cur, name) === rec.prefsHash
+
+function readStash(vault: string, name: string): string | undefined {
+  const rel = join(upstreamRel(name), 'preferences.md')
+  return existsSync(join(vault, rel)) ? readFileSync(join(vault, rel), 'utf8') : undefined
+}
+
+const keepEdited = (out: PrefsPlan, up: Section[], old?: string): PrefsPlan =>
   up.length
-    ? { ...out, changes: [{ kind: 'forked', path: PREFS_FILE }], fork: asText(up) }
+    ? {
+        ...out,
+        changes: old === asText(up) ? [] : [{ kind: 'forked', path: PREFS_FILE }],
+        fork: asText(up),
+      }
     : { ...out, changes: [{ kind: 'kept', path: PREFS_FILE }], fields: NO_PREFS }
 
 export function updatePlugin(vault: string, name: string, opts: UpdateOptions): UpdateResult {
@@ -145,6 +167,8 @@ type Files = {
 
 function classifyEntries(vault: string, name: string, rec: PluginRecord, entries: Entry[]): Files {
   const out: Files = { changes: [], writes: [], remove: [], files: {} }
+  const stashed = (p: string): Buffer | undefined =>
+    existsSync(join(vault, p)) ? readFileSync(join(vault, p)) : undefined
   const stash = (rel: string): string => join(upstreamRel(name), relative('anatomy', rel))
   for (const { src, dest } of entries) {
     const data = readFileSync(src)
@@ -158,7 +182,8 @@ function classifyEntries(vault: string, name: string, rec: PluginRecord, entries
       out.writes.push({ dest, data })
       out.files[dest] = fresh
     } else {
-      out.changes.push({ kind: 'forked', path: dest })
+      const old = stashed(stash(dest))
+      if (!old?.equals(data)) out.changes.push({ kind: 'forked', path: dest })
       out.writes.push({ dest: stash(dest), data })
     }
   }
