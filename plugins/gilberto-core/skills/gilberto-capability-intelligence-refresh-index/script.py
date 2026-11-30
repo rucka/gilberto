@@ -98,12 +98,14 @@ def _note(name, today):
 def _node_block(base, node, sp):
     if isinstance(node, list):
         return _wrap("\n".join(f"- {_link(f'{base}/{e}', e)}" for e in node))
-    return _wrap("\n".join(f"- {_link(f'{base}/_index/{k}', k)} ({sp.count(v)})" for k, v in node.items()))
+    return _wrap("\n".join(f"- {_link(f'{base}/{v}', v)}" if isinstance(v, str) else f"- {_link(f'{base}/_index/{k}', k)} ({sp.count(v)})" for k, v in node.items()))
 
 
 def _bucket_jobs(base, node, today, sp, jobs):
     if isinstance(node, dict):
         for k, v in node.items():
+            if isinstance(v, str):
+                continue
             jobs.append((f"{PILLAR}/{base}/_index/{k}.md", _node_block(base, v, sp), _note(k, today)))
             _bucket_jobs(base, v, today, sp, jobs)
 

@@ -46,25 +46,39 @@ def _key(slug, step):
 
 
 def count(node):
+    if isinstance(node, str):
+        return 1
     return len(node) if isinstance(node, list) else sum(map(count, node.values()))
 
 
-def _split(entities, n, parent, step, bad):
+def _split(entities, n, parent, step):
     if len(entities) <= n:
         return entities
     groups = {}
     for e in entities:
         groups.setdefault(_key(e, step), []).append(e)
-    if parent in groups:
-        bad.add(parent)
-        return entities
-    return {k: _split(v, n, k, step + 1, bad) for k, v in sorted(groups.items())}
+    direct = groups.pop(parent, [])  # slug equal to the bucket key: listed beside its sub-buckets
+    node = {k: _split(v, n, k, step + 1) for k, v in sorted(groups.items())}
+    node.update({"=" + e: e for e in direct})
+    return node
+
+
+def _unique(node, used):
+    """Note names share one flat namespace per source: rename (suffix ~) any repeated key, deterministically."""
+    if not isinstance(node, dict):
+        return node
+    out = {}
+    for k, v in node.items():
+        while k in used:
+            k += "~"
+        used.add(k)
+        out[k] = _unique(v, used)
+    return out
 
 
 def plan(entities, n):
-    """-> (list | {key: list | dict}, unsplittable keys). Keys come from the slug only; pure, no I/O."""
-    bad = set()
-    return _split(sorted(entities), n, None, 0, bad), bad
+    """-> (list | {key: list | dict | entity}, unsplittable keys: always empty). Keys come from the slug only; pure, no I/O."""
+    return _unique(_split(sorted(entities), n, None, 0), set()), set()
 
 
 PROG = "gilberto-capability-intelligence-split-index"
