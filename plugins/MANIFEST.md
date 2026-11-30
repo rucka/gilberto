@@ -10,7 +10,7 @@ Each plugin ships `.claude-plugin/plugin.json`. Anthropic keys stay top-level; g
 | `gilberto.skills`        | string[], optional      | extra skill dirs; validated with `skills` (no duplicates, must exist, symlinks resolved inside plugin dir) |
 | `gilberto.kind`          | enum: core, pillar, connector | required                                                                       |
 | `gilberto.pillar`        | string                  | required iff `kind` is `pillar`, forbidden otherwise                           |
-| `gilberto.playbooks`     | `{ "<domain>/<event>": path }` | domain ∈ `ingest structure surface act reflect next` (else `invalid playbook domain`); only `kind: pillar`; installed to `anatomy/playbooks/<domain>/<event>/<plugin-name>.md`; plugin name `core` is reserved |
+| `gilberto.playbooks`     | `{ "<domain>/<event>": path }` | domain ∈ `ingest structure surface act reflect next` (else `invalid playbook domain`); event is a slug `[a-z0-9][a-z0-9-]{0,63}` (lowercase, digits, hyphen; max 64; else `invalid playbook key`); only `kind: pillar`; installed to `anatomy/playbooks/<domain>/<event>/<plugin-name>.md`; plugin name `core` is reserved |
 | `gilberto.templates`, `processes`, `capabilities` | string[] | optional                                                      |
 | `gilberto.preferences`   | string                  | optional                                                                       |
 | `gilberto.routes`        | `{ key: value }`        | optional                                                                       |
