@@ -16,7 +16,7 @@ Vault root: `$GILBERTO_ROOT`. Surface the stdout JSON `{status, written, skipped
 
 - Slugs (topic, source, entity, template): `^[a-z0-9][a-z0-9-]{0,63}$` → else `INVALID_SLUG`.
 - Template: `anatomy/templates/intelligence/<template>/<template>.md`. Frontmatter = template keys + `--frontmatter` (`tags` optional, `topics` defaults to `[<topic>]`) + `created`/`updated`; keys must match `^[A-Za-z_][A-Za-z0-9_-]*$`; validated like `mechanic-vault-new` (`INVALID_FRONTMATTER`, `TEMPLATE_NOT_FOUND`). Index refresh out of scope.
-- Same path + same content (frontmatter minus `created`/`updated`, body): `skipped (idempotent)`. Different content: `CONFLICT`, no overwrite.
+- Same path + same content (frontmatter minus `created`/`updated`/`original`, body): `skipped (idempotent)`. Different content: `CONFLICT`, no overwrite.
 - Topic registered in `anatomy/topics.md`? else:
   - interactive: ask the user; yes → re-run with `--confirm-topic` (uses the topic as given); no → re-run as is.
   - default (non-interactive, e.g. ingest): placed under `intelligence/_uncategorized/<source>/`, `topics: []`.
