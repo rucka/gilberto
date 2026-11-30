@@ -1,0 +1,102 @@
+{
+  "$meta": {
+    "pr": "159",
+    "phase": "r1-g3",
+    "base": "4ebfd364f7f34f6b5d7a060ac81d33628ac3a87c",
+    "trailer": "Pair-RED-Snapshot: pr=159; phase=r1-g3; base=4ebfd364f7f34f6b5d7a060ac81d33628ac3a87c; manifest=.pair/red-snapshots/pr-159-r1-g3.json",
+    "artifacts": []
+  },
+  "phase": "r1-g3",
+  "mode": "repair",
+  "inputHead": "4ebfd364f7f34f6b5d7a060ac81d33628ac3a87c",
+  "sourceOfTruth": "ADL anatomy-file-map amended 2026-11-02; _lib/playbook.py docstring",
+  "inventory": [
+    {
+      "id": "r0-3",
+      "producer": "_lib/playbook.py resolve (layout anatomy/playbooks/<domain>/<event>/<contributor>.md; core.md base; legacy flat <event>.md read as core)",
+      "inputs": [
+        "README.md:60",
+        "README.md:75",
+        ".pair/adoption/product/subdomain/adaptive-anatomy.md:11",
+        ".pair/adoption/product/subdomain/adaptive-anatomy.md:25",
+        ".pair/adoption/tech/boundedcontext/vault-runtime.md:55",
+        ".pair/adoption/tech/adr/0001-vault-self-sufficiency.md:55"
+      ],
+      "representations": [
+        "README.md",
+        "adaptive-anatomy.md",
+        "vault-runtime.md",
+        "ADR-0001"
+      ],
+      "consumers": [
+        "readers authoring/locating playbooks"
+      ],
+      "classes": [
+        "README tree line 60",
+        "README prose line 75",
+        "subdomain line 11",
+        "subdomain line 25 (file list)",
+        "vault-runtime glossary line 55",
+        "ADR-0001 line 55"
+      ],
+      "interactions": []
+    }
+  ],
+  "fixScope": {
+    "owner": "docs",
+    "mode": "doc",
+    "allowedPaths": [
+      "README.md",
+      ".pair/adoption/product/subdomain/adaptive-anatomy.md",
+      ".pair/adoption/tech/boundedcontext/vault-runtime.md",
+      ".pair/adoption/tech/adr/0001-vault-self-sufficiency.md"
+    ]
+  },
+  "checklist": [
+    {
+      "id": "C-r0-3-1",
+      "finding": "r0-3",
+      "requirement": "README.md:60 tree shows playbooks/<domain>/<event>/<contributor>.md (core.md base), not <event>.md",
+      "authority": "ADL 2026-10-27-anatomy-file-map.md 'Amended 2026-11-02: playbook path <event>/<contributor>.md (was <event>.md)'; plugins/gilberto-core/skills/_lib/playbook.py docstring"
+    },
+    {
+      "id": "C-r0-3-2",
+      "finding": "r0-3",
+      "requirement": "README.md:75 says process skills read the playbook files under anatomy/playbooks/<domain>/<event>/ (core.md + contributors merged via _lib/playbook.py; legacy flat <event>.md read as core), not the flat file",
+      "authority": "ADL 2026-10-27-anatomy-file-map.md 'Amended 2026-11-02: playbook path <event>/<contributor>.md (was <event>.md)'; plugins/gilberto-core/skills/_lib/playbook.py docstring"
+    },
+    {
+      "id": "C-r0-3-3",
+      "finding": "r0-3",
+      "requirement": "adaptive-anatomy.md:11 playbooks layer path is anatomy/playbooks/<domain>/<event>/<contributor>.md",
+      "authority": "ADL 2026-10-27-anatomy-file-map.md 'Amended 2026-11-02: playbook path <event>/<contributor>.md (was <event>.md)'; plugins/gilberto-core/skills/_lib/playbook.py docstring"
+    },
+    {
+      "id": "C-r0-3-4",
+      "finding": "r0-3",
+      "requirement": "adaptive-anatomy.md:25 file list names playbooks/<domain>/<event>/<contributor>.md",
+      "authority": "ADL 2026-10-27-anatomy-file-map.md 'Amended 2026-11-02: playbook path <event>/<contributor>.md (was <event>.md)'; plugins/gilberto-core/skills/_lib/playbook.py docstring"
+    },
+    {
+      "id": "C-r0-3-5",
+      "finding": "r0-3",
+      "requirement": "vault-runtime.md:55 Playbook glossary: markdown files at anatomy/playbooks/<domain>/<event>/<contributor>.md (core.md base, merged by _lib/playbook.py), legacy flat file read as core",
+      "authority": "ADL 2026-10-27-anatomy-file-map.md 'Amended 2026-11-02: playbook path <event>/<contributor>.md (was <event>.md)'; plugins/gilberto-core/skills/_lib/playbook.py docstring"
+    },
+    {
+      "id": "C-r0-3-6",
+      "finding": "r0-3",
+      "requirement": "ADR-0001:55 per-event dispatch row names anatomy/playbooks/<domain>/<event>/<contributor>.md",
+      "authority": "ADL 2026-10-27-anatomy-file-map.md 'Amended 2026-11-02: playbook path <event>/<contributor>.md (was <event>.md)'; plugins/gilberto-core/skills/_lib/playbook.py docstring"
+    },
+    {
+      "id": "C-r0-3-7",
+      "finding": "r0-3",
+      "requirement": "No remaining claim in README.md or .pair/adoption that the flat <domain>/<event>.md is the playbook layout (grep '<domain>/<event>.md' only legacy mentions)",
+      "authority": "ADL 2026-10-27-anatomy-file-map.md 'Amended 2026-11-02: playbook path <event>/<contributor>.md (was <event>.md)'; plugins/gilberto-core/skills/_lib/playbook.py docstring"
+    }
+  ],
+  "redTests": [],
+  "testExempt": true,
+  "exemptionRationale": "doc group: prose-only fix, acceptance checklist instead of executable witnesses (doc-remediation-groups.md)"
+}
