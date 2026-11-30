@@ -6,6 +6,7 @@ export type Entry = { src: string; dest: string }
 type Plan = { entries: Entry[]; errors: string[] }
 
 export const SAFE = /^[A-Za-z0-9][\w.-]*$/
+const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/
 
 function walk(dir: string, errors: string[]): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap(e => {
@@ -20,7 +21,10 @@ function walk(dir: string, errors: string[]): string[] {
 
 function playbook(dir: string, name: string, key: string, rel: string): Entry | string {
   const parts = key.split('/')
-  if (parts.length !== 2 || !parts.every(p => SAFE.test(p))) return `invalid playbook key: ${key}`
+  if (parts.length !== 2 || !parts.every(p => SAFE.test(p)))
+    return `invalid playbook key: ${key}`
+  if (!SLUG.test(parts[1]!))
+    return `invalid playbook key: ${key} (event must be a slug [a-z0-9-], max 64)`
   const src = resolve(dir, rel)
   if (!insidePluginDir(dir, rel) || !statSync(src).isFile())
     return `playbook path not found under plugin dir: ${rel}`
