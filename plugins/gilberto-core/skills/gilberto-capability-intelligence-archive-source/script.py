@@ -83,7 +83,7 @@ def _link(root, rel, value, copy_of):
     note = vault_io.resolve(root, rel)
     with open(note, encoding="utf-8", newline="") as f:
         text = f.read()
-    have = frontmatter.parse(text)[0].get("original")
+    have = frontmatter.parse(text.replace("\r\n", "\n"))[0].get("original")
     dest = None
     if copy_of:
         src, dest_rel = copy_of
