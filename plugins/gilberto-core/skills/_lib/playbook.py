@@ -80,6 +80,8 @@ def resolve(root, domain, event):
     out = {"event": event, **{k: [] for k in LISTS}, "parts": []}
     for contributor, rel, lists, body in loaded:
         for k in LISTS:
-            out[k] += [v for v in lists[k] if v not in out[k]]
+            for v in lists[k]:
+                if v not in out[k]:
+                    out[k].append(v)
         out["parts"].append({"contributor": contributor, "file": rel, "body": body})
     return out
