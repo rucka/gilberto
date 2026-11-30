@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, rmdirSync, rmSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { planCut, writePrefs } from './preferences.js'
-import { readRecord, recordRel, sha256, stashRel } from './record.js'
+import { readRecord, recordRel, sha256, stashRel, upstreamRel } from './record.js'
 import { assertVault, hasPlugin, readRows, removeRow } from './registry.js'
 
 export type RemoveOptions = { purge: boolean; dryRun: boolean }
@@ -51,6 +51,7 @@ export function removePlugin(vault: string, name: string, opts: RemoveOptions): 
   if (cut && 'warning' in cut) warnings.push(cut.warning)
   else if (cut) writePrefs(vault, cut.next)
   rmSync(join(vault, stashRel(name)), { recursive: true, force: true })
+  rmSync(join(vault, upstreamRel(name)), { recursive: true, force: true })
   rmSync(join(vault, recordRel(name)), { force: true })
   removeRow(vault, name)
   return result

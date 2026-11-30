@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -159,5 +159,86 @@ describe('plugin list/enable/disable handler', () => {
     await expect(run(ctx(mkdtempSync(join(tmpdir(), 'nv-'))), ['list'])).rejects.toThrow(
       /not a vault/,
     )
+  })
+})
+
+describe('plugin update handler', () => {
+  const publish = (root: string, version: string, body: string): void => {
+    rmSync(join(root, 'pulse-health'), { recursive: true, force: true })
+    makePlugin(
+      { ...pillarManifest('pulse-health'), version },
+      { ...pillarFiles, 'playbooks/daily.md': body },
+      root,
+      'pulse-health',
+    )
+  }
+  const PB = 'anatomy/playbooks/surface/daily/pulse-health.md'
+
+  it('AC6/7/8 up to date, dry-run output, unknown name', async () => {
+    const root = bundledRoot()
+    const vault = makeVault()
+    const c = ctx(vault, { GILBERTO_PLUGINS_DIR: root })
+    await run(c, ['install', 'pulse-health'])
+    await run(c, ['update', 'pulse-health'])
+    expect(c.out.join('')).toContain('pulse-health up to date')
+    publish(root, '2.0.0', 'NEW')
+    c.out.length = 0
+    await run(c, ['update', 'pulse-health'], { dryRun: true })
+    expect(c.out.join('')).toBe(`would update pulse-health 2.0.0\n  would updated ${PB}\n`)
+    expect(readFileSync(join(vault, PB), 'utf8')).toBe('PLAYBOOK')
+    c.out.length = 0
+    await run(c, ['update', 'pulse-health'])
+    expect(c.out.join('')).toBe(`update pulse-health 2.0.0\n  updated ${PB}\n`)
+    expect(readRows(vault)[0]?.version).toBe('2.0.0')
+    await expect(run(c, ['update', 'nope'])).rejects.toThrow('not installed')
+  })
+
+  it('AC5 update-all: one failure logged, others processed, rejects', async () => {
+    const root = bundledRoot()
+    makePlugin(
+      {
+        ...pillarManifest('two'),
+        gilberto: {
+          ...pillarManifest('two').gilberto,
+          pillar: 'pulse',
+          templates: [],
+          playbooks: { 'surface/daily': './playbooks/daily.md' },
+        },
+      },
+      { 'playbooks/daily.md': 'T' },
+      root,
+      'two',
+    )
+    const vault = makeVault()
+    const c = ctx(vault, { GILBERTO_PLUGINS_DIR: root })
+    await run(c, ['install', 'pulse-health'])
+    await run(c, ['install', 'two'])
+    publish(root, '2.0.0', 'NEW')
+    rmSync(join(root, 'two', '.claude-plugin'), { recursive: true })
+    c.out.length = 0
+    await expect(run(c, ['update'])).rejects.toThrow('1 plugin(s) failed to update')
+    expect(c.err.join('')).toContain('two')
+    expect(readFileSync(join(vault, PB), 'utf8')).toBe('NEW')
+  })
+
+  it('update-all skips disabled plugins', async () => {
+    const root = bundledRoot()
+    const vault = makeVault()
+    const c = ctx(vault, { GILBERTO_PLUGINS_DIR: root })
+    await run(c, ['install', 'pulse-health'])
+    await run(c, ['disable', 'pulse-health'])
+    c.out.length = 0
+    await run(c, ['update'])
+    expect(c.out.join('')).toBe('')
+    await expect(run(c, ['update', 'pulse-health'])).rejects.toThrow('disabled, enable first')
+  })
+
+  it('install records the source given', async () => {
+    const vault = makeVault()
+    const c = ctx(vault, { GILBERTO_PLUGINS_DIR: bundledRoot() })
+    await run(c, ['install', 'pulse-health'])
+    expect(
+      JSON.parse(readFileSync(join(vault, 'anatomy/.plugins/pulse-health.json'), 'utf8')).source,
+    ).toBe('pulse-health')
   })
 })

@@ -2,7 +2,12 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-export type PluginRecord = { files: Record<string, string>; preferences?: boolean }
+export type PluginRecord = {
+  files: Record<string, string>
+  preferences?: boolean
+  source?: string
+  prefsHash?: string
+}
 
 export const recordRel = (name: string): string => join('anatomy', '.plugins', `${name}.json`)
 
@@ -19,3 +24,5 @@ export function readRecord(vault: string, name: string): PluginRecord | undefine
     return undefined
   }
 }
+
+export const upstreamRel = (name: string): string => join('anatomy', '.plugins', `${name}.upstream`)
