@@ -95,7 +95,7 @@ def test_ac6_failure_keeps_loose_and_reuses_chosen_args(root, item, run):
     clash.unlink()
     _, out = apply(run, entity="different")  # chosen args win: no duplicate entity
     assert out["status"] == "ok"
-    assert any("archive (idempotent)" in s or ARCHIVE in s for s in out["skipped"])
+    assert f"{ARCHIVE}: skipped (idempotent)" in out["skipped"]
     assert not (root / "intelligence/health/ingest/different.md").exists()
     assert (root / "intelligence/health/ingest/a-doc.md").is_file()
     assert not (root / "intelligence/a.pdf.error.md").exists()

@@ -1,0 +1,77 @@
+{
+  "$meta": {
+    "pr": "158",
+    "phase": "r2-g1",
+    "base": "ceb701eca917784c694ade923c61b618b43ab0ae",
+    "trailer": "Pair-RED-Snapshot: pr=158; phase=r2-g1; base=ceb701eca917784c694ade923c61b618b43ab0ae; manifest=.pair/red-snapshots/pr-158-r2-g1.json",
+    "artifacts": [
+      "plugins/gilberto-core/skills/gilberto-process-structure/tests/test_structure_flow.py"
+    ]
+  },
+  "inventory": [
+    {
+      "id": "r0-3",
+      "producer": "plugins/gilberto-core/skills/gilberto-process-structure/script.py::_dispatch done-skip (skipped.append '<step>: skipped (idempotent)')",
+      "inputs": [
+        "chosen.done containing archive step from failed earlier run"
+      ],
+      "representations": [
+        "script.py"
+      ],
+      "consumers": [
+        "structure apply output 'skipped'"
+      ],
+      "classes": [
+        "completed step: exact entry '<ARCHIVE>: skipped (idempotent)' in skipped",
+        "step output skipped entry '<archive-source>: <path>' (must not satisfy the assertion)"
+      ],
+      "interactions": []
+    }
+  ],
+  "fixScope": {
+    "owner": "tests",
+    "mode": "test",
+    "allowedPaths": []
+  },
+  "plan": {
+    "groups": [
+      {
+        "groupId": "r2-g1",
+        "findings": [
+          "r0-3"
+        ],
+        "owner": "tests",
+        "mode": "test",
+        "allowedPaths": [],
+        "dependsOn": [],
+        "oracle": "AC-6"
+      }
+    ],
+    "carried": []
+  },
+  "matrix": [
+    {
+      "id": "W-r0-3",
+      "kind": "witness",
+      "baseline": "pass",
+      "condition": "re-run apply after failure with archive done; mutant removes done-skip branch",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-structure/tests/test_structure_flow.py::test_ac6_failure_keeps_loose_and_reuses_chosen_args",
+      "file": "plugins/gilberto-core/skills/gilberto-process-structure/tests/test_structure_flow.py",
+      "expected": "passes on current source; FAILS on injected mutant without done-skip (KeyError gilberto-capability-intelligence-archive)",
+      "covers": [
+        "r0-3"
+      ]
+    }
+  ],
+  "redTests": [
+    {
+      "file": "plugins/gilberto-core/skills/gilberto-process-structure/tests/test_structure_flow.py",
+      "kind": "test",
+      "baseline": "pass",
+      "sha256": "sha256:0e16bdf5fb8556c506a7a8f29b2205ac815631f97aa1698f5de759e323b2fb7a",
+      "command": "tools/skill-tests/.venv/bin/python -m pytest -p no:cacheprovider --no-cov -q -o addopts=--import-mode=importlib plugins/gilberto-core/skills/gilberto-process-structure/tests/test_structure_flow.py",
+      "observed": "12 passed"
+    }
+  ],
+  "testExempt": false
+}
