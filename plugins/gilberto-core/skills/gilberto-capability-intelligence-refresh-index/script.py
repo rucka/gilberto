@@ -2,6 +2,7 @@ import datetime
 import hashlib
 import importlib.util
 import os
+import re
 import sys
 
 SKILLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -76,18 +77,23 @@ def _pillar_block(topics, uncategorized):
 
 
 def _merge(rel, text, new, today, created):
-    """-> new note text, or None when the block is unchanged."""
+    """-> new note text, or None when the block is unchanged. Bytes outside the block keep their terminators."""
     if text.count(START) != 1 or text.count(END) != 1 or text.index(START) > text.index(END):
         if text.count(START) or text.count(END):
             raise MechanicError("INVALID_INDEX", path=rel)
-        sep = "" if not text or text.endswith("\n\n") else ("\n" if text.endswith("\n") else "\n\n")
-        merged = f"{text}{sep}{new}\n"
+        if text.endswith("\n"):
+            eol = "\r\n" if text.endswith("\r\n") else "\n"
+        else:
+            eol = "\r\n" if "\r\n" in text else "\n"
+        sep = "" if not text or re.search(r"\n\r?\n\Z", text) else (eol if text.endswith("\n") else eol * 2)
+        merged = f"{text}{sep}{new.replace(chr(10), eol)}{eol}"
     else:
         a, b = text.index(START), text.index(END) + len(END)
-        if hashlib.sha256(text[a:b].encode()).digest() == hashlib.sha256(new.encode()).digest():
+        if hashlib.sha256(text[a:b].replace("\r\n", "\n").encode()).digest() == hashlib.sha256(new.encode()).digest():
             return None
-        merged = text[:a] + new + text[b:]
-    if not created and merged.startswith("---\n"):
+        eol = "\r\n" if text.startswith("\r\n", a + len(START)) else "\n"
+        merged = text[:a] + new.replace("\n", eol) + text[b:]
+    if not created and merged.startswith(("---\n", "---\r\n")):
         merged = frontmatter.set_key(merged, "updated", today)
     return merged
 
@@ -124,12 +130,11 @@ def _run(argv, env):
                 raise MechanicError("INVALID_ENCODING", path=rel)
         else:
             text = make()
-        crlf = "\r\n" in text
-        merged = _merge(rel, text.replace("\r\n", "\n") if crlf else text, new, today, created=not exists)
+        merged = _merge(rel, text, new, today, created=not exists)
         if merged is None:
             skipped.append(rel)
         else:
-            plan.append((rel, path, exists, text, merged.replace("\n", "\r\n") if crlf else merged))
+            plan.append((rel, path, exists, text, merged))
 
     written, restore = [], []
     try:
