@@ -30,7 +30,7 @@ HEALTH_BLOCK = f"""{START}
 
 ### beta
 
-- [[intelligence/health/beta/p|p]]
+- [[intelligence/health/beta/p/p|p]]
 {END}"""
 
 
