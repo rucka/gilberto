@@ -36,17 +36,25 @@ def _dirs(path):
     return sorted(e.name for e in os.scandir(path) if e.is_dir() and validate.SLUG.fullmatch(e.name))
 
 
+class _Promoted(str):
+    """Entity name whose note is the folder-note `<e>/<e>.md`: keyed and sorted as `<e>`, linked as `<e>/<e>`."""
+
+
+def _target(e):
+    return f"{e}/{e}" if isinstance(e, _Promoted) else str(e)
+
+
 def _entities(source_dir, source):
-    """`<e>.md` or promoted `<e>/<e>.md`; hidden, `_*`, non-.md and the source note `<s>/<s>.md` excluded."""
-    found = set()
+    """`<e>.md` or promoted `<e>/<e>.md` (flat wins); hidden, `_*`, non-.md and the source note `<s>/<s>.md` excluded."""
+    found = {}
     for e in os.scandir(source_dir):
         if e.name.startswith((".", "_")):
             continue
         if e.is_file() and e.name.endswith(".md") and e.name != f"{source}.md":
-            found.add(e.name[:-3])
+            found[e.name[:-3]] = e.name[:-3]
         elif e.is_dir() and os.path.isfile(os.path.join(e.path, f"{e.name}.md")):
-            found.add(e.name)
-    return sorted(found)
+            found.setdefault(e.name, _Promoted(e.name))
+    return sorted(found.values())
 
 
 def _scan(folder):
@@ -70,7 +78,7 @@ def _wrap(body):
 def _topic_block(topic, sources):
     if not sources:
         return _wrap("_no entities_")
-    parts = [f"### {s}\n\n" + "\n".join(f"- {_link(f'{topic}/{s}/{e}', e)}" for e in ents) for s, ents in sources.items()]
+    parts = [f"### {s}\n\n" + "\n".join(f"- {_link(f'{topic}/{s}/{_target(e)}', e)}" for e in ents) for s, ents in sources.items()]
     return _wrap("\n\n".join(parts))
 
 
@@ -86,7 +94,7 @@ def _pillar_block(topics, uncategorized, split=False):
     rows = "\n".join(f"- {_link(f'{t}/{t}', t)} ({sum(map(len, s.values()))})" for t, s in topics.items()) or "_no topics_"
     body = f"## Topics\n\n{rows}"
     if uncategorized:
-        links = _src_links(UNCATEGORIZED, uncategorized) if split else "\n".join(f"- {_link(f'{UNCATEGORIZED}/{s}/{e}', e)}" for s, ents in uncategorized.items() for e in ents)
+        links = _src_links(UNCATEGORIZED, uncategorized) if split else "\n".join(f"- {_link(f'{UNCATEGORIZED}/{s}/{_target(e)}', e)}" for s, ents in uncategorized.items() for e in ents)
         body += f"\n\n## Uncategorized\n\n{links}"
     return _wrap(body)
 
@@ -97,8 +105,8 @@ def _note(name, today):
 
 def _node_block(base, node, sp):
     if isinstance(node, list):
-        return _wrap("\n".join(f"- {_link(f'{base}/{e}', e)}" for e in node))
-    return _wrap("\n".join(f"- {_link(f'{base}/{v}', v)}" if isinstance(v, str) else f"- {_link(f'{base}/_index/{k}', k)} ({sp.count(v)})" for k, v in node.items()))
+        return _wrap("\n".join(f"- {_link(f'{base}/{_target(e)}', e)}" for e in node))
+    return _wrap("\n".join(f"- {_link(f'{base}/{_target(v)}', v)}" if isinstance(v, str) else f"- {_link(f'{base}/_index/{k}', k)} ({sp.count(v)})" for k, v in node.items()))
 
 
 def _bucket_jobs(base, node, today, sp, jobs):
