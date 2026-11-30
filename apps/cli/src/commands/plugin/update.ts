@@ -43,6 +43,11 @@ const sameRoutes = (a: Record<string, string>, b: Record<string, string>): boole
 const asText = (sections: Section[]): string =>
   sections.map(s => `## ${s.section}\n\n${s.body.trim()}\n`).join('\n')
 
+const inOrderOf = (up: Section[], blocks: Section[]): Section[] => {
+  const at = (s: Section) => blocks.findIndex(b => b.section === s.section)
+  return [...up].sort((x, y) => at(x) - at(y))
+}
+
 const sameSections = (a: Section[], b: Section[]): boolean =>
   a.length === b.length &&
   a.every((s, i) => s.section === b[i]!.section && s.body.trim() === b[i]!.body.trim())
@@ -108,7 +113,8 @@ const upHash = (up: Section[]): string =>
   sha256(JSON.stringify(up.map(b => [b.section, b.body.trim()])))
 
 const prefsUnchanged = (rec: PluginRecord, blocks: Section[], up: Section[]): boolean =>
-  up.length > 0 && (sameSections(blocks, up) || rec.prefsHash === upHash(up))
+  up.length > 0 &&
+  (sameSections(blocks, inOrderOf(up, blocks)) || rec.prefsHash === upHash(inOrderOf(up, blocks)))
 
 function liveBlocks(vault: string, name: string) {
   const cur = readPrefs(vault)
