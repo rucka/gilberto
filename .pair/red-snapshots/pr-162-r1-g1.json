@@ -1,0 +1,147 @@
+{
+  "$meta": {
+    "pr": "162",
+    "phase": "r1-g1",
+    "base": "d2f796eb5eb4891ca952e7bbd3b8c1466f1102a7",
+    "trailer": "Pair-RED-Snapshot: pr=162; phase=r1-g1; base=d2f796eb5eb4891ca952e7bbd3b8c1466f1102a7; manifest=.pair/red-snapshots/pr-162-r1-g1.json",
+    "artifacts": [
+      "apps/cli/src/commands/plugin/update.fork-stable.test.ts"
+    ]
+  },
+  "inventory": [
+    {
+      "id": "r0-1",
+      "producer": "planPrefs in apps/cli/src/commands/plugin/update.ts (updatePlugin)",
+      "inputs": [
+        "installed record prefsHash",
+        "live anatomy/preferences.md block",
+        "upstream preferences sections"
+      ],
+      "representations": [
+        "anatomy/preferences.md marker block",
+        "anatomy/.plugins/p.json prefsHash",
+        "anatomy/.plugins/p.upstream/preferences.md"
+      ],
+      "consumers": [
+        "updatePlugin result upToDate/changes",
+        "registry Installed date"
+      ],
+      "classes": [
+        "block unedited, upstream unchanged",
+        "block edited, upstream unchanged (defect)",
+        "block edited, upstream changed (fork, AC4)"
+      ],
+      "interactions": [
+        "edited block x repeated runs"
+      ]
+    },
+    {
+      "id": "r0-2",
+      "producer": "classifyEntries/planPrefs/commit in update.ts",
+      "inputs": [
+        "record files hash",
+        "live file hash",
+        "upstream file",
+        "existing .upstream copy"
+      ],
+      "representations": [
+        "anatomy/.plugins/p.upstream/<rel>",
+        "record files hash",
+        "registry Installed date"
+      ],
+      "consumers": [
+        "updatePlugin result upToDate/changes",
+        "commit clears .upstream"
+      ],
+      "classes": [
+        "fork then upstream unchanged (defect, file and prefs)",
+        "fork then upstream changes again (fork anew)"
+      ],
+      "interactions": [
+        "fork x rerun x .upstream retention"
+      ]
+    }
+  ],
+  "fixScope": {
+    "owner": "apps/cli/src/commands/plugin/update.ts",
+    "mode": "behavioral",
+    "allowedPaths": [
+      "apps/cli/src/commands/plugin/update.ts"
+    ]
+  },
+  "matrix": [
+    {
+      "id": "W1",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "r0-1 edited prefs block, upstream unchanged -> up to date, no writes",
+      "oracle": "apps/cli/src/commands/plugin/update.fork-stable.test.ts :: r0-1 edited prefs block, upstream unchanged -> up to date, no writes ; pnpm --dir apps/cli exec vitest run src/commands/plugin/update.fork-stable.test.ts",
+      "file": "apps/cli/src/commands/plugin/update.fork-stable.test.ts",
+      "expected": "changes [], upToDate true, vault snapshot unchanged",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "W2",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "r0-1 edited prefs block, upstream unchanged, repeated runs stay quiet",
+      "oracle": "apps/cli/src/commands/plugin/update.fork-stable.test.ts :: r0-1 edited prefs block, upstream unchanged, repeated runs stay quiet ; pnpm --dir apps/cli exec vitest run src/commands/plugin/update.fork-stable.test.ts",
+      "file": "apps/cli/src/commands/plugin/update.fork-stable.test.ts",
+      "expected": "both runs upToDate, snapshot unchanged",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "W3",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "r0-2 forked file, upstream unchanged on rerun -> up to date, .upstream kept",
+      "oracle": "apps/cli/src/commands/plugin/update.fork-stable.test.ts :: r0-2 forked file, upstream unchanged on rerun -> up to date, .upstream kept ; pnpm --dir apps/cli exec vitest run src/commands/plugin/update.fork-stable.test.ts",
+      "file": "apps/cli/src/commands/plugin/update.fork-stable.test.ts",
+      "expected": "changes [], upToDate true, snapshot unchanged, .upstream copy NEW present",
+      "covers": [
+        "r0-2"
+      ]
+    },
+    {
+      "id": "W4",
+      "kind": "interaction",
+      "baseline": "red",
+      "condition": "r0-2 forked prefs, upstream unchanged on rerun -> up to date, .upstream kept",
+      "oracle": "apps/cli/src/commands/plugin/update.fork-stable.test.ts :: r0-2 forked prefs, upstream unchanged on rerun -> up to date, .upstream kept ; pnpm --dir apps/cli exec vitest run src/commands/plugin/update.fork-stable.test.ts",
+      "file": "apps/cli/src/commands/plugin/update.fork-stable.test.ts",
+      "expected": "upToDate true, snapshot unchanged, .upstream/preferences.md kept",
+      "covers": [
+        "r0-1",
+        "r0-2"
+      ]
+    },
+    {
+      "id": "C1",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "control: forked file, upstream changes again -> forks anew with the new copy",
+      "oracle": "apps/cli/src/commands/plugin/update.fork-stable.test.ts :: control: forked file, upstream changes again -> forks anew with the new copy ; pnpm --dir apps/cli exec vitest run src/commands/plugin/update.fork-stable.test.ts",
+      "file": "apps/cli/src/commands/plugin/update.fork-stable.test.ts",
+      "expected": "forked p.md, .upstream holds NEWER, MINE kept",
+      "covers": [
+        "r0-2"
+      ]
+    }
+  ],
+  "redTests": [
+    {
+      "file": "apps/cli/src/commands/plugin/update.fork-stable.test.ts",
+      "kind": "test",
+      "baseline": "red",
+      "sha256": "sha256:dede574b95b87e1cf4622e33d13eeced62ef11df2feaaa04adfce1c3613d86c0",
+      "command": "pnpm --dir apps/cli exec vitest run src/commands/plugin/update.fork-stable.test.ts",
+      "observed": "4 failed | 1 passed: W1 expected upToDate true got false; W3 changes [] got [forked]"
+    }
+  ],
+  "testExempt": false,
+  "sourceOfTruth": "apps/cli/src/commands/plugin/update.ts"
+}
