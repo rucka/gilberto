@@ -10,7 +10,7 @@ Each plugin ships `.claude-plugin/plugin.json`. Anthropic keys stay top-level; g
 | `gilberto.skills`        | string[], optional      | extra skill dirs; validated with `skills` (no duplicates, must exist, symlinks resolved inside plugin dir) |
 | `gilberto.kind`          | enum: core, pillar, connector | required                                                                       |
 | `gilberto.pillar`        | string                  | required iff `kind` is `pillar`, forbidden otherwise                           |
-| `gilberto.playbooks`     | `{ "<pillar>/<event>": path }` | pillar segment must equal `gilberto.pillar`; rejected when pillar unset                  |
+| `gilberto.playbooks`     | `{ "<domain>/<event>": path }` | domain ∈ `ingest structure surface act reflect next` (else `invalid playbook domain`); only `kind: pillar`; installed to `anatomy/playbooks/<domain>/<event>/<plugin-name>.md`; plugin name `core` is reserved |
 | `gilberto.templates`, `processes`, `capabilities` | string[] | optional                                                      |
 | `gilberto.preferences`   | string                  | optional                                                                       |
 | `gilberto.routes`        | `{ key: value }`        | optional                                                                       |
@@ -29,7 +29,7 @@ Validation (`validateManifest(dir)`, pure): schema → duplicate skill → pilla
     "kind": "pillar",
     "pillar": "pulse",
     "templates": ["./templates/pulse"],
-    "playbooks": { "pulse/daily": "./playbooks/pulse/daily/health.md" },
+    "playbooks": { "surface/morning-briefing": "./playbooks/health.md" },
     "preferences": "./preferences.md",
     "routes": { "health": "pulse" }
   }

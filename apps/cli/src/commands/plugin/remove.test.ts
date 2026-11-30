@@ -15,7 +15,7 @@ const setup = () => {
   })
   return vault
 }
-const PB = 'anatomy/playbooks/pulse/daily/p.md'
+const PB = 'anatomy/playbooks/surface/daily/p.md'
 
 describe('removePlugin', () => {
   it('AC7 deletes contributions, record, row; prunes empty dirs', () => {
@@ -24,7 +24,7 @@ describe('removePlugin', () => {
     expect(r.removed).toContain(PB)
     expect(existsSync(join(vault, PB))).toBe(false)
     expect(existsSync(join(vault, 'anatomy/templates/pulse'))).toBe(false)
-    expect(existsSync(join(vault, 'anatomy/playbooks/pulse'))).toBe(false)
+    expect(existsSync(join(vault, 'anatomy/playbooks/surface'))).toBe(false)
     expect(existsSync(join(vault, 'anatomy/templates'))).toBe(true)
     expect(existsSync(join(vault, 'anatomy/.plugins/p.json'))).toBe(false)
     expect(readRows(vault)).toEqual([])
@@ -32,11 +32,11 @@ describe('removePlugin', () => {
 
   it('AC7 other contributors and core.md untouched', () => {
     const vault = setup()
-    write(vault, 'anatomy/playbooks/pulse/daily/core.md', 'CORE')
-    write(vault, 'anatomy/playbooks/pulse/daily/other.md', 'OTHER')
+    write(vault, 'anatomy/playbooks/surface/daily/core.md', 'CORE')
+    write(vault, 'anatomy/playbooks/surface/daily/other.md', 'OTHER')
     removePlugin(vault, 'p', opts)
-    expect(readFileSync(join(vault, 'anatomy/playbooks/pulse/daily/core.md'), 'utf8')).toBe('CORE')
-    expect(readFileSync(join(vault, 'anatomy/playbooks/pulse/daily/other.md'), 'utf8')).toBe(
+    expect(readFileSync(join(vault, 'anatomy/playbooks/surface/daily/core.md'), 'utf8')).toBe('CORE')
+    expect(readFileSync(join(vault, 'anatomy/playbooks/surface/daily/other.md'), 'utf8')).toBe(
       'OTHER',
     )
   })
