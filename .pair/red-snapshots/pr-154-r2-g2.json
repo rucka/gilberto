@@ -1,0 +1,44 @@
+{
+  "$meta": {
+    "pr": "154",
+    "phase": "r2-g2",
+    "base": "93ce024f642ec58353a54246dbc16ebccc756a17",
+    "trailer": "Pair-RED-Snapshot: pr=154; phase=r2-g2; base=93ce024f642ec58353a54246dbc16ebccc756a17; manifest=.pair/red-snapshots/pr-154-r2-g2.json",
+    "artifacts": []
+  },
+  "fixScope": {
+    "owner": "split-index SKILL.md prose",
+    "mode": "doc",
+    "allowedPaths": [
+      "plugins/gilberto-core/skills/gilberto-capability-intelligence-split-index/SKILL.md"
+    ]
+  },
+  "inventory": [
+    {
+      "id": "r1-4",
+      "producer": "plugins/gilberto-core/skills/gilberto-capability-intelligence-split-index/script.py plan() (second return value: unsplittable keys, always empty; slug equal to a bucket key is a direct '=' leaf beside sub-buckets)",
+      "inputs": "entity slugs of one source, N",
+      "representations": [
+        "plugins/gilberto-core/skills/gilberto-capability-intelligence-split-index/SKILL.md:22 prose"
+      ],
+      "consumers": [
+        "agent/user reading the skill doc"
+      ],
+      "classes": [
+        "slug equal to its bucket key (e.g. 'rust' among rust-000..249, N=200)",
+        "no such slug"
+      ],
+      "interactions": [
+        "direct entry rendered beside sub-bucket links in the same bucket note"
+      ]
+    }
+  ],
+  "checklist": [
+    {
+      "id": "C-1",
+      "finding": "r1-4",
+      "requirement": "Line 22 must no longer say 'Unsplittable bucket (slug equals its own key) listed as-is, logged'; it must state that a slug equal to a bucket key is listed directly in that bucket beside its sub-bucket links, and that there is no unsplittable case (nothing logged for it). Stale-sub-index sentence on that line stays.",
+      "authority": "script.py:85 plan() docstring 'unsplittable keys: always empty'; plan(['rust']+['rust-%03d'%i for i in range(250)],200)[1] == set(); w-4 (test_slug_equal_to_bucket_key_splits_below_n)"
+    }
+  ]
+}
