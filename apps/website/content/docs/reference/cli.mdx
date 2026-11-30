@@ -32,9 +32,9 @@ Propagate framework updates to the vault with fork-on-write. Option: `--dry-run`
 
 Report installed vault state and drift from the release (inactive launchd jobs, dangling links, unscoped entities). Structured output via global `--json`. Placeholder today; tracked in [#25](https://github.com/rucka/gilberto/issues/25).
 
-## `gilberto plugin <action>` — Planned
+## `gilberto plugin <action>`
 
-Placeholder today; tracked in [#15](https://github.com/rucka/gilberto/issues/15). Bare `gilberto plugin` prints help.
+Bare `gilberto plugin` prints help.
 
 | Action | Usage | Options |
 | --- | --- | --- |
@@ -44,3 +44,17 @@ Placeholder today; tracked in [#15](https://github.com/rucka/gilberto/issues/15)
 | `install` | `gilberto plugin install <source>` | `--force` overwrite existing |
 | `update` | `gilberto plugin update [name]` | `--dry-run` |
 | `remove` | `gilberto plugin remove <name>` | `--purge` also delete plugin data |
+
+### `plugin update` — fork-on-write
+
+`gilberto plugin update [name] [--dry-run]` re-reads the source recorded at install (bundled name or repo URL; a legacy record without source is looked up as bundled) and refreshes contributions and templates while preserving your edits. No `name` updates every enabled plugin; one failure is logged, the others still run, exit is non-zero. Unknown name: `not installed`; disabled: `disabled, enable first`. An invalid upstream manifest or a changed plugin name writes nothing; a failed update leaves the vault unchanged.
+
+Each file is compared with the sha256 recorded at install:
+
+| Live file | Upstream | Result |
+| --- | --- | --- |
+| unmodified | changed / new / dropped | `updated` / `added` / `removed` |
+| modified | changed | live file kept, upstream copy written to `anatomy/.plugins/<name>.upstream/<path>`, `forked` |
+| modified | dropped | kept, no longer tracked, `kept` |
+
+The plugin's block in `anatomy/preferences.md` follows the same rule: unedited blocks are replaced, edited blocks are kept and the upstream sections go to `.upstream/preferences.md`. `.upstream/` is cleared on each update and by `remove`. Nothing changed: `<name> up to date`. `--dry-run` prints the same report prefixed `would`, without writing. Skills are not touched.

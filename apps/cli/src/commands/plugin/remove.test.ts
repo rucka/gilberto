@@ -85,3 +85,12 @@ describe('removePlugin', () => {
     expect(() => removePlugin('/nonexistent-vault', 'p', opts)).toThrow(/not a vault/)
   })
 })
+
+describe('removePlugin upstream', () => {
+  it('deletes anatomy/.plugins/<name>.upstream/', () => {
+    const vault = setup()
+    write(vault, 'anatomy/.plugins/p.upstream/playbooks/x.md', 'U')
+    removePlugin(vault, 'p', opts)
+    expect(existsSync(join(vault, 'anatomy/.plugins/p.upstream'))).toBe(false)
+  })
+})

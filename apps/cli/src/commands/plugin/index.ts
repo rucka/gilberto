@@ -1,6 +1,6 @@
 import { withOrigin } from '../helpers.js'
 import type { CommandRegistryEntry } from '../types.js'
-import { handlePluginCommand, pluginPlaceholderMessage } from './handler.js'
+import { handlePluginCommand } from './handler.js'
 import { pluginMetadata } from './metadata.js'
 import {
   parsePluginCommand,
@@ -19,11 +19,5 @@ export const pluginCommand: CommandRegistryEntry<PluginCommandConfig> = withOrig
   },
 )
 
-export {
-  handlePluginCommand,
-  parsePluginCommand,
-  PLUGIN_ACTIONS,
-  pluginMetadata,
-  pluginPlaceholderMessage,
-}
+export { handlePluginCommand, parsePluginCommand, PLUGIN_ACTIONS, pluginMetadata }
 export type { PluginAction, PluginCommandConfig }

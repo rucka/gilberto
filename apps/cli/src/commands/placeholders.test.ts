@@ -1,12 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
-import { createProgram, main } from '../cli.js'
+import { main } from '../cli.js'
 import { parseInstallCommand } from './install/index.js'
-import {
-  handlePluginCommand,
-  parsePluginCommand,
-  PLUGIN_ACTIONS,
-  pluginPlaceholderMessage,
-} from './plugin/index.js'
+import { handlePluginCommand, parsePluginCommand } from './plugin/index.js'
 import {
   handleStatusCommand,
   parseStatusCommand,
@@ -164,18 +159,6 @@ describe('plugin', () => {
     expect(exit).toHaveBeenCalledWith(0)
   })
 
-  it.each(PLUGIN_ACTIONS.filter(a => a === 'update'))(
-    'AC-7: plugin %s prints canonical message, exit 0',
-    async action => {
-      await run('plugin', action)
-      expect(err).toContain(
-        `plugin ${action} not yet implemented — Initiative #3 EP Plugin protocol (issue #15)`,
-      )
-      expect(out).toBe('')
-      expect(exit).toHaveBeenCalledWith(0)
-    },
-  )
-
   it('AC-8: bare plugin prints help and exits 0', async () => {
     await run('plugin')
     expect(`${out}${err}`).toContain('Commands:')
@@ -189,10 +172,7 @@ describe('plugin', () => {
     expect(exit).toHaveBeenCalledWith(1)
   })
 
-  it('sub-action options are parsed even though the handler no-ops', async () => {
-    const p = createProgram()
-    await p.parseAsync(['node', 'gilberto', '--no-banner', 'plugin', 'update', '--dry-run'])
-    expect(err).toContain(pluginPlaceholderMessage('update'))
+  it('sub-action options are parsed', async () => {
     expect(parsePluginCommand({ force: true }, ['install', 'src'])).toEqual({
       command: 'plugin',
       action: 'install',

@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { sha256 } from './record.js'
 
 export type Section = { section: string; body: string }
 export type Cut = { prefs: string; blocks: Section[] }
@@ -84,3 +85,15 @@ export function planCut(
     ? { warning: `${name}: preferences markers missing, nothing cut` }
     : { blocks: cut.blocks, next: cut.prefs }
 }
+
+/** sha256 of the plugin's marker-block bodies in `prefs`; undefined when it has none. */
+export function prefsHash(prefs: string, name: string): string | undefined {
+  const cut = cutBlocks(prefs, name)
+  return cut === 'missing'
+    ? undefined
+    : sha256(JSON.stringify(cut.blocks.map(b => [b.section, b.body])))
+}
+
+/** Order-insensitive hash of upstream sections, for the upstream-unchanged check. */
+export const prefsKey = (up: Section[]): string =>
+  sha256(JSON.stringify(up.map(s => JSON.stringify([s.section, s.body.trim()])).sort()))

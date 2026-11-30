@@ -1,5 +1,4 @@
 import {
-  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -11,13 +10,22 @@ import {
 import { basename, dirname, join } from 'node:path'
 import { validateManifest, type Manifest } from './manifest.js'
 import { planContributions, SAFE, type Entry } from './plan.js'
-import { readRecord, recordRel, sha256 } from './record.js'
-import { cutBlocks, insertBlocks, PREFS_FILE, readPrefs, type Section } from './preferences.js'
+import { readRecord, recordRel, sha256, type PluginRecord } from './record.js'
+import {
+  cutBlocks,
+  insertBlocks,
+  PREFS_FILE,
+  prefsHash,
+  prefsKey,
+  readPrefs,
+  type Section,
+} from './preferences.js'
 import { addRow, assertVault, readRows, registryPath, removeRow } from './registry.js'
 
 export type InstallOptions = {
   force: boolean
   dryRun: boolean
+  source?: string
   now?: () => string
   onMove?: (index: number) => void
 }
@@ -36,10 +44,10 @@ export class PluginInstallError extends Error {
   }
 }
 
-const versionOf = (m: Manifest): string =>
+export const versionOf = (m: Manifest): string =>
   typeof m['version'] === 'string' ? m['version'] : '0.0.0'
 
-const today = (): string => new Date().toISOString().slice(0, 10)
+export const today = (): string => new Date().toISOString().slice(0, 10)
 
 const topMissing = (path: string): string | undefined => {
   let top: string | undefined
@@ -47,7 +55,7 @@ const topMissing = (path: string): string | undefined => {
   return top
 }
 
-const collisions = (
+export const collisions = (
   vault: string,
   name: string,
   entries: Entry[],
@@ -75,18 +83,24 @@ type Prepared = {
   prefs: Section[]
 }
 
-function prepare(vault: string, dir: string, opts: InstallOptions): Prepared {
+export function checkedManifest(dir: string): Manifest {
   const label = basename(dir)
   const parsed = validateManifest(dir)
   if (!parsed.ok) throw new PluginInstallError(parsed.errors.map(e => `${label}: ${e}`))
   const { manifest } = parsed
-  const name = manifest.name
-  if (!SAFE.test(name)) throw new PluginInstallError([`${label}: invalid plugin name: ${name}`])
+  if (!SAFE.test(manifest.name))
+    throw new PluginInstallError([`${label}: invalid plugin name: ${manifest.name}`])
   const version = versionOf(manifest)
   if (/[|\r\n]/.test(version))
     throw new PluginInstallError([
       `${label}: invalid version (no '|' or newline): ${JSON.stringify(version)}`,
     ])
+  return manifest
+}
+
+function prepare(vault: string, dir: string, opts: InstallOptions): Prepared {
+  const manifest = checkedManifest(dir)
+  const name = manifest.name
   const installed = checkState(vault, name, opts)
   const { entries, errors, prefs } = planContributions(dir, name, manifest)
   const own = installed ? (readRecord(vault, name)?.files ?? {}) : {}
@@ -126,48 +140,67 @@ function move(vault: string, stage: string, dests: string[], tx: Tx): void {
   })
 }
 
-function mergePrefs(vault: string, name: string, sections: Section[], undo: Undo): void {
+const PREFS_SEED = '# Preferences\n'
+
+/** Preferences text after replacing `name`'s blocks with `sections`; undefined when nothing to write. */
+export function nextPrefs(vault: string, name: string, sections: Section[]): string | undefined {
   const before = readPrefs(vault)
-  let next = before ?? '# Preferences\n'
-  if (before !== undefined) {
-    const cut = cutBlocks(next, name)
-    if (cut !== 'missing') next = cut.prefs
-  }
-  if (sections.length) next = insertBlocks(next, name, sections)
-  if (next === (before ?? '# Preferences\n') && (before !== undefined || !sections.length)) return
-  const file = join(vault, PREFS_FILE)
-  undo.push(() =>
-    before === undefined ? rmSync(file, { force: true }) : writeFileSync(file, before),
-  )
-  writeFileSync(file, next)
+  if (before === undefined && !sections.length) return undefined
+  let next = before ?? PREFS_SEED
+  const cut = before === undefined ? 'missing' : cutBlocks(next, name)
+  if (cut !== 'missing') next = cut.prefs
+  return sections.length ? insertBlocks(next, name, sections) : next
 }
 
-function apply(vault: string, p: Prepared, version: string, opts: InstallOptions): void {
-  const name = p.manifest.name
+export type TxPlan = {
+  name: string
+  version: string
+  routes: Record<string, string>
+  /** files to write, content by dest */
+  writes: { dest: string; data: Buffer | string }[]
+  /** files or dirs to delete */
+  remove: string[]
+  record: PluginRecord
+  /** full new preferences text, when it changes */
+  prefs?: string | undefined
+}
+
+/** Stage + backup + move with full undo: failure leaves the vault unchanged. */
+export function applyTx(
+  vault: string,
+  p: TxPlan,
+  opts: Pick<InstallOptions, 'now' | 'onMove'>,
+): void {
   const stage = mkdtempSync(join(vault, 'anatomy', '.stage-'))
   const undo: Undo = []
   const registry = readFileSync(registryPath(vault), 'utf8')
   try {
-    const files = p.entries.map(e => e.dest)
-    const record = {
-      files: Object.fromEntries(p.entries.map(e => [e.dest, sha256(readFileSync(e.src))])),
-      ...(p.prefs.length ? { preferences: true } : {}),
-    }
-    writeFileSync(join(stage, 'record.json'), JSON.stringify(record, null, 2))
-    const staged = [...p.entries, { src: join(stage, 'record.json'), dest: recordRel(name) }]
-    staged.forEach((e, i) => cpSync(e.src, join(stage, 'new', String(i))))
+    const staged = [
+      ...p.writes,
+      { dest: recordRel(p.name), data: JSON.stringify(p.record, null, 2) },
+    ]
+    staged.forEach((e, i) => {
+      mkdirSync(join(stage, 'new'), { recursive: true })
+      writeFileSync(join(stage, 'new', String(i)), e.data)
+    })
     const dests = staged.map(e => e.dest)
-    const stale = Object.keys(p.own).filter(d => !files.includes(d))
-    backup(vault, stage, [...dests, ...stale], undo)
+    backup(vault, stage, [...p.remove, ...dests], undo)
     move(vault, stage, dests, { undo, onMove: opts.onMove })
     undo.push(() => writeFileSync(registryPath(vault), registry))
-    mergePrefs(vault, name, p.prefs, undo)
-    removeRow(vault, name)
+    const before = readPrefs(vault)
+    if (p.prefs !== undefined && p.prefs !== before) {
+      const file = join(vault, PREFS_FILE)
+      undo.push(() =>
+        before === undefined ? rmSync(file, { force: true }) : writeFileSync(file, before),
+      )
+      writeFileSync(file, p.prefs)
+    }
+    removeRow(vault, p.name)
     addRow(vault, {
-      name,
-      version,
+      name: p.name,
+      version: p.version,
       installed: (opts.now ?? today)(),
-      routes: p.manifest.gilberto.routes ?? {},
+      routes: p.routes,
     })
   } catch (e) {
     for (const u of undo.reverse()) u()
@@ -175,6 +208,32 @@ function apply(vault: string, p: Prepared, version: string, opts: InstallOptions
   } finally {
     rmSync(stage, { recursive: true, force: true })
   }
+}
+
+function apply(vault: string, p: Prepared, version: string, opts: InstallOptions): void {
+  const name = p.manifest.name
+  const files = p.entries.map(e => e.dest)
+  const prefs = nextPrefs(vault, name, p.prefs)
+  const hash = p.prefs.length && prefs !== undefined ? prefsHash(prefs, name) : undefined
+  const record: PluginRecord = {
+    files: Object.fromEntries(p.entries.map(e => [e.dest, sha256(readFileSync(e.src))])),
+    ...(p.prefs.length ? { preferences: true } : {}),
+    ...(hash ? { prefsHash: hash, prefsKey: prefsKey(p.prefs) } : {}),
+    ...(opts.source ? { source: opts.source } : {}),
+  }
+  applyTx(
+    vault,
+    {
+      name,
+      version,
+      routes: p.manifest.gilberto.routes ?? {},
+      writes: p.entries.map(e => ({ dest: e.dest, data: readFileSync(e.src) })),
+      remove: Object.keys(p.own).filter(d => !files.includes(d)),
+      record,
+      prefs,
+    },
+    opts,
+  )
 }
 
 export function installPlugin(vault: string, dir: string, opts: InstallOptions): InstallResult {

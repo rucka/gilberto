@@ -46,9 +46,10 @@ export const pluginMetadata = {
   ],
   examples: ['gilberto plugin list', 'gilberto plugin install gilberto-core --dry-run'],
   notes: [
-    'list/install/remove/enable/disable run in the current directory, which must be a vault',
+    'list/install/remove/enable/disable/update run in the current directory, which must be a vault',
     'skills are never copied: install them with /plugin install <name>',
     'disable stashes contributions under anatomy/.plugins/<name>/; enable restores them',
-    'update is a placeholder (issue #15)',
+    'update re-reads the recorded source (bundled name or repo url); no name updates every enabled plugin',
+    'update never overwrites your edits: a modified file stays, the upstream copy goes to anatomy/.plugins/<name>.upstream/ (fork-on-write)',
   ],
 } as const satisfies CommandMetadata
