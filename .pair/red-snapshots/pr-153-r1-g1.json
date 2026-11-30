@@ -1,0 +1,210 @@
+{
+  "$meta": {
+    "pr": "153",
+    "phase": "r1-g1",
+    "base": "300d59c518dfa278e985db24ce596689a5d35f96",
+    "trailer": "Pair-RED-Snapshot: pr=153; phase=r1-g1; base=300d59c518dfa278e985db24ce596689a5d35f96; manifest=.pair/red-snapshots/pr-153-r1-g1.json",
+    "artifacts": [
+      "plugins/gilberto-core/skills/gilberto-capability-intelligence-refresh-index/tests/test_refresh_index_bytes.py"
+    ]
+  },
+  "run": "story-109",
+  "story": "109",
+  "pr": 153,
+  "branch": "feature/US-109-capability-intelligence-refresh-index-folder-notes",
+  "phase": "r1-g1",
+  "skill": "red-spec",
+  "inputHead": "300d59c518dfa278e985db24ce596689a5d35f96",
+  "inputsDigest": "158f03251d1c8b03",
+  "attempt": 3,
+  "mode": "repair",
+  "status": "red",
+  "remediationBatchId": "r1",
+  "groupId": "r1-g1",
+  "sourceOfTruth": "plugins/gilberto-core/skills/gilberto-capability-intelligence-refresh-index/script.py _run/_merge (note read at line 120)",
+  "inventory": [
+    {
+      "id": "r0-1",
+      "producer": "plugins/gilberto-core/skills/gilberto-capability-intelligence-refresh-index/script.py _run note read -> result.run",
+      "inputs": [
+        "existing folder-note bytes not valid UTF-8"
+      ],
+      "representations": [
+        "script.py"
+      ],
+      "consumers": [
+        "callers parsing stdout JSON {status,written,skipped,errors}"
+      ],
+      "classes": [
+        "non-UTF8 note (invalid)",
+        "valid UTF-8 non-ASCII note (boundary)"
+      ],
+      "interactions": [
+        "read error before any write -> vault unchanged"
+      ]
+    },
+    {
+      "id": "r0-2",
+      "producer": "plugins/gilberto-core/skills/gilberto-capability-intelligence-refresh-index/script.py _merge + frontmatter.set_key + note read/write",
+      "inputs": [
+        "CRLF folder-note with stale managed block and updated key"
+      ],
+      "representations": [
+        "script.py",
+        "_lib/frontmatter.py"
+      ],
+      "consumers": [
+        "git autocrlf vaults",
+        "SKILL.md bytes-outside-block-stable"
+      ],
+      "classes": [
+        "CRLF note, block changes (invalid today)",
+        "CRLF note, block already current (idempotence boundary; text-mode read today skips)",
+        "CRLF note, no block (append seam)",
+        "CRLF note, frontmatter without updated (set_key add-key)"
+      ],
+      "interactions": [
+        "updated-key replacement x CRLF line endings",
+        "CRLF-preserving read x block hash compare",
+        "append seam x CRLF terminators",
+        "set_key add-key x CRLF frontmatter"
+      ]
+    }
+  ],
+  "fixScope": {
+    "owner": "gilberto-capability-intelligence-refresh-index",
+    "mode": "behavioral",
+    "allowedPaths": [
+      "plugins/gilberto-core/skills/gilberto-capability-intelligence-refresh-index/script.py",
+      "plugins/gilberto-core/skills/_lib/frontmatter.py"
+    ]
+  },
+  "matrix": [
+    {
+      "id": "M-r0-1-w",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "topic note b\"...caf\\xe9\" non-UTF8",
+      "oracle": "plugins/gilberto-core/skills/gilberto-capability-intelligence-refresh-index/tests/test_refresh_index_bytes.py::test_r01_non_utf8_note_error_json_nothing_written",
+      "expected": "exit 1, stdout JSON status error, one errors[] entry naming intelligence/t/t.md, written [], tree unchanged",
+      "covers": [
+        "r0-1"
+      ],
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-refresh-index/tests/test_refresh_index_bytes.py"
+    },
+    {
+      "id": "M-r0-1-c",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "valid UTF-8 non-ASCII note",
+      "oracle": "plugins/gilberto-core/skills/gilberto-capability-intelligence-refresh-index/tests/test_refresh_index_bytes.py::test_r01_utf8_non_ascii_note_still_updated",
+      "expected": "exit 0, note written, accent preserved",
+      "covers": [
+        "r0-1"
+      ],
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-refresh-index/tests/test_refresh_index_bytes.py"
+    },
+    {
+      "id": "M-r0-2-w",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "CRLF note with stale block, entity added",
+      "oracle": "plugins/gilberto-core/skills/gilberto-capability-intelligence-refresh-index/tests/test_refresh_index_bytes.py::test_r02_crlf_note_bytes_outside_block_preserved",
+      "expected": "bytes before START (updated line refreshed, CRLF kept) and after END equal original",
+      "covers": [
+        "r0-2"
+      ],
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-refresh-index/tests/test_refresh_index_bytes.py"
+    },
+    {
+      "id": "M-r0-2-idem",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "CRLF topic note and CRLF pillar note already holding the current managed block, run twice",
+      "oracle": "plugins/gilberto-core/skills/gilberto-capability-intelligence-refresh-index/tests/test_refresh_index_bytes.py::test_r02_crlf_notes_with_current_block_idempotent",
+      "expected": "exit 0 both runs, written == [], both notes in skipped, tree bytes identical (no `updated` bump); fails on a newline='' fix whose block compare is not CRLF-safe (probed: written [pillar, topic])",
+      "covers": [
+        "r0-2"
+      ],
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-refresh-index/tests/test_refresh_index_bytes.py"
+    },
+    {
+      "id": "M-r0-2-append",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "CRLF note, frontmatter without `updated`, no managed block, entity present",
+      "oracle": "plugins/gilberto-core/skills/gilberto-capability-intelligence-refresh-index/tests/test_refresh_index_bytes.py::test_r02_crlf_note_without_block_and_updated_append_seam",
+      "expected": "bytes before START == `---\\r\\ntype: x\\r\\nupdated: \"<today>\"\\r\\n---\\r\\n\\r\\nuser\\r\\n\\r\\n` (updated added with CRLF; seam = original `user\\r\\n` + `\\r\\n`); bytes after END == `\\r\\n`; block single-style; no lone \\n outside block; 2nd run skipped, bytes identical",
+      "covers": [
+        "r0-2"
+      ],
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-refresh-index/tests/test_refresh_index_bytes.py"
+    },
+    {
+      "id": "M-r0-2-addkey",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "CRLF note, `updated` key missing (set_key add-key branch), stale block, tail",
+      "oracle": "plugins/gilberto-core/skills/gilberto-capability-intelligence-refresh-index/tests/test_refresh_index_bytes.py::test_r02_crlf_note_missing_updated_stale_block_frontmatter_crlf",
+      "expected": "bytes before START == `---\\r\\ntype: x\\r\\nupdated: \"<today>\"\\r\\n---\\r\\n\\r\\nuser\\r\\n`; bytes after END == `\\r\\ntail\\r\\n`; block single-style without stale; no lone \\n outside block",
+      "covers": [
+        "r0-2"
+      ],
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-refresh-index/tests/test_refresh_index_bytes.py"
+    }
+  ],
+  "redTests": [
+    {
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-refresh-index/tests/test_refresh_index_bytes.py",
+      "kind": "test",
+      "baseline": "red",
+      "sha256": "sha256:f5ce7d0cd6b76d1f52b8f9f85778b8d7b927f41d6576097179105cc7051330f6",
+      "command": "uv run --with pytest python -m pytest plugins/gilberto-core/skills/gilberto-capability-intelligence-refresh-index/tests/test_refresh_index_bytes.py -q -p no:cacheprovider",
+      "observed": "4 failed, 2 passed: r01 non-UTF8 (UnicodeDecodeError 0xe9), r02 crlf-bytes (CRLF lost), r02 append seam (LF-only), r02 addkey (LF-only) fail; r01 utf8 control and r02 idem control pass"
+    }
+  ],
+  "testExempt": false,
+  "plan": {
+    "groups": [
+      {
+        "groupId": "r1-g1",
+        "findings": [
+          "r0-1",
+          "r0-2"
+        ],
+        "owner": "gilberto-capability-intelligence-refresh-index",
+        "mode": "behavioral",
+        "allowedPaths": [
+          "plugins/gilberto-core/skills/gilberto-capability-intelligence-refresh-index/script.py",
+          "plugins/gilberto-core/skills/_lib/frontmatter.py"
+        ],
+        "dependsOn": [],
+        "oracle": "plugins/gilberto-core/skills/gilberto-capability-intelligence-refresh-index/tests/test_refresh_index_bytes.py"
+      }
+    ],
+    "carried": []
+  },
+  "reconciled": [
+    {
+      "path": "plugins/gilberto-core/skills/gilberto-capability-intelligence-refresh-index/tests/test_refresh_index_bytes.py",
+      "sha256": "sha256:f5ce7d0cd6b76d1f52b8f9f85778b8d7b927f41d6576097179105cc7051330f6"
+    }
+  ],
+  "preserved": [],
+  "findings": {
+    "received": [
+      "r0-1",
+      "r0-2"
+    ],
+    "covered": [
+      "r0-1",
+      "r0-2"
+    ]
+  },
+  "elapsedMs": 900000,
+  "changedRows": [
+    "M-r0-2-idem",
+    "M-r0-2-append",
+    "M-r0-2-addkey"
+  ]
+}
