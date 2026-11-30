@@ -24,16 +24,23 @@ def _forge_topic():
     return mod
 
 
+def _split():
+    spec = importlib.util.spec_from_file_location("capability_split_index", os.path.join(SKILLS, "gilberto-capability-intelligence-split-index", "script.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def _dirs(path):
     """Visible slug-named subdirectory names, codepoint-sorted."""
     return sorted(e.name for e in os.scandir(path) if e.is_dir() and validate.SLUG.fullmatch(e.name))
 
 
 def _entities(source_dir, source):
-    """`<e>.md` or promoted `<e>/<e>.md`; hidden, non-.md and the source note `<s>/<s>.md` excluded."""
+    """`<e>.md` or promoted `<e>/<e>.md`; hidden, `_*`, non-.md and the source note `<s>/<s>.md` excluded."""
     found = set()
     for e in os.scandir(source_dir):
-        if e.name.startswith("."):
+        if e.name.startswith((".", "_")):
             continue
         if e.is_file() and e.name.endswith(".md") and e.name != f"{source}.md":
             found.add(e.name[:-3])
@@ -67,13 +74,49 @@ def _topic_block(topic, sources):
     return _wrap("\n\n".join(parts))
 
 
-def _pillar_block(topics, uncategorized):
+def _src_links(base, sources):
+    return "\n".join(f"- {_link(f'{base}/{s}/{s}', s)} ({len(ents)})" for s, ents in sources.items())
+
+
+def _total(sources):
+    return sum(map(len, sources.values()))
+
+
+def _pillar_block(topics, uncategorized, split=False):
     rows = "\n".join(f"- {_link(f'{t}/{t}', t)} ({sum(map(len, s.values()))})" for t, s in topics.items()) or "_no topics_"
     body = f"## Topics\n\n{rows}"
     if uncategorized:
-        links = "\n".join(f"- {_link(f'{UNCATEGORIZED}/{s}/{e}', e)}" for s, ents in uncategorized.items() for e in ents)
+        links = _src_links(UNCATEGORIZED, uncategorized) if split else "\n".join(f"- {_link(f'{UNCATEGORIZED}/{s}/{e}', e)}" for s, ents in uncategorized.items() for e in ents)
         body += f"\n\n## Uncategorized\n\n{links}"
     return _wrap(body)
+
+
+def _note(name, today):
+    return lambda: frontmatter.dump({"type": f"{PILLAR}-index", "created": today, "updated": today}, f"\n# {name}\n")
+
+
+def _node_block(base, node, sp):
+    if isinstance(node, list):
+        return _wrap("\n".join(f"- {_link(f'{base}/{e}', e)}" for e in node))
+    return _wrap("\n".join(f"- {_link(f'{base}/_index/{k}', k)} ({sp.count(v)})" for k, v in node.items()))
+
+
+def _bucket_jobs(base, node, today, sp, jobs):
+    if isinstance(node, dict):
+        for k, v in node.items():
+            jobs.append((f"{PILLAR}/{base}/_index/{k}.md", _node_block(base, v, sp), _note(k, today)))
+            _bucket_jobs(base, v, today, sp, jobs)
+
+
+def _source_jobs(folder, sources, n, today, sp, jobs, log_bad):
+    """Split mode: one note `<folder>/<s>/<s>.md` per source (entities or buckets) + its `_index/<k>.md` notes."""
+    for s, ents in sources.items():
+        base = f"{folder}/{s}"
+        node, bad = sp.plan(ents, n)
+        jobs.append((f"{PILLAR}/{base}/{s}.md", _node_block(base, node, sp), _note(s, today)))
+        _bucket_jobs(base, node, today, sp, jobs)
+        for k in sorted(bad):
+            log_bad.append(f"unsplittable bucket: {PILLAR}/{base}/_index/{k}")
 
 
 def _merge(rel, text, new, today, created):
@@ -105,18 +148,40 @@ def _run(argv, env):
     pillar = vault_io.resolve(root, PILLAR)
     today = datetime.date.today().isoformat()
 
+    sp = _split()
+    n = sp.max_entries(root)
     topics = {t: _scan(os.path.join(pillar, t)) for t in _dirs(pillar) if not t.startswith("_")}
     uncategorized = _scan(os.path.join(pillar, UNCATEGORIZED)) if os.path.isdir(os.path.join(pillar, UNCATEGORIZED)) else {}
     if uncategorized:
         result.log(f"indexing {PILLAR}/{UNCATEGORIZED}/")
+    split_u = _total(uncategorized) > n
 
-    jobs = [(f"{PILLAR}/{PILLAR}.md", _pillar_block(topics, uncategorized), lambda: frontmatter.dump(
+    jobs = [(f"{PILLAR}/{PILLAR}.md", _pillar_block(topics, uncategorized, split_u), lambda: frontmatter.dump(
         {"type": f"{PILLAR}-index", "topics": [], "created": today, "updated": today}, f"\n# {PILLAR}\n"))]
+    sub, notes = [], []
+    if split_u:
+        _source_jobs(UNCATEGORIZED, uncategorized, n, today, sp, sub, notes)
     forge = None
     for t, sources in topics.items():
         if forge is None:
             forge = _forge_topic()
-        jobs.append((f"{PILLAR}/{t}/{t}.md", _topic_block(t, sources), lambda t=t: forge._note(root, PILLAR, t, today)))
+        split_t = _total(sources) > n
+        body = _wrap(_src_links(t, sources)) if split_t else _topic_block(t, sources)
+        jobs.append((f"{PILLAR}/{t}/{t}.md", body, lambda t=t: forge._note(root, PILLAR, t, today)))
+        if split_t:
+            _source_jobs(t, sources, n, today, sp, sub, notes)
+    jobs += sub
+    for msg in notes:
+        result.log(msg)
+    planned = {rel for rel, _, _ in jobs}
+    for folder, sources in [*topics.items(), (UNCATEGORIZED, uncategorized)]:
+        for s in sources:
+            idx = os.path.join(pillar, folder, s, "_index")
+            if os.path.isdir(idx):
+                for name in sorted(os.listdir(idx)):
+                    rel = f"{PILLAR}/{folder}/{s}/_index/{name}"
+                    if name.endswith(".md") and rel not in planned:
+                        result.log(f"stale sub-index: {rel}")
 
     plan, skipped = [], []
     for rel, new, make in jobs:
@@ -140,6 +205,7 @@ def _run(argv, env):
     try:
         with Transaction() as t:
             for rel, path, exists, old, merged in plan:
+                t.mkdir(os.path.dirname(path))
                 t.write(path, merged)
                 if exists:
                     restore.append((path, old))

@@ -51,3 +51,22 @@ def refresh(capsys, ivault):
         return code, json.loads(out.out), out.err
 
     return run
+
+
+@pytest.fixture
+def svault(tmp_path):
+    """threshold 3; topic big (dated + undated sources, multi-level), small, _uncategorized overflow, user source note."""
+    root = tmp_path / "svault"
+    for d in ("me", "pulse", "projects", "intelligence", "journey", "network"):
+        (root / d).mkdir(parents=True)
+    put(root, "anatomy/preferences.md", "# P\n\n## Thresholds\n\n- `index-max-entries: 3` — x\n")
+    for s in ("2026-01-01-a", "2026-01-02-a", "2026-02-01-a", "2026-02-02-a", "2026-02-03-a", "2026-02-04-a"):
+        put(root, f"intelligence/big/tg/{s}.md")
+    put(root, "intelligence/big/tg/tg.md", "---\ntype: intelligence-index\nconnectors: [\"x\"]\nupdated: '2026-01-01'\n---\n\n# tg\n\nuser top\n")
+    put(root, "intelligence/big/notes/n1.md")
+    put(root, "intelligence/big/notes/_draft.md")
+    put(root, "intelligence/small/s/a.md")
+    put(root, "intelligence/small/s/b.md")
+    for i in range(1, 5):
+        put(root, f"intelligence/_uncategorized/u/x{i}.md")
+    return root
