@@ -35,13 +35,16 @@ def dump(fm, body):
     return f"---\n{lines}\n---\n{body}"
 
 
+_FM_RAW = re.compile(r"\A---(\r?\n)(.*?)(\r?\n)---(\r?\n)?", re.S)
+
+
 def set_key(text, key, value):
     """Replace/add one frontmatter line, leaving everything else byte-identical."""
-    m = _FM.match(text)
+    m = _FM_RAW.match(text)
     line = f"{key}: {json.dumps(value)}"
     if not m:
         return f"---\n{line}\n---\n{text}"
-    block = m.group(1)
-    pat = re.compile(rf"^{re.escape(key)}:.*$", re.M)
-    block = pat.sub(line, block, count=1) if pat.search(block) else f"{block}\n{line}"
-    return f"---\n{block}\n---\n" + text[m.end():]
+    e1, block, e3, e4 = m.group(1), m.group(2), m.group(3), m.group(4)
+    pat = re.compile(rf"^{re.escape(key)}:[^\r\n]*", re.M)
+    block = pat.sub(lambda _: line, block, count=1) if pat.search(block) else f"{block}{e3}{line}"
+    return f"---{e1}{block}{e3}---{e4 or e1}" + text[m.end():]
