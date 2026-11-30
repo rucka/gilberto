@@ -11,7 +11,14 @@ import {
   type TxPlan,
 } from './install.js'
 import { planContributions, type Entry } from './plan.js'
-import { cutBlocks, PREFS_FILE, prefsHash, prefsKey, readPrefs, type Section } from './preferences.js'
+import {
+  cutBlocks,
+  PREFS_FILE,
+  prefsHash,
+  prefsKey,
+  readPrefs,
+  type Section,
+} from './preferences.js'
 import { readRecord, sha256, upstreamRel, type PluginRecord } from './record.js'
 import { assertVault, readRows, type PluginRow } from './registry.js'
 import { prune } from './remove.js'
