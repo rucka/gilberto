@@ -1,0 +1,144 @@
+{
+  "$meta": {
+    "pr": "154",
+    "phase": "r2-g1",
+    "base": "6b5c93c3f2794ac372ede5016d30de9633fce7db",
+    "trailer": "Pair-RED-Snapshot: pr=154; phase=r2-g1; base=6b5c93c3f2794ac372ede5016d30de9633fce7db; manifest=.pair/red-snapshots/pr-154-r2-g1.json",
+    "artifacts": [
+      "plugins/gilberto-core/skills/gilberto-capability-intelligence-split-index/tests/test_plan_stability.py",
+      "plugins/gilberto-core/skills/gilberto-capability-intelligence-split-index/tests/test_plan_collisions.py"
+    ]
+  },
+  "fixScope": {
+    "owner": "capability-intelligence split planner",
+    "mode": "behavioral",
+    "allowedPaths": [
+      "plugins/gilberto-core/skills/gilberto-capability-intelligence-split-index/script.py",
+      "plugins/gilberto-core/skills/gilberto-capability-intelligence-split-index/SKILL.md"
+    ]
+  },
+  "inventory": [
+    {
+      "id": "r1-3",
+      "producer": "plugins/gilberto-core/skills/gilberto-capability-intelligence-split-index/script.py _unique()/plan() (cross-tree key disambiguation, ~ suffix)",
+      "inputs": "entity slugs of one source, N",
+      "representations": [
+        "planned tree keys",
+        "_index/<k>.md note names",
+        "bucket links"
+      ],
+      "consumers": [
+        "refresh-index writer (_bucket_jobs: one note per key)",
+        "links/bookmarks to _index/<k>"
+      ],
+      "classes": [
+        "dated bucket + undated slugs whose prefix chain equals a dated key (2024), undated set growing across runs",
+        "undated bucket stable when dated set grows (already-correct direction)",
+        "undated extras that create no colliding key"
+      ],
+      "interactions": [
+        "dated tree x undated tree flat namespace x growth over time: a non-splitting bucket must keep its note name"
+      ]
+    }
+  ],
+  "matrix": [
+    {
+      "id": "W-1",
+      "kind": "witness",
+      "baseline": "red",
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-split-index/tests/test_plan_stability.py",
+      "oracle": "plugins/gilberto-core/skills/gilberto-capability-intelligence-split-index/tests/test_plan_stability.py::test_dated_bucket_keeps_name_when_undated_set_grows",
+      "command": "tools/skill-tests/.venv/bin/pytest -c tools/skill-tests/pyproject.toml --rootdir tools/skill-tests --no-cov -p no:cacheprovider -q plugins/gilberto-core/skills/gilberto-capability-intelligence-split-index/tests/test_plan_stability.py::test_dated_bucket_keeps_name_when_undated_set_grows",
+      "covers": [
+        "r1-3"
+      ],
+      "condition": "plan(A,3) vs plan(B,3); A=4 dated + 20240101-a, B=A+20240102..04-a",
+      "expected": "dated-entity bucket keys identical in both plans"
+    },
+    {
+      "id": "W-2",
+      "kind": "witness",
+      "baseline": "red",
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-split-index/tests/test_plan_stability.py",
+      "oracle": "plugins/gilberto-core/skills/gilberto-capability-intelligence-split-index/tests/test_plan_stability.py::test_no_key_reassigned_to_different_entity_set_for_unchanged_bucket",
+      "command": "tools/skill-tests/.venv/bin/pytest -c tools/skill-tests/pyproject.toml --rootdir tools/skill-tests --no-cov -p no:cacheprovider -q plugins/gilberto-core/skills/gilberto-capability-intelligence-split-index/tests/test_plan_stability.py::test_no_key_reassigned_to_different_entity_set_for_unchanged_bucket",
+      "covers": [
+        "r1-3"
+      ],
+      "condition": "same A,B",
+      "expected": "every key of A holding only dated entities holds the same set in B"
+    },
+    {
+      "id": "W-3",
+      "kind": "witness",
+      "baseline": "red",
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-split-index/tests/test_plan_stability.py",
+      "oracle": "plugins/gilberto-core/skills/gilberto-capability-intelligence-split-index/tests/test_plan_stability.py::test_dated_bucket_name_independent_of_which_undated_keys_exist",
+      "command": "tools/skill-tests/.venv/bin/pytest -c tools/skill-tests/pyproject.toml --rootdir tools/skill-tests --no-cov -p no:cacheprovider -q plugins/gilberto-core/skills/gilberto-capability-intelligence-split-index/tests/test_plan_stability.py::test_dated_bucket_name_independent_of_which_undated_keys_exist",
+      "covers": [
+        "r1-3"
+      ],
+      "condition": "dated 4 + 20240101-a, plus extras {1 undated, non-colliding, 3 undated}",
+      "expected": "dated bucket keys equal the base across all extras"
+    },
+    {
+      "id": "C-1",
+      "kind": "control",
+      "baseline": "pass",
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-split-index/tests/test_plan_stability.py",
+      "oracle": "plugins/gilberto-core/skills/gilberto-capability-intelligence-split-index/tests/test_plan_stability.py::test_control_unique_keys_entities_once_after_growth",
+      "command": "tools/skill-tests/.venv/bin/pytest -c tools/skill-tests/pyproject.toml --rootdir tools/skill-tests --no-cov -p no:cacheprovider -q plugins/gilberto-core/skills/gilberto-capability-intelligence-split-index/tests/test_plan_stability.py::test_control_unique_keys_entities_once_after_growth",
+      "covers": [
+        "r1-3"
+      ],
+      "condition": "plan(B,3)",
+      "expected": "keys unique, entities once, unsplittable empty"
+    },
+    {
+      "id": "C-2",
+      "kind": "control",
+      "baseline": "pass",
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-split-index/tests/test_plan_stability.py",
+      "oracle": "plugins/gilberto-core/skills/gilberto-capability-intelligence-split-index/tests/test_plan_stability.py::test_control_undated_bucket_keeps_name_when_dated_set_grows",
+      "command": "tools/skill-tests/.venv/bin/pytest -c tools/skill-tests/pyproject.toml --rootdir tools/skill-tests --no-cov -p no:cacheprovider -q plugins/gilberto-core/skills/gilberto-capability-intelligence-split-index/tests/test_plan_stability.py::test_control_undated_bucket_keeps_name_when_dated_set_grows",
+      "covers": [
+        "r1-3"
+      ],
+      "condition": "undated 4 alone vs + dated 4",
+      "expected": "undated keys keep entity sets"
+    },
+    {
+      "id": "C-3",
+      "kind": "control",
+      "baseline": "pass",
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-split-index/tests/test_plan_collisions.py",
+      "oracle": "plugins/gilberto-core/skills/gilberto-capability-intelligence-split-index/tests/test_plan_collisions.py",
+      "command": "tools/skill-tests/.venv/bin/pytest -c tools/skill-tests/pyproject.toml --rootdir tools/skill-tests --no-cov -p no:cacheprovider -q plugins/gilberto-core/skills/gilberto-capability-intelligence-split-index/tests/test_plan_collisions.py",
+      "covers": [
+        "r1-3"
+      ],
+      "condition": "sealed r1 uniqueness/reachability suite",
+      "expected": "stays green: fix must keep keys unique and every entity once"
+    }
+  ],
+  "redTests": [
+    {
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-split-index/tests/test_plan_stability.py",
+      "kind": "test",
+      "baseline": "red",
+      "sha256": "sha256:98add60a84acaf0daa0286d2c0d34739a5da86561fe7a10ca0508e9923e5cc42",
+      "command": "tools/skill-tests/.venv/bin/pytest -c tools/skill-tests/pyproject.toml --rootdir tools/skill-tests --no-cov -p no:cacheprovider -q plugins/gilberto-core/skills/gilberto-capability-intelligence-split-index/tests/test_plan_stability.py",
+      "observed": "3 failed, 2 passed (dated bucket renamed 2024~ when undated set grows)"
+    },
+    {
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-split-index/tests/test_plan_collisions.py",
+      "kind": "test",
+      "baseline": "pass",
+      "sha256": "sha256:111926791af0c04014f41ed035eefcda35e4254911fc0898d02c60faab755bd3",
+      "command": "tools/skill-tests/.venv/bin/pytest -c tools/skill-tests/pyproject.toml --rootdir tools/skill-tests --no-cov -p no:cacheprovider -q plugins/gilberto-core/skills/gilberto-capability-intelligence-split-index/tests/test_plan_collisions.py",
+      "observed": "9 passed"
+    }
+  ],
+  "testExempt": false,
+  "notes": "r1-3 only; r1-4 is prose-only -> doc group r2-g2. Fix must make disambiguation depend on the slug/tree alone (non-splitting bucket keeps its path). Worked w-1..w-5 stay covered by sealed suites."
+}
