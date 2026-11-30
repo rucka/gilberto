@@ -1,3 +1,6 @@
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 export type Section = { section: string; body: string }
 export type Cut = { prefs: string; blocks: Section[] }
 
@@ -57,4 +60,27 @@ export function cutBlocks(prefs: string, name: string): Cut | 'missing' {
     i = from - 1
   }
   return blocks.length ? { prefs: lines.join('\n'), blocks } : 'missing'
+}
+
+export const PREFS_FILE = join('anatomy', 'preferences.md')
+
+export const readPrefs = (vault: string): string | undefined =>
+  existsSync(join(vault, PREFS_FILE)) ? readFileSync(join(vault, PREFS_FILE), 'utf8') : undefined
+
+export const writePrefs = (vault: string, md: string): void =>
+  writeFileSync(join(vault, PREFS_FILE), md)
+
+export type PrefsCut = { blocks: Section[]; next: string } | { warning: string }
+
+export function planCut(
+  vault: string,
+  name: string,
+  had: boolean | undefined,
+): PrefsCut | undefined {
+  const prefs = readPrefs(vault)
+  if (!had || prefs === undefined) return undefined
+  const cut = cutBlocks(prefs, name)
+  return cut === 'missing'
+    ? { warning: `${name}: preferences markers missing, nothing cut` }
+    : { blocks: cut.blocks, next: cut.prefs }
 }

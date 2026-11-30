@@ -34,7 +34,10 @@ describe('registry', () => {
     expect(hasPlugin(vault, 'c')).toBe(false)
     expect(readRows(vault).map(r => r.name)).toEqual(['a', 'b'])
     expect(readFileSync(registryPath(vault), 'utf8')).toBe(
-      `${SEED}| a | 1.0.0 | 2026-01-01 | yes |\n| b | 1.0.0 | 2026-01-01 | yes |\n`.replace(/\n\n$/, '\n'),
+      `${SEED}| a | 1.0.0 | 2026-01-01 | yes |\n| b | 1.0.0 | 2026-01-01 | yes |\n`.replace(
+        /\n\n$/,
+        '\n',
+      ),
     )
   })
 
@@ -43,7 +46,9 @@ describe('registry', () => {
     addRow(vault, row('a'))
     addRow(vault, row('b'))
     expect(removeRow(vault, 'a')).toBe(true)
-    expect(readFileSync(registryPath(vault), 'utf8')).toBe(`${SEED}| b | 1.0.0 | 2026-01-01 | yes |\n`)
+    expect(readFileSync(registryPath(vault), 'utf8')).toBe(
+      `${SEED}| b | 1.0.0 | 2026-01-01 | yes |\n`,
+    )
     expect(removeRow(vault, 'zzz')).toBe(false)
   })
 

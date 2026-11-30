@@ -157,14 +157,14 @@ describe('plugin', () => {
     expect([...idx].sort((a, b) => a - b)).toEqual(idx)
     for (const d of [
       'list installed plugins',
-      'enable an installed plugin',
+      'enable a disabled plugin',
       'remove an installed plugin',
     ])
       expect(out).toContain(d)
     expect(exit).toHaveBeenCalledWith(0)
   })
 
-  it.each(PLUGIN_ACTIONS.filter(a => a !== 'install' && a !== 'remove'))(
+  it.each(PLUGIN_ACTIONS.filter(a => a === 'update'))(
     'AC-7: plugin %s prints canonical message, exit 0',
     async action => {
       await run('plugin', action)

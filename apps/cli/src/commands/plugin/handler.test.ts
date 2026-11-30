@@ -131,3 +131,33 @@ describe('plugin install/remove handler', () => {
     expect(c.warn.join('')).toContain('kept modified file')
   })
 })
+
+describe('plugin list/enable/disable handler', () => {
+  it('AC1 list; AC6-8 enable/disable messages', async () => {
+    const vault = makeVault()
+    const c = ctx(vault, { GILBERTO_PLUGINS_DIR: bundledRoot() })
+    await run(c, ['list'])
+    expect(c.out.join('')).toBe('no plugins installed\n')
+    await run(c, ['install', 'pulse-health'])
+    c.out.length = 0
+    await run(c, ['disable', 'pulse-health'], { dryRun: true })
+    expect(c.out.join('')).toContain('would disable pulse-health')
+    await run(c, ['disable', 'pulse-health'])
+    await run(c, ['disable', 'pulse-health'])
+    await run(c, ['list'])
+    expect(c.out.join('')).toContain('disabled pulse-health')
+    expect(c.out.join('')).toContain('already disabled')
+    expect(c.out.join('')).toContain('pulse-health 1.2.3 disabled')
+    await run(c, ['enable', 'pulse-health'])
+    await run(c, ['enable', 'pulse-health'])
+    expect(c.out.join('')).toContain('already enabled')
+    await expect(run(c, ['enable', 'nope'])).rejects.toThrow(/not installed/)
+    await expect(run(c, ['enable'])).rejects.toThrow(/missing <name>/)
+  })
+
+  it('AC1 list outside a vault errors', async () => {
+    await expect(run(ctx(mkdtempSync(join(tmpdir(), 'nv-'))), ['list'])).rejects.toThrow(
+      /not a vault/,
+    )
+  })
+})
