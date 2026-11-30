@@ -24,8 +24,9 @@ export function prune(vault: string, rel: string): void {
 }
 
 function classify(vault: string, name: string, purge: boolean) {
+  const enabled = readRows(vault).find(r => r.name === name)?.enabled !== false
   const files = Object.entries(readRecord(vault, name)?.files ?? {}).filter(
-    ([rel]) => basename(rel) !== 'core.md' && existsSync(join(vault, rel)),
+    ([rel]) => enabled && basename(rel) !== 'core.md' && existsSync(join(vault, rel)),
   )
   const removed: string[] = []
   const kept: string[] = []
