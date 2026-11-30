@@ -33,7 +33,13 @@ describe('installPlugin', () => {
     ).toBe('PLAYBOOK')
     expect(readFileSync(join(vault, 'anatomy/templates/pulse/habit/sub/b.md'), 'utf8')).toBe('B')
     expect(readRows(vault)).toEqual([
-      { name: 'pulse-health', version: '1.2.3', installed: '2026-01-02', enabled: true },
+      {
+        name: 'pulse-health',
+        version: '1.2.3',
+        installed: '2026-01-02',
+        enabled: true,
+        routes: {},
+      },
     ])
     expect(r.files).toContain('anatomy/templates/pulse/habit/a.md')
     expect(readdirSync(join(vault, 'anatomy')).some(n => n.startsWith('.stage-'))).toBe(false)

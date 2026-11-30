@@ -3,7 +3,14 @@ import { join } from 'node:path'
 
 export const PLUGINS_FILE = join('anatomy', 'plugins.md')
 
-export type PluginRow = { name: string; version: string; installed: string; enabled: boolean }
+export type Routes = Record<string, string>
+export type PluginRow = {
+  name: string
+  version: string
+  installed: string
+  enabled: boolean
+  routes: Routes
+}
 
 export const registryPath = (vault: string): string => join(vault, PLUGINS_FILE)
 
@@ -30,10 +37,34 @@ const upgrade = (lines: string[]): string[] =>
   lines.map(l => {
     if (!isRow(l)) return l
     const c = cells(l)
-    if (c.length !== 3) return l
-    const cell = c[0] === 'Plugin' ? 'Enabled' : /^-+$/.test(c[0]!) ? '-------' : 'yes'
-    return `${l.trimEnd()} ${cell} |`
+    if (c.length !== 3 && c.length !== 4) return l
+    const head = c[0] === 'Plugin'
+    const sep = /^-+$/.test(c[0]!)
+    const add = [
+      ...(c.length === 3 ? [head ? 'Enabled' : sep ? '-------' : 'yes'] : []),
+      head ? 'Routes' : sep ? '------' : '',
+    ]
+    return `${l.trimEnd()} ${add.join(' | ')} |`
   })
+
+// Cell grammar `<process>=<skill>(, …)*`; semantic validation is the resolver's (_lib/plugins.py).
+const parseRoutes = (cell: string): Routes =>
+  Object.fromEntries(
+    cell
+      .split(',')
+      .map(p => p.trim())
+      .filter(Boolean)
+      .map(p => p.split('=').map(x => x.trim()) as [string, string]),
+  )
+
+const formatRoutes = (routes: Routes): string =>
+  Object.keys(routes)
+    .sort()
+    .map(k => `${k}=${routes[k]}`)
+    .join(', ')
+
+const rowLine = (r: PluginRow): string =>
+  `| ${r.name} | ${r.version} | ${r.installed} | ${r.enabled ? 'yes' : 'no'} | ${formatRoutes(r.routes)} |`
 
 const read = (vault: string): string => {
   assertVault(vault)
@@ -45,8 +76,8 @@ export function readRows(vault: string): PluginRow[] {
     .split('\n')
     .filter(isData)
     .map(l => {
-      const [name = '', version = '', installed = '', enabled = ''] = cells(l)
-      return { name, version, installed, enabled: enabled !== 'no' }
+      const [name = '', version = '', installed = '', enabled = '', routes = ''] = cells(l)
+      return { name, version, installed, enabled: enabled !== 'no', routes: parseRoutes(routes) }
     })
 }
 
@@ -58,7 +89,7 @@ const write = (vault: string, lines: string[]): void =>
 
 export function addRow(vault: string, row: Omit<PluginRow, 'enabled'>): void {
   const lines = upgrade(read(vault).split('\n'))
-  const line = `| ${row.name} | ${row.version} | ${row.installed} | yes |`
+  const line = rowLine({ ...row, enabled: true })
   const last = lines.map(isRow).lastIndexOf(true)
   if (last >= 0) lines.splice(last + 1, 0, line)
   else lines.push(line)
@@ -69,8 +100,8 @@ export function setEnabled(vault: string, name: string, enabled: boolean): void 
   const lines = upgrade(read(vault).split('\n'))
   const i = lines.findIndex(l => isData(l) && cells(l)[0] === name)
   if (i < 0) throw new Error(`plugin "${name}" not installed`)
-  const [n, v, d] = cells(lines[i]!)
-  lines[i] = `| ${n} | ${v} | ${d} | ${enabled ? 'yes' : 'no'} |`
+  const [n = '', v = '', d = '', , r = ''] = cells(lines[i]!)
+  lines[i] = rowLine({ name: n, version: v, installed: d, enabled, routes: parseRoutes(r) })
   write(vault, lines)
 }
 

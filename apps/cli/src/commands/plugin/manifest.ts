@@ -87,6 +87,28 @@ function pillarErrors({ kind, pillar, playbooks = {} }: Manifest['gilberto']): s
     .map(key => `invalid playbook domain: "${key}" (expected one of ${PLAYBOOK_DOMAINS.join('|')})`)
 }
 
+// Mirrors PROCESSES in plugins/gilberto-core/skills/_lib/plugins.py (the CLI cannot import Python).
+export const ROUTE_PROCESSES = ['next', 'surface', 'reflect']
+
+const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/
+
+function routeErrors({ kind, routes = {} }: Manifest['gilberto'], skills: string[]): string[] {
+  const keys = Object.keys(routes)
+  if (kind !== 'pillar' && keys.length) return ['pillar mismatch: routes require kind "pillar"']
+  const declared = skills.map(s => basename(normalize(s)))
+  return keys.flatMap(key => {
+    const skill = routes[key]!
+    const reason = !ROUTE_PROCESSES.includes(key)
+      ? `unknown process, expected one of ${ROUTE_PROCESSES.join('|')}`
+      : !SLUG.test(skill)
+        ? `skill "${skill}" is not a slug`
+        : !declared.includes(skill)
+          ? `skill "${skill}" not declared by plugin`
+          : ''
+    return reason ? [`invalid route: "${key}" (${reason})`] : []
+  })
+}
+
 export function insidePluginDir(dir: string, skill: string): boolean {
   try {
     const rel = relative(realpathSync(dir), realpathSync(resolve(dir, skill)))
@@ -110,6 +132,7 @@ export function validateManifest(dir: string): ManifestResult {
   const errors = [
     ...duplicateSkills(skills),
     ...pillarErrors(manifest.gilberto),
+    ...routeErrors(manifest.gilberto, skills),
     ...missingSkills(dir, skills),
   ]
   return errors.length ? { ok: false, errors } : parsed
