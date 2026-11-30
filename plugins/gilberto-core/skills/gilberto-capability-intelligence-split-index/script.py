@@ -45,6 +45,11 @@ def _key(slug, step):
     return slug[: step + 1]
 
 
+def _name(key, group):
+    """Undated key shaped like a dated key (YYYY, YYYY-MM) gets ~: the name depends on the slug alone, never on other entities."""
+    return key + "~" if not DATED.match(group[0]) and re.fullmatch(r"\d{4}(-\d{2})?", key) else key
+
+
 def count(node):
     if isinstance(node, str):
         return 1
@@ -58,7 +63,7 @@ def _split(entities, n, parent, step):
     for e in entities:
         groups.setdefault(_key(e, step), []).append(e)
     direct = groups.pop(parent, [])  # slug equal to the bucket key: listed beside its sub-buckets
-    node = {k: _split(v, n, k, step + 1) for k, v in sorted(groups.items())}
+    node = {_name(k, v): _split(v, n, k, step + 1) for k, v in sorted(groups.items())}
     node.update({"=" + e: e for e in direct})
     return node
 
