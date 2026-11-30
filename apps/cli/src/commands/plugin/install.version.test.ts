@@ -73,7 +73,7 @@ describe('r0-1 untrusted manifest version in plugins.md row', () => {
   it('C-r0-1d plain version installs as one row', () => {
     const { refused, rows } = attempt('1.2.3')
     expect(refused).toBeUndefined()
-    expect(rows).toEqual([{ name: 'p', version: '1.2.3', installed: NOW }])
+    expect(rows).toEqual([{ name: 'p', version: '1.2.3', installed: NOW, enabled: true }])
   })
 
   it('W-r0-1e force reinstall with injecting version: refused keeps prior row+files, or single row', () => {
