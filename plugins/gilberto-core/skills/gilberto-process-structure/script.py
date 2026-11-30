@@ -10,7 +10,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from _lib import atomic_write, frontmatter, result, validate, vault_io  # noqa: E402
+from _lib import atomic_write, playbook, result, validate, vault_io  # noqa: E402
 from _lib.result import MechanicError  # noqa: E402
 
 PILLARS = ("me", "pulse", "projects", "intelligence", "journey")
@@ -87,37 +87,20 @@ def _op(pillar, step):
     return step[len(f"gilberto-capability-{pillar}-"):]
 
 
-def _playbook_files(root, pillar):
-    base = os.path.join(root, "anatomy", "playbooks", "structure")
-    event = f"{pillar}-ingested"
-    files = [os.path.join(base, f"{event}.md")]
-    d = os.path.join(base, event)
-    core = os.path.join(d, "core.md")
-    files.append(core)
-    if os.path.isdir(d):
-        files += [os.path.join(d, n) for n in sorted(os.listdir(d)) if n.endswith(".md") and not n.startswith(".") and n != "core.md"]
-    return [f for f in files if os.path.isfile(f)]
-
-
 def _playbook(root, pillar):
-    """Resolved dispatch_to (core first, contributors by filename, duplicates dropped); None = no playbook."""
-    files = _playbook_files(root, pillar)
-    if not files:
+    """Resolved dispatch_to via _lib.playbook (core first, contributors by filename, dupes dropped); None = no playbook."""
+    try:
+        pb = playbook.resolve(root, "structure", f"{pillar}-ingested")
+    except MechanicError as e:
+        if e.code != "INVALID_PLAYBOOK":
+            raise
+        raise MechanicError("INVALID_PLAYBOOK", pillar=pillar, **e.extra)
+    if pb is None:
         return None
-    steps = []
-    for f in files:
-        try:
-            with open(f, encoding="utf-8") as fh:
-                fm, _ = frontmatter.parse(fh.read())
-        except (OSError, UnicodeDecodeError) as e:
-            raise MechanicError("INVALID_PLAYBOOK", pillar=pillar, file=os.path.relpath(f, root), detail=str(e))
-        dispatch = fm.get("dispatch_to")
-        ok = isinstance(dispatch, list) and all(
-            isinstance(d, str) and re.fullmatch(rf"gilberto-capability-{pillar}-[a-z0-9][a-z0-9-]*", d) for d in dispatch
-        )
-        if not ok:
-            raise MechanicError("INVALID_PLAYBOOK", pillar=pillar, file=os.path.relpath(f, root), detail="dispatch_to must list gilberto-capability-%s-* skills" % pillar)
-        steps += [d for d in dispatch if d not in steps]
+    steps = pb["dispatch_to"]
+    bad = [d for d in steps if not re.fullmatch(rf"gilberto-capability-{pillar}-[a-z0-9][a-z0-9-]*", d)]
+    if bad:
+        raise MechanicError("INVALID_PLAYBOOK", pillar=pillar, detail="dispatch_to must list gilberto-capability-%s-* skills (got %s)" % (pillar, ", ".join(bad)))
     if not steps:
         raise MechanicError("INVALID_PLAYBOOK", pillar=pillar, detail="empty dispatch_to")
     return steps
