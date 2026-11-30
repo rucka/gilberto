@@ -12,6 +12,7 @@
     "./skills/gilberto-capability-intelligence-refresh-index",
     "./skills/gilberto-capability-intelligence-split-index",
     "./skills/gilberto-process-ingest",
+    "./skills/gilberto-process-structure",
     "./skills/gilberto-process-vault-bootstrap",
     "./skills/mechanic-forge-playbook",
     "./skills/mechanic-forge-relationship-level",

@@ -19,4 +19,8 @@ Appends a YAML block keyed by url to `anatomy/playbooks/intelligence/sources/cor
 
 A file dropped in `_ingest/` triggers the `gilberto-process-ingest` launchd job (loaded on the skill's first run, once the skill is installed). It classifies the file into a pillar and hands it to `gilberto-capability-<pillar>-archive`; the file lands in the pillar with an `.ingest.json` sidecar and leaves `_ingest/`. Low confidence, unsupported or unclassifiable files stay (errors get an `.error.md`).
 
+## Structure the archived item
+
+When ingest archived at least one file it invokes `gilberto-process-structure`: per the pillar's `structure/<pillar>-ingested` playbook the item becomes `intelligence/<topic>/<source>/<entity>.md` (unknown topic ⇒ `_uncategorized`), its original is kept in `_sources/`, the loose file and sidecar are removed, and the folder-note index is refreshed once per run. A pillar without a playbook is left untouched; a failed step keeps the file and writes `<name>.error.md`.
+
 > **Planned** — fetching registered sources (`gilberto-capability-fetch`, RSS utility) and the pillar archive capabilities: [#11](https://github.com/rucka/gilberto/issues/11), [#71](https://github.com/rucka/gilberto/issues/71), [#72](https://github.com/rucka/gilberto/issues/72).
