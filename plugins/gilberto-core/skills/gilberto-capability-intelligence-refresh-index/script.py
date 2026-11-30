@@ -117,15 +117,19 @@ def _run(argv, env):
         path = vault_io.resolve(root, rel)
         exists = os.path.isfile(path)
         if exists:
-            with open(path, encoding="utf-8") as f:
-                text = f.read()
+            try:
+                with open(path, encoding="utf-8", newline="") as f:
+                    text = f.read()
+            except UnicodeDecodeError:
+                raise MechanicError("INVALID_ENCODING", path=rel)
         else:
             text = make()
-        merged = _merge(rel, text, new, today, created=not exists)
+        crlf = "\r\n" in text
+        merged = _merge(rel, text.replace("\r\n", "\n") if crlf else text, new, today, created=not exists)
         if merged is None:
             skipped.append(rel)
         else:
-            plan.append((rel, path, exists, text, merged))
+            plan.append((rel, path, exists, text, merged.replace("\n", "\r\n") if crlf else merged))
 
     written, restore = [], []
     try:
