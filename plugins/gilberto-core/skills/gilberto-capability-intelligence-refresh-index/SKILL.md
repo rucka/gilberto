@@ -18,5 +18,5 @@ Vault root: `$GILBERTO_ROOT`. No args: full rebuild. Surface the stdout JSON `{s
 - Pillar block: `- [[intelligence/<t>/<t>|<t>]] (<entities>)` + `## Uncategorized` (entities of `_uncategorized/`, when any). Topic block: `### <source>` → `- [[intelligence/<t>/<s>/<e>|<e>]]`; no entities → `_no entities_`.
 - Entity = `<t>/<s>/<e>.md` or promoted `<t>/<s>/<e>/<e>.md`. Excluded: hidden files, `.<slug>.json` sidecars, non-`.md`, source note `<s>/<s>.md`, pillar-root loose files, `_*`/invalid-slug dirs (except `_uncategorized`).
 - Sort: codepoint order. Change detection: sha256 of rendered block vs current; equal → `skipped (idempotent)`, no write.
-- Errors (exit 1): `INVALID_INDEX` (unpaired/duplicate markers, nothing written), `PILLAR_NOT_FOUND`, `INVALID_PATH`, `WRITE_FAILED` (all writes rolled back).
+- Errors (exit 1): `INVALID_INDEX` (unpaired/duplicate markers, nothing written), `INVALID_ENCODING` (non-UTF-8 folder-note, nothing written), `PILLAR_NOT_FOUND`, `INVALID_PATH`, `WRITE_FAILED` (all writes rolled back), `INVALID_ARGS` (unknown flag).
 - Out of scope: oversize split, source folder-notes, scopes.
