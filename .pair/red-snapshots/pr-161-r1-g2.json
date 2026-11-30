@@ -1,0 +1,95 @@
+{
+  "$meta": {
+    "pr": "161",
+    "phase": "r1-g2",
+    "base": "959aa69c9a73e6a652d4df5203685423124a4bba",
+    "trailer": "Pair-RED-Snapshot: pr=161; phase=r1-g2; base=959aa69c9a73e6a652d4df5203685423124a4bba; manifest=.pair/red-snapshots/pr-161-r1-g2.json",
+    "artifacts": [
+      "apps/cli/src/commands/plugin/routes.test.ts"
+    ]
+  },
+  "mode": "remediation",
+  "phase": "r1-g2",
+  "inputHead": "959aa69c9a73e6a652d4df5203685423124a4bba",
+  "sourceOfTruth": "apps/cli/src/commands/plugin/manifest.ts routeErrors (SLUG check)",
+  "inventory": [
+    {
+      "id": "r0-2",
+      "producer": "manifest.ts routeErrors (SLUG regex branch, reason 'is not a slug')",
+      "inputs": [
+        "gilberto.routes value naming a declared skill dir"
+      ],
+      "representations": [
+        "plugin.json routes + skills[] basenames"
+      ],
+      "consumers": [
+        "validateManifest",
+        "installPlugin",
+        "_lib.plugins.routes resolver"
+      ],
+      "classes": [
+        "declared skill with uppercase basename (Brief)",
+        "declared skill with non-slug char (under_score)",
+        "undeclared/other non-slug values (already covered)",
+        "valid slug declared (existing control)"
+      ],
+      "interactions": [
+        "declared-check passes only because skill is declared, so only SLUG check can reject"
+      ]
+    }
+  ],
+  "fixScope": {
+    "owner": "apps/cli plugin manifest tests",
+    "mode": "test",
+    "allowedPaths": []
+  },
+  "matrix": [
+    {
+      "id": "r0-2-w1",
+      "kind": "witness",
+      "baseline": "pass",
+      "condition": "plugin declares ./skills/Brief, routes {surface:'Brief'}",
+      "oracle": "apps/cli/src/commands/plugin/routes.test.ts > rejects declared non-slug skill Brief with the slug reason",
+      "file": "apps/cli/src/commands/plugin/routes.test.ts",
+      "expected": "passes on current source; fails under injected mutant replacing '!SLUG.test(skill)' with 'false'",
+      "covers": [
+        "r0-2"
+      ]
+    },
+    {
+      "id": "r0-2-w2",
+      "kind": "witness",
+      "baseline": "pass",
+      "condition": "plugin declares ./skills/under_score, routes {surface:'under_score'}",
+      "oracle": "apps/cli/src/commands/plugin/routes.test.ts > rejects declared non-slug skill under_score with the slug reason",
+      "file": "apps/cli/src/commands/plugin/routes.test.ts",
+      "expected": "passes on current source; fails under the same slug-check mutant",
+      "covers": [
+        "r0-2"
+      ]
+    },
+    {
+      "id": "r0-2-c1",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "valid slug skills a/b declared",
+      "oracle": "apps/cli/src/commands/plugin/routes.test.ts > accepts declared skills for next|surface|reflect",
+      "file": "apps/cli/src/commands/plugin/routes.test.ts",
+      "expected": "no errors",
+      "covers": [
+        "r0-2"
+      ]
+    }
+  ],
+  "redTests": [
+    {
+      "file": "apps/cli/src/commands/plugin/routes.test.ts",
+      "kind": "test",
+      "baseline": "pass",
+      "sha256": "sha256:eb54d824e80d8c5f45d481c4e174dd73bb4c4f392d3bf5ac507284a130a47349",
+      "command": "pnpm --dir apps/cli exec vitest run src/commands/plugin/routes.test.ts",
+      "observed": "14 passed (14)"
+    }
+  ],
+  "testExempt": false
+}

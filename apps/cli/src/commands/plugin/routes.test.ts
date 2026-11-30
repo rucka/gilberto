@@ -45,6 +45,18 @@ describe('manifest routes (AC1-2)', () => {
       expect.stringContaining(`invalid route: "${key}" (`),
     ])
   })
+  it.each([
+    ['Brief', 'Brief'],
+    ['under_score', 'under_score'],
+  ])('rejects declared non-slug skill %s with the slug reason', (dirName, skill) => {
+    const dir = makePlugin(
+      {
+        ...pillarManifest('p', { routes: { surface: skill }, skills: [`./skills/${dirName}`] }),
+      },
+      { ...pillarFiles, [`skills/${dirName}/SKILL.md`]: 'X' },
+    )
+    expect(errors(dir)).toEqual([`invalid route: "surface" (skill "${skill}" is not a slug)`])
+  })
   it('rejects routes on non-pillar', () => {
     const dir = makePlugin(
       { name: 'c', description: 'd', gilberto: { kind: 'connector', routes: { next: 'a' } } },
