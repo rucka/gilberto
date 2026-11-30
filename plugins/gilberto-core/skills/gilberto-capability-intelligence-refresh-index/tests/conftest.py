@@ -1,26 +1,15 @@
 import importlib.util
 import json
+import sys
 from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[1] / "script.py"
-START, END = "<!-- gilberto:index -->", "<!-- /gilberto:index -->"
-
-
-def tree(root):
-    return {str(p.relative_to(root)): (p.read_bytes() if p.is_file() else None) for p in sorted(root.rglob("*"))}
-
-
-def mtimes(root):
-    return {str(p.relative_to(root)): p.stat().st_mtime_ns for p in sorted(root.rglob("*")) if p.is_file()}
-
-
-def put(root, rel, text="x\n"):
-    p = root / rel
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(text)
-    return p
+_spec = importlib.util.spec_from_file_location("ri_helpers", Path(__file__).resolve().parent / "ri_helpers.py")
+_helpers = importlib.util.module_from_spec(_spec)
+sys.modules["ri_helpers"] = _helpers  # by name, not sys.path: a path entry would shadow sibling skills' `conftest`
+_spec.loader.exec_module(_helpers)
+SCRIPT, put = _helpers.SCRIPT, _helpers.put
 
 
 @pytest.fixture

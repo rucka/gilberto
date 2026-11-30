@@ -6,7 +6,7 @@ import sys
 from datetime import date
 
 import pytest
-from conftest import END, SCRIPT, START, mtimes, put, tree
+from ri_helpers import END, SCRIPT, START, mtimes, put, tree
 
 TODAY = date.today().isoformat()
 PILLAR = "intelligence/intelligence.md"
