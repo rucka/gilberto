@@ -86,13 +86,12 @@ describe('anatomy', () => {
   })
 
   it.each(
-    walk(join(seed, 'anatomy')).filter(f => f.endsWith('.md') && !f.includes('/playbooks/structure/')),
-  )(
-    '%s frontmatter parses',
-    f => {
-      expect(frontmatter(f)).toHaveProperty('type')
-    },
-  )
+    walk(join(seed, 'anatomy')).filter(
+      f => f.endsWith('.md') && !f.includes('/playbooks/structure/'),
+    ),
+  )('%s frontmatter parses', f => {
+    expect(frontmatter(f)).toHaveProperty('type')
+  })
 })
 
 describe('structure seed (ingest → structure)', () => {
