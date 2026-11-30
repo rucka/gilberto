@@ -1,0 +1,178 @@
+{
+  "$meta": {
+    "pr": "158",
+    "phase": "r1-g1",
+    "base": "dfb7cb2859319e3dc5e76218b9ea77e3b38effb7",
+    "trailer": "Pair-RED-Snapshot: pr=158; phase=r1-g1; base=dfb7cb2859319e3dc5e76218b9ea77e3b38effb7; manifest=.pair/red-snapshots/pr-158-r1-g1.json",
+    "artifacts": [
+      "plugins/gilberto-core/skills/gilberto-process-structure/tests/test_structure_remediation.py",
+      "plugins/gilberto-core/skills/gilberto-process-structure/tests/test_structure_remediation_controls.py"
+    ]
+  },
+  "inventory": [
+    {
+      "id": "r0-1",
+      "producer": "plugins/gilberto-core/skills/gilberto-process-structure/script.py::_dispatch cleanup (removal loop)",
+      "inputs": [
+        "playbook dispatch_to steps",
+        "chosen.done",
+        "loose file + .ingest.json"
+      ],
+      "representations": [
+        "script.py",
+        "SKILL.md apply outcomes",
+        "ADL 2026-11-30-structure-orchestrator-contract.md",
+        "apps/website/content/docs/use-cases/capture-a-source.mdx"
+      ],
+      "consumers": [
+        "structure apply callers",
+        "scan"
+      ],
+      "classes": [
+        "archive-source in steps and done: remove",
+        "archive-source absent (archive+refresh)",
+        "archive-source absent (refresh only)"
+      ],
+      "interactions": [
+        "done carried over from earlier failed run: archive-source in chosen.done counts"
+      ]
+    },
+    {
+      "id": "r0-2",
+      "producer": "plugins/gilberto-core/skills/gilberto-process-structure/script.py::_pillar_files sidecar classification",
+      "inputs": [
+        "pillar dir names"
+      ],
+      "representations": [
+        "script.py"
+      ],
+      "consumers": [
+        "_scan items/ignored"
+      ],
+      "classes": [
+        "name ends .error.md/.structure.json with base file present: sidecar",
+        "same suffix, base absent: ordinary file (pending if .ingest.json, else NO_SIDECAR)"
+      ],
+      "interactions": []
+    }
+  ],
+  "fixScope": {
+    "owner": "script.py",
+    "mode": "behavioral",
+    "allowedPaths": [
+      "plugins/gilberto-core/skills/gilberto-process-structure/script.py",
+      "plugins/gilberto-core/skills/gilberto-process-structure/SKILL.md",
+      ".pair/adoption/decision-log/2026-11-30-structure-orchestrator-contract.md",
+      "apps/website/content/docs/use-cases/capture-a-source.mdx"
+    ]
+  },
+  "matrix": [
+    {
+      "id": "W-r0-1a",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "playbook dispatch_to [archive, refresh-index]; a.pdf + sidecar; apply",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-structure/tests/test_structure_remediation.py::test_r01_no_archive_source_keeps_loose_file",
+      "file": "plugins/gilberto-core/skills/gilberto-process-structure/tests/test_structure_remediation.py",
+      "expected": "a.pdf and a.pdf.ingest.json still exist (no archive-source ran)",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "W-r0-1b",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "playbook dispatch_to [refresh-index] only; apply",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-structure/tests/test_structure_remediation.py::test_r01_refresh_only_keeps_loose_file",
+      "file": "plugins/gilberto-core/skills/gilberto-process-structure/tests/test_structure_remediation.py",
+      "expected": "a.pdf and a.pdf.ingest.json still exist",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "C-r0-1",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "playbook [archive, archive-source]; apply",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-structure/tests/test_structure_remediation_controls.py::test_r01_control_archive_source_removes_loose_file",
+      "file": "plugins/gilberto-core/skills/gilberto-process-structure/tests/test_structure_remediation_controls.py",
+      "expected": "status ok, _sources copy byte-identical, loose file + sidecar removed",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "C-r0-1-done",
+      "kind": "interaction",
+      "baseline": "pass",
+      "condition": "chosen.structure.json pre-seeded with done [archive, archive-source] (earlier run failed later); loose file still present; apply",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-structure/tests/test_structure_remediation_controls.py::test_r01_control_done_from_earlier_run_counts",
+      "file": "plugins/gilberto-core/skills/gilberto-process-structure/tests/test_structure_remediation_controls.py",
+      "expected": "status ok, archive-source skipped (idempotent), loose file + .ingest.json + .structure.json removed",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "W-r0-2a",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "intelligence/build.error.md ingested with sidecar; scan",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-structure/tests/test_structure_remediation.py::test_r02_ingested_error_md_name_is_pending",
+      "file": "plugins/gilberto-core/skills/gilberto-process-structure/tests/test_structure_remediation.py",
+      "expected": "items == [intelligence/build.error.md]",
+      "covers": [
+        "r0-2"
+      ]
+    },
+    {
+      "id": "W-r0-2b",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "intelligence/notes.structure.json ingested with sidecar; scan",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-structure/tests/test_structure_remediation.py::test_r02_ingested_structure_json_name_is_pending",
+      "file": "plugins/gilberto-core/skills/gilberto-process-structure/tests/test_structure_remediation.py",
+      "expected": "items == [intelligence/notes.structure.json]",
+      "covers": [
+        "r0-2"
+      ]
+    },
+    {
+      "id": "C-r0-2",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "a.pdf with real a.pdf.error.md + a.pdf.structure.json sidecars; scan",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-structure/tests/test_structure_remediation_controls.py::test_r02_control_real_sidecars_are_not_items",
+      "file": "plugins/gilberto-core/skills/gilberto-process-structure/tests/test_structure_remediation_controls.py",
+      "expected": "items == [a.pdf], ignored == []",
+      "covers": [
+        "r0-2"
+      ]
+    }
+  ],
+  "redTests": [
+    {
+      "file": "plugins/gilberto-core/skills/gilberto-process-structure/tests/test_structure_remediation.py",
+      "kind": "test",
+      "baseline": "red",
+      "sha256": "sha256:bdbb799a541435e9e93602f4b35603cf21b7b540a9914cc0f687c39e17c085ce",
+      "command": "tools/skill-tests/.venv/bin/python -m pytest -p no:cacheprovider --no-cov -q -o addopts=--import-mode=importlib plugins/gilberto-core/skills/gilberto-process-structure/tests/test_structure_remediation.py",
+      "observed": "4 failed: r01 x2 loose file a.pdf deleted without _sources copy (FileNotFoundError); r02 x2 scan items == [] instead of the ingested name"
+    },
+    {
+      "file": "plugins/gilberto-core/skills/gilberto-process-structure/tests/test_structure_remediation_controls.py",
+      "kind": "test",
+      "baseline": "pass",
+      "sha256": "sha256:84ed040a2e813078c7ae5a600bf8749afd17152e36f6a02a52c0b23debf83e84",
+      "command": "tools/skill-tests/.venv/bin/python -m pytest -p no:cacheprovider --no-cov -q -o addopts=--import-mode=importlib plugins/gilberto-core/skills/gilberto-process-structure/tests/test_structure_remediation_controls.py",
+      "observed": "3 passed"
+    }
+  ],
+  "testExempt": false,
+  "changedRows": [
+    "I-r0-1-interaction",
+    "C-r0-1-done"
+  ]
+}
