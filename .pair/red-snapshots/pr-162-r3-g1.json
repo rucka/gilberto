@@ -1,0 +1,109 @@
+{
+  "$meta": {
+    "pr": "162",
+    "phase": "r3-g1",
+    "base": "6f8bdaaf5a504d02d3c87ac9db40cccf59d18b46",
+    "trailer": "Pair-RED-Snapshot: pr=162; phase=r3-g1; base=6f8bdaaf5a504d02d3c87ac9db40cccf59d18b46; manifest=.pair/red-snapshots/pr-162-r3-g1.json",
+    "artifacts": [
+      "apps/cli/src/commands/plugin/update.prefs-delete.test.ts"
+    ]
+  },
+  "inventory": [
+    {
+      "id": "r2-5",
+      "producer": "inOrderOf/prefsUnchanged in apps/cli/src/commands/plugin/update.ts (planPrefs); block order from cutBlocks in preferences.ts; install-time prefsHash",
+      "inputs": [
+        "vault heading order",
+        "which plugin marker blocks the user deleted",
+        "record prefsHash",
+        "upstream sections"
+      ],
+      "representations": [
+        "anatomy/preferences.md marker blocks",
+        "anatomy/.plugins/p.json prefsHash"
+      ],
+      "consumers": [
+        "updatePlugin result upToDate/changes",
+        ".upstream stash"
+      ],
+      "classes": [
+        "same-order vault, delete block of the later upstream section (defect: absent section sorted to front)",
+        "reversed vault, delete block of the earlier-vault/later-in-sort section (defect)",
+        "same-order vault, delete block of the first section (control)",
+        "reversed vault, delete block of the first-vault section (control)"
+      ],
+      "interactions": [
+        "vault order x deleted block x repeated runs"
+      ]
+    }
+  ],
+  "fixScope": {
+    "owner": "apps/cli/src/commands/plugin/update.ts",
+    "mode": "behavioral",
+    "allowedPaths": [
+      "apps/cli/src/commands/plugin/update.ts"
+    ]
+  },
+  "matrix": [
+    {
+      "id": "W1",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "r2-5 same-order vault, user deletes the short block -> up to date, no fork, no writes",
+      "oracle": "apps/cli/src/commands/plugin/update.prefs-delete.test.ts :: r2-5 same-order vault, user deletes the short block -> up to date, no fork, no writes ; pnpm --dir apps/cli exec vitest run src/commands/plugin/update.prefs-delete.test.ts",
+      "file": "apps/cli/src/commands/plugin/update.prefs-delete.test.ts",
+      "expected": "changes [], upToDate true on two runs, vault snapshot unchanged, no .upstream written",
+      "covers": [
+        "r2-5"
+      ]
+    },
+    {
+      "id": "W2",
+      "kind": "interaction",
+      "baseline": "red",
+      "condition": "r2-5 reversed vault, user deletes the formal block -> up to date, no fork, no writes",
+      "oracle": "apps/cli/src/commands/plugin/update.prefs-delete.test.ts :: r2-5 reversed vault, user deletes the formal block -> up to date, no fork, no writes ; pnpm --dir apps/cli exec vitest run src/commands/plugin/update.prefs-delete.test.ts",
+      "file": "apps/cli/src/commands/plugin/update.prefs-delete.test.ts",
+      "expected": "changes [], upToDate true on two runs, vault snapshot unchanged, no .upstream written",
+      "covers": [
+        "r2-5"
+      ]
+    },
+    {
+      "id": "C1",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "control: same-order vault, user deletes the formal block -> up to date, no writes",
+      "oracle": "apps/cli/src/commands/plugin/update.prefs-delete.test.ts :: control: same-order vault, user deletes the formal block -> up to date, no writes ; pnpm --dir apps/cli exec vitest run src/commands/plugin/update.prefs-delete.test.ts",
+      "file": "apps/cli/src/commands/plugin/update.prefs-delete.test.ts",
+      "expected": "changes [], upToDate true, snapshot unchanged",
+      "covers": [
+        "r2-5"
+      ]
+    },
+    {
+      "id": "C2",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "control: reversed vault, user deletes the short block -> up to date, no writes",
+      "oracle": "apps/cli/src/commands/plugin/update.prefs-delete.test.ts :: control: reversed vault, user deletes the short block -> up to date, no writes ; pnpm --dir apps/cli exec vitest run src/commands/plugin/update.prefs-delete.test.ts",
+      "file": "apps/cli/src/commands/plugin/update.prefs-delete.test.ts",
+      "expected": "changes [], upToDate true, snapshot unchanged",
+      "covers": [
+        "r2-5"
+      ]
+    }
+  ],
+  "redTests": [
+    {
+      "file": "apps/cli/src/commands/plugin/update.prefs-delete.test.ts",
+      "kind": "test",
+      "baseline": "red",
+      "sha256": "sha256:de5b84db4aa9edf95361fd3c095b13eb9bedac7137e6d8faf335c76a605045c3",
+      "command": "pnpm --dir apps/cli exec vitest run src/commands/plugin/update.prefs-delete.test.ts",
+      "observed": "2 failed | 2 passed: W1 changes [forked anatomy/preferences.md] expected []; W2 changes [forked anatomy/preferences.md] expected []; C1,C2 pass"
+    }
+  ],
+  "testExempt": false,
+  "sourceOfTruth": "apps/cli/src/commands/plugin/update.ts"
+}
