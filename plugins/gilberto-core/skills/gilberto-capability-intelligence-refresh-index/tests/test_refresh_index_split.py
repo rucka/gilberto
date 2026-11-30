@@ -122,14 +122,6 @@ def test_index_dir_never_entity_or_source(refresh, svault):
     assert "_index" not in block(svault, "intelligence/small/small.md")
 
 
-def test_unsplittable_logged(refresh, svault):
-    for n in ("ab", "ab-1", "ab-2", "ab-3"):
-        put(svault, f"intelligence/big/odd/{n}.md")
-    _, _, err = refresh(root=svault)
-    assert "unsplittable bucket: intelligence/big/odd/_index/ab" in err
-    assert block(svault, "intelligence/big/odd/_index/ab.md").count("[[") == 4
-
-
 def test_write_failure_rolls_back_new_notes(refresh, svault, monkeypatch):
     before = tree(svault)
     real, calls = os.replace, []

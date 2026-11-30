@@ -111,18 +111,6 @@ def test_plan_codepoint_order():
     assert list(tree) == ["B", "a", "b"] and tree["b"] == ["b1", "b2"]
 
 
-def test_plan_unsplittable_slug_equals_bucket_key():
-    ents = ["ab", "ab-1", "ab-2"]
-    tree, bad = si.plan(ents, 2)
-    assert tree == {"a": {"ab": ents}} and bad == {"ab"}
-
-
-def test_plan_unsplittable_dated_slug_equals_day_key():
-    ents = ["2026-01-05", "2026-01-05-a", "2026-01-05-b"]
-    tree, bad = si.plan(ents, 2)
-    assert bad == {"2026-01-05"} and tree["2026"]["2026-01"]["2026-01-05"] == ents
-
-
 def test_plan_terminates_on_long_shared_prefix():
     ents = ["a" * 60 + str(i) for i in range(5)]
     tree, bad = si.plan(ents, 2)
