@@ -1,0 +1,133 @@
+{
+  "$meta": {
+    "pr": "160",
+    "phase": "r1-g1",
+    "base": "8b25a58791dad5b8e3090d57c6b96d08b4414799",
+    "trailer": "Pair-RED-Snapshot: pr=160; phase=r1-g1; base=8b25a58791dad5b8e3090d57c6b96d08b4414799; manifest=.pair/red-snapshots/pr-160-r1-g1.json",
+    "artifacts": [
+      "apps/cli/src/commands/plugin/remove.disabled.test.ts"
+    ]
+  },
+  "mode": "remediation",
+  "inputHead": "8b25a58791dad5b8e3090d57c6b96d08b4414799",
+  "sourceOfTruth": "removePlugin classify",
+  "inventory": [
+    {
+      "id": "r0-1",
+      "producer": "removePlugin/classify in apps/cli/src/commands/plugin/remove.ts",
+      "inputs": [
+        "vault",
+        "plugin name",
+        "purge flag",
+        "enabled state (registry row)",
+        "recorded files (record.ts)",
+        "dryRun flag"
+      ],
+      "representations": [
+        "vault files at recorded paths",
+        "stash anatomy/.plugins/<name>/",
+        "record",
+        "registry row"
+      ],
+      "consumers": [
+        "plugin remove CLI command"
+      ],
+      "classes": [
+        "enabled+purge (remove vault files)",
+        "disabled+purge (user file at recorded path)",
+        "disabled+no purge with bytes==recorded hash",
+        "enabled no-purge unchanged/modified (existing tests)",
+        "dryRun:true on disabled+purge (preview must not list user file)"
+      ],
+      "interactions": [
+        "disable then user write then remove"
+      ]
+    }
+  ],
+  "fixScope": {
+    "owner": "apps/cli plugin remove",
+    "mode": "behavioral",
+    "allowedPaths": [
+      "apps/cli/src/commands/plugin/remove.ts"
+    ]
+  },
+  "matrix": [
+    {
+      "id": "r0-1-W1",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "disabled plugin, user file at recorded path, purge:true",
+      "oracle": "pnpm --dir apps/cli exec vitest run src/commands/plugin/remove.disabled.test.ts -t W1",
+      "file": "apps/cli/src/commands/plugin/remove.disabled.test.ts",
+      "expected": "user file intact; stash + row gone",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "r0-1-W2",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "disabled plugin, user file bytes equal recorded hash, purge:false",
+      "oracle": "pnpm --dir apps/cli exec vitest run src/commands/plugin/remove.disabled.test.ts -t W2",
+      "file": "apps/cli/src/commands/plugin/remove.disabled.test.ts",
+      "expected": "file not in removed, intact; stash + row gone",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "r0-1-dryRun",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "disabled plugin, user file at recorded path, purge:true dryRun:true",
+      "oracle": "pnpm --dir apps/cli exec vitest run src/commands/plugin/remove.disabled.test.ts -t W3",
+      "file": "apps/cli/src/commands/plugin/remove.disabled.test.ts",
+      "expected": "result.removed does not contain TPL; file intact",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "r0-1-C1",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "enabled plugin purge:true",
+      "oracle": "pnpm --dir apps/cli exec vitest run src/commands/plugin/remove.disabled.test.ts -t C1",
+      "file": "apps/cli/src/commands/plugin/remove.disabled.test.ts",
+      "expected": "vault files and row removed",
+      "covers": [
+        "r0-1"
+      ]
+    }
+  ],
+  "redTests": [
+    {
+      "file": "apps/cli/src/commands/plugin/remove.disabled.test.ts",
+      "kind": "test",
+      "baseline": "red",
+      "sha256": "sha256:ad0d26f990745e03317ad3cf2c52ab0e0d9d3378c24a97e7a75e52ae39f3f0d7",
+      "command": "pnpm --dir apps/cli exec vitest run src/commands/plugin/remove.disabled.test.ts",
+      "observed": "FAIL W1 (user file deleted, ENOENT); FAIL W2 (removed contains a.md); FAIL W3 (dry-run removed contains a.md); 3 failed | 1 passed"
+    }
+  ],
+  "testExempt": false,
+  "plan": {
+    "groups": [
+      {
+        "groupId": "r1-g1",
+        "findings": [
+          "r0-1"
+        ],
+        "owner": "apps/cli plugin remove",
+        "mode": "behavioral",
+        "allowedPaths": [
+          "apps/cli/src/commands/plugin/remove.ts"
+        ],
+        "dependsOn": [],
+        "oracle": "pnpm --dir apps/cli exec vitest run src/commands/plugin/remove.disabled.test.ts"
+      }
+    ],
+    "carried": []
+  }
+}
