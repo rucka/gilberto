@@ -144,7 +144,7 @@ def _pillar_files(root, pillar):
         if n.endswith(INGEST):
             if not os.path.isfile(p[: -len(INGEST)]):
                 ignored.append({"file": f"{pillar}/{n[: -len(INGEST)]}", "reason": "ORPHAN_SIDECAR"})
-        elif n.endswith(SIDECARS) or n == f"{pillar}.md":
+        elif n == f"{pillar}.md" or any(n.endswith(x) and os.path.isfile(p[: -len(x)]) for x in SIDECARS):
             continue
         elif os.path.isfile(p + INGEST):
             pending.append(n)
@@ -305,10 +305,13 @@ def _dispatch(file, path, pillar, root, ingest, env, steps, chosen):
         _save(path, chosen)
 
     removed = []
-    for p in (path, path + INGEST, path + ERROR, path + CHOSEN):
-        if os.path.exists(p):
-            os.unlink(p)
-            removed.append(os.path.relpath(p, root))
+    if not any(_op(pillar, s) == "archive-source" and s in chosen["done"] for s in steps):
+        skipped.append(f"{file}: kept (no archive-source step completed)")
+    else:
+        for p in (path, path + INGEST, path + ERROR, path + CHOSEN):
+            if os.path.exists(p):
+                os.unlink(p)
+                removed.append(os.path.relpath(p, root))
     _mark_refresh(ingest, [s for s in steps if _op(pillar, s) == "refresh-index"])
     return {"status": "ok", "file": file, "written": written, "skipped": skipped, "errors": [], "removed": removed}
 
