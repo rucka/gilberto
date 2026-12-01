@@ -5,6 +5,7 @@
     "name": "rucka"
   },
   "skills": [
+    "./skills/gilberto-capability-anatomy-evolution-check",
     "./skills/gilberto-capability-fetch",
     "./skills/gilberto-capability-intelligence-archive",
     "./skills/gilberto-capability-intelligence-archive-source",
@@ -12,6 +13,7 @@
     "./skills/gilberto-capability-intelligence-refresh-index",
     "./skills/gilberto-capability-intelligence-refresh-state",
     "./skills/gilberto-capability-intelligence-split-index",
+    "./skills/gilberto-capability-intelligence-summarize",
     "./skills/gilberto-capability-journey-daily-link-day",
     "./skills/gilberto-process-ingest",
     "./skills/gilberto-process-structure",
