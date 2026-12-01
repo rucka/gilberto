@@ -287,16 +287,18 @@ def _detect(root, n, silenced):
     return sorted(keep.items(), key=lambda kv: f"{kv[0][0]}:{kv[0][1]}")
 
 
-def _block(props, old_subs):
+def _block(props, old_subs, kept=()):
+    rows = []
     if not props:
-        body = "_no evolution proposals_"
+        body = "_no evolution proposals_" if not kept else ""
     else:
-        rows = []
         for (kind, key), (count, args) in props:
             raw = json.dumps(args, sort_keys=True, separators=(",", ":"), ensure_ascii=False).replace(">", "\\u003e")
             subs = old_subs.get(f"{kind}:{key}") or ["  - [ ] accept", "  - [ ] reject"]
             rows.append("\n".join([f"- {kind} `{key}` — {count} <!-- gilberto:evolve-item {raw} -->", *subs]))
         body = "\n".join(rows)
+    if kept:
+        body = "\n".join(filter(None, [body, *kept]))
     return f"{START}\n### Evolution proposals\n\n{body}\n{END}"
 
 
@@ -355,15 +357,17 @@ def _run(argv, env):
     new_prefs = _add_silence(prefs, rejected, iso) if rejected else prefs
 
     props = _detect(root, n, _silence(new_prefs))
-    old_subs = {}
+    old_subs, kept = {}, []
     sp_ = _span(texts[rel], rel)
     if sp_:
         lines = texts[rel][sp_[0] : sp_[1]].replace("\r\n", "\n").split("\n")
         for it in _items(lines):
             subs = lines[it["i"] + 1 : it["j"]]
-            if len(subs) == 2 and ACCEPT.match(subs[0]) and REJECT.match(subs[1]):
+            if _args(it) is None:  # INVALID_PROPOSAL: carried verbatim, never re-derived
+                kept.append("\n".join(lines[it["i"] : it["j"]]))
+            elif len(subs) == 2 and ACCEPT.match(subs[0]) and REJECT.match(subs[1]):
                 old_subs[f"{it['kind']}:{it['key']}"] = subs
-    block = _block(props, old_subs)
+    block = _block(props, old_subs, kept)
     cur = texts[rel]
     if sp_:
         eol = "\r\n" if "\r\n" in cur[sp_[0] : sp_[1]] else "\n"
