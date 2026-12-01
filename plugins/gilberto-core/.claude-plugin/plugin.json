@@ -10,6 +10,7 @@
     "./skills/gilberto-capability-intelligence-archive-source",
     "./skills/gilberto-capability-intelligence-promote",
     "./skills/gilberto-capability-intelligence-refresh-index",
+    "./skills/gilberto-capability-intelligence-refresh-state",
     "./skills/gilberto-capability-intelligence-split-index",
     "./skills/gilberto-capability-intelligence-summarize",
     "./skills/gilberto-process-ingest",
