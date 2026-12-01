@@ -80,10 +80,15 @@ def _run(argv, env):
     root = vault_io.vault_root(env)
     validate.pillar(root, intelligence.PILLAR)
     pillar = vault_io.resolve(root, intelligence.PILLAR)
-    folders = [t for t in intelligence.dirs(pillar) if not t.startswith("_")]
+    skipped = []
+    try:
+        folders = [t for t in intelligence.dirs(pillar) if not t.startswith("_")]
+    except OSError:
+        folders = []
+        skipped.append({"path": intelligence.PILLAR, "reason": "UNREADABLE"})
     if os.path.isdir(os.path.join(pillar, intelligence.UNCATEGORIZED)):
         folders.append(intelligence.UNCATEGORIZED)
-    topics, skipped = [], []
+    topics = []
     for t in folders:
         sources = []
         tdir = os.path.join(pillar, t)
