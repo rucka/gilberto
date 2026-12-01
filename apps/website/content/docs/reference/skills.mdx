@@ -9,6 +9,7 @@ Install `gilberto-core` (see [Install](/docs/getting-started/install)), then inv
 
 | Skill | Purpose | Inputs |
 | --- | --- | --- |
+`gilberto-process-capture` details: no `transcript_path` ⇒ `skipped (no transcript)`; no new lines since the cursor ⇒ `skipped (idempotent)`; nothing worth keeping ⇒ only the cursor advances; another capture running ⇒ `skipped (locked)`; day note ensured via `gilberto-capability-journey-daily-link-day` (`STEP_MISSING` when absent); unpaired/duplicate markers ⇒ `INVALID_INDEX`, nothing written; only tool-free user/assistant text is read, observations never copy the transcript.
 | `gilberto-process-vault-bootstrap` | create a vault from the chat (Path A): detect CLI, run `gilberto install --non-interactive` | `target_path?` `seed_topics?` `enable_plugins?` `disable_hooks?` `disable_launchd?` `verbose?` |
 | `gilberto-process-capture` | CAPTURE: snapshot the session on PreCompact into today's day note `## Journal` (managed block per session, `### HH:MM` entry per compaction; cursor `journey/.capture.json`) | `read [<transcript_path>]` · `write --transcript --to [--observations-file]` |
 | `gilberto-process-ingest` | CAPTURE: classify `_ingest/` drops into a pillar, dispatch to `gilberto-capability-<pillar>-archive`, write `.ingest.json`; first run loads the `_ingest/` launchd job (`activate.py`, idempotent) | `scan [--min-age]` · `apply --file --pillar --confidence [--threshold=0.7]` |
