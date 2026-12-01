@@ -78,6 +78,12 @@ describe('anatomy', () => {
     ])
   })
 
+  it('preferences cadences seed morning-briefing 07:00 and reflect-day 22:00', () => {
+    const t = read('anatomy/preferences.md')
+    expect(t).toMatch(/^- `morning-briefing: 07:00` — /m)
+    expect(t).toMatch(/^- `reflect-day: 22:00` — /m)
+  })
+
   it('preferences thresholds seed topic-stale-days: 30', () => {
     expect(read('anatomy/preferences.md')).toMatch(/^- `topic-stale-days: 30` — /m)
   })
