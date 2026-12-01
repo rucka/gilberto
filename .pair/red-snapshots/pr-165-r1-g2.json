@@ -1,0 +1,89 @@
+{
+  "$meta": {
+    "pr": "165",
+    "phase": "r1-g2",
+    "base": "09e5966805c9adf6753fb1b9cf279828966cc7ec",
+    "trailer": "Pair-RED-Snapshot: pr=165; phase=r1-g2; base=09e5966805c9adf6753fb1b9cf279828966cc7ec; manifest=.pair/red-snapshots/pr-165-r1-g2.json",
+    "artifacts": [
+      "plugins/gilberto-core/skills/gilberto-capability-intelligence-distill/tests/test_distill_guard_r1g2.py"
+    ]
+  },
+  "fixScope": {
+    "owner": "gilberto-capability-intelligence-distill",
+    "mode": "test",
+    "allowedPaths": []
+  },
+  "inventory": [
+    {
+      "id": "r0-3",
+      "producer": "script.py::_apply link check (used = claims+contradictions+todos) and _parse (ArgParser.parse_args, rejects unknown flags)",
+      "inputs": "apply stdin contradictions[].links; argv flags",
+      "representations": [
+        "canonical script.py only"
+      ],
+      "consumers": [
+        "INVALID_LINK / INVALID_ARGS error envelope",
+        "journey/tasks.md (nothing written)"
+      ],
+      "classes": [
+        "contradiction link not in scan (invalid)",
+        "claim/todo ghost link (existing tests)",
+        "unknown flag on scan (invalid)",
+        "unknown flag on apply (invalid)",
+        "valid args (existing)"
+      ],
+      "interactions": [
+        "ghost contradiction link + otherwise valid todo: nothing written"
+      ]
+    }
+  ],
+  "matrix": [
+    {
+      "id": "r0-3-w1",
+      "kind": "witness",
+      "baseline": "pass",
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-distill/tests/test_distill_guard_r1g2.py",
+      "oracle": "plugins/gilberto-core/skills/gilberto-capability-intelligence-distill/tests/test_distill_guard_r1g2.py",
+      "condition": "apply contradiction with ghost link + valid todo; guard: mutant dropping 'contradictions' from link check",
+      "expected": "exit1 INVALID_LINK incl ghost, tasks.md absent; fails on mutant (exit 0)",
+      "covers": [
+        "r0-3"
+      ]
+    },
+    {
+      "id": "r0-3-w2",
+      "kind": "witness",
+      "baseline": "pass",
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-distill/tests/test_distill_guard_r1g2.py",
+      "oracle": "plugins/gilberto-core/skills/gilberto-capability-intelligence-distill/tests/test_distill_guard_r1g2.py",
+      "condition": "scan --bogus; guard: mutant parse_known_args",
+      "expected": "exit1 INVALID_ARGS; fails on mutant",
+      "covers": [
+        "r0-3"
+      ]
+    },
+    {
+      "id": "r0-3-w3",
+      "kind": "witness",
+      "baseline": "pass",
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-distill/tests/test_distill_guard_r1g2.py",
+      "oracle": "plugins/gilberto-core/skills/gilberto-capability-intelligence-distill/tests/test_distill_guard_r1g2.py",
+      "condition": "apply --date=D --bogus; guard: mutant parse_known_args",
+      "expected": "exit1 INVALID_ARGS, nothing written; fails on mutant",
+      "covers": [
+        "r0-3"
+      ]
+    }
+  ],
+  "redTests": [
+    {
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-distill/tests/test_distill_guard_r1g2.py",
+      "kind": "test",
+      "baseline": "pass",
+      "sha256": "sha256:aca5f46f9366093f74ba9f95d448330b5f8b74198e2c1d456a8ad4f8b4388984",
+      "command": "uv run --offline --with pytest python -m pytest -q -p no:cacheprovider plugins/gilberto-core/skills/gilberto-capability-intelligence-distill/tests/test_distill_guard_r1g2.py",
+      "observed": "3 passed in 0.26s"
+    }
+  ],
+  "testExempt": false
+}
