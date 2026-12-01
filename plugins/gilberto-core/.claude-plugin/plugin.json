@@ -12,6 +12,7 @@
     "./skills/gilberto-capability-intelligence-refresh-index",
     "./skills/gilberto-capability-intelligence-refresh-state",
     "./skills/gilberto-capability-intelligence-split-index",
+    "./skills/gilberto-capability-intelligence-summarize",
     "./skills/gilberto-process-ingest",
     "./skills/gilberto-process-structure",
     "./skills/gilberto-process-vault-bootstrap",
