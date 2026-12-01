@@ -1,0 +1,83 @@
+{
+  "$meta": {
+    "pr": "167",
+    "phase": "r2-g1",
+    "base": "69a79387691164d7a484e52b3a63671be231f0a4",
+    "trailer": "Pair-RED-Snapshot: pr=167; phase=r2-g1; base=69a79387691164d7a484e52b3a63671be231f0a4; manifest=.pair/red-snapshots/pr-167-r2-g1.json",
+    "artifacts": [
+      "plugins/gilberto-core/skills/gilberto-capability-anatomy-evolution-check/tests/test_evolution_check_marker_item.py"
+    ]
+  },
+  "mode": "remediation",
+  "phase": "r2-g1",
+  "inputHead": "69a79387691164d7a484e52b3a63671be231f0a4",
+  "sourceOfTruth": "plugins/gilberto-core/skills/gilberto-capability-anatomy-evolution-check/script.py (_items lines 73-86 + _run kept lines 360-368) and AC edge case 'INVALID_PROPOSAL logged, line untouched'",
+  "inventory": [
+    {
+      "id": "r0-1",
+      "producer": "plugins/gilberto-core/skills/gilberto-capability-anatomy-evolution-check/script.py::_items/_run (block regeneration, kept)",
+      "inputs": "today's note managed-block item lines carrying the gilberto:evolve-item marker, with '  - ' sub-lines",
+      "representations": [
+        "canonical script.py only"
+      ],
+      "consumers": [
+        "user-edited journey note",
+        "next --date run"
+      ],
+      "classes": [
+        "marker line failing ITEM regex: non-numeric count (witness)",
+        "marker line failing ITEM regex: no backticks around key (witness)",
+        "marker line passing ITEM but failing JSON/whitelist (already carried; control in test_evolution_check.py)"
+      ],
+      "interactions": [
+        "unparseable marker line whose key matches a detected proposal: original line+subs survive beside the regenerated one"
+      ]
+    }
+  ],
+  "fixScope": {
+    "owner": "gilberto-capability-anatomy-evolution-check",
+    "mode": "behavioral",
+    "allowedPaths": [
+      "plugins/gilberto-core/skills/gilberto-capability-anatomy-evolution-check/script.py"
+    ]
+  },
+  "matrix": [
+    {
+      "id": "r0-1-w1",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "today's note item count edited '— 3' -> '— three', accept ticked, run --date=2026-07-10",
+      "oracle": "plugins/gilberto-core/skills/gilberto-capability-anatomy-evolution-check/tests/test_evolution_check_marker_item.py::test_marker_line_failing_item_regex_count_kept",
+      "file": "plugins/gilberto-core/skills/gilberto-capability-anatomy-evolution-check/tests/test_evolution_check_marker_item.py",
+      "command": "tools/skill-tests/.venv/bin/python -m pytest --no-cov -p no:cacheprovider -q plugins/gilberto-core/skills/gilberto-capability-anatomy-evolution-check/tests/test_evolution_check_marker_item.py::test_marker_line_failing_item_regex_count_kept",
+      "expected": "original item line and '  - [x] accept' byte-identical inside block after run; applied==[]; INVALID_PROPOSAL logged",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "r0-1-w2",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "today's note item key backticks removed, accept ticked, run --date",
+      "oracle": "plugins/gilberto-core/skills/gilberto-capability-anatomy-evolution-check/tests/test_evolution_check_marker_item.py::test_marker_line_failing_item_regex_no_backticks_kept",
+      "file": "plugins/gilberto-core/skills/gilberto-capability-anatomy-evolution-check/tests/test_evolution_check_marker_item.py",
+      "command": "tools/skill-tests/.venv/bin/python -m pytest --no-cov -p no:cacheprovider -q plugins/gilberto-core/skills/gilberto-capability-anatomy-evolution-check/tests/test_evolution_check_marker_item.py::test_marker_line_failing_item_regex_no_backticks_kept",
+      "expected": "original item line and '  - [x] accept' byte-identical inside block after run; applied==[]; INVALID_PROPOSAL logged",
+      "covers": [
+        "r0-1"
+      ]
+    }
+  ],
+  "redTests": [
+    {
+      "file": "plugins/gilberto-core/skills/gilberto-capability-anatomy-evolution-check/tests/test_evolution_check_marker_item.py",
+      "kind": "test",
+      "baseline": "red",
+      "sha256": "sha256:8fc6f9912b63522fc0dd6ba15400f8152bdfe79ef8c1a0c68ba8714e211d7b03",
+      "command": "tools/skill-tests/.venv/bin/python -m pytest --no-cov -p no:cacheprovider -q plugins/gilberto-core/skills/gilberto-capability-anatomy-evolution-check/tests/test_evolution_check_marker_item.py",
+      "observed": "2 failed: edited marker item line and '  - [x] accept' absent from regenerated block (replaced by '- topic `ai` — 3' with '[ ] accept')"
+    }
+  ],
+  "testExempt": false
+}
