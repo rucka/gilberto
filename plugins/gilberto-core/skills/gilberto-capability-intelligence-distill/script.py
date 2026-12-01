@@ -65,7 +65,7 @@ def _validate(data, date):
     for i in data["todos"]:
         if set(i) != {"todo", "link"} or not _str(i["todo"]) or not _str(i["link"]):
             raise bad("todo must be {todo, link}")
-        if len(i["todo"].splitlines()) != 1 or len(i["todo"]) > MAX_TODO:
+        if i["todo"].splitlines() != [i["todo"]] or len(i["todo"]) > MAX_TODO:
             raise bad(f"todo must be a single line ≤ {MAX_TODO} chars")
     return data
 
