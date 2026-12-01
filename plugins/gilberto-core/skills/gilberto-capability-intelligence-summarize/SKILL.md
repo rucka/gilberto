@@ -22,7 +22,7 @@ Vault root: `$GILBERTO_ROOT`. No args: window = today..today. Prose is on stderr
 - Window: ISO dates, inclusive; an entity is in when `since ≤ created ≤ until` or `since ≤ updated ≤ until`. Topic `_uncategorized` is reported as `Uncategorized`.
 - Discovery = refresh-index rules (flat or promoted entities, same exclusions); topic index blocks are not parsed.
 - Sort: topic/source codepoint; entities `updated` desc, then slug. `title` = frontmatter `title`, else first `# ` heading, else slug. `link` = `intelligence/<t>/<s>/<e>` (promoted: `<e>/<e>`).
-- `skipped`: entity with missing/invalid `created`+`updated` or unparseable frontmatter (`INVALID_DATES`), non-UTF-8 (`INVALID_ENCODING`), unreadable file (`UNREADABLE`, any OS read error); the run continues.
+- `skipped`: entity with missing/invalid `created`+`updated` or unparseable frontmatter (`INVALID_DATES`), non-UTF-8 (`INVALID_ENCODING`), unreadable file or topic/source directory (`UNREADABLE`, any OS read error; path is the file or `intelligence/<t>[/<s>]`); the run continues.
 - Errors (exit 1, `window: null`, `topics: []`): `INVALID_ARGS` (bad date, `since > until`, unknown flag), `PILLAR_NOT_FOUND`, `INVALID_PATH`.
 
 ## Narrative (the agent's part)

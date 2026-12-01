@@ -86,7 +86,18 @@ def _run(argv, env):
     topics, skipped = [], []
     for t in folders:
         sources = []
-        for s, ents in intelligence.scan(os.path.join(pillar, t)).items():
+        tdir = os.path.join(pillar, t)
+        try:
+            slugs = intelligence.dirs(tdir)
+        except OSError:
+            skipped.append({"path": f"{intelligence.PILLAR}/{t}", "reason": "UNREADABLE"})
+            continue
+        for s in slugs:
+            try:
+                ents = intelligence.entities(os.path.join(tdir, s), s)
+            except OSError:
+                skipped.append({"path": f"{intelligence.PILLAR}/{t}/{s}", "reason": "UNREADABLE"})
+                continue
             found = []
             for e in ents:
                 rel = f"{intelligence.PILLAR}/{t}/{s}/{intelligence.target(e)}.md"
