@@ -1,0 +1,168 @@
+{
+  "$meta": {
+    "pr": "163",
+    "phase": "r1-g1",
+    "base": "06d2c6fd3e065aa745091dd2b79525337de701ff",
+    "trailer": "Pair-RED-Snapshot: pr=163; phase=r1-g1; base=06d2c6fd3e065aa745091dd2b79525337de701ff; manifest=.pair/red-snapshots/pr-163-r1-g1.json",
+    "artifacts": [
+      "plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize_unreadable.py",
+      "plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize.py"
+    ]
+  },
+  "mode": "remediation",
+  "phase": "r1-g1",
+  "inputHead": "06d2c6fd3e065aa745091dd2b79525337de701ff",
+  "sourceOfTruth": "plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/script.py _entry/_run (skipped[] contract)",
+  "inventory": [
+    {
+      "id": "r0-1",
+      "producer": "script.py _entry/_run: per-entity read -> skipped[{path,reason}]",
+      "inputs": [
+        "entity file read raising OSError (EACCES, EIO)"
+      ],
+      "representations": [
+        "script.py",
+        "SKILL.md skipped list"
+      ],
+      "consumers": [
+        "agent parsing stdout JSON"
+      ],
+      "classes": [
+        "readable in-window",
+        "UnicodeDecodeError->INVALID_ENCODING",
+        "other OSError (EACCES chmod 000, EIO offline placeholder)->skipped, run continues"
+      ],
+      "interactions": [
+        "unreadable entity + readable in-window siblings in same selection"
+      ]
+    },
+    {
+      "id": "r0-2",
+      "producer": "PR #163 body Testing section (outside repo)",
+      "inputs": [],
+      "representations": [
+        "PR body"
+      ],
+      "consumers": [
+        "reviewer"
+      ],
+      "classes": [
+        "carried"
+      ],
+      "interactions": []
+    }
+  ],
+  "fixScope": {
+    "owner": "summarize script",
+    "mode": "behavioral",
+    "allowedPaths": [
+      "plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/script.py",
+      "plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/SKILL.md"
+    ]
+  },
+  "plan": {
+    "groups": [
+      {
+        "groupId": "r1-g1",
+        "findings": [
+          "r0-1"
+        ],
+        "owner": "summarize script",
+        "mode": "behavioral",
+        "allowedPaths": [
+          "plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/script.py",
+          "plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/SKILL.md"
+        ],
+        "oracle": "tools/skill-tests/.venv/bin/python -m pytest -p no:cacheprovider --no-cov --import-mode=importlib plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize_unreadable.py",
+        "dependsOn": []
+      }
+    ],
+    "carried": [
+      {
+        "id": "r0-2",
+        "disposition": "Correction lies in the PR #163 body (run T-4 smoke, record result); outside repo, human/PR-owner action."
+      }
+    ]
+  },
+  "matrix": [
+    {
+      "id": "M1",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "in-process, open() raises PermissionError(EACCES) on e-in.md",
+      "oracle": "tools/skill-tests/.venv/bin/python -m pytest -p no:cacheprovider --no-cov --import-mode=importlib plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize_unreadable.py (file plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize_unreadable.py)",
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize_unreadable.py",
+      "expected": "exit 0, status ok, e-in.md in skipped with non-empty reason, other entities listed",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "M2",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "in-process, open() raises OSError(EIO) on e-in.md",
+      "oracle": "tools/skill-tests/.venv/bin/python -m pytest -p no:cacheprovider --no-cov --import-mode=importlib plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize_unreadable.py",
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize_unreadable.py",
+      "expected": "same as M1",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "M3",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "subprocess, e-in.md chmod 000",
+      "oracle": "tools/skill-tests/.venv/bin/python -m pytest -p no:cacheprovider --no-cov --import-mode=importlib plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize_unreadable.py",
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize_unreadable.py",
+      "expected": "returncode 0, no Traceback, JSON status ok, path in skipped",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "M4",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "INVALID_ENCODING/INVALID_DATES skip behavior unchanged",
+      "oracle": "tools/skill-tests/.venv/bin/python -m pytest -p no:cacheprovider --no-cov --import-mode=importlib plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize.py",
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize.py",
+      "expected": "18 existing tests pass",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "M5",
+      "kind": "not-applicable",
+      "baseline": "pass",
+      "condition": "r0-2 narrative smoke",
+      "oracle": "n/a",
+      "expected": "n/a",
+      "covers": [
+        "r0-2"
+      ],
+      "rationale": "Carried: correction is the PR body (outside repo); no executable test in repo can prove it."
+    }
+  ],
+  "redTests": [
+    {
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize_unreadable.py",
+      "kind": "test",
+      "baseline": "red",
+      "sha256": "sha256:cec848c80d95b89b945ddf106270e84afc85e1238b8bec99f3039d3f33e48c72",
+      "command": "tools/skill-tests/.venv/bin/python -m pytest -p no:cacheprovider --no-cov --import-mode=importlib plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize_unreadable.py",
+      "observed": "3 failed: OSError propagates, exit 1, no JSON"
+    },
+    {
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize.py",
+      "kind": "test",
+      "baseline": "pass",
+      "sha256": "sha256:d912f09e9042c955f81f1c5fc3ef4348039da23a4b6d04a25706a79a871a3f82",
+      "command": "tools/skill-tests/.venv/bin/python -m pytest -p no:cacheprovider --no-cov --import-mode=importlib plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize.py",
+      "observed": "18 passed"
+    }
+  ],
+  "testExempt": false
+}
