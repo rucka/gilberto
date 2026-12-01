@@ -1,0 +1,82 @@
+{
+  "$meta": {
+    "pr": "167",
+    "phase": "r1-g2",
+    "base": "323d846e51b8980e47e3dccb0d6135bc0ab73450",
+    "trailer": "Pair-RED-Snapshot: pr=167; phase=r1-g2; base=323d846e51b8980e47e3dccb0d6135bc0ab73450; manifest=.pair/red-snapshots/pr-167-r1-g2.json",
+    "artifacts": [
+      "plugins/gilberto-core/skills/gilberto-capability-anatomy-evolution-check/tests/test_evolution_check_forge.py"
+    ]
+  },
+  "mode": "remediation",
+  "phase": "r1-g2",
+  "inputHead": "323d846e51b8980e47e3dccb0d6135bc0ab73450",
+  "sourceOfTruth": "plugins/gilberto-core/skills/gilberto-capability-anatomy-evolution-check/script.py (_args line 103 argv mapping, _mechanic) driving real mechanic-forge-playbook / mechanic-forge-source",
+  "inventory": [
+    {
+      "id": "r0-2",
+      "producer": "plugins/gilberto-core/skills/gilberto-capability-anatomy-evolution-check/script.py::_args/_mechanic (stored JSON -> mechanic-forge-<kind> argv)",
+      "inputs": "stored item JSON for kind source (type,url,cadence,target-pillar,target-topic) and playbook (domain,event,mode,frontmatter dict)",
+      "representations": [
+        "canonical script.py; real forge mechanics via GILBERTO_SKILLS_DIR=plugins"
+      ],
+      "consumers": [
+        "mechanic-forge-source",
+        "mechanic-forge-playbook",
+        "anatomy vault files"
+      ],
+      "classes": [
+        "playbook accept: frontmatter dict serialized as JSON argv",
+        "source accept: plain string args",
+        "topic accept (already covered, control)"
+      ],
+      "interactions": [
+        "frontmatter serialization x forge-playbook frontmatter parser"
+      ]
+    }
+  ],
+  "fixScope": {
+    "owner": "gilberto-capability-anatomy-evolution-check",
+    "mode": "test",
+    "allowedPaths": []
+  },
+  "matrix": [
+    {
+      "id": "r0-2-w1",
+      "kind": "witness",
+      "baseline": "pass",
+      "condition": "3 flat pulse items w/ ingest sidecar; run; tick accept playbook:pulse; run; real forge. Guard: fails under injected mutation script.py:103 json.dumps->repr(v) in isolated copy (outcome 'error: INVALID_FRONTMATTER'), passes on current source",
+      "oracle": "plugins/gilberto-core/skills/gilberto-capability-anatomy-evolution-check/tests/test_evolution_check_forge.py::test_accept_playbook_runs_real_forge",
+      "file": "plugins/gilberto-core/skills/gilberto-capability-anatomy-evolution-check/tests/test_evolution_check_forge.py",
+      "command": "tools/skill-tests/.venv/bin/python -m pytest --no-cov -p no:cacheprovider -q plugins/gilberto-core/skills/gilberto-capability-anatomy-evolution-check/tests/test_evolution_check_forge.py::test_accept_playbook_runs_real_forge",
+      "expected": "applied outcome 'applied' and anatomy/playbooks/structure/pulse-ingested/core.md exists",
+      "covers": [
+        "r0-2"
+      ]
+    },
+    {
+      "id": "r0-2-w2",
+      "kind": "witness",
+      "baseline": "pass",
+      "condition": "3 ingest entities on unregistered host under registered topic news; tick accept source; real forge. Guard on source argv mapping",
+      "oracle": "plugins/gilberto-core/skills/gilberto-capability-anatomy-evolution-check/tests/test_evolution_check_forge.py::test_accept_source_runs_real_forge",
+      "file": "plugins/gilberto-core/skills/gilberto-capability-anatomy-evolution-check/tests/test_evolution_check_forge.py",
+      "command": "tools/skill-tests/.venv/bin/python -m pytest --no-cov -p no:cacheprovider -q plugins/gilberto-core/skills/gilberto-capability-anatomy-evolution-check/tests/test_evolution_check_forge.py::test_accept_source_runs_real_forge",
+      "expected": "outcome 'applied' and anatomy/playbooks/intelligence/sources registry lists blog.example.com",
+      "covers": [
+        "r0-2"
+      ]
+    }
+  ],
+  "redTests": [
+    {
+      "file": "plugins/gilberto-core/skills/gilberto-capability-anatomy-evolution-check/tests/test_evolution_check_forge.py",
+      "kind": "test",
+      "baseline": "pass",
+      "sha256": "sha256:421e2adccf966ebe92c77754cc519cbb2be1fd9a4440b259de4350657c2ef12e",
+      "command": "tools/skill-tests/.venv/bin/python -m pytest --no-cov -p no:cacheprovider -q plugins/gilberto-core/skills/gilberto-capability-anatomy-evolution-check/tests/test_evolution_check_forge.py",
+      "observed": "2 passed"
+    }
+  ],
+  "testExempt": false
+}
