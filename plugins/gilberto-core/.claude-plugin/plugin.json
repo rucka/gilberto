@@ -11,6 +11,7 @@
     "./skills/gilberto-capability-intelligence-promote",
     "./skills/gilberto-capability-intelligence-refresh-index",
     "./skills/gilberto-capability-intelligence-split-index",
+    "./skills/gilberto-capability-journey-daily-link-day",
     "./skills/gilberto-process-ingest",
     "./skills/gilberto-process-structure",
     "./skills/gilberto-process-vault-bootstrap",
