@@ -9,11 +9,11 @@ SKILLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, SKILLS)
 
 from _lib import frontmatter, result, validate, vault_io  # noqa: E402
+from _lib.intelligence import PILLAR, UNCATEGORIZED  # noqa: E402
+from _lib.intelligence import dirs as _dirs, scan as _scan, target as _target  # noqa: E402
 from _lib.atomic_write import Transaction, atomic_write  # noqa: E402
 from _lib.result import MechanicError  # noqa: E402
 
-PILLAR = "intelligence"
-UNCATEGORIZED = "_uncategorized"
 START, END = "<!-- gilberto:index -->", "<!-- /gilberto:index -->"
 
 
@@ -29,42 +29,6 @@ def _split():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
-
-
-def _dirs(path):
-    """Visible slug-named subdirectory names, codepoint-sorted."""
-    return sorted(e.name for e in os.scandir(path) if e.is_dir() and validate.SLUG.fullmatch(e.name))
-
-
-class _Promoted(str):
-    """Entity name whose note is the folder-note `<e>/<e>.md`: keyed and sorted as `<e>`, linked as `<e>/<e>`."""
-
-
-def _target(e):
-    return f"{e}/{e}" if isinstance(e, _Promoted) else str(e)
-
-
-def _entities(source_dir, source):
-    """`<e>.md` or promoted `<e>/<e>.md` (flat wins); hidden, `_*`, non-.md and the source note `<s>/<s>.md` excluded."""
-    found = {}
-    for e in os.scandir(source_dir):
-        if e.name.startswith((".", "_")):
-            continue
-        if e.is_file() and e.name.endswith(".md") and e.name != f"{source}.md":
-            found[e.name[:-3]] = e.name[:-3]
-        elif e.is_dir() and os.path.isfile(os.path.join(e.path, f"{e.name}.md")):
-            found.setdefault(e.name, _Promoted(e.name))
-    return sorted(found.values())
-
-
-def _scan(folder):
-    """-> {source: [entity]} for one topic folder, sources with no entity omitted."""
-    out = {}
-    for s in _dirs(folder):
-        ents = _entities(os.path.join(folder, s), s)
-        if ents:
-            out[s] = ents
-    return out
 
 
 def _link(path, label):
