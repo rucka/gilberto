@@ -1,0 +1,178 @@
+{
+  "$meta": {
+    "pr": "163",
+    "phase": "r2-g1",
+    "base": "07e3ba6ef72cdbb63f9c264dc17fdc726b090f38",
+    "trailer": "Pair-RED-Snapshot: pr=163; phase=r2-g1; base=07e3ba6ef72cdbb63f9c264dc17fdc726b090f38; manifest=.pair/red-snapshots/pr-163-r2-g1.json",
+    "artifacts": [
+      "plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize_unreadable_dir.py",
+      "plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize.py",
+      "plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize_unreadable.py"
+    ]
+  },
+  "mode": "remediation",
+  "phase": "r2-g1",
+  "inputHead": "07e3ba6ef72cdbb63f9c264dc17fdc726b090f38",
+  "sourceOfTruth": "plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/script.py _run (intelligence.dirs/scan -> os.scandir per topic/source; skipped[] contract)",
+  "inventory": [
+    {
+      "id": "r1-3",
+      "producer": "script.py _run: per-topic intelligence.scan / intelligence.dirs (os.scandir) -> skipped[{path,reason}]",
+      "inputs": [
+        "topic dir or source dir whose listing raises OSError (EACCES chmod 000, EIO)"
+      ],
+      "representations": [
+        "script.py",
+        "SKILL.md skipped list"
+      ],
+      "consumers": [
+        "agent parsing stdout JSON"
+      ],
+      "classes": [
+        "readable dirs",
+        "source dir unreadable -> skipped intelligence/<t>/<s> UNREADABLE",
+        "topic dir unreadable -> skipped intelligence/<t> UNREADABLE",
+        "pillar-level listing failure (not contracted: story permits JSON error; left to fixer)"
+      ],
+      "interactions": [
+        "unreadable dir + readable sibling sources/topics still listed, exit 0"
+      ]
+    },
+    {
+      "id": "r0-2",
+      "producer": "PR #163 body Testing section (outside repo)",
+      "inputs": [],
+      "representations": [
+        "PR body"
+      ],
+      "consumers": [
+        "reviewer"
+      ],
+      "classes": [
+        "carried"
+      ],
+      "interactions": []
+    }
+  ],
+  "fixScope": {
+    "owner": "summarize script",
+    "mode": "behavioral",
+    "allowedPaths": [
+      "plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/script.py",
+      "plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/SKILL.md"
+    ]
+  },
+  "plan": {
+    "groups": [
+      {
+        "groupId": "r2-g1",
+        "findings": [
+          "r1-3"
+        ],
+        "owner": "summarize script",
+        "mode": "behavioral",
+        "allowedPaths": [
+          "plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/script.py",
+          "plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/SKILL.md"
+        ],
+        "oracle": "tools/skill-tests/.venv/bin/python -m pytest -p no:cacheprovider --no-cov --import-mode=importlib plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize_unreadable_dir.py",
+        "dependsOn": []
+      }
+    ],
+    "carried": [
+      {
+        "id": "r0-2",
+        "disposition": "Correction lies in the PR #163 body (run T-4 smoke on populated+empty window, record result, drop 'pending'); outside repo, human/PR-owner action."
+      }
+    ]
+  },
+  "matrix": [
+    {
+      "id": "M1",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "in-process, os.scandir on intelligence/health/beta raises PermissionError(EACCES) or OSError(EIO)",
+      "oracle": "tools/skill-tests/.venv/bin/python -m pytest -p no:cacheprovider --no-cov --import-mode=importlib plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize_unreadable_dir.py",
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize_unreadable_dir.py",
+      "expected": "exit 0, status ok, errors [], intelligence/health/beta in skipped reason UNREADABLE, readable siblings listed",
+      "covers": [
+        "r1-3"
+      ]
+    },
+    {
+      "id": "M2",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "in-process, os.scandir on topic dir intelligence/work raises PermissionError",
+      "oracle": "tools/skill-tests/.venv/bin/python -m pytest -p no:cacheprovider --no-cov --import-mode=importlib plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize_unreadable_dir.py",
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize_unreadable_dir.py",
+      "expected": "exit 0, status ok, intelligence/work skipped UNREADABLE, other topics listed",
+      "covers": [
+        "r1-3"
+      ]
+    },
+    {
+      "id": "M3",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "subprocess, chmod 000 on source dir and on topic dir",
+      "oracle": "tools/skill-tests/.venv/bin/python -m pytest -p no:cacheprovider --no-cov --import-mode=importlib plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize_unreadable_dir.py",
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize_unreadable_dir.py",
+      "expected": "returncode 0, no Traceback, stdout JSON status ok, dir path in skipped UNREADABLE, e-updated listed",
+      "covers": [
+        "r1-3"
+      ]
+    },
+    {
+      "id": "M4",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "existing summarize + entity-level unreadable behaviour unchanged",
+      "oracle": "tools/skill-tests/.venv/bin/python -m pytest -p no:cacheprovider --no-cov --import-mode=importlib plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize.py plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize_unreadable.py",
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize.py",
+      "expected": "21 existing tests pass",
+      "covers": [
+        "r1-3"
+      ]
+    },
+    {
+      "id": "M5",
+      "kind": "not-applicable",
+      "baseline": "pass",
+      "condition": "r0-2 narrative smoke",
+      "oracle": "n/a",
+      "expected": "n/a",
+      "covers": [
+        "r0-2"
+      ],
+      "rationale": "Carried: correction is the PR body (outside repo); no executable test in repo can prove it."
+    }
+  ],
+  "redTests": [
+    {
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize_unreadable_dir.py",
+      "kind": "test",
+      "baseline": "red",
+      "sha256": "sha256:30a321b58430dcebc38c72bdf0f31b37f529b62bccdcd92081c2e2407fb3de9e",
+      "command": "tools/skill-tests/.venv/bin/python -m pytest -p no:cacheprovider --no-cov --import-mode=importlib plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize_unreadable_dir.py",
+      "observed": "5 failed: scandir OSError propagates (PermissionError/OSError traceback), exit 1, no JSON"
+    },
+    {
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize.py",
+      "kind": "test",
+      "baseline": "pass",
+      "sha256": "sha256:d912f09e9042c955f81f1c5fc3ef4348039da23a4b6d04a25706a79a871a3f82",
+      "command": "tools/skill-tests/.venv/bin/python -m pytest -p no:cacheprovider --no-cov --import-mode=importlib plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize.py",
+      "observed": "18 passed"
+    },
+    {
+      "file": "plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize_unreadable.py",
+      "kind": "test",
+      "baseline": "pass",
+      "sha256": "sha256:cec848c80d95b89b945ddf106270e84afc85e1238b8bec99f3039d3f33e48c72",
+      "command": "tools/skill-tests/.venv/bin/python -m pytest -p no:cacheprovider --no-cov --import-mode=importlib plugins/gilberto-core/skills/gilberto-capability-intelligence-summarize/tests/test_summarize_unreadable.py",
+      "observed": "3 passed"
+    }
+  ],
+  "testExempt": false
+}
