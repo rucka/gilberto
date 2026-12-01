@@ -60,6 +60,8 @@ def _entry(root, rel, t, s, e, since, until):
             text = f.read()
     except UnicodeDecodeError:
         raise MechanicError("INVALID_ENCODING", path=rel)
+    except OSError:
+        raise MechanicError("UNREADABLE", path=rel)
     fm, body = frontmatter.parse(text)
     created, updated = _date(fm.get("created")), _date(fm.get("updated"))
     if created is None and updated is None:
