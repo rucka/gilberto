@@ -10,33 +10,37 @@ from _lib import result  # noqa: E402
 
 DEFAULT = 200
 KEY = "index-max-entries"
-THRESHOLD_LINE = re.compile(rf"^(?:[-*][ \t]+)?(?:`{KEY}:[ \t]*(\S+?)`(?:[ \t].*)?|{KEY}:[ \t]*(\S+)[ \t]*)$")
 DATED = re.compile(r"\d{4}-\d{2}-\d{2}")
 DATE_LENGTHS = (4, 7, 10)
 
 
-def max_entries(root):
-    """`anatomy/preferences.md > ## Thresholds` index-max-entries (int >= 1), else DEFAULT (logged)."""
+def threshold(root, key, default):
+    """`anatomy/preferences.md > ## Thresholds` `<key>` (int >= 1), else `default` (logged)."""
+    line_re = re.compile(rf"^(?:[-*][ \t]+)?(?:`{re.escape(key)}:[ \t]*(\S+?)`(?:[ \t].*)?|{re.escape(key)}:[ \t]*(\S+)[ \t]*)$")
     try:
         with open(os.path.join(root, "anatomy", "preferences.md"), encoding="utf-8") as f:
             lines = f.read().splitlines()
     except (OSError, UnicodeDecodeError):
-        result.log(f"{KEY} unreadable; default {DEFAULT}")
-        return DEFAULT
+        result.log(f"{key} unreadable; default {default}")
+        return default
     in_section = False
     for line in lines:
         if line.startswith("## "):
             in_section = line.strip() == "## Thresholds"
         elif in_section:
-            m = THRESHOLD_LINE.match(line.strip())
+            m = line_re.match(line.strip())
             if m:
                 raw = m.group(1) or m.group(2)
                 if re.fullmatch(r"[0-9]+", raw) and int(raw) >= 1:
                     return int(raw)
-                result.log(f"invalid {KEY} '{raw}'; default {DEFAULT}")
-                return DEFAULT
-    result.log(f"{KEY} absent; default {DEFAULT}")
-    return DEFAULT
+                result.log(f"invalid {key} '{raw}'; default {default}")
+                return default
+    result.log(f"{key} absent; default {default}")
+    return default
+
+
+def max_entries(root):
+    return threshold(root, KEY, DEFAULT)
 
 
 def _key(slug, step):
