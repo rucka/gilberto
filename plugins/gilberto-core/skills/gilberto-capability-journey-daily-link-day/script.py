@@ -119,8 +119,15 @@ def _merge(text, rel, found, today):
         merged = text[:a] + block.replace("\n", eol) + text[b:]
     else:
         eol = "\r\n" if "\r\n" in text else "\n"
-        sep = "" if not text or re.search(r"\n\r?\n\Z", text) else (eol if text.endswith("\n") else eol * 2)
-        merged = f"{text}{sep}{block.replace(chr(10), eol)}{eol}"
+        blk = block.replace("\n", eol)
+        h = re.search(r"^## Links[ \t]*\r?$", text, re.M)
+        nxt = re.compile(r"^## ", re.M).search(text, h.end()) if h else None
+        at = nxt.start() if nxt else len(text)
+        head, tail = text[:at], text[at:]
+        if not h:
+            head += ("" if not head or head.endswith(eol) else eol) + ("" if not head or re.search(r"\n\r?\n\Z", head) else eol) + f"## Links{eol}{eol}"
+        sep = "" if not head or re.search(r"\n\r?\n\Z", head) else (eol if head.endswith("\n") else eol * 2)
+        merged = f"{head}{sep}{blk}{eol}" + (eol + tail if tail else "")
     return frontmatter.set_key(merged, "updated", today.isoformat()) if merged.startswith(("---\n", "---\r\n")) else merged
 
 
