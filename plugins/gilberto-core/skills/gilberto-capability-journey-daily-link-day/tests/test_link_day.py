@@ -86,6 +86,19 @@ def test_ac4_user_content_byte_stable(linkday, dvault):
     assert "- [[projects/a/a|a]]" in new and "_no entities_" not in new
 
 
+def test_ac4_only_block_and_updated_change(linkday, dvault):
+    note = dvault / NOTE
+    note.parent.mkdir(parents=True)
+    old_fm = '---\ntype: "journey-day"\ntopics: [a, b]\nmood: "calm"\ncreated: "2020-01-01"\nupdated: "2020-01-02"\n---\n'
+    body = f"\n## Briefing\n\nmine  \n\n## Links\n\n{S}\n_no entities_\n{E}\n\n## Summary\n\ntext\n"
+    note.write_text(old_fm + body)
+    entity(dvault, "projects/a/a.md")
+    linkday(f"--date={D}")
+    today = datetime.date.today().isoformat()
+    new = note.read_text()
+    assert new == (old_fm + body).replace('updated: "2020-01-02"', f'updated: "{today}"').replace("_no entities_", "### projects\n\n- [[projects/a/a|a]]")
+
+
 def test_additive_never_prunes(linkday, dvault):
     entity(dvault, "projects/a/a.md")
     linkday(f"--date={D}")
