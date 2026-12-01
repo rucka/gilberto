@@ -129,11 +129,11 @@ def _source_jobs(folder, sources, n, today, sp, jobs, log_bad):
             log_bad.append(f"unsplittable bucket: {PILLAR}/{base}/_index/{k}")
 
 
-def _merge(rel, text, new, today, created):
+def _merge(rel, text, new, today, created, start=START, end=END, code="INVALID_INDEX"):
     """-> new note text, or None when the block is unchanged. Bytes outside the block keep their terminators."""
-    if text.count(START) != 1 or text.count(END) != 1 or text.index(START) > text.index(END):
-        if text.count(START) or text.count(END):
-            raise MechanicError("INVALID_INDEX", path=rel)
+    if text.count(start) != 1 or text.count(end) != 1 or text.index(start) > text.index(end):
+        if text.count(start) or text.count(end):
+            raise MechanicError(code, path=rel)
         if text.endswith("\n"):
             eol = "\r\n" if text.endswith("\r\n") else "\n"
         else:
@@ -141,10 +141,10 @@ def _merge(rel, text, new, today, created):
         sep = "" if not text or re.search(r"\n\r?\n\Z", text) else (eol if text.endswith("\n") else eol * 2)
         merged = f"{text}{sep}{new.replace(chr(10), eol)}{eol}"
     else:
-        a, b = text.index(START), text.index(END) + len(END)
+        a, b = text.index(start), text.index(end) + len(end)
         if hashlib.sha256(text[a:b].replace("\r\n", "\n").encode()).digest() == hashlib.sha256(new.encode()).digest():
             return None
-        eol = "\r\n" if text.startswith("\r\n", a + len(START)) else "\n"
+        eol = "\r\n" if text.startswith("\r\n", a + len(start)) else "\n"
         merged = text[:a] + new.replace("\n", eol) + text[b:]
     if not created and merged.startswith(("---\n", "---\r\n")):
         merged = frontmatter.set_key(merged, "updated", today)

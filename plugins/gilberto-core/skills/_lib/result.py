@@ -23,8 +23,8 @@ def log(msg):
     print(msg, file=sys.stderr)
 
 
-def emit(status, written=(), skipped=(), errors=()):
-    print(json.dumps({"status": status, "written": list(written), "skipped": list(skipped), "errors": list(errors)}))
+def emit(status, written=(), skipped=(), errors=(), **extra):
+    print(json.dumps({"status": status, "written": list(written), "skipped": list(skipped), "errors": list(errors), **extra}))
 
 
 def run(fn, argv, env):
@@ -35,10 +35,10 @@ def run(fn, argv, env):
 
     signal.signal(signal.SIGTERM, _term)
     try:
-        written, skipped = fn(argv, env)
+        written, skipped, *extra = fn(argv, env)
     except MechanicError as e:
         log(f"error: {e.code}")
         emit("error", errors=[e.as_dict()])
         return 1
-    emit("skipped" if skipped and not written else "ok", written, skipped)
+    emit("skipped" if skipped and not written else "ok", written, skipped, **(extra[0] if extra else {}))
     return 0
