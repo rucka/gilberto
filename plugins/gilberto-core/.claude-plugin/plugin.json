@@ -5,6 +5,7 @@
     "name": "rucka"
   },
   "skills": [
+    "./skills/gilberto-capability-anatomy-evolution-check",
     "./skills/gilberto-capability-fetch",
     "./skills/gilberto-capability-intelligence-archive",
     "./skills/gilberto-capability-intelligence-archive-source",

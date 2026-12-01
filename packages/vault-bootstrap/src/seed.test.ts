@@ -82,6 +82,12 @@ describe('anatomy', () => {
     expect(read('anatomy/preferences.md')).toMatch(/^- `topic-stale-days: 30` — /m)
   })
 
+  it('preferences thresholds seed evolve-min-pattern-frequency: 3 and evolve-lookback-days: 7', () => {
+    const prefs = read('anatomy/preferences.md')
+    expect(prefs).toMatch(/^- `evolve-min-pattern-frequency: 3` — /m)
+    expect(prefs).toMatch(/^- `evolve-lookback-days: 7` — /m)
+  })
+
   it('scopes registry is an empty placeholder', () => {
     const rows = read('anatomy/scopes.md')
       .split('\n')
