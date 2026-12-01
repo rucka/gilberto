@@ -70,7 +70,7 @@ def _span(text, rel):
     return text.index(START), text.index(END) + len(END)
 
 
-def _items(lines):
+def _items(lines, keep_bad=False):
     """-> [{i, j, kind, key, raw}] ; j = end (exclusive) of the item's sub-lines. Unparseable item lines are logged."""
     out = []
     for i, line in enumerate(lines):
@@ -82,6 +82,8 @@ def _items(lines):
             j += 1
         if not m:
             result.log(f"INVALID_PROPOSAL: {line.strip()}")
+            if keep_bad:
+                out.append({"i": i, "j": j, "kind": None})
             continue
         out.append({"i": i, "j": j, "kind": m.group(1), "key": m.group(2), "raw": m.group(4)})
     return out
@@ -361,9 +363,9 @@ def _run(argv, env):
     sp_ = _span(texts[rel], rel)
     if sp_:
         lines = texts[rel][sp_[0] : sp_[1]].replace("\r\n", "\n").split("\n")
-        for it in _items(lines):
+        for it in _items(lines, True):
             subs = lines[it["i"] + 1 : it["j"]]
-            if _args(it) is None:  # INVALID_PROPOSAL: carried verbatim, never re-derived
+            if it["kind"] is None or _args(it) is None:  # INVALID_PROPOSAL: carried verbatim, never re-derived
                 kept.append("\n".join(lines[it["i"] : it["j"]]))
             elif len(subs) == 2 and ACCEPT.match(subs[0]) and REJECT.match(subs[1]):
                 old_subs[f"{it['kind']}:{it['key']}"] = subs
