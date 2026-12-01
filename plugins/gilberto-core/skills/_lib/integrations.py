@@ -1,16 +1,14 @@
-import datetime
 import os
 import re
 
-from . import frontmatter, vault_io
-from .atomic_write import atomic_write
+from . import frontmatter, tasks, vault_io
 from .connector import ConnectorError
 from .result import MechanicError
 
 KEYS = ("type", "provider", "profile", "accounts", "scopes", "channels", "cadence", "fallback", "auto_write", "secret", "created", "updated")
 FALLBACKS = ("mcp", "none")
 OPS = ("read", "search", "write", "send", "delete")
-TASKS = "journey/tasks.md"
+TASKS = tasks.TASKS
 _SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
 _SECRET_PREFIX = re.compile(r"(xox[abprs]-|gh[pousr]_|github_pat_|sk-|AKIA|AIza|Bearer\s)")
 _SECRET_BLOB = re.compile(r"[A-Za-z0-9+/_=-]{32,}")
@@ -174,9 +172,5 @@ def guard_write(root, provider, profile, op, action, unattended, auto_write=(), 
     if not unattended:
         return {"decision": "confirm"}
     line = "- [ ] pending confirmation: " + " ".join(f"{provider}:{profile} {action} — {summary}".split())
-    path = vault_io.resolve(root, TASKS)
-    text = open(path, encoding="utf-8").read() if os.path.isfile(path) else f"---\ntype: tasks\ncreated: {datetime.date.today().isoformat()}\n---\n\n# Tasks\n"
-    if line not in text.splitlines():
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        atomic_write(path, text.rstrip("\n") + "\n" + line + "\n")
+    tasks.append_task(root, line)
     return {"decision": "pending", "path": TASKS}
