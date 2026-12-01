@@ -47,6 +47,7 @@ describe('seed file list', () => {
         'anatomy/scopes.md',
         'anatomy/templates/.gitkeep',
         'anatomy/templates/intelligence/note/note.md',
+        'anatomy/templates/journey/day/day.md',
         'anatomy/topics.md',
         'hooks/dispatch.sh',
         'launchd/ingest-watch.plist',
@@ -134,6 +135,18 @@ describe('structure seed (ingest → structure)', () => {
     expect(fm['type']).toBe('intelligence-note')
     expect(fm['topics']).toEqual([])
     expect(fm['scope']).toBe('intelligence')
+  })
+
+  it('template journey/day is a pillar template with the day sections', () => {
+    const fm = frontmatter('anatomy/templates/journey/day/day.md')
+    expect(fm['type']).toBe('journey-day')
+    expect(fm['topics']).toEqual([])
+    expect(fm['scope']).toBe('journey')
+    expect(headings('anatomy/templates/journey/day/day.md')).toEqual([
+      'Briefing',
+      'Summary',
+      'Links',
+    ])
   })
 
   it('source ingest is registered', () => {
