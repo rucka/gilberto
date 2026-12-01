@@ -9,6 +9,7 @@
     "./skills/gilberto-capability-fetch",
     "./skills/gilberto-capability-intelligence-archive",
     "./skills/gilberto-capability-intelligence-archive-source",
+    "./skills/gilberto-capability-intelligence-distill",
     "./skills/gilberto-capability-intelligence-promote",
     "./skills/gilberto-capability-intelligence-refresh-index",
     "./skills/gilberto-capability-intelligence-refresh-state",
