@@ -78,6 +78,10 @@ describe('anatomy', () => {
     ])
   })
 
+  it('preferences thresholds seed topic-stale-days: 30', () => {
+    expect(read('anatomy/preferences.md')).toMatch(/^- `topic-stale-days: 30` — /m)
+  })
+
   it('scopes registry is an empty placeholder', () => {
     const rows = read('anatomy/scopes.md')
       .split('\n')

@@ -105,6 +105,7 @@ describe('r0-2 bundled plugins ship inside the CLI package', () => {
   it('W-r0-2a packed file list contains the whole repo plugins/ tree', () => {
     expect(packed).toContain(PLUGIN_JSON)
     const missing = listFiles(join(repoRoot, 'plugins'))
+      .filter(f => !/(^|\/)(__pycache__|\.pytest_cache)(\/|$)|\.pyc$/.test(f))
       .map(f => `plugins/${f}`)
       .filter(f => !packed.includes(f))
     expect(missing).toEqual([])

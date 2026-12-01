@@ -9,11 +9,11 @@ SKILLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, SKILLS)
 
 from _lib import frontmatter, result, validate, vault_io  # noqa: E402
+from _lib.intelligence import PILLAR, UNCATEGORIZED  # noqa: E402
+from _lib.intelligence import dirs as _dirs, scan as _scan, target as _target  # noqa: E402
 from _lib.atomic_write import Transaction, atomic_write  # noqa: E402
 from _lib.result import MechanicError  # noqa: E402
 
-PILLAR = "intelligence"
-UNCATEGORIZED = "_uncategorized"
 START, END = "<!-- gilberto:index -->", "<!-- /gilberto:index -->"
 
 
@@ -29,42 +29,6 @@ def _split():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
-
-
-def _dirs(path):
-    """Visible slug-named subdirectory names, codepoint-sorted."""
-    return sorted(e.name for e in os.scandir(path) if e.is_dir() and validate.SLUG.fullmatch(e.name))
-
-
-class _Promoted(str):
-    """Entity name whose note is the folder-note `<e>/<e>.md`: keyed and sorted as `<e>`, linked as `<e>/<e>`."""
-
-
-def _target(e):
-    return f"{e}/{e}" if isinstance(e, _Promoted) else str(e)
-
-
-def _entities(source_dir, source):
-    """`<e>.md` or promoted `<e>/<e>.md` (flat wins); hidden, `_*`, non-.md and the source note `<s>/<s>.md` excluded."""
-    found = {}
-    for e in os.scandir(source_dir):
-        if e.name.startswith((".", "_")):
-            continue
-        if e.is_file() and e.name.endswith(".md") and e.name != f"{source}.md":
-            found[e.name[:-3]] = e.name[:-3]
-        elif e.is_dir() and os.path.isfile(os.path.join(e.path, f"{e.name}.md")):
-            found.setdefault(e.name, _Promoted(e.name))
-    return sorted(found.values())
-
-
-def _scan(folder):
-    """-> {source: [entity]} for one topic folder, sources with no entity omitted."""
-    out = {}
-    for s in _dirs(folder):
-        ents = _entities(os.path.join(folder, s), s)
-        if ents:
-            out[s] = ents
-    return out
 
 
 def _link(path, label):
@@ -129,11 +93,11 @@ def _source_jobs(folder, sources, n, today, sp, jobs, log_bad):
             log_bad.append(f"unsplittable bucket: {PILLAR}/{base}/_index/{k}")
 
 
-def _merge(rel, text, new, today, created):
+def _merge(rel, text, new, today, created, start=START, end=END, code="INVALID_INDEX"):
     """-> new note text, or None when the block is unchanged. Bytes outside the block keep their terminators."""
-    if text.count(START) != 1 or text.count(END) != 1 or text.index(START) > text.index(END):
-        if text.count(START) or text.count(END):
-            raise MechanicError("INVALID_INDEX", path=rel)
+    if text.count(start) != 1 or text.count(end) != 1 or text.index(start) > text.index(end):
+        if text.count(start) or text.count(end):
+            raise MechanicError(code, path=rel)
         if text.endswith("\n"):
             eol = "\r\n" if text.endswith("\r\n") else "\n"
         else:
@@ -141,10 +105,10 @@ def _merge(rel, text, new, today, created):
         sep = "" if not text or re.search(r"\n\r?\n\Z", text) else (eol if text.endswith("\n") else eol * 2)
         merged = f"{text}{sep}{new.replace(chr(10), eol)}{eol}"
     else:
-        a, b = text.index(START), text.index(END) + len(END)
+        a, b = text.index(start), text.index(end) + len(end)
         if hashlib.sha256(text[a:b].replace("\r\n", "\n").encode()).digest() == hashlib.sha256(new.encode()).digest():
             return None
-        eol = "\r\n" if text.startswith("\r\n", a + len(START)) else "\n"
+        eol = "\r\n" if text.startswith("\r\n", a + len(start)) else "\n"
         merged = text[:a] + new.replace("\n", eol) + text[b:]
     if not created and merged.startswith(("---\n", "---\r\n")):
         merged = frontmatter.set_key(merged, "updated", today)
