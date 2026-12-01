@@ -47,3 +47,26 @@ def test_plugins_not_pnpm_workspace():
 def test_claude_plugin_validate(target):
     r = subprocess.run(["claude", "plugin", "validate", str(target)], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+def unlisted_skills(plugin_dir):
+    listed = {Path(s).name for s in load(plugin_dir / ".claude-plugin" / "plugin.json")["skills"]}
+    on_disk = {p.parent.name for p in (plugin_dir / "skills").glob("*/SKILL.md")}
+    return sorted(on_disk - listed)
+
+
+def test_every_skill_dir_listed_in_plugin_json():
+    assert unlisted_skills(PLUGIN_DIR) == []
+
+
+def test_unlisted_skill_detected_in_isolated_copy(tmp_path):
+    copy = tmp_path / "gilberto-core"
+    (copy / ".claude-plugin").mkdir(parents=True)
+    (copy / "skills").mkdir()
+    for d in (PLUGIN_DIR / "skills").glob("*/SKILL.md"):
+        (copy / "skills" / d.parent.name).mkdir()
+        (copy / "skills" / d.parent.name / "SKILL.md").write_text("x")
+    p = load(PLUGIN_JSON)
+    p["skills"] = [s for s in p["skills"] if not s.endswith("gilberto-process-capture")]
+    (copy / ".claude-plugin" / "plugin.json").write_text(json.dumps(p))
+    assert unlisted_skills(copy) == ["gilberto-process-capture"]
