@@ -227,8 +227,11 @@ def test_malformed_item_json_invalid_proposal(evo_vault, evolve):
     p = evo_vault / N10
     p.write_text(p.read_text().replace('{"seed":"intelligence","slug":"ai"}', "{nope"))
     tick(evo_vault, 10, "topic", "ai", "accept")
+    item = "- topic `ai` — 3 <!-- gilberto:evolve-item {nope -->\n  - [x] accept\n  - [ ] reject"
+    assert item in note(evo_vault)
     _, out, err = evolve(D)
     assert out["applied"] == [] and "INVALID_PROPOSAL" in err and out["status"] == "ok"
+    assert item in block(note(evo_vault))
 
 
 def test_unknown_kind_and_unlisted_keys(evo_vault, evolve):
@@ -237,8 +240,11 @@ def test_unknown_kind_and_unlisted_keys(evo_vault, evolve):
     p = evo_vault / N10
     p.write_text(p.read_text().replace("- topic `ai`", "- weird `ai`"))
     tick(evo_vault, 10, "weird", "ai", "accept")
+    item = '- weird `ai` — 3 <!-- gilberto:evolve-item {"seed":"intelligence","slug":"ai"} -->\n  - [x] accept\n  - [ ] reject'
+    assert item in note(evo_vault)
     _, out, err = evolve(D)
     assert out["applied"] == [] and "INVALID_PROPOSAL" in err
+    assert item in block(note(evo_vault))
 
 
 def test_whitelist_ignores_extra_keys(evo_vault, evolve):
