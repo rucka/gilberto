@@ -17,6 +17,8 @@ Limits that trigger a notification or a proposal.
 - `ingest-confidence: 0.7` — min classification confidence (0..1) to file a drop from `_ingest/`; below it a proposal waits for confirmation.
 - `index-max-entries: 200` — max entity links per index block; above it the index splits into source/bucket sub-indexes.
 - `topic-stale-days: 30` — days without activity after which an intelligence topic is listed as stale in the pillar state block.
+- `evolve-min-pattern-frequency: 3` — min occurrences of a pattern (tag, source host, flat items) before evolution-check proposes a topic, source or playbook.
+- `evolve-lookback-days: 7` — days back in which an accept/reject tick in a daily note is still read by evolution-check.
 
 ## Cadences
 
