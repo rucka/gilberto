@@ -1,6 +1,6 @@
 import datetime
 
-from conftest import END, NOTE, START, note_rel, playbook, put
+from surface_helpers import END, NOTE, START, note_rel, playbook, put
 
 
 def test_ac1_plan_json(surface):

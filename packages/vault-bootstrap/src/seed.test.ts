@@ -98,7 +98,9 @@ describe('anatomy', () => {
 
   it.each(
     walk(join(seed, 'anatomy')).filter(
-      f => f.endsWith('.md') && !f.includes('/playbooks/structure/') &&
+      f =>
+        f.endsWith('.md') &&
+        !f.includes('/playbooks/structure/') &&
         !f.includes('/playbooks/surface/'),
     ),
   )('%s frontmatter parses', f => {

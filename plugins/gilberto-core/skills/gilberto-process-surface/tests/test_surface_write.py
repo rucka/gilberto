@@ -1,6 +1,6 @@
 import pytest
 
-from conftest import END, NOTE, START, note_rel, put
+from surface_helpers import END, NOTE, START, note_rel, put
 
 D = "--date=2026-07-10"
 

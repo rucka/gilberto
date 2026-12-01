@@ -4,7 +4,7 @@ import os
 import sys
 from pathlib import Path
 
-from conftest import SKILL
+from surface_helpers import SKILL
 
 LABEL = "com.foomakers.gilberto.morning-briefing"
 
