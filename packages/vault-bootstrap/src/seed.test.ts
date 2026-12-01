@@ -41,6 +41,7 @@ describe('seed file list', () => {
         'anatomy/playbooks/.gitkeep',
         'anatomy/playbooks/intelligence/sources/ingest.md',
         'anatomy/playbooks/structure/intelligence-ingested/core.md',
+        'anatomy/playbooks/surface/morning-briefing/core.md',
         'anatomy/plugins.md',
         'anatomy/preferences.md',
         'anatomy/scopes.md',
@@ -97,7 +98,8 @@ describe('anatomy', () => {
 
   it.each(
     walk(join(seed, 'anatomy')).filter(
-      f => f.endsWith('.md') && !f.includes('/playbooks/structure/'),
+      f => f.endsWith('.md') && !f.includes('/playbooks/structure/') &&
+        !f.includes('/playbooks/surface/'),
     ),
   )('%s frontmatter parses', f => {
     expect(frontmatter(f)).toHaveProperty('type')
@@ -114,6 +116,14 @@ describe('structure seed (ingest → structure)', () => {
       'gilberto-capability-intelligence-refresh-index',
     ])
     expect(fm['triggers']).toEqual([{ event: 'intelligence-ingested' }])
+    expect(fm['silence_learned']).toEqual([])
+  })
+
+  it('playbook surface/morning-briefing dispatches intelligence-summarize', () => {
+    const fm = frontmatter('anatomy/playbooks/surface/morning-briefing/core.md')
+    expect(fm['event']).toBe('morning-briefing')
+    expect(fm['dispatch_to']).toEqual(['gilberto-capability-intelligence-summarize'])
+    expect(fm['triggers']).toEqual([{ event: 'morning-briefing' }])
     expect(fm['silence_learned']).toEqual([])
   })
 
