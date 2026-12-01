@@ -117,6 +117,6 @@ module.exports = [
     },
   },
   {
-    ignores: ['dist/', 'build/', 'node_modules/', '*.config.js', '*.config.ts', 'playwright/', 'test-results/'],
+    ignores: ['dist/', 'build/', 'plugins/', 'plugins.*.tmp/', 'node_modules/', '*.config.js', '*.config.ts', 'playwright/', 'test-results/'],
   },
 ]
