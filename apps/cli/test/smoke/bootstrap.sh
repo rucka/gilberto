@@ -22,7 +22,7 @@ core=(me/me.md pulse/pulse.md projects/projects.md intelligence/intelligence.md 
   network/network.md network/people network/companies _ingest/.gitkeep .claude/skills CLAUDE.md
   anatomy intelligence/ai/ai.md intelligence/product/product.md
   anatomy/anatomy.md anatomy/gilberto.md anatomy/topics.md anatomy/plugins.md anatomy/preferences.md
-  anatomy/playbooks anatomy/playbooks/reflect/day/core.md anatomy/templates/journey/day/day.md)
+  anatomy/playbooks anatomy/playbooks/reflect/day/core.md anatomy/playbooks/surface/pre-meeting/core.md anatomy/playbooks/surface/weekly/core.md anatomy/playbooks/surface/on-demand/core.md anatomy/templates/journey/day/day.md)
 steps=(path overwrite topics plugins skeleton anatomy hooks launchd)
 
 if [ "$mode" = launchd ]; then

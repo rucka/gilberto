@@ -43,6 +43,9 @@ describe('seed file list', () => {
         'anatomy/playbooks/reflect/day/core.md',
         'anatomy/playbooks/structure/intelligence-ingested/core.md',
         'anatomy/playbooks/surface/morning-briefing/core.md',
+        'anatomy/playbooks/surface/on-demand/core.md',
+        'anatomy/playbooks/surface/pre-meeting/core.md',
+        'anatomy/playbooks/surface/weekly/core.md',
         'anatomy/plugins.md',
         'anatomy/preferences.md',
         'anatomy/scopes.md',
@@ -108,6 +111,16 @@ describe('anatomy', () => {
     ),
   )('%s frontmatter parses', f => {
     expect(frontmatter(f)).toHaveProperty('type')
+  })
+})
+
+describe('surface seed', () => {
+  it.each(['pre-meeting', 'weekly', 'on-demand'])('playbook surface/%s dispatches summarize', a => {
+    const fm = frontmatter(`anatomy/playbooks/surface/${a}/core.md`)
+    expect(fm['event']).toBe(a)
+    expect(fm['dispatch_to']).toEqual(['gilberto-capability-intelligence-summarize'])
+    expect(fm['triggers']).toEqual([{ event: a }])
+    expect(fm['silence_learned']).toEqual([])
   })
 })
 
