@@ -1,3 +1,4 @@
+import hashlib
 import os
 import subprocess
 import sys
@@ -154,3 +155,157 @@ def test_cli_entrypoint_subprocess(rf_vault, rf_skills):
     env = {**os.environ, "GILBERTO_ROOT": str(rf_vault), "GILBERTO_SKILLS_DIR": str(rf_skills), "GILBERTO_NOW": "2026-03-05T22:00:00", "STUB_ENTITIES": ""}
     r = subprocess.run([sys.executable, str(SCRIPT), "day", "write"], capture_output=True, text=True, env=env)
     assert r.returncode == 0 and DAY in r.stdout
+
+
+CRLF_NOTE = "---\r\ntype: journey-day\r\n---\r\n\r\n# day\r\n\r\n## Summary\r\n\r\n## Links\r\n\r\n## Journal\r\n\r\n- decided X\r\n"
+
+
+def _crlf_day(rf_run, rf_vault):
+    rf_run("day", "prepare")
+    p = rf_vault / DAY
+    p.write_bytes(CRLF_NOTE.encode())
+    return p
+
+
+def test_ac3_crlf_journal_read(rf_run, rf_vault):
+    _crlf_day(rf_run, rf_vault)
+    code, out = rf_run("day", "prepare", env={"STUB_ENTITIES": ""})
+    assert code == 0 and out["journal"] == "- decided X"
+
+
+def _bare_lf(b):
+    return b"\n" in b.replace(b"\r\n", b"")
+
+
+def test_ac3_crlf_block_in_existing_summary_with_crlf(rf_run, rf_vault):
+    p = _crlf_day(rf_run, rf_vault)
+    code, _ = rf_run("day", "write", env={"STUB_ENTITIES": ""})
+    b = p.read_bytes()
+    close = b"<!-- /gilberto:day-summary -->"
+    s, e = b.index(b"<!-- gilberto:day-summary -->"), b.index(close) + len(close)
+    assert code == 0 and b.count(b"## Summary") == 1 and not _bare_lf(b)
+    assert b[:s].endswith(b"## Summary\r\n\r\n") and b[e:].startswith(b"\r\n\r\n## Links")
+
+
+def test_ac3_crlf_idempotent_rerun(rf_run, rf_vault):
+    rf_run("day", "prepare")
+    p = rf_vault / DAY
+    fp = hashlib.sha256(b"- decided X").hexdigest()
+    blk = f"<!-- gilberto:day-summary -->\r\n_no activity_\r\n<!-- gilberto:day-summary-state {fp} -->\r\n<!-- /gilberto:day-summary -->\r\n"
+    p.write_bytes(CRLF_NOTE.replace("## Summary\r\n\r\n", "## Summary\r\n\r\n" + blk).encode())
+    before = p.read_bytes()
+    assert rf_run("day", "prepare", env={"STUB_ENTITIES": ""})[1]["unchanged"] is True
+    code, out = rf_run("day", "write", env={"STUB_ENTITIES": ""})
+    assert code == 0 and "skipped (idempotent)" in out["skipped"] and p.read_bytes() == before
+
+
+STALE = "<!-- gilberto:day-summary -->\r\nold\r\n<!-- gilberto:day-summary-state " + "0" * 64 + " -->\r\n<!-- /gilberto:day-summary -->\r\n"
+CRLF_FM = "---\r\ntype: journey-day\r\nupdated: 2026-03-01\r\n---\r\n\r\n# day\r\n\r\n"
+
+
+def test_ac4_crlf_delta_rewrite_keeps_eol_and_outside_bytes(rf_run, rf_vault):
+    rf_run("day", "prepare")
+    p = rf_vault / DAY
+    tail = "\r\n## Links\r\n\r\n## Journal\r\n\r\n- decided X\r\n"
+    p.write_bytes((CRLF_FM + "## Summary\r\n\r\n" + STALE + tail).encode())
+    code, _ = rf_run("day", "write", env={"STUB_ENTITIES": ""})
+    b = p.read_bytes()
+    s, e = b.index(b"<!-- gilberto:day-summary -->"), b.index(b"<!-- /gilberto:day-summary -->") + len(b"<!-- /gilberto:day-summary -->")
+    assert code == 0 and b.count(b"## Summary") == 1 and b"old" not in b
+    assert not _bare_lf(b[s:e]) and b[e:] == b"\r\n" + tail.encode()
+    assert b[b.index(b"# day"):s] == b"# day\r\n\r\n## Summary\r\n\r\n"
+
+
+def test_ac4_crlf_append_path_without_summary(rf_run, rf_vault):
+    rf_run("day", "prepare")
+    p = rf_vault / DAY
+    p.write_bytes((CRLF_FM + "## Links\r\n\r\n## Journal\r\n\r\n- decided X\r\n").encode())
+    code, _ = rf_run("day", "write", env={"STUB_ENTITIES": ""})
+    b = p.read_bytes()
+    assert code == 0 and b.count(b"## Summary") == 1 and b"<!-- gilberto:day-summary -->" in b
+    assert not _bare_lf(b)
+
+
+NOENT = {"STUB_ENTITIES": ""}
+
+
+def _parity(rf_run, rf_vault, lf_note, narrative_lf=None, narrative_crlf=None):
+    """CRLF note (and CRLF narrative) must yield exactly the LF result with every LF turned into CRLF."""
+    rf_run("day", "prepare")
+    p, nf = rf_vault / DAY, rf_vault / "n.md"
+    args = ["day", "write"] + (["--narrative-file=" + str(nf)] if narrative_lf else [])
+    out = []
+    for note, nar in ((lf_note, narrative_lf), (lf_note.replace("\n", "\r\n"), narrative_crlf or narrative_lf)):
+        p.write_bytes(note.encode())
+        nar and nf.write_bytes(nar.encode())
+        assert rf_run(*args, env=NOENT)[0] == 0
+        out.append(p.read_bytes())
+    assert out[1] == out[0].replace(b"\n", b"\r\n") and not _bare_lf(out[1])
+    return out[1]
+
+
+PARITY_HEAD = "---\ntype: journey-day\nupdated: '2026-03-05'\n---\n\n# day\n\n"
+PARITY_TAIL = "\n\n## Links\n\n## Journal\n\n- decided X\n"
+
+
+def test_ac4_crlf_prose_byte_stable(rf_run, rf_vault):
+    prose = "my thoughts  \r\n"
+    b = _parity(rf_run, rf_vault, PARITY_HEAD + "## Summary\n\nmy thoughts  " + PARITY_TAIL)
+    p = rf_vault / DAY
+    s, e = b.index(b"<!-- gilberto:day-summary -->"), b.index(b"<!-- /gilberto:day-summary -->")
+    assert prose.encode() in b and b.count(b"## Summary") == 1 and b.index(prose.encode()) < s
+    p.write_bytes(b.replace(b"decided X", b"decided Y"))
+    assert rf_run("day", "write", env=NOENT)[0] == 0
+    a = p.read_bytes()
+    s2, e2 = a.index(b"<!-- gilberto:day-summary -->"), a.index(b"<!-- /gilberto:day-summary -->")
+    assert b[:s] == a[:s2] and b[e:].replace(b"decided X", b"decided Y") == a[e2:] and not _bare_lf(a)
+
+
+@pytest.mark.parametrize("nar", ["para one\n\npara two\n\n- item", "para one\r\n\r\npara two\r\n\r\n- item"])
+def test_ac3_crlf_multiline_narrative(rf_run, rf_vault, nar):
+    b = _parity(rf_run, rf_vault, PARITY_HEAD + "## Summary" + PARITY_TAIL, nar.replace("\r\n", "\n"), nar)
+    assert b"-->\r\npara one\r\n\r\npara two\r\n\r\n- item\r\n<!-- gilberto:day-summary-state" in b
+
+
+EOF_SHAPES = [
+    "---\ntype: journey-day\n---\n\n## Summary",
+    "---\ntype: journey-day\n---\n\n## Summary\n",
+    "---\ntype: journey-day\n---\n\n## Summary\nuser text",
+    "---\ntype: journey-day\n---\n\n## Summary\nuser text\n",
+    "---\ntype: journey-day\n---\n\n# day",
+    "---\ntype: journey-day\n---\n\n# day\n",
+]
+
+
+@pytest.mark.parametrize("note", EOF_SHAPES)
+def test_ac4_crlf_eof_shapes(rf_run, rf_vault, note):
+    b = _parity(rf_run, rf_vault, note)
+    assert b.count(b"## Summary") == 1 and b"<!-- gilberto:day-summary -->" in b
+    assert (b"user text" in b) == ("user text" in note)
+
+
+def test_ac4_crlf_mixed_note_eol_rule(rf_run, rf_vault):
+    rf_run("day", "prepare")
+    p = rf_vault / DAY
+    head = "---\ntype: journey-day\nupdated: 2026-03-01\n---\n\n# day\n\n## Summary\n\n"
+    tail = "\n## Journal\n\n- decided X\r\n"
+    p.write_bytes((head + STALE.replace("\r\n", "\n") + tail).encode())
+    assert rf_run("day", "write", env=NOENT)[0] == 0
+    b = p.read_bytes()
+    close = b"<!-- /gilberto:day-summary -->"
+    s, e = b.index(b"<!-- gilberto:day-summary -->"), b.index(close) + len(close)
+    assert b.count(b"## Summary") == 1 and b"\r\n" in b[s:e] and not _bare_lf(b[s:e])
+    assert b[e:] == b"\n" + tail.encode() and b[:s].replace(b'updated: "2026-03-05"', b"updated: 2026-03-01") == head.encode()
+
+
+def test_ac3_crlf_multiline_journal_round_trip(rf_run, rf_vault):
+    rf_run("day", "prepare")
+    p = rf_vault / DAY
+    p.write_bytes(CRLF_NOTE.replace("- decided X\r\n", "- a\r\n- b\r\n").encode())
+    assert rf_run("day", "prepare", env=NOENT)[1]["journal"] == "- a\n- b"
+    assert rf_run("day", "write", env=NOENT)[0] == 0
+    before = p.read_bytes()
+    code, out = rf_run("day", "prepare", env=NOENT)
+    assert code == 0 and out["unchanged"] is True and out["journal"] == "- a\n- b"
+    code, out = rf_run("day", "write", env=NOENT)
+    assert code == 0 and "skipped (idempotent)" in out["skipped"] and p.read_bytes() == before
