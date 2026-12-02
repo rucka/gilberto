@@ -8,10 +8,13 @@ def test_ac1_plan_json(surface):
     assert code == 0
     assert out == {
         "status": "ok",
+        "archetype": "morning-briefing",
         "date": "2026-07-10",
         "window": {"since": "2026-07-09", "until": "2026-07-10"},
+        "query": None,
         "note": "journey/2026/07/2026-07-10.md",
         "steps": [{"skill": "gilberto-capability-intelligence-summarize", "contributor": "core"}],
+        "routes": [],
     }
 
 
