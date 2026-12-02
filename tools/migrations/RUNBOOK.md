@@ -18,7 +18,7 @@ sources:
 - Idempotent: a normalized url already registered is skipped, no write.
 - `--dry-run`: report lists sources to register/skip; nothing written.
 - Other forge types (e.g. `oura`, `caldav`) and unlisted ones (e.g. `telegram`) have no v1 connector: not registered, reported `manual _ingest/ only`.
-- Per-entry errors: `INVALID_TYPE`, `INVALID_URL` (credentials included), `INVALID_CADENCE`, `INVALID_SLUG`, `UNKNOWN_TOPIC`. Other entries continue; exit code 1.
+- Per-entry errors: `INVALID_ENTRY` (non-object entry), `INVALID_TYPE`, `INVALID_URL` (credentials included), `INVALID_CADENCE`, `INVALID_SLUG`, `UNKNOWN_TOPIC`. Other entries continue; exit code 1.
 - Keep owner URLs and paths out of the repo: config lives in the private vault.
 
 ## Re-auth
