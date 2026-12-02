@@ -1,0 +1,321 @@
+{
+  "$meta": {
+    "pr": "184",
+    "phase": "r1-g1",
+    "base": "b5fbbf10c5ae0a06b7798395e970e328513579cd",
+    "trailer": "Pair-RED-Snapshot: pr=184; phase=r1-g1; base=b5fbbf10c5ae0a06b7798395e970e328513579cd; manifest=.pair/red-snapshots/pr-184-r1-g1.json",
+    "artifacts": [
+      "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py",
+      "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_controls.py",
+      "plugins/gilberto-core/skills/utility-classify-medical/tests/pdf_helpers.py"
+    ]
+  },
+  "mode": "remediation",
+  "inputHead": "b5fbbf10c5ae0a06b7798395e970e328513579cd",
+  "sourceOfTruth": "plugins/gilberto-core/skills/utility-classify-medical/script.py",
+  "inventory": [
+    {
+      "id": "r0-1",
+      "producer": "plugins/gilberto-core/skills/utility-classify-medical/script.py::RULES/_scores/classify",
+      "inputs": [
+        "PDF text with generic lab vocabulary + analyte keywords (IT, EN)"
+      ],
+      "representations": [
+        "plugins/gilberto-core/skills/utility-classify-medical/script.py"
+      ],
+      "consumers": [
+        "classify CLI output + sidecar"
+      ],
+      "classes": [
+        "IT blood test w/ lab vocab (invalid today)",
+        "EN blood test w/ lab vocab (invalid today)",
+        "pure lab-report IT/EN (control)"
+      ],
+      "interactions": [
+        "lab-report vs blood-work rule weights"
+      ]
+    },
+    {
+      "id": "r0-2",
+      "producer": "plugins/gilberto-core/skills/utility-classify-medical/script.py::_exam_date",
+      "inputs": [
+        "text without DATE_KEY-labelled date but with DOB (nato/nascita/birth/born)"
+      ],
+      "representations": [
+        "plugins/gilberto-core/skills/utility-classify-medical/script.py"
+      ],
+      "consumers": [
+        "stdout JSON exam_date",
+        "sidecar"
+      ],
+      "classes": [
+        "nato",
+        "nata (feminine \"nata il\")",
+        "data di nascita",
+        "date of birth",
+        "born",
+        "DOB + labelled exam date (control)",
+        "nato a <luogo> il (place between label and date)",
+        "sidecar consumer: DOB-only text classifying other writes sidecar"
+      ],
+      "interactions": [
+        "DOB fallback x language gate (tabular-it)"
+      ]
+    },
+    {
+      "id": "r0-3",
+      "producer": "plugins/gilberto-core/skills/utility-classify-medical/script.py::_language_ok",
+      "inputs": [
+        "tabular IT/EN sheet with few stopwords"
+      ],
+      "representations": [
+        "plugins/gilberto-core/skills/utility-classify-medical/script.py"
+      ],
+      "consumers": [
+        "classify notes non-it-en"
+      ],
+      "classes": [
+        "tabular IT",
+        "tabular EN",
+        "German with one analyte word (control)"
+      ],
+      "interactions": [
+        "language gate x DOB fallback"
+      ]
+    }
+  ],
+  "fixScope": {
+    "owner": "plugins/gilberto-core/skills/utility-classify-medical/script.py",
+    "mode": "behavioral",
+    "allowedPaths": [
+      "plugins/gilberto-core/skills/utility-classify-medical/script.py"
+    ]
+  },
+  "matrix": [
+    {
+      "id": "M-r0-1-it",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "realistic-blood-it",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py::test_blood_test_not_lab_report[realistic-blood-it]",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py",
+      "expected": "type != lab-report; blood-work or other+sidecar",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "M-r0-1-en",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "realistic-blood-en",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py::test_blood_test_not_lab_report[realistic-blood-en]",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py",
+      "expected": "type != lab-report; blood-work or other+sidecar",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "M-r0-1-ctl",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "lab-report, pathology-it",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_controls.py::test_pure_lab_report_stays_lab_report",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_controls.py",
+      "expected": "type lab-report",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "M-r0-2-dob-it-nato",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "dob-it-nato",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py::test_dob_never_exam_date[dob-it-nato]",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py",
+      "expected": "exam_date null; 1980-01-01 absent from stdout",
+      "covers": [
+        "r0-2"
+      ]
+    },
+    {
+      "id": "M-r0-2-dob-it-nato-luogo",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "dob-it-nato-luogo",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py::test_dob_never_exam_date[dob-it-nato-luogo]",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py",
+      "expected": "exam_date null; 1980-01-01 absent from stdout",
+      "covers": [
+        "r0-2"
+      ]
+    },
+    {
+      "id": "M-r0-2-dob-it-nata",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "dob-it-nata",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py::test_dob_never_exam_date[dob-it-nata]",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py",
+      "expected": "exam_date null; 1980-01-01 absent from stdout",
+      "covers": [
+        "r0-2"
+      ]
+    },
+    {
+      "id": "M-r0-2-dob-it-nascita",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "dob-it-nascita",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py::test_dob_never_exam_date[dob-it-nascita]",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py",
+      "expected": "exam_date null; 1980-01-01 absent from stdout",
+      "covers": [
+        "r0-2"
+      ]
+    },
+    {
+      "id": "M-r0-2-dob-en-birth",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "dob-en-birth",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py::test_dob_never_exam_date[dob-en-birth]",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py",
+      "expected": "exam_date null; 1980-01-01 absent from stdout",
+      "covers": [
+        "r0-2"
+      ]
+    },
+    {
+      "id": "M-r0-2-dob-en-born",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "dob-en-born",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py::test_dob_never_exam_date[dob-en-born]",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py",
+      "expected": "exam_date null; 1980-01-01 absent from stdout",
+      "covers": [
+        "r0-2"
+      ]
+    },
+    {
+      "id": "M-r0-2-dob-sidecar-it",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "dob-sidecar-it",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py::test_dob_never_in_sidecar[dob-sidecar-it]",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py",
+      "expected": "type other; sidecar exists; sidecar exam_date null; 1980-01-01 absent",
+      "covers": [
+        "r0-2"
+      ]
+    },
+    {
+      "id": "M-r0-2-dob-sidecar-luogo",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "dob-sidecar-luogo",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py::test_dob_never_in_sidecar[dob-sidecar-luogo]",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py",
+      "expected": "type other; sidecar exists; sidecar exam_date null; 1980-01-01 absent",
+      "covers": [
+        "r0-2"
+      ]
+    },
+    {
+      "id": "M-r0-2-ctl",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "dob-then-labelled",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_controls.py::test_labelled_date_wins_over_dob",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_controls.py",
+      "expected": "exam_date 2026-03-12",
+      "covers": [
+        "r0-2"
+      ]
+    },
+    {
+      "id": "M-r0-3-tabular-it",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "tabular-it",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py::test_tabular_sheet_not_non_it_en[tabular-it]",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py",
+      "expected": "classification_notes != non-it-en",
+      "covers": [
+        "r0-3"
+      ]
+    },
+    {
+      "id": "M-r0-3-tabular-en",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "tabular-en",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py::test_tabular_sheet_not_non_it_en[tabular-en]",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py",
+      "expected": "classification_notes != non-it-en",
+      "covers": [
+        "r0-3"
+      ]
+    },
+    {
+      "id": "M-r0-3-ctl",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "german-one-analyte",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_controls.py::test_german_with_one_analyte_stays_non_it_en",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_controls.py",
+      "expected": "other / non-it-en",
+      "covers": [
+        "r0-3"
+      ]
+    },
+    {
+      "id": "M-r0-2x3",
+      "kind": "interaction",
+      "baseline": "red",
+      "condition": "tabular-it",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py::test_tabular_dob_not_exam_date",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py",
+      "expected": "exam_date != 1980-01-01",
+      "covers": [
+        "r0-2",
+        "r0-3"
+      ]
+    }
+  ],
+  "redTests": [
+    {
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py",
+      "kind": "test",
+      "baseline": "red",
+      "sha256": "sha256:3cd9ded24bb4bf7ab93df775006a05e1608690402b8159a1f95140008d12d9e3",
+      "command": "uv run --no-project --with pytest --with pypdf python -m pytest -q -p no:cacheprovider plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py",
+      "observed": "13 failed in 0.47s"
+    },
+    {
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_controls.py",
+      "kind": "test",
+      "baseline": "pass",
+      "sha256": "sha256:65057dea37168966af8165c9d0fc5d934a976410af678de4fc56db162ee767a4",
+      "command": "uv run --no-project --with pytest --with pypdf python -m pytest -q -p no:cacheprovider plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_controls.py",
+      "observed": "4 passed in 0.08s"
+    },
+    {
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/pdf_helpers.py",
+      "kind": "fixture",
+      "baseline": "pass",
+      "sha256": "sha256:24aecc15e23cffb3fe2eab1c554a19bad91267be673ca671dfcbd7d20d45bc18",
+      "consumedBy": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py"
+    }
+  ],
+  "testExempt": false,
+  "notes": {
+    "worked": [
+      "w-1",
+      "w-2"
+    ]
+  }
+}
