@@ -17,6 +17,7 @@
     "./skills/gilberto-capability-intelligence-summarize",
     "./skills/gilberto-capability-journey-daily-link-day",
     "./skills/gilberto-capability-pulse-archive",
+    "./skills/gilberto-capability-pulse-summarize",
     "./skills/gilberto-process-capture",
     "./skills/gilberto-process-ingest",
     "./skills/gilberto-process-reflect",
