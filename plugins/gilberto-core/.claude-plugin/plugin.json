@@ -31,6 +31,7 @@
     "./skills/mechanic-vault-collapse",
     "./skills/mechanic-vault-new",
     "./skills/mechanic-vault-promote",
+    "./skills/utility-classify-medical",
     "./skills/utility-download-html",
     "./skills/utility-fetch-rss"
   ],
