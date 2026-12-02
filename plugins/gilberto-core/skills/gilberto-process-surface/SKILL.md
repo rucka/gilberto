@@ -26,3 +26,7 @@ Idempotent. Loads `com.foomakers.gilberto.morning-briefing` via `launchctl boots
 ## `write`
 
 Replaces the content between `<!-- gilberto:briefing -->` and `<!-- /gilberto:briefing -->` under `## Briefing` (block inserted at section end; section + block appended when missing) and bumps frontmatter `updated`. All other bytes stay; atomic, rolled back on failure. Exit 1: `NOTE_NOT_FOUND` (nothing written), `INVALID_BRIEFING` (unpaired/duplicate markers), `INVALID_ENCODING`, `INVALID_ARGS` (bad `--date`, unknown flag, unreadable/empty `--body`, body containing the markers), `WRITE_FAILED`.
+
+## Cadences
+
+`activate.py` reads `morning-briefing: HH:MM` from `anatomy/preferences.md > ## Cadences` (default `07:00`; missing/invalid ⇒ default, logged to stderr) and rewrites the plist `StartCalendarInterval` when it differs → `{status: rescheduled, time}`; plist then reloaded (`bootout` + `bootstrap`) only when loaded. Run by the job itself (`XPC_SERVICE_NAME` = label) ⇒ reload skipped, `reload: deferred`, applies next load. Equal ⇒ plist untouched. Foreign/unreadable plist ⇒ `INVALID_PLIST` (exit 1, plist untouched).

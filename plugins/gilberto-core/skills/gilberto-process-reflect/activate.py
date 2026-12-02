@@ -8,11 +8,13 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from _lib import result  # noqa: E402
+from _lib import cadences, result  # noqa: E402
 from _lib.result import MechanicError  # noqa: E402
 
 LABEL = "com.foomakers.gilberto.reflect-day"
 SKILL = "gilberto-process-reflect"
+KEY = "reflect-day"
+DEFAULT = (22, 0)
 
 
 def _installed(env):
@@ -32,13 +34,14 @@ def activate(env):
     plist = os.path.join(env.get("HOME", os.path.expanduser("~")), "Library", "LaunchAgents", f"{LABEL}.plist")
     if not os.path.isfile(plist):
         return {"status": "skipped", "reason": "plist-missing"}
+    res = cadences.apply(env, LABEL, KEY, DEFAULT)
     domain = f"gui/{os.getuid()}"
     if _launchctl(env, "print", f"{domain}/{LABEL}").returncode == 0:
-        return {"status": "already-loaded"}
+        return res or {"status": "already-loaded"}
     r = _launchctl(env, "bootstrap", domain, plist)
     if r.returncode != 0:
         raise MechanicError("LAUNCHCTL_FAILED", exit=r.returncode, stderr=r.stderr.strip())
-    return {"status": "loaded"}
+    return {**(res or {}), "status": "loaded"}
 
 
 def main(argv=None, env=None):
