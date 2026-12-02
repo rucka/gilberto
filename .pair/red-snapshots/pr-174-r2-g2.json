@@ -1,0 +1,50 @@
+{
+  "$meta": {
+    "pr": "174",
+    "phase": "r2-g2",
+    "base": "49bbf28b6a45a2dff1eb22559d8882bc4f5058ad",
+    "trailer": "Pair-RED-Snapshot: pr=174; phase=r2-g2; base=49bbf28b6a45a2dff1eb22559d8882bc4f5058ad; manifest=.pair/red-snapshots/pr-174-r2-g2.json",
+    "artifacts": []
+  },
+  "mode": "remediation",
+  "inputHead": "49bbf28b6a45a2dff1eb22559d8882bc4f5058ad",
+  "sourceOfTruth": "tools/migrations/src/import-intelligence.ts:74",
+  "inventory": [
+    {
+      "id": "r1-6",
+      "producer": "import-intelligence.ts:74 per-entry error code (INVALID_ENTRY for non-object entry)",
+      "inputs": [
+        "config sources entry that is not an object (null, scalar, stray '- ')"
+      ],
+      "representations": [
+        "tools/migrations/RUNBOOK.md:21 'Per-entry errors' line (canonical doc, no mirror)"
+      ],
+      "consumers": [
+        "operator reading the runbook against the import report"
+      ],
+      "classes": [
+        "non-object entry -> INVALID_ENTRY, must be listed",
+        "object entry -> INVALID_TYPE/URL/CADENCE/SLUG/UNKNOWN_TOPIC, already listed"
+      ],
+      "interactions": []
+    }
+  ],
+  "fixScope": {
+    "owner": "tools/migrations",
+    "mode": "doc",
+    "allowedPaths": [
+      "tools/migrations/RUNBOOK.md"
+    ]
+  },
+  "checklist": [
+    {
+      "id": "CK-r1-6-1",
+      "finding": "r1-6",
+      "requirement": "RUNBOOK.md 'Per-entry errors' line lists `INVALID_ENTRY` (non-object entry) alongside INVALID_TYPE, INVALID_URL, INVALID_CADENCE, INVALID_SLUG, UNKNOWN_TOPIC; other items and 'Other entries continue; exit code 1.' preserved; grep -n INVALID_ENTRY tools/migrations/RUNBOOK.md yields one match on that line",
+      "authority": "tools/migrations/src/import-intelligence.ts:74 `isObject(e) ? firstError(e, config.topics) : 'INVALID_ENTRY'`"
+    }
+  ],
+  "redTests": [],
+  "testExempt": true,
+  "exemptionRationale": "doc group: prose-only fix, acceptance by checklist (doc-remediation-groups.md)"
+}
