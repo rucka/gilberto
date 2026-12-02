@@ -7,8 +7,9 @@ export interface Fs {
   isDir(p: string): boolean
   exists(p: string): boolean
   read(p: string): string
+  readBytes(p: string): Buffer
   mtime(p: string): Date
-  write(p: string, content: string): void
+  write(p: string, content: string | Buffer): void
 }
 
 export const nodeFsImpl: Fs = {
@@ -22,6 +23,7 @@ export const nodeFsImpl: Fs = {
   isDir: p => nodeFs.existsSync(p) && nodeFs.statSync(p).isDirectory(),
   exists: p => nodeFs.existsSync(p),
   read: p => nodeFs.readFileSync(p, 'utf8'),
+  readBytes: p => nodeFs.readFileSync(p),
   mtime: p => nodeFs.statSync(p).mtime,
   write: (p, c) => {
     nodeFs.mkdirSync(dirname(p), { recursive: true })

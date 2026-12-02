@@ -1,4 +1,4 @@
-export function globToRegExp(glob: string): RegExp {
+export function globToRegExp(glob: string, flags = ''): RegExp {
   let re = ''
   for (let i = 0; i < glob.length; i++) {
     const c = glob.charAt(i)
@@ -12,7 +12,7 @@ export function globToRegExp(glob: string): RegExp {
     else if (c === '?') re += '[^/]'
     else re += c.replace(/[.+^${}()|[\]\\]/g, '\\$&')
   }
-  return new RegExp(`^${re}$`)
+  return new RegExp(`^${re}$`, flags)
 }
 
 export const matchesAny = (path: string, globs: string[]): boolean =>

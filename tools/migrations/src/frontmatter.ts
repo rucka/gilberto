@@ -5,7 +5,7 @@ const ALIASES: Record<string, string> = {
   date: 'created',
   modified: 'updated',
 }
-const KNOWN = new Set(['title', 'type', 'created', 'updated', 'tags'])
+const KNOWN = new Set(['title', 'type', 'created', 'updated', 'tags', 'topics'])
 
 export function splitFrontmatter(text: string): { data: Record<string, unknown>; body: string } {
   const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(text)
@@ -32,17 +32,25 @@ function bucket(data: Record<string, unknown>): [Record<string, unknown>, Record
   return [known, legacy]
 }
 
+function normalizeTopics(t: unknown, fallback?: string): unknown[] | undefined {
+  if (Array.isArray(t) && t.length > 0) return t
+  if (typeof t === 'string' && t !== '') return [t]
+  return fallback === undefined ? undefined : [fallback]
+}
+
 export function normalizeFrontmatter(
   data: Record<string, unknown>,
-  defaults: { title: string; date: string },
+  defaults: { title: string; date: string; topic?: string },
 ): Record<string, unknown> {
   const [out, legacy] = bucket(data)
   const created = out['created'] ?? defaults.date
+  const topics = normalizeTopics(out['topics'], defaults.topic)
   return {
     title: out['title'] ?? defaults.title,
     type: out['type'] ?? 'entity',
     created,
     updated: out['updated'] ?? created,
+    ...(topics === undefined ? {} : { topics }),
     ...(out['tags'] === undefined ? {} : { tags: out['tags'] }),
     ...legacy,
   }
