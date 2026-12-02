@@ -1,0 +1,663 @@
+{
+  "$meta": {
+    "pr": "168",
+    "phase": "r1-g1",
+    "base": "655ea2615bea06968a5f0006ad2f1ff01ecc191a",
+    "trailer": "Pair-RED-Snapshot: pr=168; phase=r1-g1; base=655ea2615bea06968a5f0006ad2f1ff01ecc191a; manifest=.pair/red-snapshots/pr-168-r1-g1.json",
+    "artifacts": [
+      "plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py",
+      "plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_activate.py",
+      "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py",
+      "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_activate.py"
+    ]
+  },
+  "mode": "remediation",
+  "inputHead": "655ea2615bea06968a5f0006ad2f1ff01ecc191a",
+  "sourceOfTruth": "cadences.apply + card AC-2..AC-6",
+  "inventory": [
+    {
+      "id": "r0-1",
+      "producer": "gilberto-process-{reflect,surface}/activate.py activate() -> _lib/cadences.apply(env,label,key,default)",
+      "inputs": [
+        "plist StartCalendarInterval",
+        "preferences.md ## Cadences (GILBERTO_ROOT)",
+        "launchctl print state",
+        "XPC_SERVICE_NAME"
+      ],
+      "representations": [
+        "activate.py (reflect, surface)",
+        "SKILL.md x2",
+        "apps/website a-day-with-gilberto.mdx, reference/skills.mdx",
+        "seed preferences.md",
+        "changeset",
+        "changeset wiring-pending text",
+        "skills.mdx reference"
+      ],
+      "consumers": [
+        "launchd jobs reflect-day / morning-briefing",
+        "users re-running activation"
+      ],
+      "classes": [
+        "changed+loaded",
+        "equal",
+        "self-job",
+        "changed+not-loaded",
+        "no cadence line",
+        "invalid time",
+        "foreign/garbage plist",
+        "launchctl bootout/bootstrap failure",
+        "plist missing",
+        "non-macOS",
+        "XPC_SERVICE_NAME other value",
+        "skill-not-installed x cadence!=plist"
+      ],
+      "interactions": [
+        "cadence read -> plist rewrite -> reload guard"
+      ]
+    }
+  ],
+  "fixScope": {
+    "owner": "gilberto-process-{reflect,surface}/activate.py",
+    "mode": "behavioral",
+    "allowedPaths": [
+      "plugins/gilberto-core/skills/gilberto-process-reflect/activate.py",
+      "plugins/gilberto-core/skills/gilberto-process-surface/activate.py",
+      "plugins/gilberto-core/skills/gilberto-process-reflect/SKILL.md",
+      "plugins/gilberto-core/skills/gilberto-process-surface/SKILL.md",
+      "apps/website/content/docs/a-day-with-gilberto.mdx",
+      "apps/website/content/docs/reference/skills.mdx",
+      ".changeset/us-122-cadence-overrides.md",
+      ".pair/adoption/decision-log/"
+    ]
+  },
+  "matrix": [
+    {
+      "id": "reflect-ac2-ac3",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "AC-2/AC-3 changed+loaded: rescheduled, interval rewritten, other keys kept, bootout<bootstrap",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py::test_ac2_ac3_changed_loaded_reschedules_and_reloads",
+      "file": "plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py",
+      "expected": "pass after fix",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "reflect-ac4",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "AC-4 equal time: already-loaded, no write, no reload",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py::test_ac4_equal_is_idempotent",
+      "file": "plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py",
+      "expected": "pass",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "reflect-ac5",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "AC-5 self-job XPC_SERVICE_NAME=label: reload deferred, no bootout/bootstrap; other XPC values covered by reflect-ac5-other",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py::test_ac5_self_job_defers_reload",
+      "file": "plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py",
+      "expected": "pass after fix",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "reflect-notloaded",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "changed + not loaded: plist rewritten, no bootout, bootstrap exactly once, emitted status loaded",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py::test_changed_not_loaded_rewrites_without_bootout",
+      "file": "plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py",
+      "expected": "pass after fix",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "reflect-nocad",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "no cadence line, plist already at default: unchanged (narrow control; missing-file/section/line with plist!=default are witnesses reflect-nocad-nofile/-nosection/-noline, shared rule: cadences.daily returns default and apply() writes it)",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py::test_no_cadence_line_keeps_default_unchanged",
+      "file": "plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py",
+      "expected": "pass",
+      "covers": [
+        "r0-1"
+      ],
+      "rationale": "control only; equivalence of file/section/line-missing with invalid-time rests on shared rule daily()->default, proven by the three witness rows below"
+    },
+    {
+      "id": "reflect-invtime",
+      "kind": "boundary",
+      "baseline": "red",
+      "condition": "invalid time 25:00: default applied, stderr log, exit 0",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py::test_invalid_time_uses_default_and_logs",
+      "file": "plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py",
+      "expected": "pass after fix",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "reflect-invplist",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "foreign Label / garbage plist: INVALID_PLIST exit 1, untouched, no launchctl mutation",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py::test_invalid_plist_errors_untouched",
+      "file": "plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py",
+      "expected": "pass after fix",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "reflect-lcfail",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "launchctl bootout / bootstrap failure: LAUNCHCTL_FAILED exit 1",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py::test_launchctl_failure_reported",
+      "file": "plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py",
+      "expected": "pass after fix",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "reflect-skips",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "plist-missing / non-macOS: skipped unchanged; skill-not-installed crossed with cadence!=plist covered by reflect-notinstalled",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py::test_plist_missing_and_non_macos_unchanged",
+      "file": "plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py",
+      "expected": "pass",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "reflect-smoke",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "subprocess smoke python3 activate.py rescheduled",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py::test_subprocess_smoke_reschedules",
+      "file": "plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py",
+      "expected": "pass after fix",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "reflect-doc",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "SKILL.md '## Cadences' section (anchored) documents rescheduled, deferred, INVALID_PLIST and the job key",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py::test_skill_md_documents_cadence_outputs",
+      "file": "plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py",
+      "expected": "pass after fix",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "surface-ac2-ac3",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "AC-2/AC-3 changed+loaded: rescheduled, interval rewritten, other keys kept, bootout<bootstrap",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py::test_ac2_ac3_changed_loaded_reschedules_and_reloads",
+      "file": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py",
+      "expected": "pass after fix",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "surface-ac4",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "AC-4 equal time: already-loaded, no write, no reload",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py::test_ac4_equal_is_idempotent",
+      "file": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py",
+      "expected": "pass",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "surface-ac5",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "AC-5 self-job XPC_SERVICE_NAME=label: reload deferred, no bootout/bootstrap; other XPC values covered by surface-ac5-other",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py::test_ac5_self_job_defers_reload",
+      "file": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py",
+      "expected": "pass after fix",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "surface-notloaded",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "changed + not loaded: plist rewritten, no bootout, bootstrap exactly once, emitted status loaded",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py::test_changed_not_loaded_rewrites_without_bootout",
+      "file": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py",
+      "expected": "pass after fix",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "surface-nocad",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "no cadence line, plist already at default: unchanged (narrow control; missing-file/section/line with plist!=default are witnesses surface-nocad-nofile/-nosection/-noline, shared rule: cadences.daily returns default and apply() writes it)",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py::test_no_cadence_line_keeps_default_unchanged",
+      "file": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py",
+      "expected": "pass",
+      "covers": [
+        "r0-1"
+      ],
+      "rationale": "control only; equivalence of file/section/line-missing with invalid-time rests on shared rule daily()->default, proven by the three witness rows below"
+    },
+    {
+      "id": "surface-invtime",
+      "kind": "boundary",
+      "baseline": "red",
+      "condition": "invalid time 25:00: default applied, stderr log, exit 0",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py::test_invalid_time_uses_default_and_logs",
+      "file": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py",
+      "expected": "pass after fix",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "surface-invplist",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "foreign Label / garbage plist: INVALID_PLIST exit 1, untouched, no launchctl mutation",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py::test_invalid_plist_errors_untouched",
+      "file": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py",
+      "expected": "pass after fix",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "surface-lcfail",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "launchctl bootout / bootstrap failure: LAUNCHCTL_FAILED exit 1",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py::test_launchctl_failure_reported",
+      "file": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py",
+      "expected": "pass after fix",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "surface-skips",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "plist-missing / non-macOS: skipped unchanged; skill-not-installed crossed with cadence!=plist covered by surface-notinstalled",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py::test_plist_missing_and_non_macos_unchanged",
+      "file": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py",
+      "expected": "pass",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "surface-smoke",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "subprocess smoke python3 activate.py rescheduled",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py::test_subprocess_smoke_reschedules",
+      "file": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py",
+      "expected": "pass after fix",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "surface-doc",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "SKILL.md '## Cadences' section (anchored) documents rescheduled, deferred, INVALID_PLIST and the job key",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py::test_skill_md_documents_cadence_outputs",
+      "file": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py",
+      "expected": "pass after fix",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "reflect-ac5-other",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "AC-5 negative: XPC_SERVICE_NAME = other label / '0' on loaded+changed: rescheduled w/o reload key, bootout before bootstrap",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py::test_ac5_other_xpc_value_still_reloads",
+      "file": "plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py",
+      "expected": "pass after fix",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "reflect-notinstalled",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "skill-not-installed + plist cadence!=prefs: skipped skill-not-installed, plist bytes unchanged, no launchctl call",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py::test_not_installed_skips_despite_cadence_change",
+      "file": "plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py",
+      "expected": "pass",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "reflect-changeset",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "changeset no longer says wiring pending (#116/#120)",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py::test_changeset_no_longer_says_wiring_pending",
+      "file": "plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py",
+      "expected": "pass after fix",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "reflect-skillsref",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "apps/website reference/skills.mdx documents rescheduled and deferred",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py::test_skills_reference_documents_cadence_outputs",
+      "file": "plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py",
+      "expected": "pass after fix",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "surface-ac5-other",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "AC-5 negative: XPC_SERVICE_NAME = other label / '0' on loaded+changed: rescheduled w/o reload key, bootout before bootstrap",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py::test_ac5_other_xpc_value_still_reloads",
+      "file": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py",
+      "expected": "pass after fix",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "surface-notinstalled",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "skill-not-installed + plist cadence!=prefs: skipped skill-not-installed, plist bytes unchanged, no launchctl call",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py::test_not_installed_skips_despite_cadence_change",
+      "file": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py",
+      "expected": "pass",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "reflect-nocad-nofile",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "preferences.md missing, plist 03:03 != default 22:00, job loaded: rescheduled to 22:00, plist interval=default, bootout<bootstrap, stderr names reflect-day",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py::test_missing_cadence_applies_default_and_logs[no-file]",
+      "file": "plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py",
+      "expected": "pass after fix",
+      "covers": [
+        "r0-1"
+      ],
+      "rationale": "card Edge Cases 'Section/file missing: defaults, logged' + precedence cadence line > default; equivalent to invalid-time via shared daily() default rule"
+    },
+    {
+      "id": "reflect-nocad-nosection",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "preferences.md without ## Cadences section, plist 03:03 != default 22:00, job loaded: rescheduled to 22:00, plist interval=default, bootout<bootstrap, stderr names reflect-day",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py::test_missing_cadence_applies_default_and_logs[no-section]",
+      "file": "plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py",
+      "expected": "pass after fix",
+      "covers": [
+        "r0-1"
+      ],
+      "rationale": "card Edge Cases 'Section/file missing: defaults, logged' + precedence cadence line > default; equivalent to invalid-time via shared daily() default rule"
+    },
+    {
+      "id": "reflect-nocad-noline",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "## Cadences section without the reflect-day line, plist 03:03 != default 22:00, job loaded: rescheduled to 22:00, plist interval=default, bootout<bootstrap, stderr names reflect-day",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py::test_missing_cadence_applies_default_and_logs[no-line]",
+      "file": "plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py",
+      "expected": "pass after fix",
+      "covers": [
+        "r0-1"
+      ],
+      "rationale": "card Edge Cases 'Section/file missing: defaults, logged' + precedence cadence line > default; equivalent to invalid-time via shared daily() default rule"
+    },
+    {
+      "id": "surface-nocad-nofile",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "preferences.md missing, plist 03:03 != default 07:00, job loaded: rescheduled to 07:00, plist interval=default, bootout<bootstrap, stderr names morning-briefing",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py::test_missing_cadence_applies_default_and_logs[no-file]",
+      "file": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py",
+      "expected": "pass after fix",
+      "covers": [
+        "r0-1"
+      ],
+      "rationale": "card Edge Cases 'Section/file missing: defaults, logged' + precedence cadence line > default; equivalent to invalid-time via shared daily() default rule"
+    },
+    {
+      "id": "surface-nocad-nosection",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "preferences.md without ## Cadences section, plist 03:03 != default 07:00, job loaded: rescheduled to 07:00, plist interval=default, bootout<bootstrap, stderr names morning-briefing",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py::test_missing_cadence_applies_default_and_logs[no-section]",
+      "file": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py",
+      "expected": "pass after fix",
+      "covers": [
+        "r0-1"
+      ],
+      "rationale": "card Edge Cases 'Section/file missing: defaults, logged' + precedence cadence line > default; equivalent to invalid-time via shared daily() default rule"
+    },
+    {
+      "id": "surface-nocad-noline",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "## Cadences section without the morning-briefing line, plist 03:03 != default 07:00, job loaded: rescheduled to 07:00, plist interval=default, bootout<bootstrap, stderr names morning-briefing",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py::test_missing_cadence_applies_default_and_logs[no-line]",
+      "file": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py",
+      "expected": "pass after fix",
+      "covers": [
+        "r0-1"
+      ],
+      "rationale": "card Edge Cases 'Section/file missing: defaults, logged' + precedence cadence line > default; equivalent to invalid-time via shared daily() default rule"
+    },
+    {
+      "id": "reflect-nocad-noroot",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "GILBERTO_ROOT unset in env, valid plist 03:03, job loaded",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py::test_missing_cadence_applies_default_and_logs[no-root]",
+      "file": "plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py",
+      "expected": "same as file-missing (shared rule: any unreadable preferences source => default + stderr names key): rescheduled to default, plist default, bootout<bootstrap, stderr names key",
+      "covers": [
+        "r0-1"
+      ],
+      "rationale": "producer cadences.daily returns default+log on TypeError of os.path.join(None,..); not skipped"
+    },
+    {
+      "id": "reflect-ac4-notloaded",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "valid plist already at cadence, job not loaded",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py::test_equal_not_loaded_bootstraps_once_unchanged",
+      "file": "plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py",
+      "expected": "{status:loaded}, bootstrap exactly once, no bootout, plist bytes+mtime unchanged",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "reflect-existing-activation",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "pre-existing activation tests with fixtures writing a valid plist for the label (at default cadence, no GILBERTO_ROOT)",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_activate.py",
+      "file": "plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_activate.py",
+      "expected": "loaded/already-loaded/LAUNCHCTL_FAILED unchanged; green at base and with reference fix (apply wired after plist-exists check)",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "surface-nocad-noroot",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "GILBERTO_ROOT unset in env, valid plist 03:03, job loaded",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py::test_missing_cadence_applies_default_and_logs[no-root]",
+      "file": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py",
+      "expected": "same as file-missing (shared rule: any unreadable preferences source => default + stderr names key): rescheduled to default, plist default, bootout<bootstrap, stderr names key",
+      "covers": [
+        "r0-1"
+      ],
+      "rationale": "producer cadences.daily returns default+log on TypeError of os.path.join(None,..); not skipped"
+    },
+    {
+      "id": "surface-ac4-notloaded",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "valid plist already at cadence, job not loaded",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py::test_equal_not_loaded_bootstraps_once_unchanged",
+      "file": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py",
+      "expected": "{status:loaded}, bootstrap exactly once, no bootout, plist bytes+mtime unchanged",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "surface-existing-activation",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "pre-existing activation tests with fixtures writing a valid plist for the label (at default cadence, no GILBERTO_ROOT)",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_activate.py",
+      "file": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_activate.py",
+      "expected": "loaded/already-loaded/LAUNCHCTL_FAILED unchanged; green at base and with reference fix (apply wired after plist-exists check)",
+      "covers": [
+        "r0-1"
+      ]
+    }
+  ],
+  "redTests": [
+    {
+      "file": "plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py",
+      "kind": "test",
+      "baseline": "red",
+      "sha256": "sha256:f819c4f101aa7cd3b90b86728b5669a984ae7427c98cd9b7771751d0507f8174",
+      "command": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py",
+      "observed": "18 failed, 5 passed: activate.py never calls cadences.apply; e.g. {'status': 'already-loaded'} != {'status': 'rescheduled', 'time': '21:30'}"
+    },
+    {
+      "file": "plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_activate.py",
+      "kind": "test",
+      "baseline": "pass",
+      "sha256": "sha256:c65ee20efd214827b5ccfe927918cd1b2cc05d1ac8c26a35ba0862d37a8e2603",
+      "command": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_activate.py",
+      "observed": "5 passed"
+    },
+    {
+      "file": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py",
+      "kind": "test",
+      "baseline": "red",
+      "sha256": "sha256:045054050704ba62983fadb6790cba6b6e16fb0e9416908299f71039a9b102fa",
+      "command": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py",
+      "observed": "16 failed, 5 passed: activate.py never calls cadences.apply; e.g. {'status': 'already-loaded'} != {'status': 'rescheduled', 'time': '06:15'}"
+    },
+    {
+      "file": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_activate.py",
+      "kind": "test",
+      "baseline": "pass",
+      "sha256": "sha256:00227e1a72d1b3ecc2bfdd41e1a376b87a319fe5ddddca09b6139a37f89d9890",
+      "command": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_activate.py",
+      "observed": "4 passed"
+    }
+  ],
+  "testExempt": false,
+  "plan": {
+    "groups": [
+      {
+        "groupId": "r1-g1",
+        "findings": [
+          "r0-1"
+        ],
+        "owner": "gilberto-process-{reflect,surface}/activate.py",
+        "mode": "behavioral",
+        "allowedPaths": [
+          "plugins/gilberto-core/skills/gilberto-process-reflect/activate.py",
+          "plugins/gilberto-core/skills/gilberto-process-surface/activate.py",
+          "plugins/gilberto-core/skills/gilberto-process-reflect/SKILL.md",
+          "plugins/gilberto-core/skills/gilberto-process-surface/SKILL.md",
+          "apps/website/content/docs/a-day-with-gilberto.mdx",
+          "apps/website/content/docs/reference/skills.mdx",
+          ".changeset/us-122-cadence-overrides.md",
+          ".pair/adoption/decision-log/"
+        ],
+        "dependsOn": [],
+        "oracle": "pytest test_{reflect,surface}_cadence.py"
+      },
+      {
+        "groupId": "r1-g2",
+        "findings": [
+          "r0-2"
+        ],
+        "owner": "_lib/tests/test_cadences.py",
+        "mode": "test",
+        "allowedPaths": [],
+        "dependsOn": [],
+        "oracle": "test_launchctl_failure[bootstrap] fails on mutant ignoring bootstrap rc"
+      }
+    ],
+    "carried": []
+  },
+  "remediationBatchId": "r1",
+  "reconciled": [
+    {
+      "path": "plugins/gilberto-core/skills/gilberto-process-reflect/tests/test_reflect_cadence.py",
+      "sha256": "sha256:77654ce6f150e3bde3c75fcf0dfd6a0fbf5480a38ef921f884daca7bd1c14f52"
+    },
+    {
+      "path": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_cadence.py",
+      "sha256": "sha256:d6527efe576887b5fdd698b14c93d1bd177b84325c7d13a913cc924bdd16648b"
+    }
+  ],
+  "preserved": [],
+  "changedRows": [
+    "reflect-invplist",
+    "reflect-nocad-nofile",
+    "reflect-ac4",
+    "surface-invplist",
+    "surface-nocad-nofile",
+    "surface-ac4",
+    "reflect-nocad-noroot",
+    "surface-nocad-noroot",
+    "reflect-ac4-notloaded",
+    "surface-ac4-notloaded",
+    "reflect-existing-activation",
+    "surface-existing-activation"
+  ],
+  "attempt": 4
+}
