@@ -14,7 +14,7 @@ Install `gilberto-core` (see [Install](/docs/getting-started/install)), then inv
 | `gilberto-process-capture` | CAPTURE: snapshot the session on PreCompact into today's day note `## Journal` (managed block per session, `### HH:MM` entry per compaction; cursor `journey/.capture.json`) | `read [<transcript_path>]` · `write --transcript --to [--observations-file]` |
 | `gilberto-process-ingest` | CAPTURE: classify `_ingest/` drops into a pillar, dispatch to `gilberto-capability-<pillar>-archive`, write `.ingest.json`; first run loads the `_ingest/` launchd job (`activate.py`, idempotent) | `scan [--min-age]` · `apply --file --pillar --confidence [--threshold=0.7]` |
 | `gilberto-process-structure` | STRUCTURE: for each item ingest archived flat (`<pillar>/<name>` + `.ingest.json`) run the pillar's `anatomy/playbooks/structure/<pillar>-ingested` playbook (core, then contributors by filename): archive the entity, keep the original in `_sources/`, remove the loose file; `refresh-index` runs once per run | `scan` · `apply --file=<pillar>/<name> --topic --entity [--source] [--template]` · `finish` |
-| `gilberto-process-surface` | SURFACE: `morning-briefing` fills `## Briefing` in today's day note from the `surface/morning-briefing` playbook steps (`-summarize` skills) over the window yesterday..today; first run loads the 07:00 launchd job (`activate.py`, idempotent) | `plan [--date] [--force]` · `write --date --body` |
+| `gilberto-process-reflect` | REFLECT: `day` fills `## Summary` of the day note with a managed narrative block (`<!-- gilberto:day-summary -->`, entities as `[[wikilinks]]`), then runs the EVOLVE check; run by the `reflect-day` launchd job (22:00) and the SessionEnd hook; first run loads the job (`activate.py`, idempotent) | `day prepare [--date]` · `day write [--date] [--narrative-file]` |
 
 `gilberto-process-ingest` details: confidence below threshold ⇒ file stays; unsupported, unclassifiable or missing/failed archive capability ⇒ file stays + `<name>.error.md`; name collision ⇒ `-1`, `-2` suffix, never overwrite; files modified < 5 s ago skipped (retried on next drop); one run at a time. `gilberto-capability-intelligence-archive` is available; the other pillar archive capabilities are **Planned**.
 
@@ -22,14 +22,12 @@ Install `gilberto-core` (see [Install](/docs/getting-started/install)), then inv
 
 `gilberto-process-structure` details: pillar without playbook (e.g. pulse) ⇒ item untouched (`NO_PLAYBOOK`); failed step (`STEP_MISSING`, `UNSUPPORTED_STEP`, capability error) ⇒ loose file stays + `<name>.error.md`, chosen args kept in `<name>.structure.json` and reused on re-run (finished steps `skipped (idempotent)`); unknown topic ⇒ `intelligence/_uncategorized/<source>/`; unattended source is the known one, else `ingest`; invoked by `gilberto-process-ingest` when it archived ≥ 1 file; nothing pending ⇒ nothing written. The fresh vault seeds the playbook, template `intelligence/note` and source `ingest`.
 
-`gilberto-process-surface` details: `plan` resolves the playbook (`PLAYBOOK_NOT_FOUND`; an entry not ending `-summarize` ⇒ `INVALID_PLAYBOOK`) and prints `{status, date, window: {since, until}, note, steps: [{skill, contributor}]}`, window = day before..day; a non-empty briefing block ⇒ `skipped (idempotent)` with no steps (`--force` overrides). The agent ensures the note via `gilberto-capability-journey-daily-link-day`, runs each step with `--since --until`, composes one narrative (facts only from step output, wikilinks verbatim; a missing or failing step ⇒ `_<skill> unavailable_`, all empty ⇒ `_nothing new_`) and `write` stores it between `<!-- gilberto:briefing -->` markers under `## Briefing` (section appended when missing; only the block and `updated` change; atomic). Errors: `NOTE_NOT_FOUND`, `INVALID_BRIEFING` (unpaired/duplicate markers), `INVALID_ENCODING`, `INVALID_ARGS`, `WRITE_FAILED` (rolled back), `LAUNCHCTL_FAILED`. Plugin playbook files for `surface/morning-briefing` merge after core. The fresh vault seeds the core playbook (`dispatch_to: [gilberto-capability-intelligence-summarize]`). Unattended: no questions, no network, nothing outside `$GILBERTO_ROOT`.
-
 ### Planned processes
 
 | Skill | Cycle step | Tracked in |
 | --- | --- | --- |
 | `gilberto-process-structure` | STRUCTURE | [#12](https://github.com/rucka/gilberto/issues/12) |
-| `gilberto-process-reflect` | REFLECT `day` / `week` / … (+evolve) | [#13](https://github.com/rucka/gilberto/issues/13) |
+| `gilberto-process-surface` | SURFACE (e.g. `morning-briefing`) | [#13](https://github.com/rucka/gilberto/issues/13) |
 | `gilberto-process-act`, `gilberto-process-next` | ACT, NEXT | [#20](https://github.com/rucka/gilberto/issues/20) |
 | upgrade · migrate · export · archive | lifecycle | [#25](https://github.com/rucka/gilberto/issues/25) |
 
@@ -82,3 +80,5 @@ Allowed values:
 - playbook `domain`: `ingest structure surface act reflect next`
 
 Planned mechanics: `mechanic-forge-scope`, `mechanic-scope-move` ([#76](https://github.com/rucka/gilberto/issues/76)).
+
+`gilberto-process-reflect` details: playbook `anatomy/playbooks/reflect/day` (core, then contributors by filename, duplicates dropped; `NO_PLAYBOOK`/`INVALID_PLAYBOOK` ⇒ nothing written); day note ensured via `gilberto-capability-journey-daily-link-day` first; inputs unchanged since the last run ⇒ `skipped (idempotent)`, no write; another run active (hook + launchd) ⇒ `skipped (locked)`; text in `## Summary` outside the block is byte-stable; empty day ⇒ `_no activity_`; an entity not cited as `[[wikilink]]` ⇒ `INVALID_NARRATIVE`; unpaired markers ⇒ `INVALID_INDEX`; missing capability ⇒ `STEP_MISSING` logged, the run continues; `gilberto-capability-anatomy-evolution-check` runs after the summary.
