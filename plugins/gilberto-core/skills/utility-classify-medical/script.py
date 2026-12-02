@@ -19,6 +19,7 @@ RULES = {
 }
 GENERIC_LAB = 5
 URINE = 4
+BLOOD_ONLY = (0, 3, 5, 6, 7, 8)
 GENERIC_WEIGHT = 0.25
 STOP = {
     "it": {"il", "lo", "la", "di", "che", "per", "con", "del", "della", "dei", "delle", "una", "nel", "non", "al", "un", "da", "e", "dal", "sono", "paziente", "referto", "esame"},
@@ -84,7 +85,8 @@ def _language_ok(text, hits):
 
 
 def _scores(hits):
-    w = GENERIC_WEIGHT if any(hits["blood-work"]) and not hits["lab-report"][URINE] else 1
+    b = hits["blood-work"]
+    w = GENERIC_WEIGHT if any(b) and not (hits["lab-report"][URINE] and not any(b[i] for i in BLOOD_ONLY)) else 1
     return {t: sum(w if t == "lab-report" and i >= GENERIC_LAB else 1 for i, x in enumerate(h) if x) for t, h in hits.items()}
 
 
