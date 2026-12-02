@@ -1,0 +1,135 @@
+{
+  "$meta": {
+    "pr": "173",
+    "phase": "r1-g1",
+    "base": "95e794f9a35f216e4b4e357640433d60b9542dc1",
+    "trailer": "Pair-RED-Snapshot: pr=173; phase=r1-g1; base=95e794f9a35f216e4b4e357640433d60b9542dc1; manifest=.pair/red-snapshots/pr-173-r1-g1.json",
+    "artifacts": [
+      "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_skill_md.py"
+    ]
+  },
+  "status": "red",
+  "mode": "remediation",
+  "inputHead": "95e794f9a35f216e4b4e357640433d60b9542dc1",
+  "sourceOfTruth": "plugins/gilberto-core/skills/gilberto-process-surface/SKILL.md",
+  "inventory": [
+    {
+      "id": "r0-1",
+      "producer": "gilberto-process-surface/SKILL.md run sections (agent instructions)",
+      "inputs": [
+        "SKILL.md text"
+      ],
+      "representations": [
+        "SKILL.md"
+      ],
+      "consumers": [
+        "agent executing /gilberto-process-surface"
+      ],
+      "classes": [
+        "morning-briefing route step after core steps",
+        "weekly/pre-meeting/on-demand run section: route form, unavailable marker, nothing-on-query marker, no-write rule",
+        "write section morning-only"
+      ],
+      "interactions": [
+        "route-after-core order x unavailable marker per archetype"
+      ]
+    }
+  ],
+  "fixScope": {
+    "owner": "gilberto-process-surface tests",
+    "mode": "test",
+    "allowedPaths": []
+  },
+  "matrix": [
+    {
+      "id": "r0-1-m1",
+      "kind": "witness",
+      "baseline": "pass",
+      "condition": "morning route step removed/reordered/misformed",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_skill_md.py::test_morning_routes_after_core_steps",
+      "file": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_skill_md.py",
+      "expected": "fails on injected regression, passes on current",
+      "covers": [
+        "r0-1"
+      ],
+      "observed": "injected regression (isolated copy): FAIL; current source: PASS"
+    },
+    {
+      "id": "r0-1-m2",
+      "kind": "witness",
+      "baseline": "pass",
+      "condition": "non-morning run section removed or route form altered",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_skill_md.py::test_other_archetypes_route_after_core_steps",
+      "file": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_skill_md.py",
+      "expected": "same",
+      "covers": [
+        "r0-1"
+      ],
+      "observed": "injected regression (isolated copy): FAIL; current source: PASS"
+    },
+    {
+      "id": "r0-1-m3",
+      "kind": "witness",
+      "baseline": "pass",
+      "condition": "core-step unavailable marker removed",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_skill_md.py::test_other_archetypes_core_step_unavailable_marker",
+      "file": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_skill_md.py",
+      "expected": "same",
+      "covers": [
+        "r0-1"
+      ],
+      "observed": "injected regression (isolated copy): FAIL; current source: PASS"
+    },
+    {
+      "id": "r0-1-m4",
+      "kind": "witness",
+      "baseline": "pass",
+      "condition": "no-write rule removed",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_skill_md.py::test_other_archetypes_never_write_vault",
+      "file": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_skill_md.py",
+      "expected": "same",
+      "covers": [
+        "r0-1"
+      ],
+      "observed": "injected regression (isolated copy): FAIL; current source: PASS"
+    },
+    {
+      "id": "r0-1-m5",
+      "kind": "witness",
+      "baseline": "pass",
+      "condition": "_nothing on <query>_ removed",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_skill_md.py::test_on_demand_pre_meeting_nothing_relevant_marker",
+      "file": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_skill_md.py",
+      "expected": "same",
+      "covers": [
+        "r0-1"
+      ],
+      "observed": "injected regression (isolated copy): FAIL; current source: PASS"
+    },
+    {
+      "id": "r0-1-m6",
+      "kind": "witness",
+      "baseline": "pass",
+      "condition": "write invoked in non-morning section",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_skill_md.py::test_write_is_morning_only",
+      "file": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_skill_md.py",
+      "expected": "same",
+      "covers": [
+        "r0-1"
+      ],
+      "observed": "injected regression (isolated copy): FAIL; current source: PASS"
+    }
+  ],
+  "redTests": [
+    {
+      "file": "plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_skill_md.py",
+      "kind": "test",
+      "baseline": "pass",
+      "sha256": "sha256:615a3b2cfacffeb7f14e95b004727e415a1323fc8ec3a59ca29bd5354682e96c",
+      "command": "uv run --frozen --project tools/skill-tests pytest plugins/gilberto-core/skills/gilberto-process-surface/tests/test_surface_skill_md.py",
+      "observed": "6 passed"
+    }
+  ],
+  "testExempt": false,
+  "guardProof": "isolated copy with the non-morning run section and morning route step removed: 6 failed; current SKILL.md: 6 passed (93 passed in surface suite)"
+}
