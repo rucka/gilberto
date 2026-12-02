@@ -58,6 +58,37 @@ def _title(fm, body, slug, redacted):
     return slug
 
 
+_RAW_FM = re.compile(r"\A---\r?\n(.*?)\r?\n---", re.S)
+_TAG_KEY = re.compile(r"(?i)(tags?)\s*:(.*)")
+_TOKEN = re.compile(r"[^\s,\[\]\"']+")
+
+
+def _sensitive(text):
+    """Fail-closed: True when any tag/tags value (flow, block, scalar, any case/quoting) is 'sensitive' or uninterpretable."""
+    m = _RAW_FM.match(text)
+    if not m:
+        return False
+    chunks, cur = [], None
+    for line in m.group(1).splitlines():
+        km = _TAG_KEY.match(line)
+        if km:
+            cur = [km.group(2)]
+            chunks.append(cur)
+        elif cur is not None and (not line.strip() or line[0] in " \t-"):
+            cur.append(line)
+        else:
+            cur = None
+    for chunk in chunks:
+        raw = "\n".join(re.sub(r"(^|\s)#.*$", "", ln) for ln in chunk)
+        if "{" in raw or raw.count("[") > 1 or "- [" in raw:
+            return True
+        for tok in _TOKEN.findall(raw):
+            t = tok.lstrip("-#").lower()
+            if t == SENSITIVE or t.isdigit():
+                return True
+    return False
+
+
 def _entry(root, rel, sub, e, since, until):
     """-> entry dict, or None when out of window; raises MechanicError(INVALID_ENCODING|INVALID_DATES|UNREADABLE)."""
     try:
@@ -75,7 +106,7 @@ def _entry(root, rel, sub, e, since, until):
         return None
     tags = fm.get("tags")
     tags = [x for x in tags if isinstance(x, str)] if isinstance(tags, list) else []
-    redacted = sub == MEDICAL or SENSITIVE in tags
+    redacted = sub == MEDICAL or _sensitive(text)
     return {"entity": str(e), "link": f"{PILLAR}/{sub}/{intelligence.target(e)}",
             "title": _title(fm, body, str(e), redacted), "type": fm.get("type"),
             "tags": [] if redacted else tags, "created": created, "updated": updated, "redacted": redacted}
