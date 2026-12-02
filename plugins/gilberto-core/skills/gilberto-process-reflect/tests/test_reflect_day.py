@@ -309,3 +309,26 @@ def test_ac3_crlf_multiline_journal_round_trip(rf_run, rf_vault):
     assert code == 0 and out["unchanged"] is True and out["journal"] == "- a\n- b"
     code, out = rf_run("day", "write", env=NOENT)
     assert code == 0 and "skipped (idempotent)" in out["skipped"] and p.read_bytes() == before
+
+
+def test_journal_text_returned_by_prepare(rf_run, rf_vault):
+    rf_run("day", "prepare")
+    p = rf_vault / DAY
+    p.write_text(p.read_text() + "\n## Journal\n\n- shipped Y\n")
+    code, out = rf_run("day", "prepare")
+    assert code == 0 and out["journal"] == "- shipped Y"
+
+
+def test_journal_only_delta_rewrites_block(rf_run, rf_vault, narrative):
+    rf_run("day", "prepare")
+    p = rf_vault / DAY
+    p.write_text(p.read_text() + "\n## Journal\n\n- morning\n")
+    assert rf_run("day", "write", narrative(GOOD))[0] == 0
+    assert rf_run("day", "prepare")[1]["unchanged"] is True
+    p.write_text(p.read_text() + "- afternoon\n")
+    code, out = rf_run("day", "prepare")
+    assert code == 0 and out["unchanged"] is False and out["journal"] == "- morning\n- afternoon"
+    code, out = rf_run("day", "write", narrative(GOOD + " Afternoon."))
+    assert code == 0 and DAY in out["written"] and "skipped (idempotent)" not in out["skipped"]
+    t = p.read_text()
+    assert t.count("<!-- gilberto:day-summary -->") == 1 and "Afternoon." in t and t.endswith("- morning\n- afternoon\n")
