@@ -79,3 +79,43 @@ def test_interactive_known_sub_writes_note(archive, pvault):
     code, out, _ = archive(*args(), "--interactive")
     assert out["status"] == "ok" and "pulse/wearable/e1.md" in out["written"]
     assert not (pvault / "pulse/.e1.proposal.json").exists()
+
+
+def _scalar_config(pvault):
+    (pvault / "anatomy/playbooks/pulse/sources/wearable.md").write_text("---\ntype: anatomy-sources\nclassifications: cardiology-device\n---\n")
+
+
+def _assert_uncategorized(out, pvault):
+    assert "pulse/_uncategorized/e1.md" in out["written"]
+    assert "pulse/wearable/e1.md" not in out["written"]
+    assert not (pvault / "pulse/wearable/e1.md").exists()
+    assert "sub: []" in (pvault / "pulse/_uncategorized/e1.md").read_text()
+
+
+def test_scalar_classifications_prefix_not_routed(archive, pvault):
+    _scalar_config(pvault)
+    code, out, _ = archive(*args(sub=None, classification="card"))
+    assert code == 0
+    _assert_uncategorized(out, pvault)
+
+
+def test_scalar_classifications_empty_not_routed(archive, pvault):
+    _scalar_config(pvault)
+    code, out, _ = archive(*args(sub=None, classification=""))
+    assert code == 0
+    _assert_uncategorized(out, pvault)
+
+
+@pytest.mark.parametrize("value", ["123", "true", "1.5"])
+def test_nonstring_scalar_classifications_not_routed(archive, pvault, value):
+    (pvault / "anatomy/playbooks/pulse/sources/wearable.md").write_text(f"---\ntype: anatomy-sources\nclassifications: {value}\n---\n")
+    code, out, _ = archive(*args(sub=None, classification="cardiology-device"))
+    assert code == 0
+    _assert_uncategorized(out, pvault)
+
+
+def test_json_object_classifications_not_routed(archive, pvault):
+    (pvault / "anatomy/playbooks/pulse/sources/wearable.md").write_text('---\ntype: anatomy-sources\nclassifications: {"cardiology-device": 1}\n---\n')
+    code, out, _ = archive(*args(sub=None, classification="cardiology-device"))
+    assert code == 0
+    _assert_uncategorized(out, pvault)
