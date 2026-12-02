@@ -40,12 +40,15 @@ describe('seed file list', () => {
         'anatomy/gilberto.md',
         'anatomy/playbooks/.gitkeep',
         'anatomy/playbooks/intelligence/sources/ingest.md',
+        'anatomy/playbooks/reflect/day/core.md',
         'anatomy/playbooks/structure/intelligence-ingested/core.md',
+        'anatomy/playbooks/surface/morning-briefing/core.md',
         'anatomy/plugins.md',
         'anatomy/preferences.md',
         'anatomy/scopes.md',
         'anatomy/templates/.gitkeep',
         'anatomy/templates/intelligence/note/note.md',
+        'anatomy/templates/journey/day/day.md',
         'anatomy/topics.md',
         'hooks/dispatch.sh',
         'launchd/ingest-watch.plist',
@@ -103,10 +106,28 @@ describe('anatomy', () => {
 
   it.each(
     walk(join(seed, 'anatomy')).filter(
-      f => f.endsWith('.md') && !f.includes('/playbooks/structure/'),
+      f =>
+        f.endsWith('.md') &&
+        !f.includes('/playbooks/structure/') &&
+        !f.includes('/playbooks/reflect/') &&
+        !f.includes('/playbooks/surface/'),
     ),
   )('%s frontmatter parses', f => {
     expect(frontmatter(f)).toHaveProperty('type')
+  })
+})
+
+describe('reflect seed', () => {
+  it('playbook reflect/day dispatches link-day, summarize, distill, evolution-check', () => {
+    const fm = frontmatter('anatomy/playbooks/reflect/day/core.md')
+    expect(fm['event']).toBe('day')
+    expect(fm['dispatch_to']).toEqual([
+      'gilberto-capability-journey-daily-link-day',
+      'gilberto-capability-intelligence-summarize',
+      'gilberto-capability-intelligence-distill',
+      'gilberto-capability-anatomy-evolution-check',
+    ])
+    expect(fm['triggers']).toEqual([{ event: 'day' }])
   })
 })
 
@@ -128,6 +149,18 @@ describe('structure seed (ingest → structure)', () => {
     expect(fm['type']).toBe('intelligence-note')
     expect(fm['topics']).toEqual([])
     expect(fm['scope']).toBe('intelligence')
+  })
+
+  it('template journey/day is a pillar template with the day sections', () => {
+    const fm = frontmatter('anatomy/templates/journey/day/day.md')
+    expect(fm['type']).toBe('journey-day')
+    expect(fm['topics']).toEqual([])
+    expect(fm['scope']).toBe('journey')
+    expect(headings('anatomy/templates/journey/day/day.md')).toEqual([
+      'Briefing',
+      'Summary',
+      'Links',
+    ])
   })
 
   it('source ingest is registered', () => {
