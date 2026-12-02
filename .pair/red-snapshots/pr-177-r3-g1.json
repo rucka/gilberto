@@ -1,0 +1,110 @@
+{
+  "$meta": {
+    "pr": "177",
+    "phase": "r3-g1",
+    "base": "66de8f53cb4d1d81521a0689c7564954f71467c6",
+    "trailer": "Pair-RED-Snapshot: pr=177; phase=r3-g1; base=66de8f53cb4d1d81521a0689c7564954f71467c6; manifest=.pair/red-snapshots/pr-177-r3-g1.json",
+    "artifacts": [
+      "tools/migrations/src/no-dead-oracle.test.ts",
+      "tools/migrations/src/rewrite-remediation-controls.test.ts"
+    ]
+  },
+  "mode": "remediation",
+  "phase": "r3-g1",
+  "inputHead": "66de8f53cb4d1d81521a0689c7564954f71467c6",
+  "sourceOfTruth": "finding r2-6; git ls-tree HEAD tools/migrations/src",
+  "inventory": [
+    {
+      "id": "r2-6",
+      "producer": "git tree of tools/migrations/src at head (file presence); adopted gate pnpm quality-gate:ci",
+      "inputs": [
+        "tools/migrations/src/sealed-format-oracle.mjs"
+      ],
+      "representations": [
+        "canonical source tools/migrations/src/sealed-format-oracle.mjs"
+      ],
+      "consumers": [
+        "pnpm quality-gate:ci",
+        "tsconfig include src"
+      ],
+      "classes": [
+        "file present (defect)",
+        "file absent (fixed)",
+        "controls test r1-5 unchanged, 9/9"
+      ],
+      "interactions": [
+        "removal must not touch rewrite-remediation-controls.test.ts (r1-5 stays proven by prettier:check)"
+      ]
+    }
+  ],
+  "fixScope": {
+    "owner": "tools/migrations dead sealed oracle removal",
+    "mode": "structural",
+    "allowedPaths": [
+      "tools/migrations/src/sealed-format-oracle.mjs"
+    ]
+  },
+  "matrix": [
+    {
+      "id": "W-r2-6",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "r2-6",
+      "oracle": "tools/migrations/src/no-dead-oracle.test.ts",
+      "file": "tools/migrations/src/no-dead-oracle.test.ts",
+      "expected": "existsSync(src/sealed-format-oracle.mjs) is false",
+      "covers": [
+        "r2-6"
+      ]
+    },
+    {
+      "id": "K-r2-6",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "k-r2-6",
+      "oracle": "tools/migrations/src/rewrite-remediation-controls.test.ts",
+      "file": "tools/migrations/src/rewrite-remediation-controls.test.ts",
+      "expected": "controls still 9/9",
+      "covers": [
+        "r2-6"
+      ]
+    }
+  ],
+  "redTests": [
+    {
+      "file": "tools/migrations/src/no-dead-oracle.test.ts",
+      "kind": "test",
+      "baseline": "red",
+      "sha256": "sha256:7d502eac11515b2581a0560a928b1961b929e118343f9869ab1c66fcce4804f9",
+      "command": "pnpm --dir tools/migrations exec vitest run src/no-dead-oracle.test.ts",
+      "observed": "fail: AssertionError: expected true to be false (1 failed)"
+    },
+    {
+      "file": "tools/migrations/src/rewrite-remediation-controls.test.ts",
+      "kind": "test",
+      "baseline": "pass",
+      "sha256": "sha256:5d1849985998f2e41f124c1ddb4c25cc3556b74e433981815be29b6f3a4f347a",
+      "command": "pnpm --dir tools/migrations exec vitest run src/rewrite-remediation-controls.test.ts",
+      "observed": "pass: 9 passed (9)"
+    }
+  ],
+  "testExempt": false,
+  "plan": {
+    "groups": [
+      {
+        "groupId": "r3-g1",
+        "owner": "tools/migrations dead sealed oracle removal",
+        "mode": "structural",
+        "findings": [
+          "r2-6"
+        ],
+        "allowedPaths": [
+          "tools/migrations/src/sealed-format-oracle.mjs"
+        ],
+        "dependsOn": [],
+        "oracle": "tools/migrations/src/no-dead-oracle.test.ts"
+      }
+    ],
+    "carried": []
+  }
+}
