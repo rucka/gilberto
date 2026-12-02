@@ -51,12 +51,13 @@ describe('validateSources', () => {
     const res = validateSources({ topics, sources: [null, rss] } as never)
     expect(res.errors).toHaveLength(1)
     expect(res.errors[0]?.index).toBe(0)
+    expect(res.errors.map(e => [e.index, e.code])).toEqual([[0, 'INVALID_ENTRY']])
     expect(res.valid).toEqual([rss])
   })
 
   it.each([['x'], [42], [[]]])('AC5 ctl-nonobject %j → one per-entry error', entry => {
     const res = validateSources({ topics, sources: [entry, rss] } as never)
-    expect(res.errors.map(e => e.index)).toEqual([0])
+    expect(res.errors.map(e => [e.index, e.code])).toEqual([[0, 'INVALID_ENTRY']])
     expect(res.valid).toEqual([rss])
   })
 
@@ -156,7 +157,7 @@ describe('registerSources', () => {
 
   it('AC5 r0-3 null entry in registerSources → per-entry error, others continue', () => {
     const r = run([null, rss])
-    expect(r.errors.map(e => e.index)).toEqual([0])
+    expect(r.errors.map(e => [e.index, e.code])).toEqual([[0, 'INVALID_ENTRY']])
     expect(r.registered).toHaveLength(1)
     expect(r.exitCode).toBe(1)
   })
