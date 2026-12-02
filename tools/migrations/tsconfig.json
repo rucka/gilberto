@@ -1,0 +1,10 @@
+{
+  "extends": "@gilberto/ts-config/node.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "noEmit": true,
+    "composite": false,
+    "tsBuildInfoFile": "node_modules/.cache/tsconfig.tsbuildinfo"
+  },
+  "include": ["src", "import-intelligence.ts", "vitest.config.ts"]
+}
