@@ -19,10 +19,10 @@ LOCK = "journey/.reflect-day.lock"
 LINK_DAY, EVOLVE = "gilberto-capability-journey-daily-link-day", "gilberto-capability-anatomy-evolution-check"
 OPEN, CLOSE = "<!-- gilberto:day-summary -->", "<!-- /gilberto:day-summary -->"
 LINKS_OPEN, LINKS_CLOSE = "<!-- gilberto:day-links -->", "<!-- /gilberto:day-links -->"
-STATE = re.compile(r"^<!-- gilberto:day-summary-state ([0-9a-f]{64}) -->$", re.M)
+STATE = re.compile(r"^<!-- gilberto:day-summary-state ([0-9a-f]{64}) -->\r?$", re.M)
 WIKILINK = re.compile(r"\[\[([^\]|]+)(?:\|[^\]]*)?\]\]")
-SUMMARY = re.compile(r"^## Summary[ \t]*$", re.M)
-JOURNAL = re.compile(r"^## Journal[ \t]*$", re.M)
+SUMMARY = re.compile(r"^## Summary[ \t]*\r?$", re.M)
+JOURNAL = re.compile(r"^## Journal[ \t]*\r?$", re.M)
 HEADING = re.compile(r"^## ", re.M)
 EMPTY = "_no activity_"
 
@@ -113,17 +113,18 @@ def _fingerprint(root, entities, journal):
     return h.hexdigest()
 
 
-def _insert(text, block):
+def _insert(text, block, eol):
     m = SUMMARY.search(text)
     if not m:
-        return text + ("" if text.endswith("\n") else "\n") + f"\n## Summary\n\n{block}\n"
-    if m.end() == len(text):
-        text += "\n"
+        return text + ("" if text.endswith("\n") else eol) + f"{eol}## Summary{eol}{eol}{block}{eol}"
     start = m.end() + 1
+    if m.end() == len(text):
+        text += eol
+        start = len(text)
     nxt = HEADING.search(text, start)
-    p = start + len(text[start:nxt.start() if nxt else len(text)].rstrip("\n"))
-    sep = "\n\n" if p > start else "\n"
-    return text[:p] + sep + block + ("" if text[p:p + 1] == "\n" and p > start else "\n") + text[p:]
+    p = start + len(text[start:nxt.start() if nxt else len(text)].rstrip("\r\n"))
+    sep = eol * 2 if p > start else eol
+    return text[:p] + sep + block + ("" if text[p:p + 1] in ("\r", "\n") and p > start else eol) + text[p:]
 
 
 def _state(root, date, env, steps):
@@ -149,7 +150,7 @@ def _state(root, date, env, steps):
     span = _span(text, OPEN, CLOSE, "day-summary")
     links = _span(text, LINKS_OPEN, LINKS_CLOSE, "day-links")
     entities = sorted({m.group(1) for m in WIKILINK.finditer(text[links[0]:links[1]])}) if links else []
-    journal = _section(text, JOURNAL).strip()
+    journal = _section(text, JOURNAL).strip().replace("\r\n", "\n")
     stored = STATE.search(text[span[0]:span[1]]) if span else None
     fp = _fingerprint(root, entities, journal)
     return {"rel": rel, "text": text, "span": span, "entities": entities, "journal": journal, "fp": fp, "unchanged": bool(stored and stored.group(1) == fp), "skipped": skipped, "written": written}
@@ -205,9 +206,10 @@ def _write(a, date, root, env, steps):
         skipped.append("skipped (idempotent)")
     else:
         body = _narrative(a.narrative_file, s["entities"])
-        block = f"{OPEN}\n{body}\n<!-- gilberto:day-summary-state {s['fp']} -->\n{CLOSE}"
         text = s["text"]
-        new = text[:s["span"][0]] + block + text[s["span"][1]:] if s["span"] else _insert(text, block)
+        eol = "\r\n" if "\r\n" in text else "\n"
+        block = f"{OPEN}\n{body}\n<!-- gilberto:day-summary-state {s['fp']} -->\n{CLOSE}".replace("\n", eol)
+        new = text[:s["span"][0]] + block + text[s["span"][1]:] if s["span"] else _insert(text, block, eol)
         new = frontmatter.set_key(new, "updated", date)
         try:
             atomic_write.atomic_write(vault_io.resolve(root, s["rel"]), new)
