@@ -2,12 +2,13 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { parseConfig } from './src/config.js'
 import { nodeFsImpl } from './src/fs.js'
+import { applyRewrite, linkExitCode, renderLinkReport, rewritePlan } from './src/links.js'
 import { applyPlan, buildPlan, renderReport } from './src/plan.js'
 
 export function run(argv: string[], out: (s: string) => void = console.log): number {
   const cfgPath = argv.find(a => !a.startsWith('--'))
   if (!cfgPath) {
-    out('usage: import-intelligence <config.json> [--dry-run | --apply]')
+    out('usage: import-intelligence <config.json> [--dry-run | --apply] [--strict]')
     return 2
   }
   const apply = argv.includes('--apply')
@@ -19,9 +20,14 @@ export function run(argv: string[], out: (s: string) => void = console.log): num
     const cfg = parseConfig(JSON.parse(readFileSync(cfgPath, 'utf8')))
     const plan = buildPlan(cfg, nodeFsImpl)
     out(renderReport(plan))
-    if (apply) out(`applied: ${applyPlan(plan, cfg, nodeFsImpl).length} file(s)`)
-    else out('dry-run: nothing written (use --apply)')
-    return 0
+    const links = rewritePlan(plan, cfg, nodeFsImpl)
+    const linkReport = renderLinkReport(links)
+    if (linkReport) out(linkReport)
+    if (apply) {
+      out(`applied: ${applyPlan(plan, cfg, nodeFsImpl).length} file(s)`)
+      applyRewrite(links, cfg, nodeFsImpl)
+    } else out('dry-run: nothing written (use --apply)')
+    return linkExitCode(links, argv.includes('--strict'))
   } catch (e) {
     out(`error: ${(e as Error).message}`)
     return 1
