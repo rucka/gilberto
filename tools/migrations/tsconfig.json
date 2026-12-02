@@ -3,7 +3,8 @@
   "compilerOptions": {
     "rootDir": ".",
     "noEmit": true,
+    "composite": false,
     "tsBuildInfoFile": "node_modules/.cache/tsconfig.tsbuildinfo"
   },
-  "include": ["src", "vitest.config.ts"]
+  "include": ["src", "import-intelligence.ts", "vitest.config.ts"]
 }
