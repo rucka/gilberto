@@ -60,7 +60,7 @@ def env(tmp_path, monkeypatch):
     bindir.mkdir()
     log = tmp_path / "launchctl.log"
     stub = bindir / "launchctl"
-    stub.write_text(f'#!/bin/sh\necho "$@" >> {log}\ncase "$1" in print) exit ${{LC_PRINT:-0}};; bootout|bootstrap) exit ${{LC_FAIL:-0}};; esac\n')
+    stub.write_text(f'#!/bin/sh\necho "$@" >> {log}\ncase "$1" in print) exit ${{LC_PRINT:-0}};; bootout) exit ${{LC_FAIL_BOOTOUT:-0}};; bootstrap) exit ${{LC_FAIL_BOOTSTRAP:-0}};; esac\n')
     stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
     e = {"HOME": str(home), "GILBERTO_ROOT": str(root), "PATH": f"{bindir}:{os.environ['PATH']}"}
     return e, home / "Library" / "LaunchAgents" / f"{LABEL}.plist", root, log
@@ -156,7 +156,9 @@ def test_launchctl_failure(env, fail):
     e, plist, root, log = env
     write_plist(plist)
     prefs(root, "21:30")
-    e["LC_FAIL"] = "5"
+    e[f"LC_FAIL_{fail.upper()}"] = "5"
     with pytest.raises(MechanicError) as ei:
         cadences.apply(e, LABEL, "reflect-day", (22, 0))
     assert ei.value.code == "LAUNCHCTL_FAILED"
+    verbs = [x.split()[0] for x in calls(log)]
+    assert verbs == (["print", "bootout"] if fail == "bootout" else ["print", "bootout", "bootstrap"])

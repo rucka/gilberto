@@ -1,0 +1,115 @@
+{
+  "$meta": {
+    "pr": "168",
+    "phase": "r1-g2",
+    "base": "9ab3816e2653d1c154bc29b33c9df8f249efe755",
+    "trailer": "Pair-RED-Snapshot: pr=168; phase=r1-g2; base=9ab3816e2653d1c154bc29b33c9df8f249efe755; manifest=.pair/red-snapshots/pr-168-r1-g2.json",
+    "artifacts": [
+      "plugins/gilberto-core/skills/_lib/tests/test_cadences.py"
+    ]
+  },
+  "mode": "remediation",
+  "inputHead": "9ab3816e2653d1c154bc29b33c9df8f249efe755",
+  "sourceOfTruth": "cadences.apply launchctl loop (cadences.py:69-72) + card edge case launchctl failure => LAUNCHCTL_FAILED",
+  "inventory": [
+    {
+      "id": "r0-2",
+      "producer": "_lib/cadences.apply bootout/bootstrap loop raising MechanicError LAUNCHCTL_FAILED on non-zero rc",
+      "inputs": [
+        "launchctl stub exit per subcommand",
+        "plist changed + loaded"
+      ],
+      "representations": [
+        "_lib/tests/test_cadences.py env stub"
+      ],
+      "consumers": [
+        "reflect/surface activate.py"
+      ],
+      "classes": [
+        "bootout fails",
+        "bootstrap fails (bootout ok)"
+      ],
+      "interactions": [
+        "bootout succeeded then bootstrap failed => job unloaded, error raised"
+      ]
+    }
+  ],
+  "fixScope": {
+    "owner": "_lib/tests/test_cadences.py",
+    "mode": "test",
+    "allowedPaths": []
+  },
+  "matrix": [
+    {
+      "id": "cad-lc-bootout",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "only bootout exits 5: LAUNCHCTL_FAILED, calls = print,bootout",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/_lib/tests/test_cadences.py::test_launchctl_failure",
+      "file": "plugins/gilberto-core/skills/_lib/tests/test_cadences.py",
+      "expected": "pass",
+      "covers": [
+        "r0-2"
+      ]
+    },
+    {
+      "id": "cad-lc-bootstrap",
+      "kind": "witness",
+      "baseline": "pass",
+      "condition": "only bootstrap exits 5: LAUNCHCTL_FAILED, calls = print,bootout,bootstrap. Passes on current source; FAILS (DID NOT RAISE MechanicError) on injected mutant 'if r.returncode != 0 and args[0] == \"bootout\"' in an isolated copy of cadences.py",
+      "oracle": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/_lib/tests/test_cadences.py::test_launchctl_failure",
+      "file": "plugins/gilberto-core/skills/_lib/tests/test_cadences.py",
+      "expected": "pass on current source; fail on mutant ignoring bootstrap rc",
+      "covers": [
+        "r0-2"
+      ]
+    }
+  ],
+  "redTests": [
+    {
+      "file": "plugins/gilberto-core/skills/_lib/tests/test_cadences.py",
+      "kind": "test",
+      "baseline": "pass",
+      "sha256": "sha256:918b70f1690c669d4491f265158fecd13b3d9e820937e12d9e8c248593aa3cf6",
+      "command": "tools/skill-tests/.venv/bin/pytest -q -p no:cacheprovider --no-cov plugins/gilberto-core/skills/_lib/tests/test_cadences.py::test_launchctl_failure",
+      "observed": "2 passed in 1.89s"
+    }
+  ],
+  "testExempt": false,
+  "plan": {
+    "groups": [
+      {
+        "groupId": "r1-g1",
+        "findings": [
+          "r0-1"
+        ],
+        "owner": "gilberto-process-{reflect,surface}/activate.py",
+        "mode": "behavioral",
+        "allowedPaths": [
+          "plugins/gilberto-core/skills/gilberto-process-reflect/activate.py",
+          "plugins/gilberto-core/skills/gilberto-process-surface/activate.py",
+          "plugins/gilberto-core/skills/gilberto-process-reflect/SKILL.md",
+          "plugins/gilberto-core/skills/gilberto-process-surface/SKILL.md",
+          "apps/website/content/docs/a-day-with-gilberto.mdx",
+          "apps/website/content/docs/reference/skills.mdx",
+          ".changeset/us-122-cadence-overrides.md",
+          ".pair/adoption/decision-log/"
+        ],
+        "dependsOn": [],
+        "oracle": "pytest test_{reflect,surface}_cadence.py"
+      },
+      {
+        "groupId": "r1-g2",
+        "findings": [
+          "r0-2"
+        ],
+        "owner": "_lib/tests/test_cadences.py",
+        "mode": "test",
+        "allowedPaths": [],
+        "dependsOn": [],
+        "oracle": "test_launchctl_failure[bootstrap] fails on mutant ignoring bootstrap rc"
+      }
+    ],
+    "carried": []
+  }
+}
