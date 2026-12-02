@@ -1,0 +1,203 @@
+{
+  "$meta": {
+    "pr": "184",
+    "phase": "r2-g1",
+    "base": "0da636b3b4a0b6c84cacdd18e6d09bb52c748283",
+    "trailer": "Pair-RED-Snapshot: pr=184; phase=r2-g1; base=0da636b3b4a0b6c84cacdd18e6d09bb52c748283; manifest=.pair/red-snapshots/pr-184-r2-g1.json",
+    "artifacts": [
+      "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r2_witnesses.py",
+      "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r2_controls.py",
+      "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py",
+      "plugins/gilberto-core/skills/utility-classify-medical/tests/pdf_helpers.py"
+    ]
+  },
+  "mode": "remediation",
+  "inputHead": "0da636b3b4a0b6c84cacdd18e6d09bb52c748283",
+  "sourceOfTruth": "plugins/gilberto-core/skills/utility-classify-medical/script.py",
+  "inventory": [
+    {
+      "id": "r1-6",
+      "producer": "plugins/gilberto-core/skills/utility-classify-medical/script.py::_scores/GENERIC_WEIGHT/classify",
+      "inputs": [
+        "urinalysis lab report IT/EN: heading + specimen/ref-range/method/result, no analyte or pathology words"
+      ],
+      "representations": [
+        "plugins/gilberto-core/skills/utility-classify-medical/script.py"
+      ],
+      "consumers": [
+        "classify CLI stdout",
+        "sidecar"
+      ],
+      "classes": [
+        "urinalysis IT",
+        "urinalysis EN"
+      ],
+      "interactions": [
+        "generic lab weight x blood-work analytes (r0-1 witnesses)"
+      ]
+    },
+    {
+      "id": "r1-7",
+      "producer": "plugins/gilberto-core/skills/utility-classify-medical/script.py::BIRTH_RE/_exam_date",
+      "inputs": [
+        "line before an unlabelled date containing a word ending in -nato/-nata"
+      ],
+      "representations": [
+        "plugins/gilberto-core/skills/utility-classify-medical/script.py"
+      ],
+      "consumers": [
+        "stdout exam_date",
+        "sidecar"
+      ],
+      "classes": [
+        "esaminato",
+        "donato",
+        "Renato",
+        "assegnata",
+        "nato/nata/nascita true birth lines (control)"
+      ],
+      "interactions": [
+        "birth fallback x r0-2 witnesses"
+      ]
+    }
+  ],
+  "fixScope": {
+    "owner": "plugins/gilberto-core/skills/utility-classify-medical/script.py",
+    "mode": "behavioral",
+    "allowedPaths": [
+      "plugins/gilberto-core/skills/utility-classify-medical/script.py"
+    ]
+  },
+  "matrix": [
+    {
+      "id": "M-r1-6-it",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "urinalysis-it",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r2_witnesses.py::test_urinalysis_is_lab_report[urinalysis-it]",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r2_witnesses.py",
+      "expected": "type lab-report, confidence>=0.6, no sidecar",
+      "covers": [
+        "r1-6"
+      ]
+    },
+    {
+      "id": "M-r1-6-en",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "urinalysis-en",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r2_witnesses.py::test_urinalysis_is_lab_report[urinalysis-en]",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r2_witnesses.py",
+      "expected": "type lab-report, confidence>=0.6, no sidecar",
+      "covers": [
+        "r1-6"
+      ]
+    },
+    {
+      "id": "M-r1-7-esaminato",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "esaminato",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r2_witnesses.py::test_nato_suffix_word_keeps_exam_date[esaminato]",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r2_witnesses.py",
+      "expected": "exam_date 2026-03-12",
+      "covers": [
+        "r1-7"
+      ]
+    },
+    {
+      "id": "M-r1-7-donato",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "donato",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r2_witnesses.py::test_nato_suffix_word_keeps_exam_date[donato]",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r2_witnesses.py",
+      "expected": "exam_date 2026-03-12",
+      "covers": [
+        "r1-7"
+      ]
+    },
+    {
+      "id": "M-r1-7-renato",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "renato",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r2_witnesses.py::test_nato_suffix_word_keeps_exam_date[renato]",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r2_witnesses.py",
+      "expected": "exam_date 2026-03-12",
+      "covers": [
+        "r1-7"
+      ]
+    },
+    {
+      "id": "M-r1-7-assegnata",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "assegnata",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r2_witnesses.py::test_nato_suffix_word_keeps_exam_date[assegnata]",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r2_witnesses.py",
+      "expected": "exam_date 2026-03-12",
+      "covers": [
+        "r1-7"
+      ]
+    },
+    {
+      "id": "M-r1-7-ctl",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "true birth lines",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r2_controls.py::test_birth_line_still_not_exam_date",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r2_controls.py",
+      "expected": "exam_date null",
+      "covers": [
+        "r1-7"
+      ]
+    },
+    {
+      "id": "M-r1-6-ctl",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "r0-1 witnesses still green",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py::test_blood_test_not_lab_report",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py",
+      "expected": "blood test not lab-report",
+      "covers": [
+        "r1-6"
+      ]
+    }
+  ],
+  "redTests": [
+    {
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r2_witnesses.py",
+      "kind": "test",
+      "baseline": "red",
+      "sha256": "sha256:e66748767e5eaf0df4bb9c880d5d1b45e80c1d584d19dcdd4f9540a98c178f1a",
+      "command": "uv run --no-project --with pytest --with pypdf python -m pytest -q -p no:cacheprovider plugins/gilberto-core/skills/utility-classify-medical/tests/test_r2_witnesses.py",
+      "observed": "6 failed in 0.11s"
+    },
+    {
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r2_controls.py",
+      "kind": "test",
+      "baseline": "pass",
+      "sha256": "sha256:aa4170f270b7f8914aa96b6aa663f9732ceb1c397c290bb9f9b00c154171d2ef",
+      "command": "uv run --no-project --with pytest --with pypdf python -m pytest -q -p no:cacheprovider plugins/gilberto-core/skills/utility-classify-medical/tests/test_r2_controls.py",
+      "observed": "3 passed in 0.07s"
+    },
+    {
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py",
+      "kind": "test",
+      "baseline": "pass",
+      "sha256": "sha256:3cd9ded24bb4bf7ab93df775006a05e1608690402b8159a1f95140008d12d9e3",
+      "command": "uv run --no-project --with pytest --with pypdf python -m pytest -q -p no:cacheprovider plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py",
+      "observed": "13 passed in 0.10s"
+    },
+    {
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/pdf_helpers.py",
+      "kind": "fixture",
+      "baseline": "pass",
+      "sha256": "sha256:24aecc15e23cffb3fe2eab1c554a19bad91267be673ca671dfcbd7d20d45bc18",
+      "consumedBy": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r2_witnesses.py"
+    }
+  ],
+  "testExempt": false
+}
