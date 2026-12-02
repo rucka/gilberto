@@ -143,13 +143,16 @@ describe('registerSources', () => {
     expect(r.exitCode).toBe(0)
   })
 
-  it.each([['telegram'], ['oura']])('AC4 r0-1 %s with invalid field → per-entry INVALID_URL, not manualOnly', type => {
-    const r = run([{ ...rss, type, url: 'ftp://x.com' }, rss])
-    expect(r.errors.map(e => [e.index, e.code])).toEqual([[0, 'INVALID_URL']])
-    expect(r.manualOnly).toEqual([])
-    expect(r.registered).toHaveLength(1)
-    expect(r.exitCode).toBe(1)
-  })
+  it.each([['telegram'], ['oura']])(
+    'AC4 r0-1 %s with invalid field → per-entry INVALID_URL, not manualOnly',
+    type => {
+      const r = run([{ ...rss, type, url: 'ftp://x.com' }, rss])
+      expect(r.errors.map(e => [e.index, e.code])).toEqual([[0, 'INVALID_URL']])
+      expect(r.manualOnly).toEqual([])
+      expect(r.registered).toHaveLength(1)
+      expect(r.exitCode).toBe(1)
+    },
+  )
 
   it('AC5 r0-3 null entry in registerSources → per-entry error, others continue', () => {
     const r = run([null, rss])
