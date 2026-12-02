@@ -48,7 +48,9 @@ describe('rewrite remediation r1 controls', () => {
     const f = fixture('see [[b]] and [[ghost]]\n')
     exec([f.cfg, '--apply'])
     const r = exec([f.cfg, '--apply'])
-    expect(r.lines.filter(l => /^unresolved .*\[\[ghost\]\] \(missing-target\)$/.test(l))).toHaveLength(1)
+    expect(
+      r.lines.filter(l => /^unresolved .*\[\[ghost\]\] \(missing-target\)$/.test(l)),
+    ).toHaveLength(1)
   })
 
   it('c-r0-1c: changed source after --apply is reported as update', () => {
