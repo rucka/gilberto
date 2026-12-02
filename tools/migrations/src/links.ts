@@ -2,6 +2,7 @@ import { posix } from 'node:path'
 import type { ImportConfig } from './config.js'
 import { isDenied } from './deny.js'
 import type { Fs } from './fs.js'
+import { textDiff } from './diff.js'
 import type { Plan } from './plan.js'
 
 export interface LinkToken {
@@ -9,14 +10,15 @@ export interface LinkToken {
   target: string
   heading?: string
   alias?: string
+  escaped?: true
   embed: boolean
   line: number
   start: number
   end: number
 }
 
-const WIKILINK = /(!?)\[\[([^[\]|#\n]+)(#[^[\]|\n]*)?(\|[^[\]\n]*)?\]\]/g
-const INLINE_CODE = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g
+const WIKILINK = /(!?)\[\[([^[\]|#\n]+?)(#[^[\]|\n]*?)?(?:(\\?\|)([^[\]\n]*))?\]\]/g
+const INLINE_CODE = /(?<!`)(`+)(?!`)(?:(?!\n[^\S\n]*\n)[\s\S])*?(?<!`)\1(?!`)/g
 const blank = (s: string): string => s.replace(/[^\n]/g, ' ')
 
 function maskCode(text: string): string {
@@ -52,7 +54,8 @@ export function tokenize(text: string): LinkToken[] {
       raw: text.slice(start, start + m[0].length),
       target,
       ...(m[3] === undefined ? {} : { heading: m[3].slice(1) }),
-      ...(m[4] === undefined ? {} : { alias: m[4].slice(1) }),
+      ...(m[4] === undefined ? {} : { alias: m[5]! }),
+      ...(m[4] === '\\|' ? { escaped: true as const } : {}),
       embed: m[1] === '!',
       line: masked.slice(0, start).split('\n').length,
       start,
@@ -75,7 +78,7 @@ export function resolve(token: LinkToken, plan: Plan, deny: string[], from: stri
   const mapped = cands.filter(e => e.action !== 'denied')
   const self = mapped.find(e => keyOf(e.target) === key)
   if (self) return { target: stripMd(self.target), changed: false }
-  const rel = posix.normalize(posix.join(posix.dirname(from), key))
+  const rel = posix.normalize(posix.join(posix.dirname(from).toLowerCase(), key))
   const all = cands.filter(e => suffix(keyOf(e.source), key) || keyOf(e.source) === rel)
   const exact = all.filter(e => keyOf(e.source) === rel)
   const hits = all.length > 1 && exact.length === 1 ? exact : all
@@ -118,7 +121,7 @@ export function rewriteText(
       continue
     }
     if (!r.changed) continue
-    const after = `${t.embed ? '!' : ''}[[${r.target}${t.heading === undefined ? '' : `#${t.heading}`}${t.alias === undefined ? '' : `|${t.alias}`}]]`
+    const after = `${t.embed ? '!' : ''}[[${r.target}${t.heading === undefined ? '' : `#${t.heading}`}${t.alias === undefined ? '' : `${t.escaped ? '\\' : ''}|${t.alias}`}]]`
     changes.push({ line: t.line, before: t.raw, after })
     out += text.slice(pos, t.start) + after
     pos = t.end
@@ -154,6 +157,30 @@ export function rewritePlan(plan: Plan, cfg: ImportConfig, fs: Fs): LinkReport {
     for (const u of r.unresolved) report.unresolved.push({ file: e.target, ...u })
   }
   return report
+}
+
+export function foldRewrites(plan: Plan, report: LinkReport, cfg: ImportConfig, fs: Fs): void {
+  for (const f of report.files) {
+    const e = plan.entries.find(x => x.target === f.file)
+    if (!e) continue
+    e.content = f.text
+    delete e.diff
+    const dest = `${cfg.vault}/${f.file}`
+    if (!fs.exists(dest)) continue
+    const existing = fs.read(dest)
+    if (existing === f.text) {
+      e.action = 'skip'
+      e.reason = 'unchanged'
+      delete e.content
+    } else {
+      e.action = 'update'
+      e.reason = 'target exists, content differs'
+      e.diff = textDiff(existing, f.text)
+    }
+  }
+  report.files = report.files.filter(
+    f => plan.entries.find(x => x.target === f.file)?.action !== 'skip',
+  )
 }
 
 export function applyRewrite(report: LinkReport, cfg: ImportConfig, fs: Fs): string[] {

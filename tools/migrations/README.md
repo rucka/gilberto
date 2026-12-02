@@ -34,7 +34,7 @@ Errors (exit 1, nothing written): missing/unreadable source, invalid config (nam
 
 ## Wikilink rewrite + verification
 
-After the plan step, wikilinks in planned `.md` files are rewritten to the new `intelligence/<topic>/...` paths (alias, `#heading`, `![[embed]]` preserved; code fences/inline code, `[text](path.md)` and URLs untouched). Resolution uses the plan (source → target); an ambiguous basename (≥2 candidates) resolves by path relative to the linking file, else is left untouched. Non-md assets resolve by full filename. Idempotent: a re-run yields no changes.
+After the plan step, wikilinks in planned `.md` files are rewritten to the new `intelligence/<topic>/...` paths (alias, `#heading`, `![[embed]]` preserved; code fences/inline code, `[text](path.md)` and URLs untouched). Resolution uses the plan (source → target); an ambiguous basename (≥2 candidates) resolves by path relative to the linking file, else is left untouched. Non-md assets resolve by full filename. Idempotent: after `--apply`, a re-run reports no `update` or `link` rows and writes nothing.
 
 ```bash
 pnpm --filter @gilberto/migrations import-intelligence <config.json>            # dry-run: planned link changes, nothing written

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { parseConfig } from './src/config.js'
 import { nodeFsImpl } from './src/fs.js'
-import { applyRewrite, linkExitCode, renderLinkReport, rewritePlan } from './src/links.js'
+import { foldRewrites, linkExitCode, renderLinkReport, rewritePlan } from './src/links.js'
 import { applyPlan, buildPlan, renderReport } from './src/plan.js'
 
 export function run(argv: string[], out: (s: string) => void = console.log): number {
@@ -19,13 +19,13 @@ export function run(argv: string[], out: (s: string) => void = console.log): num
   try {
     const cfg = parseConfig(JSON.parse(readFileSync(cfgPath, 'utf8')))
     const plan = buildPlan(cfg, nodeFsImpl)
-    out(renderReport(plan))
     const links = rewritePlan(plan, cfg, nodeFsImpl)
+    foldRewrites(plan, links, cfg, nodeFsImpl)
+    out(renderReport(plan))
     const linkReport = renderLinkReport(links)
     if (linkReport) out(linkReport)
     if (apply) {
       out(`applied: ${applyPlan(plan, cfg, nodeFsImpl).length} file(s)`)
-      applyRewrite(links, cfg, nodeFsImpl)
     } else out('dry-run: nothing written (use --apply)')
     return linkExitCode(links, argv.includes('--strict'))
   } catch (e) {
