@@ -1,6 +1,7 @@
 import importlib.util
 import json
 import os
+import plistlib
 import sys
 from pathlib import Path
 
@@ -26,7 +27,7 @@ def mkenv(tmp_path, launchctl, skill=True, plist=True):
     agents = tmp_path / "Library" / "LaunchAgents"
     agents.mkdir(parents=True)
     if plist:
-        (agents / f"{LABEL}.plist").write_text("<plist/>")
+        (agents / f"{LABEL}.plist").write_bytes(plistlib.dumps({"Label": LABEL, "StartCalendarInterval": {"Hour": 7, "Minute": 0}}))
     if skill:
         (tmp_path / "plugins" / "p" / "skills" / "gilberto-process-surface").mkdir(parents=True)
     env = {"HOME": str(tmp_path), "GILBERTO_SKILLS_DIR": str(tmp_path / "plugins"), "PATH": f"{bindir}{os.pathsep}{os.environ['PATH']}"}

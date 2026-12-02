@@ -1,6 +1,7 @@
 import importlib.util
 import json
 import os
+import plistlib
 import stat
 import sys
 from pathlib import Path
@@ -31,7 +32,7 @@ def env(tmp_path, monkeypatch):
 def install(env, plist=True):
     (Path(env["GILBERTO_SKILLS_DIR"]) / "p" / "skills" / "gilberto-process-reflect").mkdir(parents=True)
     if plist:
-        (Path(env["HOME"]) / "Library" / "LaunchAgents" / f"{LABEL}.plist").write_text("<plist/>")
+        (Path(env["HOME"]) / "Library" / "LaunchAgents" / f"{LABEL}.plist").write_bytes(plistlib.dumps({"Label": LABEL, "StartCalendarInterval": {"Hour": 22, "Minute": 0}}))
 
 
 def act(env, capsys):

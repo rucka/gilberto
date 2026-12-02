@@ -23,3 +23,7 @@ Hook and launchd exit 0 even when this skill fails. Root scope only.
 ## Activation
 
 `python3 activate.py` loads `com.foomakers.gilberto.reflect-day` (plist written by `gilberto install`) → `{status: loaded | already-loaded | skipped, reason?}`; non-macOS, plist or skill missing ⇒ `skipped`, never an error.
+
+## Cadences
+
+`activate.py` reads `reflect-day: HH:MM` from `anatomy/preferences.md > ## Cadences` (default `22:00`; missing/invalid ⇒ default, logged to stderr) and rewrites the plist `StartCalendarInterval` when it differs → `{status: rescheduled, time}`; plist then reloaded (`bootout` + `bootstrap`) only when loaded. Run by the job itself (`XPC_SERVICE_NAME` = label) ⇒ reload skipped, `reload: deferred`, applies next load. Equal ⇒ plist untouched. Foreign/unreadable plist ⇒ `INVALID_PLIST` (exit 1, plist untouched).
