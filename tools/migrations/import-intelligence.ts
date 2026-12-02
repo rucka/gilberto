@@ -4,6 +4,7 @@ import { parseConfig } from './src/config.js'
 import { nodeFsImpl } from './src/fs.js'
 import { foldRewrites, linkExitCode, renderLinkReport, rewritePlan } from './src/links.js'
 import { applyPlan, buildPlan, renderReport } from './src/plan.js'
+import { registerTopics, renderTopicReport } from './src/topics.js'
 
 export function run(argv: string[], out: (s: string) => void = console.log): number {
   const cfgPath = argv.find(a => !a.startsWith('--'))
@@ -27,7 +28,9 @@ export function run(argv: string[], out: (s: string) => void = console.log): num
     if (apply) {
       out(`applied: ${applyPlan(plan, cfg, nodeFsImpl).length} file(s)`)
     } else out('dry-run: nothing written (use --apply)')
-    return linkExitCode(links, argv.includes('--strict'))
+    const topics = registerTopics(cfg, { vault: cfg.vault, dryRun: !apply })
+    out(renderTopicReport(topics))
+    return Math.max(linkExitCode(links, argv.includes('--strict')), topics.exitCode)
   } catch (e) {
     out(`error: ${(e as Error).message}`)
     return 1

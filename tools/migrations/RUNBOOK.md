@@ -1,5 +1,21 @@
 # Import runbook
 
+## Topics
+
+Config key `topics` (folder → topic) is registered after the file import; optional `descriptions` (topic → text):
+
+```yaml
+topics: { notes: ai-news, news/ai: ai-news }
+descriptions: { ai-news: AI industry news }
+```
+
+- Each distinct topic is registered via `mechanic-forge-topic` (no `--seed`) in `anatomy/topics.md`, then listed once as `- <slug>` under `## Topics` in `anatomy/preferences.md` (section created if missing; rest of the file untouched).
+- Registry first: a topic whose registration fails is not added to `preferences.md`.
+- Idempotent: already-registered topics and already-listed slugs are skipped, no write.
+- `--dry-run` (default): report lists `register`/`skip` per file; nothing written.
+- Per-topic errors: `INVALID_SLUG`, `RESERVED_NAME`, `REGISTRY_NOT_FOUND`, `PREFERENCES_NOT_FOUND`, forge errors. Other topics continue; exit code 1.
+- Never touches `intelligence/` content.
+
 ## Sources
 
 Config key `sources` (optional; absent or empty = no-op success):

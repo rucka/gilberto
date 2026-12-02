@@ -27,7 +27,12 @@ const put = (base: string, rel: string, c: string | Buffer): void => {
 const cfg = (over: Record<string, unknown> = {}) =>
   parseConfig({ source: src, vault, topics: { notes: 'alpha' }, ...over })
 const vaultFiles = (): string[] =>
-  existsSync(vault) ? readdirSync(vault, { recursive: true }).map(String).sort() : []
+  existsSync(vault)
+    ? readdirSync(vault, { recursive: true })
+        .map(String)
+        .filter(f => !f.startsWith('anatomy'))
+        .sort()
+    : []
 const action = (c: ReturnType<typeof cfg>, source: string) =>
   buildPlan(c, nodeFsImpl).entries.find(e => e.source === source)
 const cli = (extra: string[] = [], over: Record<string, unknown> = {}) => {
@@ -46,6 +51,12 @@ beforeEach(() => {
   vault = join(tmp, 'vault')
   mkdirSync(src)
   mkdirSync(vault)
+  mkdirSync(join(vault, 'anatomy'))
+  writeFileSync(
+    join(vault, 'anatomy/topics.md'),
+    '| Topic | Description |\n| ----- | ----------- |\n',
+  )
+  writeFileSync(join(vault, 'anatomy/preferences.md'), '# Preferences\n')
 })
 
 describe('r0-1 deny-list resolves symlink targets', () => {

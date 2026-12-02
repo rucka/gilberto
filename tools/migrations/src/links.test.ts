@@ -292,6 +292,12 @@ describe('pipeline end to end (AC-1..4)', () => {
     const vault = join(tmp, 'vault')
     mkdirSync(join(src, 'notes'), { recursive: true })
     mkdirSync(vault)
+    mkdirSync(join(vault, 'anatomy'))
+    writeFileSync(
+      join(vault, 'anatomy/topics.md'),
+      '| Topic | Description |\n| ----- | ----------- |\n',
+    )
+    writeFileSync(join(vault, 'anatomy/preferences.md'), '# Preferences\n')
     writeFileSync(join(src, 'notes/a.md'), 'see [[b#h|B]] ![[pic.png]] [[ghost]] `[[b]]`\n')
     writeFileSync(join(src, 'notes/b.md'), 'back [[a]]\n')
     writeFileSync(join(src, 'notes/pic.png'), 'png')
@@ -311,7 +317,8 @@ describe('pipeline end to end (AC-1..4)', () => {
     expect(txt).toContain('![[pic.png]] -> ![[intelligence/topic/pic.png]]')
     expect(txt).toContain('[[ghost]] (missing-target)')
     expect(txt).toContain('[[s.pem]] (denied-target)')
-    expect(readdirSync(vault)).toEqual([])
+    expect(readdirSync(vault)).toEqual(['anatomy'])
+    expect(readFileSync(join(vault, 'anatomy/preferences.md'), 'utf8')).toBe('# Preferences\n')
   })
 
   it('--apply rewrites; rerun idempotent; --strict fails on unresolved', () => {
