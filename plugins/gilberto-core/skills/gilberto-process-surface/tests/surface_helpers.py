@@ -14,9 +14,9 @@ def put(root, rel, text):
     return p
 
 
-def playbook(root, name="core", dispatch=("gilberto-capability-intelligence-summarize",)):
-    fm = f'---\nevent: "morning-briefing"\ntriggers: [{{"event": "morning-briefing"}}]\ndispatch_to: {json.dumps(list(dispatch))}\nsilence_learned: []\n---\n\nbody\n'
-    return put(root, f"anatomy/playbooks/surface/morning-briefing/{name}.md", fm)
+def playbook(root, name="core", dispatch=("gilberto-capability-intelligence-summarize",), event="morning-briefing"):
+    fm = f'---\nevent: "{event}"\ntriggers: [{{"event": "{event}"}}]\ndispatch_to: {json.dumps(list(dispatch))}\nsilence_learned: []\n---\n\nbody\n'
+    return put(root, f"anatomy/playbooks/surface/{event}/{name}.md", fm)
 
 
 def note_rel(d="2026-07-10"):

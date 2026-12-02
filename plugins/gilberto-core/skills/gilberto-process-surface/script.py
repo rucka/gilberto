@@ -6,12 +6,16 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from _lib import frontmatter, playbook, result, vault_io  # noqa: E402
+from _lib import frontmatter, playbook, plugins, result, vault_io  # noqa: E402
 from _lib.atomic_write import Transaction  # noqa: E402
 from _lib.result import MechanicError  # noqa: E402
 
 START, END = "<!-- gilberto:briefing -->", "<!-- /gilberto:briefing -->"
-EVENT, SUFFIX = "morning-briefing", "-summarize"
+SUFFIX = "-summarize"
+MORNING = "morning-briefing"
+# archetype -> days back from --date
+WINDOW = {MORNING: 1, "weekly": 6, "pre-meeting": 29, "on-demand": 29}
+QUERY_FLAG = {"pre-meeting": "meeting", "on-demand": "query"}
 
 
 def _date(raw):
@@ -46,13 +50,13 @@ def _span(text, rel):
     return text.index(START), text.index(END) + len(END)
 
 
-def _steps(root):
-    pb = playbook.resolve(root, "surface", EVENT)
+def _steps(root, event):
+    pb = playbook.resolve(root, "surface", event)
     if pb is None:
-        raise MechanicError("PLAYBOOK_NOT_FOUND", event=EVENT)
+        raise MechanicError("PLAYBOOK_NOT_FOUND", event=event)
     steps = []
     for part in pb["parts"]:
-        lists, _ = playbook._load(root, EVENT, part["file"])
+        lists, _ = playbook._load(root, event, part["file"])
         for s in lists["dispatch_to"]:
             if not s.endswith(SUFFIX):
                 raise MechanicError("INVALID_PLAYBOOK", file=part["file"], detail=f"dispatch_to entry must end with {SUFFIX}: {s}")
@@ -78,23 +82,44 @@ def _place(text, block):
     return f"{stripped}{eol}{eol}{block}{tail}{text[end:]}"
 
 
+def _query(args):
+    """-> the trimmed --meeting/--query of the archetype (None when it takes none); misuse raises INVALID_ARGS."""
+    flag = QUERY_FLAG.get(args.archetype)
+    for name in ("meeting", "query"):
+        if getattr(args, name) is not None and name != flag:
+            raise MechanicError("INVALID_ARGS", detail=f"--{name} not accepted by {args.archetype}")
+    if flag is None:
+        return None
+    q = (getattr(args, flag) or "").strip()
+    if not q:
+        raise MechanicError("INVALID_ARGS", detail=f"--{flag} required and non-empty for {args.archetype}")
+    return q
+
+
 def _plan(args, env):
     root = vault_io.vault_root(env)
+    arch = args.archetype
+    query = _query(args)
     d = args.date or datetime.date.today()
-    rel = _note_rel(d)
-    steps = _steps(root)
-    text = _read(root, rel)
-    filled = False
-    if text is not None:
-        sp = _span(text, rel)
-        filled = bool(sp and text[sp[0] + len(START) : sp[1] - len(END)].strip())
-    skip = filled and not args.force
+    steps = _steps(root, arch)
+    rel, skip = None, False
+    if arch == MORNING:
+        rel = _note_rel(d)
+        text = _read(root, rel)
+        if text is not None:
+            sp = _span(text, rel)
+            skip = bool(sp and text[sp[0] + len(START) : sp[1] - len(END)].strip()) and not args.force
+    core = {s["skill"] for s in steps}
+    routes = [] if skip else [r for r in plugins.routes(root, "surface") if r["skill"] not in core]
     out = {
         "status": "skipped (idempotent)" if skip else "ok",
+        "archetype": arch,
         "date": d.isoformat(),
-        "window": {"since": (d - datetime.timedelta(days=1)).isoformat(), "until": d.isoformat()},
+        "window": {"since": (d - datetime.timedelta(days=WINDOW[arch])).isoformat(), "until": d.isoformat()},
+        "query": query,
         "note": rel,
         "steps": [] if skip else steps,
+        "routes": routes,
     }
     print(json.dumps(out))
     return 0
@@ -143,8 +168,11 @@ def _parse(argv):
     parser = result.ArgParser(prog="gilberto-process-surface")
     sub = parser.add_subparsers(dest="cmd", required=True, parser_class=result.ArgParser)
     p = sub.add_parser("plan")
+    p.add_argument("--archetype", choices=list(WINDOW), default=MORNING)
     p.add_argument("--date", type=_date, default=None)
     p.add_argument("--force", action="store_true")
+    p.add_argument("--meeting", default=None)
+    p.add_argument("--query", default=None)
     w = sub.add_parser("write")
     w.add_argument("--date", type=_date, required=True)
     w.add_argument("--body", required=True)
