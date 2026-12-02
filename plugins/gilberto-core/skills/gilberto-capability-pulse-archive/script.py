@@ -75,7 +75,7 @@ def _route(root, classification):
             continue
         cls = fm.get("classifications")
         cls = [cls] if isinstance(cls, str) else cls if isinstance(cls, list) else []
-        if classification in cls:
+        if classification and classification in cls:
             return sub
     return None
 
