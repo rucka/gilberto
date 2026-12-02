@@ -1,0 +1,237 @@
+{
+  "$meta": {
+    "pr": "184",
+    "phase": "r4-g1",
+    "base": "2b5c614a4590f4a44a693577d93cf088dec4b1dc",
+    "trailer": "Pair-RED-Snapshot: pr=184; phase=r4-g1; base=2b5c614a4590f4a44a693577d93cf088dec4b1dc; manifest=.pair/red-snapshots/pr-184-r4-g1.json",
+    "artifacts": [
+      "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r4_witnesses.py",
+      "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r3_witnesses.py",
+      "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r2_witnesses.py",
+      "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py",
+      "plugins/gilberto-core/skills/utility-classify-medical/tests/pdf_helpers.py"
+    ]
+  },
+  "mode": "remediation",
+  "inputHead": "2b5c614a4590f4a44a693577d93cf088dec4b1dc",
+  "sourceOfTruth": "plugins/gilberto-core/skills/utility-classify-medical/script.py",
+  "inventory": [
+    {
+      "id": "r3-8",
+      "producer": "plugins/gilberto-core/skills/utility-classify-medical/script.py::_scores (generic lab weight exemption on urine token)",
+      "inputs": [
+        "pdf text"
+      ],
+      "representations": [
+        "plugins/gilberto-core/skills/utility-classify-medical/script.py"
+      ],
+      "consumers": [
+        "classify",
+        "_run sidecar"
+      ],
+      "classes": [
+        "blood panel + one urine line IT/EN (blood subject)",
+        "blood panel + 'vie urinarie' note IT",
+        "blood panel + EN urinary note (no token match)",
+        "urinalysis subject with dipstick analytes IT/EN",
+        "analyte-free urinalysis IT/EN",
+        "blood panel with no urine",
+        "blood panel + singular 'urina' line IT",
+        "blood panel + 'Urinalysis:' line EN",
+        "blood panel + several urine lines IT/EN (blood analytes dominant)"
+      ],
+      "interactions": [
+        "r0-1 generic-weight x r1-6 urine exemption: exemption must key on urine being subject, not mere token presence"
+      ]
+    }
+  ],
+  "fixScope": {
+    "owner": "plugins/gilberto-core/skills/utility-classify-medical/script.py",
+    "mode": "behavioral",
+    "allowedPaths": [
+      "plugins/gilberto-core/skills/utility-classify-medical/script.py"
+    ]
+  },
+  "matrix": [
+    {
+      "id": "M-r3-8-urine-line-it",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "IT blood panel + 'Esame urine: nella norma'",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r4_witnesses.py::test_blood_panel_with_incidental_urine_not_lab_report[blood-plus-urine-line-it]",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r4_witnesses.py",
+      "expected": "type blood-work (or other+sidecar), never lab-report",
+      "covers": [
+        "r3-8"
+      ]
+    },
+    {
+      "id": "M-r3-8-urine-line-en",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "EN CBC panel + 'Urine: normal'",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r4_witnesses.py::test_blood_panel_with_incidental_urine_not_lab_report[blood-plus-urine-line-en]",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r4_witnesses.py",
+      "expected": "type blood-work (or other+sidecar), never lab-report",
+      "covers": [
+        "r3-8"
+      ]
+    },
+    {
+      "id": "M-r3-8-vie-urinarie-it",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "IT blood panel + 'vie urinarie' note",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r4_witnesses.py::test_blood_panel_with_incidental_urine_not_lab_report[blood-plus-vie-urinarie-it]",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r4_witnesses.py",
+      "expected": "type blood-work (or other+sidecar), never lab-report",
+      "covers": [
+        "r3-8"
+      ]
+    },
+    {
+      "id": "M-r3-8-urina-singular-it",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "IT blood panel + 'Esame urina: nella norma' (singular urina branch)",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r4_witnesses.py::test_blood_panel_with_incidental_urine_not_lab_report[blood-plus-urina-singular-it]",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r4_witnesses.py",
+      "expected": "type blood-work (or other+sidecar), never lab-report",
+      "covers": [
+        "r3-8"
+      ]
+    },
+    {
+      "id": "M-r3-8-urinalysis-line-en",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "EN CBC panel + 'Urinalysis: normal' (urinalysis token x blood subject)",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r4_witnesses.py::test_blood_panel_with_incidental_urine_not_lab_report[blood-plus-urinalysis-line-en]",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r4_witnesses.py",
+      "expected": "type blood-work (or other+sidecar), never lab-report",
+      "covers": [
+        "r3-8"
+      ]
+    },
+    {
+      "id": "M-r3-8-multi-urine-lines",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "IT blood panel + 'Esame urine: nella norma' + 'Urine: glucosio assente, proteine assenti'; blood analytes majority",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r4_witnesses.py::test_blood_panel_with_incidental_urine_not_lab_report[blood-plus-multi-urine-lines-it]",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r4_witnesses.py",
+      "expected": "type blood-work (or other+sidecar), never lab-report",
+      "covers": [
+        "r3-8"
+      ]
+    },
+    {
+      "id": "M-r3-8-multi-urine-lines-en",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "EN CBC panel + 'Urine: normal' + 'Urine glucose: negative, protein: negative'",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r4_witnesses.py::test_blood_panel_with_incidental_urine_not_lab_report[blood-plus-multi-urine-lines-en]",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r4_witnesses.py",
+      "expected": "type blood-work (or other+sidecar), never lab-report",
+      "covers": [
+        "r3-8"
+      ]
+    },
+    {
+      "id": "M-r3-8-urinary-note-en",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "EN blood panel + 'urinary tract' note (already correct)",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r4_witnesses.py::test_blood_panel_with_incidental_urine_not_lab_report[blood-plus-urinary-note-en]",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r4_witnesses.py",
+      "expected": "type blood-work (or other+sidecar), never lab-report",
+      "covers": [
+        "r3-8"
+      ]
+    },
+    {
+      "id": "M-r3-8-urinalysis-dipstick-it",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "r3 urinalysis with dipstick analytes IT must stay lab-report",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r3_witnesses.py",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r3_witnesses.py",
+      "expected": "lab-report conf>=0.6",
+      "covers": [
+        "r3-8"
+      ]
+    },
+    {
+      "id": "M-r3-8-urinalysis-analytefree",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "r2 analyte-free urinalysis IT/EN stays lab-report",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r2_witnesses.py",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r2_witnesses.py",
+      "expected": "lab-report conf>=0.6",
+      "covers": [
+        "r3-8"
+      ]
+    },
+    {
+      "id": "M-r3-8-r0-1-blood",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "r0-1 realistic blood IT/EN not lab-report",
+      "oracle": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py",
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py",
+      "expected": "blood not lab-report",
+      "covers": [
+        "r3-8"
+      ]
+    }
+  ],
+  "redTests": [
+    {
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r4_witnesses.py",
+      "kind": "test",
+      "baseline": "red",
+      "sha256": "sha256:d4ace1d49be92cd52c3d4b1e52fcc56f2226324ae2e7cb9de76701ba3c6d7c32",
+      "command": "uv run --no-project --with pytest --with pypdf python -m pytest -q -p no:cacheprovider plugins/gilberto-core/skills/utility-classify-medical/tests/test_r4_witnesses.py",
+      "observed": "7 failed, 1 passed in 0.12s"
+    },
+    {
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r3_witnesses.py",
+      "kind": "test",
+      "baseline": "pass",
+      "sha256": "sha256:e9b7815e771a4ea882ff05d896ad4dcc6864eae916e3791fee8482a8e063c60c",
+      "command": "uv run --no-project --with pytest --with pypdf python -m pytest -q -p no:cacheprovider plugins/gilberto-core/skills/utility-classify-medical/tests/test_r3_witnesses.py",
+      "observed": "2 passed in 0.07s"
+    },
+    {
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r2_witnesses.py",
+      "kind": "test",
+      "baseline": "pass",
+      "sha256": "sha256:e66748767e5eaf0df4bb9c880d5d1b45e80c1d584d19dcdd4f9540a98c178f1a",
+      "command": "uv run --no-project --with pytest --with pypdf python -m pytest -q -p no:cacheprovider plugins/gilberto-core/skills/utility-classify-medical/tests/test_r2_witnesses.py",
+      "observed": "6 passed in 0.08s"
+    },
+    {
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py",
+      "kind": "test",
+      "baseline": "pass",
+      "sha256": "sha256:3cd9ded24bb4bf7ab93df775006a05e1608690402b8159a1f95140008d12d9e3",
+      "command": "uv run --no-project --with pytest --with pypdf python -m pytest -q -p no:cacheprovider plugins/gilberto-core/skills/utility-classify-medical/tests/test_remediation_witnesses.py",
+      "observed": "13 passed in 0.09s"
+    },
+    {
+      "file": "plugins/gilberto-core/skills/utility-classify-medical/tests/pdf_helpers.py",
+      "kind": "fixture",
+      "baseline": "pass",
+      "sha256": "sha256:24aecc15e23cffb3fe2eab1c554a19bad91267be673ca671dfcbd7d20d45bc18",
+      "consumedBy": "plugins/gilberto-core/skills/utility-classify-medical/tests/test_r4_witnesses.py"
+    }
+  ],
+  "testExempt": false,
+  "changedRows": [
+    "M-r3-8-urina-singular-it",
+    "M-r3-8-urinalysis-line-en",
+    "M-r3-8-multi-urine-lines",
+    "M-r3-8-multi-urine-lines-en"
+  ]
+}
