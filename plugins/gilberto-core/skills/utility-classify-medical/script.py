@@ -19,7 +19,7 @@ RULES = {
 }
 GENERIC_LAB = 5
 URINE = 4
-BLOOD_ONLY = (0, 3, 5, 6, 7, 8)
+URINE_SPECIMEN = re.compile(r"(?:campione|specimen)\s*:[^\n]*\burin", re.I)
 GENERIC_WEIGHT = 0.25
 STOP = {
     "it": {"il", "lo", "la", "di", "che", "per", "con", "del", "della", "dei", "delle", "una", "nel", "non", "al", "un", "da", "e", "dal", "sono", "paziente", "referto", "esame"},
@@ -84,9 +84,11 @@ def _language_ok(text, hits):
     return sum(len(words & s) for s in STOP.values()) + sum(sum(h) for h in hits.values()) >= 3
 
 
-def _scores(hits):
-    b = hits["blood-work"]
-    w = GENERIC_WEIGHT if any(b) and not (hits["lab-report"][URINE] and not any(b[i] for i in BLOOD_ONLY)) else 1
+def _scores(hits, text):
+    subject = bool(URINE_SPECIMEN.search(text))
+    w = 1 if subject or not any(hits["blood-work"]) else GENERIC_WEIGHT
+    if not subject and any(hits["blood-work"]):
+        hits = {**hits, "lab-report": [x and i != URINE for i, x in enumerate(hits["lab-report"])]}
     return {t: sum(w if t == "lab-report" and i >= GENERIC_LAB else 1 for i, x in enumerate(h) if x) for t, h in hits.items()}
 
 
@@ -104,7 +106,7 @@ def classify(text, threshold):
     if not text.strip():
         return result("other", 0, "no-text")
     hits = _hits(text)
-    scores = _scores(hits)
+    scores = _scores(hits, text)
     cand = [{"type": t, "confidence": _conf(h)} for t, h in sorted(scores.items(), key=lambda x: (-x[1], x[0])) if h]
     if not _language_ok(text, hits):
         return result("other", 0, "non-it-en")
