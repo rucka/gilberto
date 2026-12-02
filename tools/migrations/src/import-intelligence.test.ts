@@ -47,6 +47,19 @@ describe('validateSources', () => {
     [{ ...rss, target_topic: 'unknown' }, 'UNKNOWN_TOPIC'],
   ])('AC5/6 %j → %s', (entry, code) => expect(codes(entry)).toEqual([code]))
 
+  it('AC5 r0-3 null entry → one per-entry error, others validated, no throw', () => {
+    const res = validateSources({ topics, sources: [null, rss] } as never)
+    expect(res.errors).toHaveLength(1)
+    expect(res.errors[0]?.index).toBe(0)
+    expect(res.valid).toEqual([rss])
+  })
+
+  it.each([['x'], [42], [[]]])('AC5 ctl-nonobject %j → one per-entry error', entry => {
+    const res = validateSources({ topics, sources: [entry, rss] } as never)
+    expect(res.errors.map(e => e.index)).toEqual([0])
+    expect(res.valid).toEqual([rss])
+  })
+
   it('absent/empty sources → no-op', () => {
     expect(validateSources({ topics } as never)).toEqual({ valid: [], errors: [] })
     expect(validateSources({ topics, sources: [] } as never)).toEqual({ valid: [], errors: [] })
@@ -112,6 +125,37 @@ describe('registerSources', () => {
     expect(r.registered).toHaveLength(1)
     expect(r.exitCode).toBe(0)
     expect(read()).not.toContain('example.com')
+  })
+
+  it('AC4 r0-1 telegram (unknown to forge-source) → manualOnly, no error, exit 0', () => {
+    const r = run([{ ...rss, type: 'telegram', url: 'https://t.me/x' }, rss])
+    expect(r.errors).toEqual([])
+    expect(r.manualOnly.map(e => e.type)).toEqual(['telegram'])
+    expect(r.registered).toHaveLength(1)
+    expect(r.exitCode).toBe(0)
+    expect(read()).not.toContain('t.me')
+  })
+
+  it('AC4 r0-1 dry-run telegram → manualOnly', () => {
+    const r = run([{ ...rss, type: 'telegram', url: 'https://t.me/x' }], true)
+    expect(r.errors).toEqual([])
+    expect(r.manualOnly.map(e => e.type)).toEqual(['telegram'])
+    expect(r.exitCode).toBe(0)
+  })
+
+  it.each([['telegram'], ['oura']])('AC4 r0-1 %s with invalid field → per-entry INVALID_URL, not manualOnly', type => {
+    const r = run([{ ...rss, type, url: 'ftp://x.com' }, rss])
+    expect(r.errors.map(e => [e.index, e.code])).toEqual([[0, 'INVALID_URL']])
+    expect(r.manualOnly).toEqual([])
+    expect(r.registered).toHaveLength(1)
+    expect(r.exitCode).toBe(1)
+  })
+
+  it('AC5 r0-3 null entry in registerSources → per-entry error, others continue', () => {
+    const r = run([null, rss])
+    expect(r.errors.map(e => e.index)).toEqual([0])
+    expect(r.registered).toHaveLength(1)
+    expect(r.exitCode).toBe(1)
   })
 
   it('AC5 invalid entries reported per entry, others continue, exit 1', () => {
