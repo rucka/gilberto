@@ -15,9 +15,10 @@ RULES = {
     "blood-work": [r"emocromo", r"emoglobina|hemoglobin", r"glicemia|glucos[eio]|glucose", r"colesterolo|cholesterol", r"leucociti|leukocytes|white blood", r"ematocrito|hematocrit", r"esami? del sangue|blood (test|work|count)", r"trigliceridi|triglycerides", r"\bcbc\b|piastrine|platelets"],
     "imaging": [r"radiolog", r"risonanza|\bmri\b", r"\btac\b|tomografia|\bct scan\b", r"ecografia|ultrasound|sonograph", r"radiografia|x-?ray", r"mezzo di contrasto|contrast", r"sequenze|\bt[12]\b", r"conclusioni|impression|findings", r"mammografia|mammograph"],
     "prescription": [r"ricetta|prescription", r"prescrizione|prescribed", r"posologia|dosage|posology", r"principio attivo|active ingredient", r"compresse|tablets?|capsule", r"confezione|\bpackage\b", r"farmac|medication|drug", r"sostituibile|substitut", r"\bmg\b.*(die|giorno|day)"],
-    "lab-report": [r"laboratory report|referto di laboratorio|referto del laboratorio", r"pathology|patologia|anatomia patologica", r"\bculture\b|coltura|colturale", r"microbiolog|istolog|histolog", r"\bspecimen\b|campione", r"reference range|valori di riferimento", r"\bmethod\b|metodo", r"\banalysis\b|\bprotocol\b|protocollo", r"\bresult\b|\bresults\b|\besito\b"],
+    "lab-report": [r"laboratory report|referto di laboratorio|referto del laboratorio", r"pathology|patologia|anatomia patologica", r"\bculture\b|coltura|colturale", r"microbiolog|istolog|histolog", r"\burin[ae]\b|urinalysis|urinari", r"\bspecimen\b|campione", r"reference range|valori di riferimento", r"\bmethod\b|metodo", r"\banalysis\b|\bprotocol\b|protocollo", r"\bresult\b|\bresults\b|\besito\b"],
 }
-GENERIC_LAB = 4
+GENERIC_LAB = 5
+URINE = 4
 GENERIC_WEIGHT = 0.25
 STOP = {
     "it": {"il", "lo", "la", "di", "che", "per", "con", "del", "della", "dei", "delle", "una", "nel", "non", "al", "un", "da", "e", "dal", "sono", "paziente", "referto", "esame"},
@@ -83,7 +84,7 @@ def _language_ok(text, hits):
 
 
 def _scores(hits):
-    w = GENERIC_WEIGHT if any(hits["blood-work"]) else 1
+    w = GENERIC_WEIGHT if any(hits["blood-work"]) and not hits["lab-report"][URINE] else 1
     return {t: sum(w if t == "lab-report" and i >= GENERIC_LAB else 1 for i, x in enumerate(h) if x) for t, h in hits.items()}
 
 
