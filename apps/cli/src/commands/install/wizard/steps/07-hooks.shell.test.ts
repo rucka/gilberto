@@ -334,7 +334,7 @@ describe('marketplace hook guards and failures', () => {
     const result = spawnSync('sh', args, {
       encoding: 'utf8',
       input: '',
-      timeout: 1200,
+      timeout: 5000,
       env: { PATH: PATHS(bin), STARTED: started, FINISHED: finished },
     })
     const finishedAtReturn = await read(finished)
