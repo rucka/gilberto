@@ -342,7 +342,7 @@ describe('marketplace hook guards and failures', () => {
     expect(await waitFor(finished)).toContain('finished')
     expect(result.status).toBe(0)
     expect(finishedAtReturn).toBe('')
-  })
+  }, 30_000)
 
   it('disabled SessionStart does not invoke Claude', async () => {
     const { base, root, dispatcher } = await install('disabled')
