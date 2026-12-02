@@ -77,6 +77,7 @@ describe('step 6 — runAnatomySteps', () => {
         'playbooks/.gitkeep',
         'playbooks/intelligence/sources/ingest.md',
         'playbooks/structure/intelligence-ingested/core.md',
+        'playbooks/surface/morning-briefing/core.md',
         'plugins.md',
         'preferences.md',
         'scopes.md',
@@ -165,7 +166,7 @@ describe('step 6 — runAnatomySteps', () => {
     expect(lines).toContain(`wrote file=${join(root, 'topics.md')}`)
     expect(lines).toContain(`wrote file=${join(root, 'playbooks', '.gitkeep')}`)
     expect(lines.every(l => /^wrote (file|dir)=/.test(l))).toBe(true)
-    expect(lines).toHaveLength(3 + 8 + 12)
+    expect(lines).toHaveLength(3 + 8 + 9 + 3 + 3)
   })
 
   it('r0-2: default loadSeedRoot resolves the real seed package', async () => {
