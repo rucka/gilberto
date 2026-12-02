@@ -73,7 +73,9 @@ def _route(root, classification):
                 fm, _ = frontmatter.parse(f.read())
         except (OSError, MechanicError, ValueError):
             continue
-        if classification in (fm.get("classifications") or []):
+        cls = fm.get("classifications")
+        cls = [cls] if isinstance(cls, str) else cls if isinstance(cls, list) else []
+        if classification in cls:
             return sub
     return None
 
