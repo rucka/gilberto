@@ -42,6 +42,7 @@ describe('seed file list', () => {
         'anatomy/playbooks/intelligence/sources/ingest.md',
         'anatomy/playbooks/reflect/day/core.md',
         'anatomy/playbooks/structure/intelligence-ingested/core.md',
+        'anatomy/playbooks/surface/morning-briefing/core.md',
         'anatomy/plugins.md',
         'anatomy/preferences.md',
         'anatomy/scopes.md',
@@ -102,7 +103,8 @@ describe('anatomy', () => {
       f =>
         f.endsWith('.md') &&
         !f.includes('/playbooks/structure/') &&
-        !f.includes('/playbooks/reflect/'),
+        !f.includes('/playbooks/reflect/') &&
+        !f.includes('/playbooks/surface/'),
     ),
   )('%s frontmatter parses', f => {
     expect(frontmatter(f)).toHaveProperty('type')
