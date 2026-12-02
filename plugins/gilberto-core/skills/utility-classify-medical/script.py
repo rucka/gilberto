@@ -24,7 +24,7 @@ STOP = {
     "en": {"the", "of", "and", "for", "with", "was", "were", "is", "are", "patient", "report", "result", "results", "to", "in"},
 }
 DATE_KEY = r"(?:data|date)(?:\s+(?:del|di|of))?\s*(?:prelievo|esame|referto|exam|report|collection|test)?|collected|prelievo"
-BIRTH_RE = re.compile(r"nat[oa]\b|nascita|birth|\bborn\b|\bdob\b", re.I)
+BIRTH_RE = re.compile(r"\bnat[oa]\b|nascita|birth|\bborn\b|\bdob\b", re.I)
 DATE_RE = r"(\d{4}-\d{2}-\d{2}|\d{1,2}[/.\-]\d{1,2}[/.\-]\d{4})"
 LAB_RE = re.compile(r"^\s*(?:laboratorio|laboratory|lab|struttura|facility|ambulatorio|clinica|clinic|ospedale|hospital)\s*:\s*(.+?)\s*$", re.I | re.M)
 
@@ -83,7 +83,8 @@ def _language_ok(text, hits):
 
 
 def _scores(hits):
-    return {t: sum(GENERIC_WEIGHT if t == "lab-report" and i >= GENERIC_LAB else 1 for i, x in enumerate(h) if x) for t, h in hits.items()}
+    w = GENERIC_WEIGHT if any(hits["blood-work"]) else 1
+    return {t: sum(w if t == "lab-report" and i >= GENERIC_LAB else 1 for i, x in enumerate(h) if x) for t, h in hits.items()}
 
 
 def _conf(hits):
