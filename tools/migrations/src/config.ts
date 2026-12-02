@@ -4,7 +4,7 @@ export interface ImportConfig {
   include: string[]
   exclude: string[]
   topics: Record<string, string>
-  descriptions: Record<string, string>
+  descriptions?: Record<string, string>
   deny: string[]
 }
 

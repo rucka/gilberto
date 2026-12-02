@@ -80,16 +80,7 @@ const precheck = (slug: string, o: TopicOptions): string | undefined => {
   return undefined
 }
 
-function registerOne(slug: string, cfg: ImportConfig, o: TopicOptions, report: TopicReport) {
-  const known = inRegistry(readFileSync(join(o.vault, TOPICS), 'utf8'), slug)
-  if (!o.dryRun && !known) {
-    const r = forge(slug, cfg.descriptions[slug] ?? '', o)
-    if (r.status === 'error') {
-      report.errors.push({ topic: slug, code: r.errors[0]?.code ?? 'FORGE_FAILED' })
-      return
-    }
-  }
-  report.registry[known ? 'skip' : 'register'].push(slug)
+function registerPref(slug: string, o: TopicOptions, report: TopicReport) {
   const prefsPath = join(o.vault, PREFS)
   const prefs = readFileSync(prefsPath, 'utf8')
   if (listed(prefs, slug)) report.preferences.skip.push(slug)
@@ -97,6 +88,19 @@ function registerOne(slug: string, cfg: ImportConfig, o: TopicOptions, report: T
     if (!o.dryRun) writeFileSync(prefsPath, appendPreference(prefs, slug))
     report.preferences.register.push(slug)
   }
+}
+
+function registerOne(slug: string, cfg: ImportConfig, o: TopicOptions, report: TopicReport) {
+  const known = inRegistry(readFileSync(join(o.vault, TOPICS), 'utf8'), slug)
+  if (!o.dryRun && !known) {
+    const r = forge(slug, cfg.descriptions?.[slug] ?? '', o)
+    if (r.status === 'error') {
+      report.errors.push({ topic: slug, code: r.errors[0]?.code ?? 'FORGE_FAILED' })
+      return
+    }
+  }
+  report.registry[known ? 'skip' : 'register'].push(slug)
+  registerPref(slug, o, report)
 }
 
 export function registerTopics(cfg: ImportConfig, o: TopicOptions): TopicReport {
