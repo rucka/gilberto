@@ -28,7 +28,12 @@ const put = (base: string, rel: string, c: string): void => {
 const cfg = (over: Record<string, unknown> = {}) =>
   parseConfig({ source: src, vault, topics: { notes: 'alpha', 'deep/inner': 'beta' }, ...over })
 const snapshot = (d: string): string[] =>
-  existsSync(d) ? readdirSync(d, { recursive: true }).map(String).sort() : []
+  existsSync(d)
+    ? readdirSync(d, { recursive: true })
+        .map(String)
+        .filter(f => !f.startsWith('anatomy'))
+        .sort()
+    : []
 
 beforeEach(() => {
   tmp = mkdtempSync(join(tmpdir(), 'imp-'))
@@ -36,6 +41,12 @@ beforeEach(() => {
   vault = join(tmp, 'vault')
   mkdirSync(src)
   mkdirSync(vault)
+  mkdirSync(join(vault, 'anatomy'))
+  writeFileSync(
+    join(vault, 'anatomy/topics.md'),
+    '| Topic | Description |\n| ----- | ----------- |\n',
+  )
+  writeFileSync(join(vault, 'anatomy/preferences.md'), '# Preferences\n')
   put(src, 'notes/a.md', '---\ntitle: A\nauthor: bob\n---\nbody a\n')
   put(src, 'notes/sub/b.md', 'no frontmatter\n')
   put(src, 'deep/inner/c.md', '---\nname: C\ndate: 2020-01-02\n---\nc\n')

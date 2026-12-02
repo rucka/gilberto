@@ -4,6 +4,7 @@ export interface ImportConfig {
   include: string[]
   exclude: string[]
   topics: Record<string, string>
+  descriptions: Record<string, string>
   deny: string[]
 }
 
@@ -33,6 +34,18 @@ const parseTopics = (t: unknown): Record<string, string> => {
   return t as Record<string, string>
 }
 
+const parseDescriptions = (d: unknown): Record<string, string> => {
+  if (d === undefined) return {}
+  if (
+    typeof d !== 'object' ||
+    d === null ||
+    Array.isArray(d) ||
+    Object.values(d).some(v => typeof v !== 'string')
+  )
+    throw new ConfigError('config.descriptions: expected object topic -> string')
+  return d as Record<string, string>
+}
+
 export function parseConfig(input: unknown): ImportConfig {
   if (typeof input !== 'object' || input === null || Array.isArray(input))
     throw new ConfigError('config: expected object')
@@ -43,6 +56,7 @@ export function parseConfig(input: unknown): ImportConfig {
     include: strList(raw, 'include', ['**/*']),
     exclude: strList(raw, 'exclude', []),
     topics: parseTopics(raw['topics']),
+    descriptions: parseDescriptions(raw['descriptions']),
     deny: strList(raw, 'deny', []),
   }
 }
