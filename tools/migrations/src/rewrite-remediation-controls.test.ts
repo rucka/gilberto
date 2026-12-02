@@ -21,7 +21,10 @@ const fixture = (a: string): { cfg: string; srcA: string; vault: string } => {
   mkdirSync(join(src, 'notes'), { recursive: true })
   mkdirSync(vault)
   mkdirSync(join(vault, 'anatomy'))
-  writeFileSync(join(vault, 'anatomy/topics.md'), '| Topic | Description |\n| ----- | ----------- |\n')
+  writeFileSync(
+    join(vault, 'anatomy/topics.md'),
+    '| Topic | Description |\n| ----- | ----------- |\n',
+  )
   writeFileSync(join(vault, 'anatomy/preferences.md'), '# Preferences\n')
   writeFileSync(join(src, 'notes/a.md'), a)
   writeFileSync(join(src, 'notes/b.md'), 'back\n')
