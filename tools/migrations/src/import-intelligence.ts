@@ -9,6 +9,7 @@ export const FORGE_TYPES = [
     ' ',
   ),
 ]
+const MANUAL_ONLY_TYPES = ['telegram']
 const CADENCES = ['realtime', 'hourly', 'daily', 'weekly', 'monthly']
 const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/
 const BAD_CHARS = /[\s\\<>"{}|^`]/
@@ -52,8 +53,10 @@ function normalizeUrl(raw: string): string | undefined {
   return `${m[1]!.toLowerCase()}://${host}${m[3] === '/' ? '' : m[3]}${m[4]}`
 }
 
+const isObject = (e: unknown) => e !== null && typeof e === 'object' && !Array.isArray(e)
+
 function firstError(e: SourceEntry, topics: string[]): string | undefined {
-  if (!FORGE_TYPES.includes(e.type)) return 'INVALID_TYPE'
+  if (![...FORGE_TYPES, ...MANUAL_ONLY_TYPES].includes(e.type)) return 'INVALID_TYPE'
   if (normalizeUrl(e.url) === undefined) return 'INVALID_URL'
   if (!CADENCES.includes(e.cadence)) return 'INVALID_CADENCE'
   if (!SLUG.test(e.target_topic) || !SLUG.test(contributor(e))) return 'INVALID_SLUG'
@@ -68,8 +71,8 @@ export function validateSources(config: ImportConfig): {
   const valid: SourceEntry[] = []
   const errors: SourceError[] = []
   ;(config.sources ?? []).forEach((e, index) => {
-    const code = firstError(e, config.topics)
-    if (code) errors.push({ index, url: String(e?.url), code })
+    const code = isObject(e) ? firstError(e, config.topics) : 'INVALID_ENTRY'
+    if (code) errors.push({ index, url: String((e as SourceEntry | null)?.url), code })
     else valid.push(e)
   })
   return { valid, errors }
