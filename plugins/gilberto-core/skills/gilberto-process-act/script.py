@@ -4,12 +4,14 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 SKILLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, SKILLS)
 
-from _lib import result, vault_io  # noqa: E402
+from _lib import connector, integrations, result, tasks, vault_io  # noqa: E402
 from _lib.atomic_write import Transaction  # noqa: E402
+from _lib.connector import ConnectorError  # noqa: E402
 from _lib.result import MechanicError  # noqa: E402
 
 LINK_DAY = "gilberto-capability-journey-daily-link-day"
@@ -19,6 +21,8 @@ UTILITY = re.compile(r"(utility|connector)-[a-z0-9-]+")
 SECRET = re.compile(r"secret|token|pass|credential|auth|key", re.I)
 ID_MARK = re.compile(r"<!-- id:([\w.-]+) -->")
 TIMEOUT = 300
+SLACK, SLACK_MAX, PREVIEW = "utility-slack-send", 40000, 200
+REF = re.compile(r"[^\w.:/#?=&%~+-]")
 
 
 def _bad(reason):
@@ -42,6 +46,14 @@ def _intention(raw):
     p = i.get("params")
     if not isinstance(p, dict) or not all(KEY.fullmatch(k) and isinstance(v, (str, int, float, bool)) for k, v in p.items()):
         raise _bad("params")
+    if i["utility"] == SLACK:
+        for k in ("channel", "text"):
+            if not isinstance(p.get(k), str) or not p[k].strip():
+                raise _bad(k)
+        if len(p["text"]) > SLACK_MAX:
+            raise _bad("text too long")
+        if "thread" in p and (not isinstance(p["thread"], str) or not p["thread"]):
+            raise _bad("thread")
     return i
 
 
@@ -54,7 +66,12 @@ def _utility(env, name):
 
 def _plan(i):
     params = {k: "***" if SECRET.search(k) else v for k, v in i["params"].items()}
-    return {"id": i["id"], "action": i["action"], "utility": i["utility"], "params": params, "effect": f"dispatch to {i['utility']}: {i['action']}"}
+    effect = f"dispatch to {i['utility']}: {i['action']}"
+    if i["utility"] == SLACK:
+        t = params["text"]
+        params["text"] = t[:PREVIEW] + "…" if len(t) > PREVIEW else t
+        effect = "posts to Slack"
+    return {"id": i["id"], "action": i["action"], "utility": i["utility"], "params": params, "effect": effect}
 
 
 def _args(params):
@@ -73,6 +90,22 @@ def _clean(code):
 
 def _execute(env, i):
     """-> (status, result, error code)."""
+    if i["utility"] != SLACK:
+        return _once(env, i)
+
+    def attempt():
+        r = _once(env, i)
+        if r[2] == "rate-limit":
+            raise ConnectorError("rate-limit")
+        return r
+
+    try:
+        return connector.retry(attempt, sleep=lambda s: time.sleep(s))
+    except ConnectorError:
+        return "failed", None, "rate-limit"
+
+
+def _once(env, i):
     script = _utility(env, i["utility"])
     try:
         r = subprocess.run([sys.executable, script, *_args(i["params"])], capture_output=True, text=True, env={**os.environ, **env}, timeout=TIMEOUT)
@@ -89,6 +122,15 @@ def _execute(env, i):
         code = errs[0].get("code") if errs and isinstance(errs[0], dict) else None
         return "failed", out, _clean(code) if code else f"exit-{r.returncode}"
     return "executed", out, None
+
+
+def _ref(i, out):
+    if i["utility"] != SLACK or not out:
+        return ""
+    items = out.get("items")
+    it = items[0] if isinstance(items, list) and items and isinstance(items[0], dict) else {}
+    ref = REF.sub("", str(it.get("permalink") or it.get("ts") or ""))[:200]
+    return f" — ref: {ref}" if ref else ""
 
 
 def _link_day(env, date):
@@ -166,6 +208,11 @@ def _run(argv, env):
         raise MechanicError("CONFIRMATION_REQUIRED")
 
     root = vault_io.vault_root(env)
+    if i["utility"] == SLACK and integrations.is_unattended(env):
+        p = i["params"]
+        summary = f"{p['channel']} {p['text'][:PREVIEW]}"
+        integrations.guard_write(root, "slack", p.get("profile") or "default", "send", i["action"], True, summary=summary)
+        return [tasks.TASKS], [], {"status": "pending"}
     now = datetime.datetime.fromisoformat(env["GILBERTO_NOW"]) if env.get("GILBERTO_NOW") else datetime.datetime.now()
     day = now.date().isoformat()
     _link_day(env, day)
@@ -185,7 +232,7 @@ def _run(argv, env):
         status, out, err = _execute(env, i)
     else:
         status, out, err = "declined", None, None
-    line = f"- {now:%H:%M} {i['action']} — {status} — {i['utility']}" + (f" — error: {err}" if err else "") + f" <!-- id:{i['id']} -->"
+    line = f"- {now:%H:%M} {i['action']} — {status} — {i['utility']}" + (f" — error: {err}" if err else "") + _ref(i, out) + f" <!-- id:{i['id']} -->"
     try:
         with Transaction() as t:
             t.write(path, _add(text, span, line))
