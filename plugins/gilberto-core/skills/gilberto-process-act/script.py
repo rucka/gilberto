@@ -208,7 +208,7 @@ def _run(argv, env):
         raise MechanicError("CONFIRMATION_REQUIRED")
 
     root = vault_io.vault_root(env)
-    if i["utility"] == SLACK and integrations.is_unattended(env):
+    if i["utility"] == SLACK and integrations.is_unattended(env) and not _traced(root, i["id"]):
         p = i["params"]
         summary = f"{p['channel']} {p['text'][:PREVIEW]}"
         integrations.guard_write(root, "slack", p.get("profile") or "default", "send", i["action"], True, summary=summary)
