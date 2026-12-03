@@ -17,7 +17,7 @@ SPANS = (
     ("url", r"https?://[^\s<>\]\)]*[^\s<>\]\).,;:!?'\"]"),
     ("mention", r"(?<![\w@])@\w[\w.-]*\w|(?<![\w@])@\w"),
     ("date", r"(?<![\w.])(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/.]\d{1,2}[/.]\d{4})(?![\w])"),
-    ("number", r"(?<!\w)\d+(?:[-/.:,]\d+)*"),
+    ("number", r"(?<!\w)v?\d+(?:[-/.:,]\d+)*"),
 )
 SPAN_RE = re.compile("|".join(f"(?P<{k}>{rx})" for k, rx in SPANS), re.S)
 TONE_RE = re.compile(r"^## Tone[ \t]*\n(.*?)(?=^## |\Z)", re.S | re.M)
@@ -72,7 +72,8 @@ def _run(argv, env):
         return {"status": "ok", "text": text, "protected": spans, "tone": t, "tone_source": src}
     polished = _check(a.polished, "polished")
     have = Counter(s["text"] for s in spans)
-    missing = [s for s, n in have.items() if polished.count(s) < n]
+    got = Counter(s["text"] for s in extract(polished))
+    missing = [s for s, n in have.items() if got[s] < n]
     if missing:
         raise MechanicError("PROTECTED_SPAN_LOST", missing=missing)
     return {"status": "ok", "text": polished, "protected": extract(polished)}
