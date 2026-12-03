@@ -1,7 +1,7 @@
 import ast
 import json
 
-from li_helpers import OUT, SCRIPT
+from li_helpers import FIX as FIXTURES, OUT, SCRIPT
 
 FIELDS = ["post_id", "date", "impressions", "reactions", "comments", "shares", "clicks", "source"]
 
@@ -148,3 +148,62 @@ def test_write_failure_leaves_nothing(mod, run, drop, root, monkeypatch):
     except OSError:
         pass
     assert not (root / "projects").exists()
+
+
+def _drop_bytes(root, name, data):
+    (root / "_ingest" / name).write_bytes(data)
+    return f"_ingest/{name}"
+
+
+def test_r01_undecodable_export_is_malformed_nothing_written(run, root, drop):
+    csv_text = (FIXTURES / "export.csv").read_text(encoding="utf-8")
+    for name, data in (
+        ("x.xlsx", b"PK\x03\x04\x14\x00\x00\x00\x08\x00\xff\xfe\x80\x81binary"),
+        ("u16.csv", csv_text.encode("utf-16")),
+    ):
+        code, out, _ = run(f"--export={_drop_bytes(root, name, data)}")
+        assert code == 1 and out["status"] == "error" and out["errors"][0]["code"] == "MALFORMED_EXPORT"
+        assert not (root / "projects").exists()
+
+
+def test_r01_undecodable_export_leaves_existing_output_untouched(run, root, drop):
+    run(f"--export={drop('export.csv')}")
+    before = (root / OUT).read_bytes()
+    path = _drop_bytes(root, "x.xlsx", b"PK\x03\x04\xff\xfe\x80")
+    code, out, _ = run(f"--export={path}")
+    assert code == 1 and out["errors"][0]["code"] == "MALFORMED_EXPORT"
+    assert (root / OUT).read_bytes() == before
+
+
+def test_r01_bom_only_export_is_empty_with_notice(run, root):
+    path = _drop_bytes(root, "bom.csv", b"\xef\xbb\xbf")
+    code, out, _ = run(f"--export={path}")
+    assert code == 0 and out["status"] == "ok" and out["rows"] == 0 and "empty" in out["notice"]
+    assert json.loads((root / OUT).read_text())["rows"] == []
+
+
+def test_r01_control_bom_prefixed_valid_export_parses(run, root, drop):
+    data = b"\xef\xbb\xbf" + (FIXTURES / "export.csv").read_bytes()
+    code, out, _ = run(f"--export={_drop_bytes(root, 'bomvalid.csv', data)}")
+    assert code == 0 and out["rows"] == 2
+
+
+def test_r01_undecodable_api_file_is_malformed_api_nothing_written(run, root):
+    path = _drop_bytes(root, "bad.json", b"\xff\xfe\x80\x81{")
+    code, out, _ = run(f"--api={path}")
+    assert code == 1 and out["status"] == "error" and out["errors"][0]["code"] == "MALFORMED_API"
+    assert not (root / "projects").exists()
+
+
+def test_r01_undecodable_api_file_does_not_fall_back_to_export(run, root, drop):
+    path = _drop_bytes(root, "bad.json", b"\xff\xfe\x80\x81{")
+    code, out, _ = run(f"--api={path}", f"--export={drop('export.csv')}")
+    assert code == 1 and out["errors"][0]["code"] == "MALFORMED_API"
+    assert not (root / "projects").exists()
+
+
+def test_r01_bom_plus_whitespace_only_export_is_empty_with_notice(run, root):
+    path = _drop_bytes(root, "bomws.csv", b"\xef\xbb\xbf\n")
+    code, out, _ = run(f"--export={path}")
+    assert code == 0 and out["status"] == "ok" and out["rows"] == 0 and "empty" in out["notice"]
+    assert json.loads((root / OUT).read_text())["rows"] == []

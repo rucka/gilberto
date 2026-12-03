@@ -1,0 +1,168 @@
+{
+  "$meta": {
+    "pr": "200",
+    "phase": "r1-g1",
+    "base": "edf069608a8e821c75b1ab15eae5ad9f9c4dfc4c",
+    "trailer": "Pair-RED-Snapshot: pr=200; phase=r1-g1; base=edf069608a8e821c75b1ab15eae5ad9f9c4dfc4c; manifest=.pair/red-snapshots/pr-200-r1-g1.json",
+    "artifacts": [
+      "plugins/projects-editorial/skills/projects-editorial-capability-linkedin-ingest/tests/test_linkedin_ingest.py"
+    ]
+  },
+  "status": "red",
+  "mode": "remediation",
+  "phase": "r1-g1",
+  "inputHead": "edf069608a8e821c75b1ab15eae5ad9f9c4dfc4c",
+  "sourceOfTruth": "plugins/projects-editorial/skills/projects-editorial-capability-linkedin-ingest/script.py parse_export/_ingest_file",
+  "inventory": [
+    {
+      "id": "r0-1",
+      "producer": "script.py _ingest_file + parse_export (read/decode of --export file)",
+      "inputs": [
+        "--export file bytes"
+      ],
+      "representations": [
+        "script.py"
+      ],
+      "consumers": [
+        "result.run JSON contract",
+        "--api consumer of _ingest_file"
+      ],
+      "classes": [
+        "non-UTF-8 binary (.xlsx)",
+        "UTF-16 CSV",
+        "BOM-only",
+        "empty/zero-byte",
+        "valid BOM-prefixed",
+        "non-UTF-8 --api file (alone)",
+        "non-UTF-8 --api file with --export fallback",
+        "BOM + whitespace-only"
+      ],
+      "interactions": [
+        "undecodable export vs existing output",
+        "undecodable --api must not fall back to --export (MALFORMED_API, cf. test_api_malformed_json_is_error_not_fallback)"
+      ]
+    }
+  ],
+  "fixScope": {
+    "owner": "projects-editorial-capability-linkedin-ingest",
+    "mode": "behavioral",
+    "allowedPaths": [
+      "plugins/projects-editorial/skills/projects-editorial-capability-linkedin-ingest/script.py"
+    ]
+  },
+  "matrix": [
+    {
+      "id": "M1",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": ".xlsx zip bytes / UTF-16 CSV export",
+      "oracle": "plugins/projects-editorial/skills/projects-editorial-capability-linkedin-ingest/tests/test_linkedin_ingest.py::test_r01_undecodable_export_is_malformed_nothing_written",
+      "file": "plugins/projects-editorial/skills/projects-editorial-capability-linkedin-ingest/tests/test_linkedin_ingest.py",
+      "expected": "exit 1, errors[0].code==MALFORMED_EXPORT, projects/ not created",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "M2",
+      "kind": "interaction",
+      "baseline": "red",
+      "condition": "undecodable export after a valid ingest",
+      "oracle": "plugins/projects-editorial/skills/projects-editorial-capability-linkedin-ingest/tests/test_linkedin_ingest.py::test_r01_undecodable_export_leaves_existing_output_untouched",
+      "file": "plugins/projects-editorial/skills/projects-editorial-capability-linkedin-ingest/tests/test_linkedin_ingest.py",
+      "expected": "exit 1 MALFORMED_EXPORT, existing output bytes unchanged",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "M3",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "BOM-only CSV (empty after BOM strip)",
+      "oracle": "plugins/projects-editorial/skills/projects-editorial-capability-linkedin-ingest/tests/test_linkedin_ingest.py::test_r01_bom_only_export_is_empty_with_notice",
+      "file": "plugins/projects-editorial/skills/projects-editorial-capability-linkedin-ingest/tests/test_linkedin_ingest.py",
+      "expected": "exit 0, rows==0, notice contains \"empty\", output rows []",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "M4",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "BOM-prefixed valid export",
+      "oracle": "plugins/projects-editorial/skills/projects-editorial-capability-linkedin-ingest/tests/test_linkedin_ingest.py::test_r01_control_bom_prefixed_valid_export_parses",
+      "file": "plugins/projects-editorial/skills/projects-editorial-capability-linkedin-ingest/tests/test_linkedin_ingest.py",
+      "expected": "exit 0, rows==2",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "M5",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "existing empty/zero-byte/malformed-header cases",
+      "oracle": "plugins/projects-editorial/skills/projects-editorial-capability-linkedin-ingest/tests/test_linkedin_ingest.py::test_empty_export_zero_rows_notice",
+      "file": "plugins/projects-editorial/skills/projects-editorial-capability-linkedin-ingest/tests/test_linkedin_ingest.py",
+      "expected": "unchanged behaviour",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "GAP-1a",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "non-UTF-8 --api file alone",
+      "oracle": "plugins/projects-editorial/skills/projects-editorial-capability-linkedin-ingest/tests/test_linkedin_ingest.py::test_r01_undecodable_api_file_is_malformed_api_nothing_written",
+      "file": "plugins/projects-editorial/skills/projects-editorial-capability-linkedin-ingest/tests/test_linkedin_ingest.py",
+      "expected": "exit 1, errors[0].code==MALFORMED_API, projects/ not created",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "GAP-1b",
+      "kind": "interaction",
+      "baseline": "red",
+      "condition": "non-UTF-8 --api file + valid --export",
+      "oracle": "plugins/projects-editorial/skills/projects-editorial-capability-linkedin-ingest/tests/test_linkedin_ingest.py::test_r01_undecodable_api_file_does_not_fall_back_to_export",
+      "file": "plugins/projects-editorial/skills/projects-editorial-capability-linkedin-ingest/tests/test_linkedin_ingest.py",
+      "expected": "exit 1, MALFORMED_API, no fallback to export, nothing written",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "GAP-2",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "BOM + newline-only CSV",
+      "oracle": "plugins/projects-editorial/skills/projects-editorial-capability-linkedin-ingest/tests/test_linkedin_ingest.py::test_r01_bom_plus_whitespace_only_export_is_empty_with_notice",
+      "file": "plugins/projects-editorial/skills/projects-editorial-capability-linkedin-ingest/tests/test_linkedin_ingest.py",
+      "expected": "exit 0, rows==0, notice contains \"empty\", output rows []",
+      "covers": [
+        "r0-1"
+      ]
+    }
+  ],
+  "redTests": [
+    {
+      "file": "plugins/projects-editorial/skills/projects-editorial-capability-linkedin-ingest/tests/test_linkedin_ingest.py",
+      "kind": "test",
+      "baseline": "red",
+      "sha256": "sha256:28b476df2cf332280984fb02b3bc903112c7da2f3f2742c222e2796516501dcc",
+      "command": "uv run --with pytest python -m pytest -q plugins/projects-editorial/skills/projects-editorial-capability-linkedin-ingest/tests/test_linkedin_ingest.py",
+      "observed": "FAILED 6: test_r01_undecodable_export_is_malformed_nothing_written, test_r01_undecodable_export_leaves_existing_output_untouched, test_r01_bom_only_export_is_empty_with_notice, test_r01_undecodable_api_file_is_malformed_api_nothing_written, test_r01_undecodable_api_file_does_not_fall_back_to_export, test_r01_bom_plus_whitespace_only_export_is_empty_with_notice; 6 failed, 20 passed"
+    }
+  ],
+  "testExempt": false,
+  "changedRows": [
+    "GAP-1a",
+    "GAP-1b",
+    "GAP-2"
+  ],
+  "attempt": 2
+}
