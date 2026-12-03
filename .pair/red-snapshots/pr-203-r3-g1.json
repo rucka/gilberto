@@ -1,0 +1,281 @@
+{
+  "$meta": {
+    "pr": "203",
+    "phase": "r3-g1",
+    "base": "596076d79f9a45c3c8bf11a73c9b8ed97b898bef",
+    "trailer": "Pair-RED-Snapshot: pr=203; phase=r3-g1; base=596076d79f9a45c3c8bf11a73c9b8ed97b898bef; manifest=.pair/red-snapshots/pr-203-r3-g1.json",
+    "artifacts": [
+      "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_typographic_minus.py",
+      "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_typographic_minus_controls.py",
+      "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_perf.py",
+      "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_perf_controls.py"
+    ]
+  },
+  "status": "red",
+  "mode": "repair",
+  "inputHead": "596076d79f9a45c3c8bf11a73c9b8ed97b898bef",
+  "sourceOfTruth": "plugins/gilberto-core/skills/utility-humanize/script.py",
+  "inventory": [
+    {
+      "id": "r1-4",
+      "producer": "script.py SPANS 'number' regex (sign class [-+]) + extract()",
+      "inputs": [
+        "--text",
+        "--polished"
+      ],
+      "representations": [
+        "plugins/gilberto-core/skills/utility-humanize/script.py"
+      ],
+      "consumers": [
+        "utility-humanize verify/extract callers"
+      ],
+      "classes": [
+        "U+2212 minus-signed number dropped -> lost",
+        "U+2013 en-dash-signed number dropped -> lost",
+        "signed number one span (also after punctuation)",
+        "preserved typographic-signed number passes",
+        "ASCII sign, range 3-5, ISO date unchanged",
+        "en/minus between digits with no sign context (3–5) stays two number spans",
+        "spaced dash '– 5' is not a sign"
+      ],
+      "interactions": [
+        "sign class vs lookbehind (?<![\\w-]) after word char",
+        "sign vs date span",
+        "sign vs email local part"
+      ]
+    },
+    {
+      "id": "r2-5",
+      "producer": "script.py SPANS 'email' [\\w.+-]+@… and 'number' letter-prefix [^\\W\\d_]* regexes, extract()",
+      "inputs": [
+        "--text",
+        "--polished"
+      ],
+      "representations": [
+        "plugins/gilberto-core/skills/utility-humanize/script.py"
+      ],
+      "consumers": [
+        "extract",
+        "verify (calls extract twice)"
+      ],
+      "classes": [
+        "long ASCII/non-ASCII letter run, no @/digit",
+        "mixed alnum word run ('a1'*N)",
+        "underscore-joined word run ('a_'*N)",
+        "symbol runs ('-'*N, 'a.'*N, 'a+'*N): email start scan [\\w.+-]+ over symbol chars, same root cause, quadratic at base",
+        "word run with '@' and failing domain ('a'*N+'@'+'a'*N, 'a1'*N/2+'@'+'b'*N)",
+        "verify on long word run",
+        "span semantics unchanged (email/number/glued/date controls)"
+      ],
+      "interactions": [
+        "email start scan vs number letter-prefix scan on same run",
+        "email local-part scan vs failing domain after '@'"
+      ],
+      "sharedRule": "every email/number start position must fail in O(1): any run of [\\w.+-] chars, with or without '@', extracts in linear time"
+    }
+  ],
+  "fixScope": {
+    "owner": "utility-humanize/script.py",
+    "mode": "behavioral",
+    "allowedPaths": [
+      "plugins/gilberto-core/skills/utility-humanize/script.py"
+    ]
+  },
+  "matrix": [
+    {
+      "id": "R3-W1",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "verify U+2212/U+2013 signed number dropped (3 texts x 2 signs)",
+      "oracle": "uv run --frozen --project tools/skill-tests pytest plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_typographic_minus.py -p no:cacheprovider --no-cov -q",
+      "file": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_typographic_minus.py",
+      "expected": "exit 1, PROTECTED_SPAN_LOST, missing == ['<sign>5']",
+      "covers": [
+        "r1-4"
+      ],
+      "regression": true
+    },
+    {
+      "id": "R3-W2",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "extract U+2212/U+2013 signed number, plain and after '('",
+      "oracle": "uv run --frozen --project tools/skill-tests pytest plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_typographic_minus.py -p no:cacheprovider --no-cov -q",
+      "file": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_typographic_minus.py",
+      "expected": "protected == ['<sign>5'] single span",
+      "covers": [
+        "r1-4"
+      ],
+      "regression": true
+    },
+    {
+      "id": "R3-C1",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "extract 3-5, 3–5, 3−5, 2026-12-03, -5, +5, '– 5', '− 5', a–5@x.com",
+      "oracle": "uv run --frozen --project tools/skill-tests pytest plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_typographic_minus_controls.py -p no:cacheprovider --no-cov -q",
+      "file": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_typographic_minus_controls.py",
+      "expected": "spans unchanged (see parametrization)",
+      "covers": [
+        "r1-4"
+      ]
+    },
+    {
+      "id": "R3-C2",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "verify preserved typographic-signed number",
+      "oracle": "uv run --frozen --project tools/skill-tests pytest plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_typographic_minus_controls.py -p no:cacheprovider --no-cov -q",
+      "file": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_typographic_minus_controls.py",
+      "expected": "exit 0 status ok",
+      "covers": [
+        "r1-4"
+      ]
+    },
+    {
+      "id": "R3-W3",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "extract 'a'*30000 and 'é'*30000 (base 2.6-2.9s)",
+      "oracle": "uv run --frozen --project tools/skill-tests pytest plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_perf.py -p no:cacheprovider --no-cov -q",
+      "file": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_perf.py",
+      "expected": "< 1.0s",
+      "covers": [
+        "r2-5"
+      ]
+    },
+    {
+      "id": "R3-W4",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "verify 'a'*20000 same text",
+      "oracle": "uv run --frozen --project tools/skill-tests pytest plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_perf.py -p no:cacheprovider --no-cov -q",
+      "file": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_perf.py",
+      "expected": "exit 0 and < 1.0s",
+      "covers": [
+        "r2-5"
+      ]
+    },
+    {
+      "id": "R3-C3",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "extract semantics: email/number/glued/date/address-digit cases",
+      "oracle": "uv run --frozen --project tools/skill-tests pytest plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_perf_controls.py -p no:cacheprovider --no-cov -q",
+      "file": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_perf_controls.py",
+      "expected": "spans unchanged",
+      "covers": [
+        "r2-5"
+      ]
+    },
+    {
+      "id": "R3-C4",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "extract '-'*40000, 'a.'*20000, 'a+'*20000 (base 3.3-4.0s; 20k-char runs 1.03-1.4s at base, 2x larger N gives >=3x margin)",
+      "oracle": "uv run --frozen --project tools/skill-tests pytest plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_perf.py -p no:cacheprovider --no-cov -q",
+      "file": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_perf.py",
+      "expected": "< 1.0s",
+      "covers": [
+        "r2-5"
+      ]
+    },
+    {
+      "id": "R3-W5",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "extract 'a1'*20000 and 'a_'*20000 (base 4.5-5.1s)",
+      "oracle": "uv run --frozen --project tools/skill-tests pytest plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_perf.py -p no:cacheprovider --no-cov -q",
+      "file": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_perf.py",
+      "expected": "< 1.0s",
+      "covers": [
+        "r2-5"
+      ]
+    },
+    {
+      "id": "R3-W6",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "extract 'a'*10000+'@'+'a'*10000 and 'a1'*5000+'@'+'b'*10000 (base 2.5s)",
+      "oracle": "uv run --frozen --project tools/skill-tests pytest plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_perf.py -p no:cacheprovider --no-cov -q",
+      "file": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_perf.py",
+      "expected": "< 1.0s",
+      "covers": [
+        "r2-5"
+      ]
+    }
+  ],
+  "redTests": [
+    {
+      "file": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_typographic_minus.py",
+      "kind": "test",
+      "baseline": "red",
+      "sha256": "sha256:ba0da51415c21e84e1933cbad6e49d7ffb96fffa13340c3cd99b830f51db7c03",
+      "command": "uv run --frozen --project tools/skill-tests pytest plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_typographic_minus.py -p no:cacheprovider --no-cov -q",
+      "observed": "10 failed"
+    },
+    {
+      "file": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_typographic_minus_controls.py",
+      "kind": "test",
+      "baseline": "pass",
+      "sha256": "sha256:91bb6b093e88f8e485ee4cb3fbdcc8026dbc05b96ed3aa9bb7d9f793c11a6ce3",
+      "command": "uv run --frozen --project tools/skill-tests pytest plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_typographic_minus_controls.py -p no:cacheprovider --no-cov -q",
+      "observed": "11 passed"
+    },
+    {
+      "file": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_perf.py",
+      "kind": "test",
+      "baseline": "red",
+      "sha256": "sha256:4f7a4dfdd5619e5387a8110bad6c1f7510da9a369154ab11fffebd4a80269b6e",
+      "command": "uv run --frozen --project tools/skill-tests pytest plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_perf.py -p no:cacheprovider --no-cov -q",
+      "observed": "10 failed"
+    },
+    {
+      "file": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_perf_controls.py",
+      "kind": "test",
+      "baseline": "pass",
+      "sha256": "sha256:7a0048d6e7e8b0e2f83b9eec19ff99720e50630cdd3e2c0d6205291f2d4e77f6",
+      "command": "uv run --frozen --project tools/skill-tests pytest plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_perf_controls.py -p no:cacheprovider --no-cov -q",
+      "observed": "10 passed"
+    }
+  ],
+  "testExempt": false,
+  "plan": {
+    "groups": [
+      {
+        "groupId": "r3-g1",
+        "owner": "utility-humanize/script.py",
+        "mode": "behavioral",
+        "allowedPaths": [
+          "plugins/gilberto-core/skills/utility-humanize/script.py"
+        ],
+        "oracle": "uv run --frozen --project tools/skill-tests pytest plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_typographic_minus.py -p no:cacheprovider --no-cov -q",
+        "findings": [
+          "r1-4",
+          "r2-5"
+        ],
+        "dependsOn": []
+      }
+    ],
+    "carried": []
+  },
+  "reconciled": [
+    {
+      "path": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_perf.py",
+      "sha256": "sha256:929d9687ddd3ed084a783594ae5ecde7cb42d101a8e9300d9586a5a9666c2f4e",
+      "note": "owned by attempt 1; rewritten in place"
+    },
+    {
+      "path": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_perf_controls.py",
+      "sha256": "sha256:993c2fc5025c24fc7febe85c45e013f90a7cb296cb0dfed60b3a1f9a7d1c8136",
+      "note": "owned by attempt 1; rewritten in place"
+    }
+  ],
+  "preserved": [],
+  "changedRows": [
+    "R3-C4",
+    "R3-W3",
+    "R3-W5",
+    "R3-W6"
+  ]
+}
