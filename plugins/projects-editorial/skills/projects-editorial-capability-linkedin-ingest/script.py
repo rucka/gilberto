@@ -75,9 +75,10 @@ def _row(raw, where, source, code):
 
 def parse_export(text):
     """LinkedIn CSV export -> (rows, unknown columns). Pure; tolerant header mapping."""
+    text = text.lstrip("\ufeff")
     if not text.strip():
         return [], []
-    reader = csv.reader(io.StringIO(text.lstrip("﻿")))
+    reader = csv.reader(io.StringIO(text))
     header = next(reader)
     cols = [_BY_ALIAS.get(h.strip().lower()) for h in header]
     if "post_id" not in cols or "date" not in cols:
@@ -102,13 +103,16 @@ def normalise_api(text):
     return [_row(p, f"post {i}", "api", "MALFORMED_API") for i, p in enumerate(posts, 1)]
 
 
-def _ingest_file(root, rel):
+def _ingest_file(root, rel, bad_code):
     base = os.path.realpath(os.path.join(root, "_ingest"))
     path = os.path.realpath(os.path.join(root, rel))
     if os.path.commonpath([base, path]) != base or not os.path.isfile(path):
         raise MechanicError("INVALID_PATH", detail=f"not a file inside _ingest/: {rel}")
-    with open(path, encoding="utf-8") as f:
-        return f.read()
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except UnicodeDecodeError:
+        raise MechanicError(bad_code, detail=f"not UTF-8 text: {rel}")
 
 
 def _existing(path):
@@ -137,15 +141,15 @@ def _run(argv, env):
     rows = None
     if a.api:
         try:
-            text = _ingest_file(root, a.api)
+            text = _ingest_file(root, a.api, "MALFORMED_API")
         except MechanicError as e:
-            if not a.export:
+            if e.code != "INVALID_PATH" or not a.export:
                 raise
             extra["apiUnavailable"] = True
         else:
             rows, extra["path"] = normalise_api(text), "api"
     if rows is None:
-        rows, unknown = parse_export(_ingest_file(root, a.export))
+        rows, unknown = parse_export(_ingest_file(root, a.export, "MALFORMED_EXPORT"))
         extra["path"], extra["unknownColumns"] = "export", unknown
         if not rows:
             extra["notice"] = "empty export: 0 rows"
