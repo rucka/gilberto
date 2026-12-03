@@ -40,5 +40,6 @@ def run(fn, argv, env):
         log(f"error: {e.code}")
         emit("error", errors=[e.as_dict()])
         return 1
-    emit("skipped" if skipped and not written else "ok", written, skipped, **(extra[0] if extra else {}))
+    extra = dict(extra[0]) if extra else {}
+    emit(extra.pop("status", "skipped" if skipped and not written else "ok"), written, skipped, **extra)
     return 0
