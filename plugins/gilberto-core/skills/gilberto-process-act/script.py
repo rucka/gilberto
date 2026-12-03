@@ -114,6 +114,22 @@ def _block(text, rel):
     return text.index(START), text.index(END)
 
 
+def _traced(root, iid):
+    for d, _, files in os.walk(os.path.join(root, "journey")):
+        for n in files:
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}\.md", n):
+                continue
+            try:
+                with open(os.path.join(d, n), encoding="utf-8") as f:
+                    t = f.read()
+                span = _block(t, n)
+            except (OSError, UnicodeDecodeError, MechanicError):
+                continue
+            if span and iid in ID_MARK.findall(t[span[0] : span[1]]):
+                return True
+    return False
+
+
 def _add(text, span, line):
     eol = "\r\n" if "\r\n" in text else "\n"
     if span:
@@ -151,6 +167,9 @@ def _run(argv, env):
     day = now.date().isoformat()
     _link_day(env, day)
     rel = f"journey/{day[:4]}/{day[5:7]}/{day}.md"
+    if _traced(root, i["id"]):
+        result.log("skipped (idempotent)")
+        return [], [rel], {}
     path = vault_io.resolve(root, rel)
     try:
         with open(path, encoding="utf-8", newline="") as f:
@@ -158,9 +177,6 @@ def _run(argv, env):
     except UnicodeDecodeError:
         raise MechanicError("INVALID_ENCODING", path=rel)
     span = _block(text, rel)
-    if span and i["id"] in ID_MARK.findall(text[span[0] : span[1]]):
-        result.log("skipped (idempotent)")
-        return [], [rel], {}
 
     if a.confirmed == "yes":
         status, out, err = _execute(env, i)

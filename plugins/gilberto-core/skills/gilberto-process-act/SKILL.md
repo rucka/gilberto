@@ -19,6 +19,6 @@ Surface the stdout JSON `{status, written, skipped, errors, result?}` as-is; pro
 
 - Dispatch: `<skills>/<utility>/script.py` (`utility-*` / `connector-*`), params → `--k=v` (`true` → `--k`, `false` omitted), 300 s timeout, JSON stdout. Failure = non-zero exit, `errors` in the JSON, bad JSON, or timeout.
 - Trace: `<!-- gilberto:actions -->` block under `## Actions` of `journey/YYYY/MM/<date>.md` (section/block added when missing, rest byte-stable); day note ensured first via `gilberto-capability-journey-daily-link-day`. Line: `- HH:MM <action> — <status> — <utility>` (+ ` — error: <code>` when failed) + hidden `<!-- id:<id> -->`. No params in the trace.
-- Idempotent by `id`: id already traced ⇒ `skipped`, utility not run again.
+- Idempotent by `id`: id already traced in any journey day note ⇒ `skipped`, utility not run again.
 - Outcomes: `ok` (executed, `result` = utility JSON) · `declined` · `skipped` · errors (exit 1): `INVALID_ARGS`, `INVALID_INTENTION`, `UTILITY_NOT_FOUND`, `CONFIRMATION_REQUIRED` (nothing written, nothing run); `INVALID_ENCODING` / `INVALID_INDEX` / `STEP_MISSING` / link-day's own error (day note problem, action not executed); `UTILITY_FAILED` (traced `failed`, `error` code); `TRACE_WRITE_FAILED` (action already ran: `status` and `result` are in the error — report loudly, never re-run).
 - Out of scope: auto-approval thresholds, concrete utilities.
