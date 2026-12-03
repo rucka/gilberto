@@ -1,0 +1,284 @@
+{
+  "$meta": {
+    "pr": "203",
+    "phase": "r1-g1",
+    "base": "2af32f268a8d3f570126648fd39d6b2f6ce7d3f9",
+    "trailer": "Pair-RED-Snapshot: pr=203; phase=r1-g1; base=2af32f268a8d3f570126648fd39d6b2f6ce7d3f9; manifest=.pair/red-snapshots/pr-203-r1-g1.json",
+    "artifacts": [
+      "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans.py",
+      "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_controls.py"
+    ]
+  },
+  "status": "red",
+  "mode": "remediation",
+  "inputHead": "2af32f268a8d3f570126648fd39d6b2f6ce7d3f9",
+  "sourceOfTruth": "plugins/gilberto-core/skills/utility-humanize/script.py",
+  "inventory": [
+    {
+      "id": "r0-1",
+      "producer": "script.py _run verify branch (span multiset comparison over extract())",
+      "inputs": [
+        "--text",
+        "--polished"
+      ],
+      "representations": [
+        "plugins/gilberto-core/skills/utility-humanize/script.py"
+      ],
+      "consumers": [
+        "utility-humanize SKILL.md callers"
+      ],
+      "classes": [
+        "span is substring of another polished token (3 in 2026-12-03, 42 in 425)",
+        "url extended (a.com -> a.com/evil)",
+        "mention extended (@bob -> @bobby)",
+        "duplicate original span dropped",
+        "spans preserved reordered/with extras (control)",
+        "date extended by a leading digit (03/12/2026 -> 103/12/2026)",
+        "date extended by a trailing digit (2026-12-03 -> 2026-12-031)",
+        "wikilink wrapped in extra bracket ([[a]] -> [[[a]]])",
+        "code span absorbed into larger fenced span (`x` -> ```x```)"
+      ],
+      "interactions": [
+        "number span vs date span in same text"
+      ]
+    },
+    {
+      "id": "r0-2",
+      "producer": "script.py SPANS number pattern (?<!\\w)",
+      "inputs": [
+        "--text"
+      ],
+      "representations": [
+        "plugins/gilberto-core/skills/utility-humanize/script.py"
+      ],
+      "consumers": [
+        "extract",
+        "verify"
+      ],
+      "classes": [
+        "version v2.0 (digits glued to letter)",
+        "version preserved (control)",
+        "email digits stay unprotected (boundary)"
+      ],
+      "interactions": [
+        "extract feeds verify"
+      ],
+      "rationale": "scope: version-prefix only (v<digits>, digits glued to a v-prefixed version). Other letter-glued identifiers (build42) stay intentionally unprotected, same as email digits (boundary R1-B1); the reported defect is version tokens."
+    },
+    {
+      "id": "r0-3",
+      "producer": "anatomy-file-map ADL Preferences row (registry of preferences sections)",
+      "inputs": [
+        ".pair/adoption/decision-log/2026-10-27-anatomy-file-map.md"
+      ],
+      "representations": [
+        ".pair/adoption/decision-log/2026-10-27-anatomy-file-map.md",
+        "plugins/gilberto-core/skills/utility-humanize/SKILL.md"
+      ],
+      "consumers": [
+        "bootstrap",
+        "reflect-evolve"
+      ],
+      "classes": [
+        "## Tone listed in Preferences row"
+      ],
+      "interactions": []
+    }
+  ],
+  "fixScope": {
+    "owner": "utility-humanize/script.py",
+    "mode": "behavioral",
+    "allowedPaths": [
+      "plugins/gilberto-core/skills/utility-humanize/script.py"
+    ]
+  },
+  "matrix": [
+    {
+      "id": "R1-W1",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "verify altered span (3->5 within date, 42->425, url extended, @bob->@bobby, date 03/12/2026->103/12/2026, date 2026-12-03->2026-12-031, wikilink [[a]]->[[[a]]], code `x`->```x```)",
+      "oracle": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans.py (uv run --frozen --project tools/skill-tests pytest plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans.py -p no:cacheprovider --no-cov -q)",
+      "file": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans.py",
+      "expected": "exit 1, PROTECTED_SPAN_LOST, errors[0].missing == original span",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "R1-W2",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "extract \"upgrade to v2.0\"",
+      "oracle": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans.py (uv run --frozen --project tools/skill-tests pytest plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans.py -p no:cacheprovider --no-cov -q)",
+      "file": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans.py",
+      "expected": "a protected span contains \"2.0\"",
+      "covers": [
+        "r0-2"
+      ],
+      "rationale": "scope: version-prefix only (v<digits>, digits glued to a v-prefixed version). Other letter-glued identifiers (build42) stay intentionally unprotected, same as email digits (boundary R1-B1); the reported defect is version tokens."
+    },
+    {
+      "id": "R1-W3",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "verify v2.0 -> v3.0 (dotted) and v2 -> v3 (dotless, test_version_change_lost)",
+      "oracle": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans.py (uv run --frozen --project tools/skill-tests pytest plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans.py -p no:cacheprovider --no-cov -q)",
+      "file": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans.py",
+      "expected": "exit 1 PROTECTED_SPAN_LOST; dotless errors[0].missing == [\"v2\"]",
+      "covers": [
+        "r0-2"
+      ],
+      "rationale": "v<digits> class: dotted and dotless versions both discriminated"
+    },
+    {
+      "id": "R1-W4",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "verify date 03/12/2026 -> 103/12/2026 and 2026-12-03 -> 2026-12-031",
+      "oracle": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans.py (uv run --frozen --project tools/skill-tests pytest plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans.py -p no:cacheprovider --no-cov -q)",
+      "file": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans.py",
+      "expected": "exit 1, PROTECTED_SPAN_LOST, errors[0].missing == [\"03/12/2026\"] / [\"2026-12-03\"]",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "R1-W5",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "verify wikilink [[a]] -> [[[a]]]",
+      "oracle": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans.py (uv run --frozen --project tools/skill-tests pytest plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans.py -p no:cacheprovider --no-cov -q)",
+      "file": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans.py",
+      "expected": "exit 1, PROTECTED_SPAN_LOST, errors[0].missing == [\"[[a]]\"]",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "R1-W6",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "verify code span `x` absorbed into ```x```",
+      "oracle": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans.py (uv run --frozen --project tools/skill-tests pytest plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans.py -p no:cacheprovider --no-cov -q)",
+      "file": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans.py",
+      "expected": "exit 1, PROTECTED_SPAN_LOST, errors[0].missing == [\"`x`\"]",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "R1-C1",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "verify spans preserved reordered/with extras/version kept (v2.0 and dotless v2)",
+      "oracle": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_controls.py (uv run --frozen --project tools/skill-tests pytest plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_controls.py -p no:cacheprovider --no-cov -q)",
+      "file": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_controls.py",
+      "expected": "exit 0 status ok",
+      "covers": [
+        "r0-1",
+        "r0-2"
+      ]
+    },
+    {
+      "id": "R1-C2",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "verify duplicate span dropped (7 and 7 -> 7)",
+      "oracle": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_controls.py (uv run --frozen --project tools/skill-tests pytest plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_controls.py -p no:cacheprovider --no-cov -q)",
+      "file": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_controls.py",
+      "expected": "exit 1 missing [\"7\"]",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "R1-B1",
+      "kind": "boundary",
+      "baseline": "pass",
+      "condition": "email with digits bob42@x7.com and v+digits local part dev2@x7.com (test_email_digits_not_protected)",
+      "oracle": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_controls.py (uv run --frozen --project tools/skill-tests pytest plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_controls.py -p no:cacheprovider --no-cov -q)",
+      "file": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_controls.py",
+      "expected": "extract protected == []",
+      "covers": [
+        "r0-2"
+      ],
+      "rationale": "unanchored v\\d+ pattern would protect v2 inside dev2@x7.com"
+    }
+  ],
+  "redTests": [
+    {
+      "file": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans.py",
+      "kind": "test",
+      "baseline": "red",
+      "sha256": "sha256:fb7cf96a816428d53b58ae9d852eca2600427d8159246686b987a81e20f72acd",
+      "command": "uv run --frozen --project tools/skill-tests pytest plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans.py -p no:cacheprovider --no-cov -q",
+      "observed": "11 failed"
+    },
+    {
+      "file": "plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_controls.py",
+      "kind": "test",
+      "baseline": "pass",
+      "sha256": "sha256:3b1637bfea5a1f03a4d1a49a643e9d778ff723e9ba1400a61b127d04ab1c559f",
+      "command": "uv run --frozen --project tools/skill-tests pytest plugins/gilberto-core/skills/utility-humanize/tests/test_protected_spans_controls.py -p no:cacheprovider --no-cov -q",
+      "observed": "8 passed"
+    }
+  ],
+  "testExempt": false,
+  "plan": {
+    "groups": [
+      {
+        "groupId": "r1-g1",
+        "owner": "utility-humanize/script.py",
+        "mode": "behavioral",
+        "allowedPaths": [
+          "plugins/gilberto-core/skills/utility-humanize/script.py"
+        ],
+        "oracle": "pytest test_protected_spans.py",
+        "findings": [
+          "r0-1",
+          "r0-2"
+        ],
+        "dependsOn": []
+      },
+      {
+        "groupId": "r1-g2",
+        "owner": "anatomy file map ADL",
+        "mode": "doc",
+        "allowedPaths": [
+          ".pair/adoption/decision-log/2026-10-27-anatomy-file-map.md",
+          "plugins/gilberto-core/skills/utility-humanize/SKILL.md"
+        ],
+        "oracle": "checklist",
+        "findings": [
+          "r0-3"
+        ],
+        "dependsOn": [],
+        "findingPaths": {
+          "r0-3": [
+            ".pair/adoption/decision-log/2026-10-27-anatomy-file-map.md",
+            "plugins/gilberto-core/skills/utility-humanize/SKILL.md"
+          ]
+        }
+      }
+    ],
+    "carried": []
+  },
+  "groupId": "r1-g1",
+  "remediationBatchId": "r1",
+  "laterGroupChecklists": {
+    "r1-g2": [
+      {
+        "id": "R2-K1",
+        "finding": "r0-3",
+        "requirement": "Preferences row of the anatomy file map lists `## Tone` (optional; consumer utility-humanize; default neutral first-person)",
+        "authority": ".pair/adoption/decision-log/2026-10-27-anatomy-file-map.md Preferences row; precedent `## Topics` ADL 2026-11-02; script.py TONE_RE"
+      }
+    ]
+  },
+  "changedRows": [
+    "R1-W3",
+    "R1-B1",
+    "R1-C1"
+  ]
+}
