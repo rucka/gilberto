@@ -16,15 +16,23 @@ SPANS = (
     ("wikilink", r"\[\[[^\]\n]+\]\]"),
     ("url", r"https?://[^\s<>\]\)]*[^\s<>\]\).,;:!?'\"]"),
     ("mention", r"(?<![\w@])@\w[\w.-]*\w|(?<![\w@])@\w"),
+    ("email", r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"),
     ("date", r"(?<![\w.])(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/.]\d{1,2}[/.]\d{4})(?![\w])"),
-    ("number", r"(?<!\w)v?\d+(?:[-/.:,]\d+)*"),
+    ("number", r"(?:(?<![\w-])[-+]|(?<!\w))[^\W\d_]*\d+(?:[-/.:,]\d+)*"),
 )
+ADDR_NUM_RE = re.compile(r"(?<!\w)\d+(?:[-/.:,]\d+)*")
 SPAN_RE = re.compile("|".join(f"(?P<{k}>{rx})" for k, rx in SPANS), re.S)
 TONE_RE = re.compile(r"^## Tone[ \t]*\n(.*?)(?=^## |\Z)", re.S | re.M)
 
 
 def extract(text):
-    return [{"kind": m.lastgroup, "text": m.group(), "start": m.start(), "end": m.end()} for m in SPAN_RE.finditer(text)]
+    out = []
+    for m in SPAN_RE.finditer(text):
+        if m.lastgroup == "email":
+            out += [{"kind": "number", "text": n.group(), "start": m.start() + n.start(), "end": m.start() + n.end()} for n in ADDR_NUM_RE.finditer(m.group())]
+        else:
+            out.append({"kind": m.lastgroup, "text": m.group(), "start": m.start(), "end": m.end()})
+    return out
 
 
 def tone(env):
