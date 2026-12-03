@@ -120,11 +120,14 @@ def _traced(root, iid):
             if not re.fullmatch(r"\d{4}-\d{2}-\d{2}\.md", n):
                 continue
             try:
-                with open(os.path.join(d, n), encoding="utf-8") as f:
-                    t = f.read()
-                span = _block(t, n)
-            except (OSError, UnicodeDecodeError, MechanicError):
+                with open(os.path.join(d, n), "rb") as f:
+                    t = f.read().decode("utf-8", "replace")
+            except OSError:
                 continue
+            try:
+                span = _block(t, n)
+            except MechanicError:
+                span = (0, len(t))
             if span and iid in ID_MARK.findall(t[span[0] : span[1]]):
                 return True
     return False
