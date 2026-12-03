@@ -1,0 +1,116 @@
+{
+  "$meta": {
+    "pr": "206",
+    "phase": "r1-g1",
+    "base": "5e8bb41612d21667c5d7b61d46712dc6914ae083",
+    "trailer": "Pair-RED-Snapshot: pr=206; phase=r1-g1; base=5e8bb41612d21667c5d7b61d46712dc6914ae083; manifest=.pair/red-snapshots/pr-206-r1-g1.json",
+    "artifacts": [
+      "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_slack.py"
+    ]
+  },
+  "mode": "remediation",
+  "inputHead": "5e8bb41612d21667c5d7b61d46712dc6914ae083",
+  "sourceOfTruth": "plugins/gilberto-core/skills/gilberto-process-act/script.py::_run",
+  "inventory": [
+    {
+      "id": "r0-1",
+      "producer": "script.py::_run (ordering of _traced idempotency check vs unattended guard)",
+      "inputs": [
+        "--intention id",
+        "--confirmed",
+        "GILBERTO_UNATTENDED env",
+        "journey day-note trace"
+      ],
+      "representations": [
+        "script.py"
+      ],
+      "consumers": [
+        "journey/tasks.md",
+        "journey day note"
+      ],
+      "classes": [
+        "traced id + unattended + confirmed=yes => skipped, no task",
+        "traced id + unattended + confirmed=no => skipped, no task",
+        "untraced id + unattended => pending + task"
+      ],
+      "interactions": [
+        "executed run then unattended re-run"
+      ],
+      "rationale": "confirmed yes/no not equivalent by assumption: each gets its own witness"
+    }
+  ],
+  "fixScope": {
+    "owner": "gilberto-process-act",
+    "mode": "behavioral",
+    "allowedPaths": [
+      "plugins/gilberto-core/skills/gilberto-process-act/script.py"
+    ]
+  },
+  "matrix": [
+    {
+      "id": "r0-1-w1",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "id executed then re-run with GILBERTO_UNATTENDED=1",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_slack.py::test_unattended_rerun_of_traced_id_skipped",
+      "file": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_slack.py",
+      "expected": "status skipped, 1 utility call, journey/tasks.md absent",
+      "covers": [
+        "r0-1"
+      ],
+      "command": "uvx pytest plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_slack.py -k test_unattended_rerun_of_traced_id_skipped"
+    },
+    {
+      "id": "r0-1-w2",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "id executed then re-run with GILBERTO_UNATTENDED=1 and --confirmed=no",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_slack.py::test_unattended_rerun_of_traced_id_confirmed_no_skipped",
+      "file": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_slack.py",
+      "expected": "status skipped, 1 utility call, journey/tasks.md absent",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "r0-1-c1",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "untraced id unattended",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_slack.py::test_unattended_untraced_id_still_pending",
+      "file": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_slack.py",
+      "expected": "status pending, no call, tasks.md exists",
+      "covers": [
+        "r0-1"
+      ],
+      "command": "uvx pytest plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_slack.py -k test_unattended_untraced_id_still_pending"
+    },
+    {
+      "id": "r0-1-c2",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "attended idempotent rerun (AC-7)",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_slack.py::test_idempotent_rerun",
+      "file": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_slack.py",
+      "expected": "status skipped",
+      "covers": [
+        "r0-1"
+      ],
+      "command": "uvx pytest plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_slack.py -k test_idempotent_rerun"
+    }
+  ],
+  "redTests": [
+    {
+      "file": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_slack.py",
+      "kind": "test",
+      "baseline": "red",
+      "sha256": "sha256:c05f7ece90f4d73d80821e43cb29fd5f1b17409f20f46f785543abe1cb79f495",
+      "command": "uvx pytest plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_slack.py -k test_unattended_rerun_of_traced_id",
+      "observed": "2 failed: assert pending == skipped (w1 yes, w2 no)"
+    }
+  ],
+  "testExempt": false,
+  "changedRows": [
+    "r0-1-w2"
+  ]
+}

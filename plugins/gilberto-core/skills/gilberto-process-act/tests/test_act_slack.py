@@ -164,3 +164,26 @@ def test_text_at_limit_ok(act, slack):
 def test_utility_missing(act, avault):
     code, out, _ = act("run", f"--intention={itn()}", "--confirmed=yes")
     assert code == 1 and out["errors"][0]["code"] == "UTILITY_NOT_FOUND"
+
+
+# AC-7 unattended re-run of an already-traced id
+def test_unattended_rerun_of_traced_id_skipped(act, slack, avault, fake_log):
+    act("run", f"--intention={itn()}", "--confirmed=yes")
+    code, out, _ = act("run", f"--intention={itn()}", "--confirmed=yes", env={"GILBERTO_UNATTENDED": "1"})
+    assert code == 0 and out["status"] == "skipped" and len(calls(fake_log)) == 1
+    assert not (avault / "journey/tasks.md").exists()
+
+
+# control: untraced id unattended stays pending
+def test_unattended_untraced_id_still_pending(act, slack, avault, fake_log):
+    code, out, _ = act("run", f"--intention={itn()}", "--confirmed=yes", env={"GILBERTO_UNATTENDED": "1"})
+    assert code == 0 and out["status"] == "pending" and calls(fake_log) == []
+    assert (avault / "journey/tasks.md").exists()
+
+
+# traced id re-run unattended with --confirmed=no is skipped too
+def test_unattended_rerun_of_traced_id_confirmed_no_skipped(act, slack, avault, fake_log):
+    act("run", f"--intention={itn()}", "--confirmed=yes")
+    code, out, _ = act("run", f"--intention={itn()}", "--confirmed=no", env={"GILBERTO_UNATTENDED": "1"})
+    assert code == 0 and out["status"] == "skipped" and len(calls(fake_log)) == 1
+    assert not (avault / "journey/tasks.md").exists()
