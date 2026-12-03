@@ -1,0 +1,85 @@
+{
+  "$meta": {
+    "pr": "202",
+    "phase": "r4-g1",
+    "base": "4c53a6979cfbbc4b457de6ed5df2151bb1213d7e",
+    "trailer": "Pair-RED-Snapshot: pr=202; phase=r4-g1; base=4c53a6979cfbbc4b457de6ed5df2151bb1213d7e; manifest=.pair/red-snapshots/pr-202-r4-g1.json",
+    "artifacts": []
+  },
+  "mode": "repair",
+  "phase": "r4-g1",
+  "inputHead": "4c53a6979cfbbc4b457de6ed5df2151bb1213d7e",
+  "sourceOfTruth": "plugins/gilberto-core/.claude-plugin/plugin.json (lines 22-27: act, capture, ingest, reflect, structure, surface) + a-day-with-gilberto.mdx per-step labels (:12 surface, :24 ingest, :27 capture, :29 reflect)",
+  "inventory": [
+    {
+      "id": "r1-3",
+      "producer": "docs prose: apps/website/content/docs/a-day-with-gilberto.mdx line 6 'Target experience' banner",
+      "inputs": [
+        "plugin.json ships gilberto-process-act/capture/ingest/reflect/structure/surface",
+        "NEXT (#20) not in plugin.json"
+      ],
+      "representations": [
+        "a-day-with-gilberto.mdx:6"
+      ],
+      "consumers": [
+        "docs readers",
+        "apps/website/lib/content.test.ts"
+      ],
+      "classes": [
+        "banner states daily processes (ingest, structure, surface, act, reflect, capture) available",
+        "banner keeps NEXT (#20), weekly/monthly reflect and connectors Planned, in a clause after a '.' or ';' break",
+        "banner no longer says available-today is only install wiring and mechanics",
+        "banner no longer says most of the day depends on Planned process skills"
+      ],
+      "interactions": [
+        "banner must agree with per-step labels on the same page (:12, :24, :27, :29) and with sibling pages fixed in r2-g1/r3-g1 (index.mdx:8, skills-and-anatomy.mdx:35)"
+      ]
+    }
+  ],
+  "fixScope": {
+    "owner": "website docs status claims",
+    "mode": "doc",
+    "allowedPaths": [
+      "apps/website/content/docs/a-day-with-gilberto.mdx",
+      "index.mdx",
+      "getting-started/what-install-writes.mdx",
+      "use-cases/define-a-playbook.mdx",
+      "concepts/skills-and-anatomy.mdx",
+      "reference/skills.mdx"
+    ]
+  },
+  "matrix": [],
+  "redTests": [],
+  "testExempt": true,
+  "exemptionRationale": "doc group: prose-only fix, acceptance checklist replaces executable witnesses",
+  "checklist": [
+    {
+      "id": "CK-1",
+      "finding": "r1-3",
+      "requirement": "a-day-with-gilberto.mdx line 6 banner names the shipped daily processes (ingest, structure, surface, act, reflect, capture) as available.",
+      "authority": "plugin.json lines 22-27"
+    },
+    {
+      "id": "CK-2",
+      "finding": "r1-3",
+      "requirement": "Banner (line 6) names as Planned: NEXT (#20, link issues/20), weekly/monthly/yearly reflect and connectors (#27, link issues/27) — each in a clause after a \".\" or \";\" break from the available list. Banner uses NO exclusivity wording (only|just|everything else|all other) before Planned, so the page-level Planned labels it does not enumerate stay consistent: pillar archive #74 (:24), periodic source fetch #11 (:26), Linux timers #5 (:35), heading :15, :33. Those lines are unchanged (CK-4). Oracles (run from worktree): (a) `git grep -n -i -E '\\b(only|just|everything else|all other)\\b[^.;]{0,120}planned' -- apps/website/content/docs/a-day-with-gilberto.mdx` before: no match (exit 1); after: no match (exit 1). (b) `git grep -n -E '^> \\*\\*Target experience\\.\\*\\*.*issues/20' -- apps/website/content/docs/a-day-with-gilberto.mdx` before: no match (exit 1); after: line 6 (exit 0). (c) same with issues/27: before exit 1; after line 6 (exit 0).",
+      "authority": "page per-step Planned labels (:15, :20, :24, :26, :33, :35); NEXT absent from plugin.json"
+    },
+    {
+      "id": "CK-3",
+      "finding": "r1-3",
+      "requirement": "Banner no longer contains 'Most of this day depends on process skills that are **Planned**' nor 'Available today: the install wiring (hooks + plists) and the mechanics that shape the vault' (available-today is not limited to install wiring and mechanics); names no shipped process as Planned. Oracle: `git grep -n -i -E '(ingest|capture|structure|surface|reflect|gilberto-process-act|\\bACT\\b|process skills)[^.;]{0,80}planned' -- apps/website/content/docs/a-day-with-gilberto.mdx` observed at 4c53a69 before: line 6 only; expected after: none. And `git grep -n -c 'install wiring' -- apps/website/content/docs/a-day-with-gilberto.mdx` expected: no match (exit 1).",
+      "authority": "plugin.json lines 22-27"
+    },
+    {
+      "id": "CK-4",
+      "finding": "r1-3",
+      "requirement": "Scope guard: only a-day-with-gilberto.mdx modified; rest of the page (per-step sections, headings, links) unchanged. Oracle: `git diff --name-only 4c53a6979cfbbc4b457de6ed5df2151bb1213d7e` lists only that path. Other allowedPaths entries are already-fixed prior-group locations listed only because the finding's location text names them; they are not to change.",
+      "authority": "fixScope.allowedPaths (widened to this path per finding recommendation)"
+    }
+  ],
+  "changedRows": [
+    "CK-2",
+    "CK-3"
+  ]
+}
