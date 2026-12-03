@@ -36,7 +36,8 @@
     "./skills/mechanic-vault-promote",
     "./skills/utility-classify-medical",
     "./skills/utility-download-html",
-    "./skills/utility-fetch-rss"
+    "./skills/utility-fetch-rss",
+    "./skills/utility-humanize"
   ],
   "gilberto": {
     "kind": "core"

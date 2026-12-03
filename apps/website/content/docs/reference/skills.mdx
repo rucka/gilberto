@@ -57,6 +57,7 @@ Other capabilities and utilities (e.g. `gilberto-capability-fetch`, connector ut
 | `utility-classify-medical` | classify a medical PDF (blood-work, imaging, prescription, lab-report, other) with IT/EN keyword heuristics; JSON + `.classification.json` sidecar when low-confidence; idempotent, never moves the PDF | `classify <pdf>` `[--threshold]` |
 | `utility-download-html` | download a web article as clean Markdown to `_ingest/<slug>.md` with canonical frontmatter; idempotent, atomic | `--url` `[--force]` |
 | `utility-fetch-rss` | fetch an RSS/Atom feed, one Markdown file per new item in `_ingest/intelligence/`; incremental (`_state.json`), idempotent, atomic | `--url` `[--profile]` |
+| `utility-humanize` | polish a structured text into natural language: `extract` protected spans (URLs, wikilinks, mentions, code, dates, numbers) + tone from `anatomy/preferences.md ## Tone`; agent polishes; `verify` fails closed (`PROTECTED_SPAN_LOST`); read-only | `extract\|verify` `[--text]` `[--polished]` |
 
 ## Mechanics — vault entities
 
