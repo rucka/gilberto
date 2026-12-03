@@ -1,0 +1,260 @@
+{
+  "$meta": {
+    "pr": "202",
+    "phase": "r1-g1",
+    "base": "960070165b192c10aa63b1935cd05b7941048d80",
+    "trailer": "Pair-RED-Snapshot: pr=202; phase=r1-g1; base=960070165b192c10aa63b1935cd05b7941048d80; manifest=.pair/red-snapshots/pr-202-r1-g1.json",
+    "artifacts": [
+      "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_midnight.py",
+      "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_midnight_control.py"
+    ]
+  },
+  "mode": "remediation",
+  "phase": "r1-g1",
+  "inputHead": "960070165b192c10aa63b1935cd05b7941048d80",
+  "sourceOfTruth": "plugins/gilberto-core/skills/gilberto-process-act/script.py",
+  "inventory": [
+    {
+      "id": "r0-1",
+      "producer": "script.py _run idempotency check (lines 161-174): id lookup in the day note actions block",
+      "inputs": [
+        "--intention id",
+        "--confirmed=yes",
+        "GILBERTO_NOW day",
+        "journey/YYYY/MM/DD.md actions blocks"
+      ],
+      "representations": [
+        "script.py",
+        "SKILL.md Contract 'id already traced => skipped, utility not run again'"
+      ],
+      "consumers": [
+        "_execute utility dispatch",
+        "trace writer"
+      ],
+      "classes": [
+        "same id, same day (already covered by test_idempotent_by_id)",
+        "same id, next day (month boundary, year boundary)",
+        "distinct id, next day (must still execute)",
+        "same id next day re-run with --confirmed=no (decline branch must not precede cross-day lookup)"
+      ],
+      "interactions": [
+        "idempotency lookup x day rollover x trace write"
+      ]
+    },
+    {
+      "id": "r0-2",
+      "producer": "apps/website/content/docs/reference/skills.mdx catalog tables + concepts/skills-and-anatomy.mdx",
+      "inputs": [
+        "plugin.json ships gilberto-process-act"
+      ],
+      "representations": [
+        "Processes table",
+        "Planned processes table",
+        "concepts Planned claim"
+      ],
+      "consumers": [
+        "docs readers",
+        "content.test.ts"
+      ],
+      "classes": [
+        "prose-only fix: doc group"
+      ],
+      "interactions": []
+    }
+  ],
+  "fixScope": {
+    "owner": "gilberto-process-act script",
+    "mode": "behavioral",
+    "allowedPaths": [
+      "plugins/gilberto-core/skills/gilberto-process-act/script.py",
+      "plugins/gilberto-core/skills/gilberto-process-act/SKILL.md"
+    ]
+  },
+  "matrix": [
+    {
+      "id": "W1",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "same id run --confirmed=yes day N then N+1 (Mar5/6, Feb28/Mar1, Dec31/Jan1), N+2 with no N+1 note, N+40 (month later)",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_midnight.py::test_same_id_next_day_skipped",
+      "file": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_midnight.py",
+      "expected": "second status skipped, exactly one utility call",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "W2",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "same id next day: day-2 note carries no trace of the id",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_midnight.py::test_same_id_next_day_writes_no_second_trace",
+      "file": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_midnight.py",
+      "expected": "no second trace entry",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "C1",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "distinct id next day (a/b); prefix ids both directions across days (i-10/i-1, i-1/i-10, a/ab); id mentioned only in prose outside actions block of earlier note; corrupt earlier note (non-UTF8, unpaired markers) + new id today",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_midnight_control.py::test_distinct_id_next_day_executes",
+      "file": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_midnight_control.py",
+      "expected": "status ok, utility called per distinct id, earlier note bytes untouched",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "W3",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "id traced day N, intermediate day N+1 note exists without the id, rerun N+2",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_midnight.py::test_same_id_after_intermediate_day_without_id_skipped",
+      "file": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_midnight.py",
+      "expected": "skipped, 2 utility calls total (id, x)",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "W4",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "day N traced declined (--confirmed=no), day N+1 --confirmed=yes",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_midnight.py::test_prior_day_declined_trace_skips",
+      "file": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_midnight.py",
+      "expected": "skipped, no utility call",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "W5",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "day N traced failed (UTILITY_FAILED), day N+1 --confirmed=yes",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_midnight.py::test_prior_day_failed_trace_skips",
+      "file": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_midnight.py",
+      "expected": "skipped, exactly one utility call",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "C2",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "prefix ids across days: i-10 then i-1, i-1 then i-10, a then ab",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_midnight_control.py::test_prefix_ids_distinct_across_days",
+      "file": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_midnight_control.py",
+      "expected": "status ok, 2 utility calls",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "C3",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "earlier note mentions '<!-- id:i-1 -->' in prose outside gilberto:actions block",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_midnight_control.py::test_id_in_prose_outside_actions_block_not_a_trace",
+      "file": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_midnight_control.py",
+      "expected": "status ok, 1 utility call",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "C4",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "unrelated older day note non-UTF8 or unpaired markers + new id today (intended: executes, traced, older bytes untouched)",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_midnight_control.py::test_corrupt_earlier_note_does_not_block",
+      "file": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_midnight_control.py",
+      "expected": "status ok, id traced in today's note, older note bytes unchanged",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "W6",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "id executed day N (--confirmed=yes), rerun day N+1 with --confirmed=no",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_midnight.py::test_same_id_next_day_confirmed_no_skipped",
+      "file": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_midnight.py",
+      "expected": "status skipped, exactly one utility call, day N+1 note carries no id:i-1 trace",
+      "covers": [
+        "r0-1"
+      ]
+    }
+  ],
+  "redTests": [
+    {
+      "file": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_midnight.py",
+      "kind": "test",
+      "baseline": "red",
+      "sha256": "sha256:bafcfe7e7e4ac14ab799773838fee9dbab0f0db58c62193fa90264abbc6a7efa",
+      "command": "uv run --frozen --project tools/skill-tests pytest plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_midnight.py -q -p no:cacheprovider",
+      "observed": "10 failed: assert ok == skipped (W1, W3, W4, W5); id:i-1 trace in day-2 note (W2); status declined != skipped (W6)"
+    },
+    {
+      "file": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_midnight_control.py",
+      "kind": "test",
+      "baseline": "pass",
+      "sha256": "sha256:8be5c45db0294ef290128da01d08f376973f76487750e221b97ad27c1e9d12f1",
+      "command": "uv run --frozen --project tools/skill-tests pytest plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_midnight_control.py -q -p no:cacheprovider",
+      "observed": "7 passed"
+    }
+  ],
+  "testExempt": false,
+  "plan": {
+    "groups": [
+      {
+        "groupId": "r1-g1",
+        "findings": [
+          "r0-1"
+        ],
+        "owner": "gilberto-process-act script",
+        "mode": "behavioral",
+        "allowedPaths": [
+          "plugins/gilberto-core/skills/gilberto-process-act/script.py",
+          "plugins/gilberto-core/skills/gilberto-process-act/SKILL.md"
+        ],
+        "dependsOn": [],
+        "oracle": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_midnight.py"
+      },
+      {
+        "groupId": "r1-g2",
+        "findings": [
+          "r0-2"
+        ],
+        "owner": "website skills docs",
+        "mode": "doc",
+        "allowedPaths": [
+          "apps/website/content/docs/reference/skills.mdx",
+          "apps/website/content/docs/concepts/skills-and-anatomy.mdx"
+        ],
+        "dependsOn": [],
+        "oracle": "checklist"
+      }
+    ],
+    "carried": []
+  },
+  "groupId": "r1-g1",
+  "remediationBatchId": "r1",
+  "changedRows": [
+    "W1",
+    "C1",
+    "W3",
+    "W4",
+    "W5",
+    "C2",
+    "C3",
+    "C4",
+    "W6"
+  ]
+}
