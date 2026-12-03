@@ -14,6 +14,7 @@ Install `gilberto-core` (see [Install](/docs/getting-started/install)), then inv
 | `gilberto-process-capture` | CAPTURE: snapshot the session on PreCompact into today's day note `## Journal` (managed block per session, `### HH:MM` entry per compaction; cursor `journey/.capture.json`) | `read [<transcript_path>]` · `write --transcript --to [--observations-file]` |
 | `gilberto-process-ingest` | CAPTURE: classify `_ingest/` drops into a pillar, dispatch to `gilberto-capability-<pillar>-archive`, write `.ingest.json`; first run loads the `_ingest/` launchd job (`activate.py`, idempotent) | `scan [--min-age]` · `apply --file --pillar --confidence [--threshold=0.7]` |
 | `gilberto-process-structure` | STRUCTURE: for each item ingest archived flat (`<pillar>/<name>` + `.ingest.json`) run the pillar's `anatomy/playbooks/structure/<pillar>-ingested` playbook (core, then contributors by filename): archive the entity, keep the original in `_sources/`, remove the loose file; `refresh-index` runs once per run | `scan` · `apply --file=<pillar>/<name> --topic --entity [--source] [--template]` · `finish` |
+| `gilberto-process-surface` | SURFACE: `morning-briefing` (writes `## Briefing`), `weekly`, `pre-meeting --meeting=<subject>`, `on-demand --query=<text>` (narrative to the user, no vault write); windows 1 / 7 / 30 / 30 days; enabled plugin `surface` routes run after the core steps (`INVALID_REGISTRY` on a malformed `plugins.md`) | `<archetype> [flags]` |
 | `gilberto-process-reflect` | REFLECT: `day` fills `## Summary` of the day note with a managed narrative block (`<!-- gilberto:day-summary -->`, entities as `[[wikilinks]]`), then runs the EVOLVE check; run by the `reflect-day` launchd job (22:00) and the SessionEnd hook; first run loads the job and applies the `reflect-day` cadence from `preferences.md` (`activate.py`, idempotent; `rescheduled`, `reload: deferred` when run by the job itself) | `day prepare [--date]` · `day write [--date] [--narrative-file]` |
 | `gilberto-process-act` | ACT: `plan` shows the effect of an intention `{id, action, utility, params}` (executes and writes nothing, secret-like params shown as `***`); `run` dispatches to the named utility only on explicit confirmation and traces executed/declined/failed in the day note `## Actions` | `plan --intention` · `run --intention --confirmed` |
 
@@ -29,8 +30,6 @@ Install `gilberto-core` (see [Install](/docs/getting-started/install)), then inv
 
 | Skill | Cycle step | Tracked in |
 | --- | --- | --- |
-| `gilberto-process-structure` | STRUCTURE | [#12](https://github.com/rucka/gilberto/issues/12) |
-| `gilberto-process-surface` | SURFACE: `morning-briefing` (writes `## Briefing`), `weekly`, `pre-meeting --meeting=<subject>`, `on-demand --query=<text>` (narrative to the user, no vault write); windows 1 / 7 / 30 / 30 days; enabled plugin `surface` routes run after the core steps (`INVALID_REGISTRY` on a malformed `plugins.md`) | [#13](https://github.com/rucka/gilberto/issues/13) |
 | `gilberto-process-next` | NEXT | [#20](https://github.com/rucka/gilberto/issues/20) |
 | upgrade · migrate · export · archive | lifecycle | [#25](https://github.com/rucka/gilberto/issues/25) |
 
