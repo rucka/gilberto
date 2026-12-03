@@ -1,0 +1,205 @@
+import datetime
+import json
+import os
+import re
+import subprocess
+import sys
+
+SKILLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+sys.path.insert(0, SKILLS)
+
+from _lib import result, vault_io  # noqa: E402
+from _lib.atomic_write import Transaction  # noqa: E402
+from _lib.result import MechanicError  # noqa: E402
+
+LINK_DAY = "gilberto-capability-journey-daily-link-day"
+START, END = "<!-- gilberto:actions -->", "<!-- /gilberto:actions -->"
+ID, KEY = re.compile(r"[\w.-]{1,64}"), re.compile(r"[a-z][a-z0-9-]*")
+UTILITY = re.compile(r"(utility|connector)-[a-z0-9-]+")
+SECRET = re.compile(r"secret|token|pass|credential|auth|key", re.I)
+ID_MARK = re.compile(r"<!-- id:([\w.-]+) -->")
+TIMEOUT = 300
+
+
+def _bad(reason):
+    return MechanicError("INVALID_INTENTION", reason=reason)
+
+
+def _intention(raw):
+    try:
+        i = json.loads(raw)
+    except (TypeError, ValueError):
+        raise _bad("not JSON")
+    if not isinstance(i, dict):
+        raise _bad("not an object")
+    if not isinstance(i.get("id"), str) or not ID.fullmatch(i["id"]):
+        raise _bad("id")
+    a = i.get("action")
+    if not isinstance(a, str) or not 0 < len(a) <= 80 or re.search(r"[\x00-\x1f\x7f]|<!--|-->", a):
+        raise _bad("action")
+    if not isinstance(i.get("utility"), str) or not UTILITY.fullmatch(i["utility"]):
+        raise _bad("utility")
+    p = i.get("params")
+    if not isinstance(p, dict) or not all(KEY.fullmatch(k) and isinstance(v, (str, int, float, bool)) for k, v in p.items()):
+        raise _bad("params")
+    return i
+
+
+def _utility(env, name):
+    path = os.path.join(env.get("GILBERTO_SKILLS_DIR") or SKILLS, name, "script.py")
+    if not os.path.isfile(path):
+        raise MechanicError("UTILITY_NOT_FOUND", utility=name)
+    return path
+
+
+def _plan(i):
+    params = {k: "***" if SECRET.search(k) else v for k, v in i["params"].items()}
+    return {"id": i["id"], "action": i["action"], "utility": i["utility"], "params": params, "effect": f"dispatch to {i['utility']}: {i['action']}"}
+
+
+def _args(params):
+    out = []
+    for k, v in params.items():
+        if v is True:
+            out.append(f"--{k}")
+        elif v is not False:
+            out.append(f"--{k}={v}")
+    return out
+
+
+def _clean(code):
+    return re.sub(r"[^\w.-]", "", str(code))[:40] or "error"
+
+
+def _execute(env, i):
+    """-> (status, result, error code)."""
+    script = _utility(env, i["utility"])
+    try:
+        r = subprocess.run([sys.executable, script, *_args(i["params"])], capture_output=True, text=True, env={**os.environ, **env}, timeout=TIMEOUT)
+    except subprocess.TimeoutExpired:
+        return "failed", None, "timeout"
+    try:
+        out = json.loads(r.stdout)
+        if not isinstance(out, dict):
+            raise ValueError
+    except ValueError:
+        return "failed", None, f"exit-{r.returncode}" if r.returncode else "bad-output"
+    errs = out.get("errors")
+    if r.returncode or errs:
+        code = errs[0].get("code") if errs and isinstance(errs[0], dict) else None
+        return "failed", out, _clean(code) if code else f"exit-{r.returncode}"
+    return "executed", out, None
+
+
+def _link_day(env, date):
+    script = os.path.join(SKILLS, LINK_DAY, "script.py")
+    if not os.path.isfile(script):
+        raise MechanicError("STEP_MISSING", step=LINK_DAY)
+    try:
+        r = subprocess.run([sys.executable, script, f"--date={date}"], capture_output=True, text=True, env={**os.environ, **env}, timeout=120)
+        out = json.loads(r.stdout)
+    except (subprocess.TimeoutExpired, ValueError):
+        raise MechanicError("WRITE_FAILED", step=LINK_DAY)
+    if r.returncode != 0 or out.get("status") not in ("ok", "skipped"):
+        errs = out.get("errors") or [{}]
+        raise MechanicError(errs[0].get("code", "WRITE_FAILED"), step=LINK_DAY)
+
+
+def _block(text, rel):
+    """-> (start, end) of the managed block or None."""
+    if text.count(START) != 1 or text.count(END) != 1 or text.index(START) > text.index(END):
+        if text.count(START) or text.count(END):
+            raise MechanicError("INVALID_INDEX", path=rel)
+        return None
+    return text.index(START), text.index(END)
+
+
+def _traced(root, iid):
+    for d, _, files in os.walk(os.path.join(root, "journey")):
+        for n in files:
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}\.md", n):
+                continue
+            try:
+                with open(os.path.join(d, n), "rb") as f:
+                    t = f.read().decode("utf-8", "replace")
+            except OSError:
+                continue
+            try:
+                span = _block(t, n)
+            except MechanicError:
+                span = (0, len(t))
+            if span and iid in ID_MARK.findall(t[span[0] : span[1]]):
+                return True
+    return False
+
+
+def _add(text, span, line):
+    eol = "\r\n" if "\r\n" in text else "\n"
+    if span:
+        at = span[1]
+        return text[:at] + line + eol + text[at:]
+    blk = f"{START}{eol}{line}{eol}{END}"
+    h = re.search(r"^## Actions[ \t]*\r?$", text, re.M)
+    if h:
+        nxt = re.compile(r"^## ", re.M).search(text, h.end())
+        at = nxt.start() if nxt else len(text)
+        head, tail = text[:at], text[at:]
+        sep = "" if re.search(r"\n\r?\n\Z", head) else (eol if head.endswith("\n") else eol * 2)
+        return f"{head}{sep}{blk}{eol}" + (eol + tail if tail else "")
+    sep = ("" if text.endswith("\n") else eol) + eol
+    return f"{text}{sep}## Actions{eol}{eol}{blk}{eol}"
+
+
+def _run(argv, env):
+    p = result.ArgParser(prog="gilberto-process-act")
+    p.add_argument("cmd", choices=["plan", "run"])
+    p.add_argument("--intention")
+    p.add_argument("--confirmed")
+    a = p.parse_args(argv)
+    if a.intention is None:
+        raise MechanicError("INVALID_ARGS", detail="--intention required")
+    i = _intention(a.intention)
+    _utility(env, i["utility"])
+    if a.cmd == "plan":
+        return [], [], {"status": "planned", "plan": _plan(i)}
+    if a.confirmed is None:
+        raise MechanicError("CONFIRMATION_REQUIRED")
+
+    root = vault_io.vault_root(env)
+    now = datetime.datetime.fromisoformat(env["GILBERTO_NOW"]) if env.get("GILBERTO_NOW") else datetime.datetime.now()
+    day = now.date().isoformat()
+    _link_day(env, day)
+    rel = f"journey/{day[:4]}/{day[5:7]}/{day}.md"
+    if _traced(root, i["id"]):
+        result.log("skipped (idempotent)")
+        return [], [rel], {}
+    path = vault_io.resolve(root, rel)
+    try:
+        with open(path, encoding="utf-8", newline="") as f:
+            text = f.read()
+    except UnicodeDecodeError:
+        raise MechanicError("INVALID_ENCODING", path=rel)
+    span = _block(text, rel)
+
+    if a.confirmed == "yes":
+        status, out, err = _execute(env, i)
+    else:
+        status, out, err = "declined", None, None
+    line = f"- {now:%H:%M} {i['action']} — {status} — {i['utility']}" + (f" — error: {err}" if err else "") + f" <!-- id:{i['id']} -->"
+    try:
+        with Transaction() as t:
+            t.write(path, _add(text, span, line))
+    except OSError as e:
+        result.log(f"trace write failed ({e}); action status: {status}")
+        raise MechanicError("TRACE_WRITE_FAILED", error=str(e), status=status, result=out)
+    if status == "failed":
+        raise MechanicError("UTILITY_FAILED", error=err, trace=rel, result=out)
+    return [rel], [], {"status": "ok" if status == "executed" else status, **({"result": out} if out is not None else {})}
+
+
+def main(argv=None, env=None):
+    return result.run(_run, sys.argv[1:] if argv is None else argv, os.environ if env is None else env)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

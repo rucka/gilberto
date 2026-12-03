@@ -22,6 +22,7 @@
     "./skills/gilberto-capability-projects-refresh-index",
     "./skills/gilberto-capability-projects-summarize",
     "./skills/gilberto-capability-pulse-summarize",
+    "./skills/gilberto-process-act",
     "./skills/gilberto-process-capture",
     "./skills/gilberto-process-ingest",
     "./skills/gilberto-process-reflect",
