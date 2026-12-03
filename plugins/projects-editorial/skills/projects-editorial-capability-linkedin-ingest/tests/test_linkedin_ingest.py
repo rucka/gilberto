@@ -47,7 +47,7 @@ def test_api_malformed_json_is_error_not_fallback(run, root, drop, tmp_path):
 
 def test_ac4_no_scraping_or_network():
     tree = ast.parse(SCRIPT.read_text())
-    mods = {n.names[0].name.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.Import)}
+    mods = {a.name.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
     mods |= {n.module.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module}
     assert not mods & {"urllib", "requests", "http", "socket", "httpx", "bs4", "selenium", "playwright", "subprocess"}
 

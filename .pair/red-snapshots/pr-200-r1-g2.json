@@ -1,0 +1,83 @@
+{
+  "$meta": {
+    "pr": "200",
+    "phase": "r1-g2",
+    "base": "592104fbe9dd95d67a2eda1435b61b218b66bb6f",
+    "trailer": "Pair-RED-Snapshot: pr=200; phase=r1-g2; base=592104fbe9dd95d67a2eda1435b61b218b66bb6f; manifest=.pair/red-snapshots/pr-200-r1-g2.json",
+    "artifacts": [
+      "plugins/projects-editorial/skills/projects-editorial-capability-linkedin-ingest/tests/test_linkedin_ingest.py"
+    ]
+  },
+  "status": "red",
+  "mode": "remediation",
+  "phase": "r1-g2",
+  "inputHead": "592104fbe9dd95d67a2eda1435b61b218b66bb6f",
+  "sourceOfTruth": "plugins/projects-editorial/skills/projects-editorial-capability-linkedin-ingest/tests/test_linkedin_ingest.py::test_ac4_no_scraping_or_network (AST import collector over script.py)",
+  "inventory": [
+    {
+      "id": "r0-2",
+      "producer": "test_ac4_no_scraping_or_network import-name collector (ast.Import node -> module set)",
+      "inputs": [
+        "script.py source"
+      ],
+      "representations": [
+        "script.py (production, already correct)"
+      ],
+      "consumers": [
+        "AC-4 no-network proof"
+      ],
+      "classes": [
+        "single-name import",
+        "multi-name import with banned module as non-first alias",
+        "from-import banned",
+        "clean script (current)"
+      ],
+      "interactions": [
+        "multi-name Import node x banned set"
+      ]
+    }
+  ],
+  "fixScope": {
+    "owner": "projects-editorial-capability-linkedin-ingest",
+    "mode": "test",
+    "allowedPaths": []
+  },
+  "matrix": [
+    {
+      "id": "M1",
+      "kind": "witness",
+      "baseline": "pass",
+      "condition": "script.py line1 'import csv, urllib.request' (isolated copy)",
+      "oracle": "uv run --with pytest python -m pytest -q plugins/projects-editorial/skills/projects-editorial-capability-linkedin-ingest/tests/test_linkedin_ingest.py::test_ac4_no_scraping_or_network",
+      "file": "plugins/projects-editorial/skills/projects-editorial-capability-linkedin-ingest/tests/test_linkedin_ingest.py",
+      "expected": "test FAILS on injected mutation in isolated copy (1 failed, AssertionError at test line 52); old test passes same mutation (1 passed) -> proves gap",
+      "covers": [
+        "r0-2"
+      ]
+    },
+    {
+      "id": "M2",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "current script.py (no banned import)",
+      "oracle": "uv run --with pytest python -m pytest -q plugins/projects-editorial/skills/projects-editorial-capability-linkedin-ingest/tests/test_linkedin_ingest.py::test_ac4_no_scraping_or_network",
+      "file": "plugins/projects-editorial/skills/projects-editorial-capability-linkedin-ingest/tests/test_linkedin_ingest.py",
+      "expected": "1 passed",
+      "covers": [
+        "r0-2"
+      ]
+    }
+  ],
+  "redTests": [
+    {
+      "file": "plugins/projects-editorial/skills/projects-editorial-capability-linkedin-ingest/tests/test_linkedin_ingest.py",
+      "kind": "test",
+      "baseline": "pass",
+      "sha256": "sha256:392600fd016244826e59f2d096052a6750261b59288149a435f63e8aca17d7c5",
+      "command": "uv run --with pytest python -m pytest -q plugins/projects-editorial/skills/projects-editorial-capability-linkedin-ingest/tests/test_linkedin_ingest.py::test_ac4_no_scraping_or_network",
+      "observed": "1 passed in 0.04s"
+    }
+  ],
+  "testExempt": false,
+  "attempt": 1
+}
