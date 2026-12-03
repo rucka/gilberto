@@ -1,0 +1,94 @@
+{
+  "$meta": {
+    "pr": "202",
+    "phase": "r3-g1",
+    "base": "3c3de1fc8aa5c91fc3f1592e80a94ba7ee6d1f2b",
+    "trailer": "Pair-RED-Snapshot: pr=202; phase=r3-g1; base=3c3de1fc8aa5c91fc3f1592e80a94ba7ee6d1f2b; manifest=.pair/red-snapshots/pr-202-r3-g1.json",
+    "artifacts": []
+  },
+  "mode": "remediation",
+  "phase": "r3-g1",
+  "inputHead": "3c3de1fc8aa5c91fc3f1592e80a94ba7ee6d1f2b",
+  "sourceOfTruth": "plugins/gilberto-core/.claude-plugin/plugin.json (lines 22,26,27: act, structure, surface)",
+  "inventory": [
+    {
+      "id": "r1-3",
+      "producer": "docs prose: index.mdx alpha-status callout, getting-started/what-install-writes.mdx jobs paragraph, use-cases/define-a-playbook.mdx Planned callout",
+      "inputs": [
+        "plugin.json ships gilberto-process-act, -structure, -surface",
+        "surface activate.py loads morning-briefing; CLI writes surface plist"
+      ],
+      "representations": [
+        "index.mdx:8",
+        "what-install-writes.mdx:50",
+        "define-a-playbook.mdx:20"
+      ],
+      "consumers": [
+        "docs readers",
+        "apps/website/lib/content.test.ts"
+      ],
+      "classes": [
+        "index.mdx:8 lists ingest, structure, surface, act, reflect available; only NEXT (#20) Planned (plus pillar archive caps)",
+        "what-install-writes.mdx:50 surface job available; no process skill of plugin.json Planned",
+        "define-a-playbook.mdx:20 Planned callout drops surface/#13, keeps NEXT #20",
+        "next stays Planned (#20)",
+        "define-a-playbook.mdx:20 head names `(surface, …): [#13], [#20]`; surface and the `…` list dropped, [#13] removed, only NEXT [#20] remains Planned"
+      ],
+      "interactions": [
+        "scope narrowed back to $scope.allowedPaths: use-cases/index.mdx and a-day-with-gilberto.mdx are outside it (no widen:true); their claims are carried to a coordinator widen revision"
+      ]
+    }
+  ],
+  "fixScope": {
+    "owner": "website docs status claims",
+    "mode": "doc",
+    "allowedPaths": [
+      "apps/website/content/docs/index.mdx",
+      "apps/website/content/docs/getting-started/what-install-writes.mdx",
+      "apps/website/content/docs/use-cases/define-a-playbook.mdx",
+      "apps/website/content/docs/concepts/skills-and-anatomy.mdx",
+      "apps/website/content/docs/reference/skills.mdx",
+      "concepts/skills-and-anatomy.mdx",
+      "reference/skills.mdx"
+    ]
+  },
+  "matrix": [],
+  "redTests": [],
+  "testExempt": true,
+  "exemptionRationale": "doc group: prose-only fix, acceptance checklist replaces executable witnesses",
+  "checklist": [
+    {
+      "id": "CK-1",
+      "finding": "r1-3",
+      "requirement": "index.mdx line 8 status callout: ingest, structure, surface, act, reflect stated available; only NEXT (#20) and the pillar archive capabilities stated **Planned**; no 'the other daily processes (surface, …)' Planned wording.",
+      "authority": "plugin.json skills list (gilberto-process-act/ingest/reflect/structure/surface); NEXT absent from plugin.json"
+    },
+    {
+      "id": "CK-2",
+      "finding": "r1-3",
+      "requirement": "what-install-writes.mdx line 50: surface stated available together with ingest and reflect; '[#13]' no longer attached to a Planned claim; rest of sentence ('Re-run install after moving `claude`.') unchanged.",
+      "authority": "gilberto-process-surface activate.py (loads morning-briefing) and CLI plist writer; plugin.json line 27"
+    },
+    {
+      "id": "CK-3",
+      "finding": "r1-3",
+      "requirement": "define-a-playbook.mdx line 20 Planned callout: the parenthesised list `(surface, …)` dropped (surface and the `…` list both removed), [#13] removed; only NEXT [#20] remains Planned (process skill that reads playbooks and dispatch); \"The skill name above is illustrative.\" kept.",
+      "authority": "plugin.json line 27 (surface) shipped; NEXT = #20 Planned"
+    },
+    {
+      "id": "CK-4",
+      "finding": "r1-3",
+      "requirement": "Two greps over apps/website, run with `git grep -n -i -E`: (A) `planned.{0,60}(structure|surface|reflect|act)` -- apps/website ; (C, reverse, sentence/clause-aware) `(structure|surface|reflect|gilberto-process-act|\\bACT\\b)[^.;]{0,80}planned` -- apps/website (unscoped). Observed at 3c3de1f before: A = define-a-playbook.mdx:20 only; C = what-install-writes.mdx:50 and index.mdx:8 only (the [^.;] class stops at the clause break, so skills-and-anatomy.mdx:35 and what-install-writes.mdx:38, both accurate NEXT-only Planned after an available list, do not match; connectors.mdx:3 does not match either, \\bACT\\b has no boundary inside contract). Expected after: A none, C none. Post-fix wording observed to give C none: NEXT (#20) stated in a separate sentence after a `.` break from the available list (as skills-and-anatomy.mdx:35). Matches outside allowedPaths (a-day-with-gilberto.mdx:6, use-cases/index.mdx:16) are not in this group and are not required to change here. NEXT (#20) must stay Planned and be worded after a `.` or `;` break from the available skills.",
+      "authority": "plugins/gilberto-core/.claude-plugin/plugin.json lines 22 (act), 25 (reflect), 26 (structure), 27 (surface)"
+    },
+    {
+      "id": "CK-6",
+      "finding": "r1-3",
+      "requirement": "Scope guard (replaces the withdrawn a-day banner check): the fix touches only fixScope.allowedPaths; use-cases/index.mdx and a-day-with-gilberto.mdx are NOT modified by this group (out of $scope, no widen:true) and are left to a coordinator widen revision. Oracle: `git diff --name-only 3c3de1fc8aa5c91fc3f1592e80a94ba7ee6d1f2b` lists neither path.",
+      "authority": "$scope.allowedPaths of r3-g1; fixScope may only narrow $scope"
+    }
+  ],
+  "changedRows": [
+    "CK-3"
+  ]
+}
