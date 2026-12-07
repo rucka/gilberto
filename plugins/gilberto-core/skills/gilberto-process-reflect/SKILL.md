@@ -23,7 +23,7 @@ Hook and launchd exit 0 even when this skill fails. Root scope only.
 
 ## ACT follow-up
 
-Manual interactive runs only: the `reflect-day` launchd job, the SessionEnd hook and `GILBERTO_UNATTENDED=1` get no offer, no question. Offer only once the summary `write` returned `ok` with a narrative. No offer when the result is `_no activity_`, `skipped (idempotent)`, `skipped (locked)` or an error (exit 1). `gilberto-process-act` not installed ⇒ omit the offer silently.
+Manual interactive runs only. Unattended ⇒ no offer, no question, when any env signal is set: `GILBERTO_HOOK=1` (SessionEnd hook), `XPC_SERVICE_NAME=com.foomakers.gilberto.reflect-day` (`reflect-day` launchd job), `GILBERTO_UNATTENDED=1`. Offer only once the summary `write` returned `ok` with a narrative. No offer when the result is `_no activity_`, `skipped (idempotent)`, `skipped (locked)` or an error (exit 1). `gilberto-process-act` not installed ⇒ omit the offer silently.
 
 - Otherwise end with exactly one line: "Want to act on this? Tell me the action and I'll hand it to `/gilberto-process-act`." — after the run report, never inside the summary; the day note stays unchanged.
 - The user states an action ⇒ build the intention from their words and hand over to `/gilberto-process-act` (its `plan`, the explicit `yes`, `run`); never propose an intention yourself, no confirmation bypass. Here: never dispatch a utility, never write `## Actions`.
