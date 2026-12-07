@@ -14,6 +14,8 @@ WINDOW = 7
 LIMIT = 5
 TODO = re.compile(r"^\s*- \[ \] (.+?)\s*$")
 ITEM = re.compile(r"^- (.+?)\s*<!-- gilberto:evolve-item .*-->\s*$")
+KEYED = re.compile(r"^(\S+) `([^`]+)`")
+OPEN = ("  - [ ] accept", "  - [ ] reject")
 EVOLVE = ("<!-- gilberto:evolve -->", "<!-- /gilberto:evolve -->")
 PENDING = "pending confirmation:"
 
@@ -55,14 +57,21 @@ def _day(root, d, today):
     rel = f"journey/{d:%Y}/{d:%m}/{d.isoformat()}.md"
     recency = WINDOW - (today - d).days
     inside = False
-    for n, line in enumerate(_lines(root, rel), 1):
+    lines = _lines(root, rel)
+    for n, line in enumerate(lines, 1):
         if line.strip() in EVOLVE:
             inside = line.strip() == EVOLVE[0]
             continue
         if inside:
             m = ITEM.match(line)
             if m:
-                yield {"id": f"{rel}:{n}", "source": "review", "text": m[1], "score": 60 + recency}
+                k = KEYED.match(m[1])
+                subs = []
+                for s in lines[n:]:
+                    if not s.startswith("  - "):
+                        break
+                    subs.append(s.rstrip())
+                yield {"id": f"{rel}:{n}", "source": "review", "text": m[1], "score": 60 + recency, "ident": k.groups() if k else m[1], "open": tuple(subs) == OPEN}
         elif TODO.match(line):
             yield {"id": f"{rel}:{n}", "source": "journey", "text": TODO.match(line)[1], "score": 40 + recency}
 
@@ -72,8 +81,16 @@ def _rank(args, env):
     today = args.date or datetime.date.today()
     since = today - datetime.timedelta(days=WINDOW - 1)
     found = list(_tasks(root))
-    for i in range(WINDOW):
-        found.extend(_day(root, today - datetime.timedelta(days=i), today))
+    seen = set()
+    for i in range(WINDOW):  # newest first: first copy of (kind, key) wins, even when decided
+        for o in _day(root, today - datetime.timedelta(days=i), today):
+            if "ident" in o:
+                if o["ident"] in seen:
+                    continue
+                seen.add(o["ident"])
+                if not o["open"]:
+                    continue
+            found.append(o)
     found.sort(key=lambda o: (-o["score"], o["source"], o["id"]))
     options = [{"rank": i, **{k: o[k] for k in ("id", "source", "text", "score")}} for i, o in enumerate(found[: args.limit], 1)]
     print(json.dumps({"status": "ok", "date": today.isoformat(), "window": {"since": since.isoformat(), "until": today.isoformat()}, "options": options}))
