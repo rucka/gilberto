@@ -42,7 +42,8 @@
     "./skills/utility-classify-medical",
     "./skills/utility-download-html",
     "./skills/utility-fetch-rss",
-    "./skills/utility-humanize"
+    "./skills/utility-humanize",
+    "./skills/utility-translate"
   ],
   "gilberto": {
     "kind": "core"
