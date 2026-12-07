@@ -30,6 +30,7 @@ Issues #9, #10, #11, #42, #43 placed the same registries in different files (`an
 - Secrets never in anatomy (ADR-0003).
 - Amended 2026-11-02: playbook path `<event>/<contributor>.md` (was `<event>.md`); `## Topics` added to preferences.
 - Amended 2026-12-03: `## Tone` added to preferences (optional; consumer `utility-humanize`; default neutral first-person).
+- Amended 2026-12-07 (#199): ACT auto-confirm rules — `## Thresholds` `act-auto-confirm: <utility>[/<action>]`, `## Silence` `act:<utility>[/<action>]`; consumer `gilberto-process-act`. `## Soglie` read as alias of `## Thresholds` (story AC wording); trace source names the section actually used. Written manually only.
 
 ## References
 
