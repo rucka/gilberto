@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 from act_helpers import DAY, intention, put
@@ -24,6 +25,13 @@ def required(act, avault, fake_log, tree, **kw):
     assert code == 1 and out["errors"][0]["code"] == "CONFIRMATION_REQUIRED"
     assert calls(fake_log) == [] and tree(avault) == before
     return err
+
+
+def test_real_seed_has_no_invalid_rules(act, avault):
+    seed = Path(__file__).resolve().parents[5] / "packages/vault-bootstrap/seed/anatomy/preferences.md"
+    put(avault, PREFS, seed.read_bytes())
+    code, _, err = act("plan", f"--intention={intention()}")
+    assert code == 0 and "invalid act rule" not in err
 
 
 # AC-1
