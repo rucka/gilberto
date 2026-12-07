@@ -26,6 +26,8 @@ REF = re.compile(r"[^\w.:/#?=&%~+-]")
 GMAIL, GMAIL_MAX = "utility-gmail-write", 100000
 RETRY = (SLACK, GMAIL)
 CTRL = re.compile(r"[\x00-\x1f\x7f]")
+RULE_SECTIONS = {"## Soglie": "soglie", "## Thresholds": "thresholds", "## Silence": "silence"}
+SELECTOR = re.compile(r"((?:utility|connector)-[a-z0-9-]+)(?:/([A-Za-z0-9][\w.-]{0,79}))?")
 
 
 def _bad(reason):
@@ -71,6 +73,48 @@ def _intention(raw):
         if not isinstance(p.get("body"), str) or not p["body"].strip() or len(p["body"]) > GMAIL_MAX:
             raise _bad("body")
     return i
+
+
+def _policy(root):
+    """-> [(utility, action|None, source)] from preferences.md `## Soglie|Thresholds` (`act-auto-confirm: <sel>`) and `## Silence` (`act:<sel>`),
+    in file order. Unreadable file or invalid rule -> ignored, logged (fail closed: confirmation stays required)."""
+    try:
+        with open(vault_io.resolve(root, "anatomy/preferences.md"), encoding="utf-8") as f:
+            lines = f.read().splitlines()
+    except (OSError, UnicodeDecodeError, MechanicError) as e:
+        result.log(f"anatomy/preferences.md unreadable ({type(e).__name__}); no act auto-confirm rules")
+        return []
+    rules, src = [], None
+    for line in lines:
+        if line.startswith("## "):
+            src = RULE_SECTIONS.get(line.strip())
+            continue
+        s = re.sub(r"^[-*][ \t]+", "", line.strip())
+        m = re.fullmatch(r"`([^`]*)`(?:[ \t].*)?", s)
+        s = (m.group(1) if m else s).strip()
+        key = "act:" if src == "silence" else "act-auto-confirm:"
+        if not src or not s.startswith(key):
+            continue
+        sel = s[len(key) :].strip()
+        m = SELECTOR.fullmatch(sel)
+        if m:
+            rules.append((m.group(1), m.group(2), src))
+        else:
+            result.log(f"invalid act rule in {src} ignored: {sel!r}")
+    return rules
+
+
+def _rule(env, i):
+    """-> (source, "<source>: <utility>[/<action>]") of the first rule matching exactly, else None."""
+    try:
+        root = vault_io.vault_root(env)
+    except MechanicError:
+        result.log("vault unresolved; no act auto-confirm rules")
+        return None
+    for u, a, src in _policy(root):
+        if u == i["utility"] and a in (None, i["action"]):
+            return src, f"{src}: {u}" + (f"/{a}" if a else "")
+    return None
 
 
 def _utility(env, name):
@@ -223,9 +267,10 @@ def _run(argv, env):
         raise MechanicError("INVALID_ARGS", detail="--intention required")
     i = _intention(a.intention)
     _utility(env, i["utility"])
+    auto = _rule(env, i) if a.cmd == "plan" or a.confirmed is None else None
     if a.cmd == "plan":
-        return [], [], {"status": "planned", "plan": _plan(i)}
-    if a.confirmed is None:
+        return [], [], {"status": "planned", "plan": {**_plan(i), "confirmation": "auto" if auto else "required", **({"rule": auto[1]} if auto else {})}}
+    if a.confirmed is None and not auto:
         raise MechanicError("CONFIRMATION_REQUIRED")
 
     root = vault_io.vault_root(env)
@@ -252,11 +297,11 @@ def _run(argv, env):
         raise MechanicError("INVALID_ENCODING", path=rel)
     span = _block(text, rel)
 
-    if a.confirmed == "yes":
+    if auto or a.confirmed == "yes":
         status, out, err = _execute(env, i)
     else:
         status, out, err = "declined", None, None
-    line = f"- {now:%H:%M} {i['action']} — {status} — {i['utility']}" + (f" — error: {err}" if err else "") + _ref(i, out) + f" <!-- id:{i['id']} -->"
+    line = f"- {now:%H:%M} {i['action']} — {status} — {i['utility']}" + (f" — error: {err}" if err else "") + _ref(i, out) + (f" — auto: {auto[0]}" if auto else "") + f" <!-- id:{i['id']} -->"
     try:
         with Transaction() as t:
             t.write(path, _add(text, span, line))
