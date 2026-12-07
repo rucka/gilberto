@@ -60,6 +60,8 @@ def _intention(raw):
     if i["utility"] == GMAIL:
         if a != "draft":
             raise _bad("action")
+        if set(p) - {"to", "subject", "body", "cc", "bcc", "profile"}:
+            raise _bad("params")
         for k in ("to", "subject", "cc", "bcc"):
             v = p.get(k)
             if k in p and (not isinstance(v, str) or CTRL.search(v) or (k != "subject" and (not v.strip() or "@" not in v))):
