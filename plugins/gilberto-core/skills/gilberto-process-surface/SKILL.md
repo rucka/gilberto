@@ -52,7 +52,7 @@ Never create or edit the day note, never call `write`, no idempotent skip.
 
 ## ACT follow-up
 
-Interactive runs only (a user in the conversation). Unattended ⇒ never offer, never ask, when any env signal is set: `GILBERTO_HOOK=1`, `XPC_SERVICE_NAME=com.foomakers.gilberto.morning-briefing` (launchd job), `GILBERTO_UNATTENDED=1`. No offer when the narrative is `_nothing new_` or `_nothing on <query>_`, or on an error exit (`plan` exit 1). `gilberto-process-act` not installed ⇒ omit the offer silently.
+Interactive runs only (a user in the conversation). Unattended ⇒ never offer, never ask, when any env signal is set: `GILBERTO_HOOK=1` (SessionEnd hook), `GILBERTO_UNATTENDED=1` (set by the launchd plists). No offer when the narrative is `_nothing new_` or `_nothing on <query>_`, or on an error exit (`plan` exit 1). `gilberto-process-act` not installed ⇒ omit the offer silently.
 
 - Otherwise end with exactly one line: "Want to act on this? Tell me the action and I'll hand it to `/gilberto-process-act`." — after the narrative, never inside it; the narrative stays unchanged.
 - The user states an action ⇒ build the intention from their words and hand over to `/gilberto-process-act` (its `plan`, the explicit `yes`, `run`); never propose an intention yourself, no confirmation bypass. Here: never dispatch a utility, never write `## Actions`.

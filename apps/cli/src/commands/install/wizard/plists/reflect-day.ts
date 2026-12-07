@@ -7,5 +7,6 @@ export const renderReflectDay = ({ claude, root }: PlistInput): string =>
     label: REFLECT_DAY_LABEL,
     args: [claude, '-p', '/gilberto-process-reflect day'],
     workingDirectory: root,
+    unattended: true,
     calendar: { hour: 22, minute: 0 },
   })

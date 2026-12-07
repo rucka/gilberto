@@ -57,8 +57,9 @@ def test_act_missing_omits_offer_silently():
 
 def test_unattended_never_offers():
     assert "Manual interactive runs only" in FOLLOWUP
-    for sig in ("`GILBERTO_HOOK=1`", "`XPC_SERVICE_NAME=com.foomakers.gilberto.reflect-day`", "`GILBERTO_UNATTENDED=1`"):
+    for sig in ("`GILBERTO_HOOK=1`", "`GILBERTO_UNATTENDED=1`"):
         assert sig in FOLLOWUP
+    assert "XPC_SERVICE_NAME" not in FOLLOWUP
     assert "no offer, no question" in FOLLOWUP
 
 

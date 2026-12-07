@@ -56,8 +56,9 @@ def test_act_missing_omits_offer_silently():
 
 def test_unattended_never_offers():
     assert "Interactive runs only" in FOLLOWUP
-    for sig in ("`GILBERTO_HOOK=1`", "`XPC_SERVICE_NAME=com.foomakers.gilberto.morning-briefing`", "`GILBERTO_UNATTENDED=1`"):
+    for sig in ("`GILBERTO_HOOK=1`", "`GILBERTO_UNATTENDED=1`"):
         assert sig in FOLLOWUP
+    assert "XPC_SERVICE_NAME" not in FOLLOWUP
     morning = section("Run: `morning-briefing`")
     assert "No ACT follow-up: unattended, never ask." in morning
     assert "ACT follow-up" not in "".join(steps(morning))
