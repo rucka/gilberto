@@ -161,3 +161,29 @@ def test_send_action_never_dispatched_as_send(act, gmail, fake_log):
     raw = json.dumps({"id": "g-2", "action": "send", "utility": "utility-gmail-write", "params": BODY})
     code, out, _ = act("run", f"--intention={raw}", "--confirmed=yes")
     assert code == 1 and out["errors"][0]["code"] == "INVALID_INTENTION" and calls(fake_log) == []
+
+
+# AC-8 draft only: unknown params are not forwarded as utility flags (r0-1)
+@pytest.mark.parametrize("kw", [{"send": True}, {"send": False}, {"send": "yes"}, {"dry-run": 1}, {"attachment": "/etc/passwd"}, {"reply-to": "x@y.z"}, {"draft": "false"}])
+@pytest.mark.parametrize("cmd", [["plan"], ["run", "--confirmed=yes"]])
+def test_unknown_gmail_param_rejected(act, gmail, avault, fake_log, tree, kw, cmd):
+    before = tree(avault)
+    code, out, _ = act(cmd[0], f"--intention={itn(**kw)}", *cmd[1:])
+    assert code == 1 and out["errors"][0]["code"] == "INVALID_INTENTION"
+    assert calls(fake_log) == [] and tree(avault) == before
+
+
+def test_unknown_gmail_param_unattended_no_pending_task(act, gmail, avault, fake_log, tree):
+    before = tree(avault)
+    code, out, _ = act("run", f"--intention={itn(send=True)}", "--confirmed=yes", env={"GILBERTO_UNATTENDED": "1"})
+    assert code == 1 and out["errors"][0]["code"] == "INVALID_INTENTION"
+    assert calls(fake_log) == [] and tree(avault) == before
+
+
+def test_allowed_gmail_params_still_forwarded(act, gmail, fake_log):
+    kw = {"cc": "c@example.com", "bcc": "d@example.com", "profile": "work"}
+    code, out, _ = act("run", f"--intention={itn(**kw)}", "--confirmed=yes")
+    assert code == 0 and out["status"] == "ok"
+    argv = json.loads(calls(fake_log)[0])
+    assert "--profile=work" in argv and "--cc=c@example.com" in argv and "--bcc=d@example.com" in argv
+    assert not any(a.startswith("--send") for a in argv)

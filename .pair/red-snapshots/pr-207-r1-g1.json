@@ -1,0 +1,130 @@
+{
+  "$meta": {
+    "pr": "207",
+    "phase": "r1-g1",
+    "base": "2a3422a0f4596d211ffa2d6fc8c6fc1118c5acd7",
+    "trailer": "Pair-RED-Snapshot: pr=207; phase=r1-g1; base=2a3422a0f4596d211ffa2d6fc8c6fc1118c5acd7; manifest=.pair/red-snapshots/pr-207-r1-g1.json",
+    "artifacts": [
+      "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_gmail.py"
+    ]
+  },
+  "run": "story-194",
+  "story": "194",
+  "phase": "r1-g1",
+  "mode": "remediation",
+  "inputHead": "2a3422a0f4596d211ffa2d6fc8c6fc1118c5acd7",
+  "sourceOfTruth": "plugins/gilberto-core/skills/gilberto-process-act/script.py",
+  "inventory": [
+    {
+      "id": "r0-1",
+      "producer": "plugins/gilberto-core/skills/gilberto-process-act/script.py:_intention (Gmail branch) validates params; _args turns each param into a utility CLI flag",
+      "inputs": "intention JSON params of utility-gmail-write (to, subject, body, cc, bcc, profile + any other KEY-valid scalar)",
+      "representations": [
+        "script.py canonical source only"
+      ],
+      "consumers": [
+        "_plan (effect says draft not sent)",
+        "_args -> utility-gmail-write CLI",
+        "unattended guard_write path (reads profile)"
+      ],
+      "classes": [
+        "allowed keys to/subject/body/cc/bcc/profile (valid, forwarded)",
+        "unknown key bool true (send)",
+        "unknown key bool false",
+        "unknown key string/int/path-like/hyphenated",
+        "invalid key syntax (already INVALID_INTENTION)",
+        "action!=draft (already rejected)"
+      ],
+      "interactions": [
+        "unknown key x unattended mode: must be rejected before pending-task/guard_write",
+        "unknown key x plan: must be rejected before plan misstates effect",
+        "allowed profile x allowlist: still forwarded"
+      ]
+    }
+  ],
+  "fixScope": {
+    "owner": "gilberto-process-act",
+    "mode": "behavioral",
+    "allowedPaths": [
+      "plugins/gilberto-core/skills/gilberto-process-act/script.py"
+    ]
+  },
+  "matrix": [
+    {
+      "id": "r0-1-W1",
+      "kind": "witness",
+      "baseline": "red",
+      "condition": "params {to,subject,body}+unknown key (send true/false/'yes', dry-run 1, attachment, reply-to, draft) via plan and run --confirmed=yes",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_gmail.py::test_unknown_gmail_param_rejected",
+      "file": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_gmail.py",
+      "expected": "exit 1, errors[0].code INVALID_INTENTION, utility call log empty, vault tree unchanged",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "r0-1-W2",
+      "kind": "interaction",
+      "baseline": "red",
+      "condition": "send:true with GILBERTO_UNATTENDED=1 and --confirmed=yes",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_gmail.py::test_unknown_gmail_param_unattended_no_pending_task",
+      "file": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_gmail.py",
+      "expected": "exit 1 INVALID_INTENTION; no utility call; no pending task written (tree unchanged)",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "r0-1-C1",
+      "kind": "control",
+      "baseline": "pass",
+      "condition": "allowed keys cc, bcc, profile=work on run",
+      "oracle": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_gmail.py::test_allowed_gmail_params_still_forwarded",
+      "file": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_gmail.py",
+      "expected": "status ok; argv carries --profile=work --cc --bcc; no --send",
+      "covers": [
+        "r0-1"
+      ]
+    },
+    {
+      "id": "r0-1-NA1",
+      "kind": "not-applicable",
+      "baseline": "pass",
+      "condition": "invalid key syntax / non-draft action",
+      "rationale": "already rejected by KEY.fullmatch and a!='draft' checks; covered by existing test_invalid_draft_params and test_send_action_never_dispatched_as_send",
+      "expected": "n/a",
+      "covers": [
+        "r0-1"
+      ]
+    }
+  ],
+  "redTests": [
+    {
+      "file": "plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_gmail.py",
+      "kind": "test",
+      "baseline": "red",
+      "sha256": "sha256:5f5f6c6c631eee29e00b57b370d2a41987ef314b0fcb2d553ee1d5891852cab3",
+      "command": "tools/skill-tests/.venv/bin/pytest -c tools/skill-tests/pyproject.toml --no-cov -p no:cacheprovider -q plugins/gilberto-core/skills/gilberto-process-act/tests/test_act_gmail.py::test_unknown_gmail_param_rejected",
+      "observed": "14 failed in 0.63s (assert 0 == 1: unknown param accepted)"
+    }
+  ],
+  "testExempt": false,
+  "plan": {
+    "groups": [
+      {
+        "groupId": "r1-g1",
+        "findings": [
+          "r0-1"
+        ],
+        "owner": "gilberto-process-act",
+        "mode": "behavioral",
+        "allowedPaths": [
+          "plugins/gilberto-core/skills/gilberto-process-act/script.py"
+        ],
+        "dependsOn": [],
+        "oracle": "pytest on test_act_gmail.py"
+      }
+    ],
+    "carried": []
+  }
+}
