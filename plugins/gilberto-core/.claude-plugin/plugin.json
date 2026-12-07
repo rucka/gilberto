@@ -30,7 +30,8 @@
     "./skills/mechanic-vault-new",
     "./skills/mechanic-vault-promote",
     "./skills/utility-download-html",
-    "./skills/utility-fetch-rss"
+    "./skills/utility-fetch-rss",
+    "./skills/utility-translate"
   ],
   "gilberto": {
     "kind": "core"
