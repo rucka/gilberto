@@ -22,7 +22,10 @@ Limits that trigger a notification or a proposal.
 
 ## Cadences
 
-How often recurring processes run.
+How often recurring processes run. Daily jobs: `key: HH:MM` (24h), applied to the launchd job on the next activation.
+
+- `morning-briefing: 07:00` — daily time of the morning-briefing job.
+- `reflect-day: 22:00` — daily time of the reflect-day job.
 
 ## Integrations
 

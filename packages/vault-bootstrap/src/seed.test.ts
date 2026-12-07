@@ -40,7 +40,12 @@ describe('seed file list', () => {
         'anatomy/gilberto.md',
         'anatomy/playbooks/.gitkeep',
         'anatomy/playbooks/intelligence/sources/ingest.md',
+        'anatomy/playbooks/reflect/day/core.md',
         'anatomy/playbooks/structure/intelligence-ingested/core.md',
+        'anatomy/playbooks/surface/morning-briefing/core.md',
+        'anatomy/playbooks/surface/on-demand/core.md',
+        'anatomy/playbooks/surface/pre-meeting/core.md',
+        'anatomy/playbooks/surface/weekly/core.md',
         'anatomy/plugins.md',
         'anatomy/preferences.md',
         'anatomy/scopes.md',
@@ -79,6 +84,12 @@ describe('anatomy', () => {
     ])
   })
 
+  it('preferences cadences seed morning-briefing 07:00 and reflect-day 22:00', () => {
+    const t = read('anatomy/preferences.md')
+    expect(t).toMatch(/^- `morning-briefing: 07:00` — /m)
+    expect(t).toMatch(/^- `reflect-day: 22:00` — /m)
+  })
+
   it('preferences thresholds seed topic-stale-days: 30', () => {
     expect(read('anatomy/preferences.md')).toMatch(/^- `topic-stale-days: 30` — /m)
   })
@@ -98,10 +109,38 @@ describe('anatomy', () => {
 
   it.each(
     walk(join(seed, 'anatomy')).filter(
-      f => f.endsWith('.md') && !f.includes('/playbooks/structure/'),
+      f =>
+        f.endsWith('.md') &&
+        !f.includes('/playbooks/structure/') &&
+        !f.includes('/playbooks/reflect/') &&
+        !f.includes('/playbooks/surface/'),
     ),
   )('%s frontmatter parses', f => {
     expect(frontmatter(f)).toHaveProperty('type')
+  })
+})
+
+describe('surface seed', () => {
+  it.each(['pre-meeting', 'weekly', 'on-demand'])('playbook surface/%s dispatches summarize', a => {
+    const fm = frontmatter(`anatomy/playbooks/surface/${a}/core.md`)
+    expect(fm['event']).toBe(a)
+    expect(fm['dispatch_to']).toEqual(['gilberto-capability-intelligence-summarize'])
+    expect(fm['triggers']).toEqual([{ event: a }])
+    expect(fm['silence_learned']).toEqual([])
+  })
+})
+
+describe('reflect seed', () => {
+  it('playbook reflect/day dispatches link-day, summarize, distill, evolution-check', () => {
+    const fm = frontmatter('anatomy/playbooks/reflect/day/core.md')
+    expect(fm['event']).toBe('day')
+    expect(fm['dispatch_to']).toEqual([
+      'gilberto-capability-journey-daily-link-day',
+      'gilberto-capability-intelligence-summarize',
+      'gilberto-capability-intelligence-distill',
+      'gilberto-capability-anatomy-evolution-check',
+    ])
+    expect(fm['triggers']).toEqual([{ event: 'day' }])
   })
 })
 

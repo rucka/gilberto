@@ -35,7 +35,7 @@ JSON-merges three hooks into `.claude/settings.json` (atomic), dispatchers in `.
 | `gilberto.pre-compact` | PreCompact | `/gilberto-process-capture` |
 | `gilberto.session-end` | SessionEnd | `/gilberto-process-reflect day` (first end of the day) |
 
-The target skills are **Planned** ([#20](https://github.com/rucka/gilberto/issues/20), [#13](https://github.com/rucka/gilberto/issues/13)). Dispatchers invoke Claude asynchronously from the vault root, allowing marketplace skill discovery. They exit 0 and suppress Claude output, including failures or missing-skill errors.
+The capture and reflect skills are available; the next skill is **Planned** ([#20](https://github.com/rucka/gilberto/issues/20)). Dispatchers invoke Claude asynchronously from the vault root, allowing marketplace skill discovery. They exit 0 and suppress Claude output, including failures or missing-skill errors.
 
 ## Step 8 — launchd (macOS)
 
@@ -47,4 +47,4 @@ Three plists in `~/Library/LaunchAgents/`, `RunAtLoad=false`, linted with `pluti
 | `com.foomakers.gilberto.reflect-day` | 22:00 | `/gilberto-process-reflect day` |
 | `com.foomakers.gilberto.ingest` | on change in `<vault>/_ingest/` | `/gilberto-process-ingest` |
 
-Jobs run `claude -p` (resolved from `PATH` at install). Each process skill activates its own job when installed: ingest ([#70](https://github.com/rucka/gilberto/issues/70)) is available; surface/reflect are **Planned** ([#13](https://github.com/rucka/gilberto/issues/13)). Re-run install after moving `claude`.
+Jobs run `claude -p` (resolved from `PATH` at install). Each process skill activates its own job when installed: ingest ([#70](https://github.com/rucka/gilberto/issues/70)), structure, surface, act and reflect are available. Re-run install after moving `claude`.

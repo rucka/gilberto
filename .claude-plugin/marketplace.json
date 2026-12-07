@@ -14,6 +14,11 @@
       "name": "connector-media",
       "source": "./plugins/connector-media",
       "description": "Gilberto media connectors (YouTube captions + Whisper fallback, local video transcripts)"
+    },
+    {
+      "name": "projects-editorial",
+      "source": "./plugins/projects-editorial",
+      "description": "Gilberto editorial project workflows (LinkedIn engagement ingest)"
     }
   ]
 }
