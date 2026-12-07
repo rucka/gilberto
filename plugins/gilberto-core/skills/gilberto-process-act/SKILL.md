@@ -22,7 +22,15 @@ Surface the stdout JSON `{status, written, skipped, errors, result?}` as-is; pro
 - Idempotent by `id`: id already traced in any journey day note ⇒ `skipped`, utility not run again (a corrupt note — non-UTF8 or unpaired markers — still counts when it carries the id; one without it is ignored).
 - Outcomes: `ok` (executed, `result` = utility JSON) · `declined` · `skipped` · errors (exit 1): `INVALID_ARGS`, `INVALID_INTENTION`, `UTILITY_NOT_FOUND`, `CONFIRMATION_REQUIRED` (nothing written, nothing run); `INVALID_ENCODING` / `INVALID_INDEX` / `STEP_MISSING` / link-day's own error (day note problem, action not executed); `UTILITY_FAILED` (traced `failed`, `error` code); `TRACE_WRITE_FAILED` (action already ran: `status` and `result` are in the error — report loudly, never re-run).
 - Slack send (`utility: utility-slack-send`, `params: {channel, text, thread?}`): `channel`/`text` non-empty strings, `text` ≤ 40000 chars, else `INVALID_INTENTION`. Plan effect `posts to Slack`, text preview cut at 200 chars. `rate-limit` retried via `_lib.connector.retry` (3 attempts, backoff 0.5 s); `auth`/`not-found`/`provider`/`profile-unresolved`/timeout never retried (traced `failed` + code, `UTILITY_FAILED`). Executed trace adds ` — ref: <permalink|ts>`, never the token. `GILBERTO_UNATTENDED=1` ⇒ no call, `guard_write` appends a pending task to `journey/tasks.md`, status `pending`, no day-note trace.
-- Out of scope: auto-approval thresholds, concrete utilities.
+- Gmail draft (`utility: utility-gmail-write`, `action: draft`, `params: {to, subject, body, cc?, bcc?}`): draft only, never sent (other action ⇒ `INVALID_INTENTION`). `to`/`cc`/`bcc` strings containing `@`, no control chars; `subject` string, no control chars; `body` non-empty, ≤ 100000 chars. Plan effect `creates Gmail draft (not sent)`, body preview cut at 200 chars. Retry as Slack. Executed trace adds ` — ref: <draft id>`; recipients, subject, body and token never traced. `GILBERTO_UNATTENDED=1` ⇒ no call, pending task `gmail:<profile> draft — <to> <subject>` (no body), status `pending`.
+- Out of scope: sending email, Calendar actions, auto-approval thresholds, concrete utilities.
+
+## Example: Gmail draft
+
+```bash
+python3 script.py plan --intention='{"id":"mail-2026-12-07","action":"draft","utility":"utility-gmail-write","params":{"to":"bob@example.com","subject":"Hi","body":"Hello…"}}'
+python3 script.py run  --intention='<same json>' --confirmed=yes
+```
 
 ## Example: Slack send
 

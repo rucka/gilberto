@@ -23,6 +23,9 @@ ID_MARK = re.compile(r"<!-- id:([\w.-]+) -->")
 TIMEOUT = 300
 SLACK, SLACK_MAX, PREVIEW = "utility-slack-send", 40000, 200
 REF = re.compile(r"[^\w.:/#?=&%~+-]")
+GMAIL, GMAIL_MAX = "utility-gmail-write", 100000
+RETRY = (SLACK, GMAIL)
+CTRL = re.compile(r"[\x00-\x1f\x7f]")
 
 
 def _bad(reason):
@@ -54,6 +57,17 @@ def _intention(raw):
             raise _bad("text too long")
         if "thread" in p and (not isinstance(p["thread"], str) or not p["thread"]):
             raise _bad("thread")
+    if i["utility"] == GMAIL:
+        if a != "draft":
+            raise _bad("action")
+        for k in ("to", "subject", "cc", "bcc"):
+            v = p.get(k)
+            if k in p and (not isinstance(v, str) or CTRL.search(v) or (k != "subject" and (not v.strip() or "@" not in v))):
+                raise _bad(k)
+        if "to" not in p or "subject" not in p:
+            raise _bad("to" if "to" not in p else "subject")
+        if not isinstance(p.get("body"), str) or not p["body"].strip() or len(p["body"]) > GMAIL_MAX:
+            raise _bad("body")
     return i
 
 
@@ -71,6 +85,10 @@ def _plan(i):
         t = params["text"]
         params["text"] = t[:PREVIEW] + "…" if len(t) > PREVIEW else t
         effect = "posts to Slack"
+    elif i["utility"] == GMAIL:
+        t = params["body"]
+        params["body"] = t[:PREVIEW] + "…" if len(t) > PREVIEW else t
+        effect = "creates Gmail draft (not sent)"
     return {"id": i["id"], "action": i["action"], "utility": i["utility"], "params": params, "effect": effect}
 
 
@@ -90,7 +108,7 @@ def _clean(code):
 
 def _execute(env, i):
     """-> (status, result, error code)."""
-    if i["utility"] != SLACK:
+    if i["utility"] not in RETRY:
         return _once(env, i)
 
     def attempt():
@@ -125,11 +143,12 @@ def _once(env, i):
 
 
 def _ref(i, out):
-    if i["utility"] != SLACK or not out:
+    if i["utility"] not in RETRY or not out:
         return ""
     items = out.get("items")
     it = items[0] if isinstance(items, list) and items and isinstance(items[0], dict) else {}
-    ref = REF.sub("", str(it.get("permalink") or it.get("ts") or ""))[:200]
+    raw = it.get("id") if i["utility"] == GMAIL else it.get("permalink") or it.get("ts")
+    ref = REF.sub("", str(raw or ""))[:200]
     return f" — ref: {ref}" if ref else ""
 
 
@@ -208,10 +227,13 @@ def _run(argv, env):
         raise MechanicError("CONFIRMATION_REQUIRED")
 
     root = vault_io.vault_root(env)
-    if i["utility"] == SLACK and integrations.is_unattended(env) and not _traced(root, i["id"]):
+    if i["utility"] in RETRY and integrations.is_unattended(env) and not _traced(root, i["id"]):
         p = i["params"]
-        summary = f"{p['channel']} {p['text'][:PREVIEW]}"
-        integrations.guard_write(root, "slack", p.get("profile") or "default", "send", i["action"], True, summary=summary)
+        if i["utility"] == SLACK:
+            prov, op, summary = "slack", "send", f"{p['channel']} {p['text'][:PREVIEW]}"
+        else:
+            prov, op, summary = "gmail", "write", f"{p['to']} {p['subject']}"[:PREVIEW]
+        integrations.guard_write(root, prov, p.get("profile") or "default", op, i["action"], True, summary=summary)
         return [tasks.TASKS], [], {"status": "pending"}
     now = datetime.datetime.fromisoformat(env["GILBERTO_NOW"]) if env.get("GILBERTO_NOW") else datetime.datetime.now()
     day = now.date().isoformat()
