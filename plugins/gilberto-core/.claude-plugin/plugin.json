@@ -25,6 +25,7 @@
     "./skills/gilberto-process-act",
     "./skills/gilberto-process-capture",
     "./skills/gilberto-process-ingest",
+    "./skills/gilberto-process-next",
     "./skills/gilberto-process-reflect",
     "./skills/gilberto-process-structure",
     "./skills/gilberto-process-surface",
