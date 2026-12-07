@@ -16,6 +16,8 @@
   <dict>
     <key>GILBERTO_ROOT</key>
     <string>/Users/me/My Vault</string>
+    <key>GILBERTO_UNATTENDED</key>
+    <string>1</string>
   </dict>
   <key>RunAtLoad</key>
   <false/>

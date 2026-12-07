@@ -39,9 +39,14 @@ describe('plist renderers', () => {
       renderIngest(input),
     ]) {
       expect(out).toContain(
-        '  <key>EnvironmentVariables</key>\n  <dict>\n    <key>GILBERTO_ROOT</key>\n    <string>/Users/me/My Vault</string>\n  </dict>',
+        '  <key>EnvironmentVariables</key>\n  <dict>\n    <key>GILBERTO_ROOT</key>\n    <string>/Users/me/My Vault</string>\n',
       )
     }
+  })
+  it('reflect-day and morning-briefing export GILBERTO_UNATTENDED=1; ingest does not', () => {
+    for (const out of [renderMorningBriefing(input), renderReflectDay(input)])
+      expect(out).toContain('<key>GILBERTO_UNATTENDED</key>\n    <string>1</string>')
+    expect(renderIngest(input)).not.toContain('GILBERTO_UNATTENDED')
   })
   it('RunAtLoad false, never gilberto CLI', () => {
     for (const out of [

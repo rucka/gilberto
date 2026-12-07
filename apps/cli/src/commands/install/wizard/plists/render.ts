@@ -4,6 +4,7 @@ export type PlistSpec = {
   workingDirectory: string
   calendar?: { hour: number; minute: number }
   watchPaths?: readonly string[]
+  unattended?: boolean
 }
 
 export const escapeXml = (s: string): string =>
@@ -34,6 +35,7 @@ export const renderPlist = (spec: PlistSpec): string => {
     '  <dict>',
     '    <key>GILBERTO_ROOT</key>',
     str(spec.workingDirectory, '    '),
+    ...(spec.unattended ? ['    <key>GILBERTO_UNATTENDED</key>', str('1', '    ')] : []),
     '  </dict>',
     '  <key>RunAtLoad</key>',
     '  <false/>',

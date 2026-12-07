@@ -15,10 +15,19 @@ Playbook: `anatomy/playbooks/reflect/day/core.md` first, then contributor files 
 2. Narrative, from `entities` (vault paths, no `.md`), the entity notes, `journal` (`## Journal` from capture) and each installed `agentSteps[].step` (`gilberto-capability-intelligence-summarize` → summary text, `gilberto-capability-intelligence-distill` → its `scan`/`apply` flow). Not installed ⇒ skip it, continue. Write Markdown to a temp file outside the vault: facts only from those notes, every entity cited as `[[<path>|<name>]]`. No entities ⇒ no file.
 3. `python3 script.py day write [--date=D] [--narrative-file=<file>]` → `{status, written, skipped, errors}`. Surface as-is.
 4. Done. After the summary `write` runs `gilberto-capability-anatomy-evolution-check` (EVOLVE); missing ⇒ `STEP_MISSING` in `skipped`.
+5. ACT follow-up: see `## ACT follow-up`.
 
 Outcomes: `ok` (block `<!-- gilberto:day-summary -->` in `## Summary` written or replaced; only the block and `updated` change, bytes outside are stable; no entities ⇒ `_no activity_`) · `skipped` (`skipped (idempotent)` day inputs unchanged since the last run, nothing written · `skipped (locked)` another run active, e.g. hook and launchd together) · `error` (exit 1, nothing written: `NO_PLAYBOOK` · `INVALID_PLAYBOOK` · `INVALID_INDEX` unpaired/duplicate markers · `INVALID_NARRATIVE` an entity not cited as `[[wikilink]]` · `INVALID_ENCODING` · `NOT_FOUND` · `INVALID_ARGS` · link-day's own error · `WRITE_FAILED`). Missing capability ⇒ `<skill>: STEP_MISSING` in `skipped`, run continues.
 
 Hook and launchd exit 0 even when this skill fails. Root scope only.
+
+## ACT follow-up
+
+Manual interactive runs only. Unattended ⇒ no offer, no question, when any env signal is set: `GILBERTO_HOOK=1` (SessionEnd hook), `GILBERTO_UNATTENDED=1` (set by the launchd plists). Offer only once the summary `write` returned `ok` with a narrative. No offer when the result is `_no activity_`, `skipped (idempotent)`, `skipped (locked)` or an error (exit 1). `gilberto-process-act` not installed ⇒ omit the offer silently.
+
+- Otherwise end with exactly one line: "Want to act on this? Tell me the action and I'll hand it to `/gilberto-process-act`." — after the run report, never inside the summary; the day note stays unchanged.
+- The user states an action ⇒ build the intention from their words and hand over to `/gilberto-process-act` (its `plan`, the explicit `yes`, `run`); never propose an intention yourself, no confirmation bypass. Here: never dispatch a utility, never write `## Actions`.
+- Ignored or declined ⇒ nothing runs, nothing is written.
 
 ## Activation
 
