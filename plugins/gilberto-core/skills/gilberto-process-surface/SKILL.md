@@ -36,6 +36,8 @@ Idempotent. Loads `com.foomakers.gilberto.morning-briefing` via `launchctl boots
 5. Compose ONE Markdown narrative: facts only from step/route outputs, wikilinks exactly as returned, no invention, no headings above `###`. A part with nothing to report contributes nothing; every part empty ⇒ the body is `_nothing new_`.
 6. Write the body to a temp file, then `python3 script.py write --date=<date> --body=<file>`. Delete the temp file.
 
+No ACT follow-up: unattended, never ask.
+
 ## Run: `weekly`, `pre-meeting`, `on-demand`
 
 Never create or edit the day note, never call `write`, no idempotent skip.
@@ -46,6 +48,15 @@ Never create or edit the day note, never call `write`, no idempotent skip.
 4. Compose ONE Markdown narrative and return it to the user (do not write it anywhere): facts only from step/route outputs, wikilinks exactly as returned, no invention, no headings above `###`.
    - `weekly`: every part, all empty ⇒ `_nothing new_`.
    - `pre-meeting` / `on-demand`: keep only the parts relevant to `query`; nothing relevant ⇒ `_nothing on <query>_`.
+5. ACT follow-up: see `## ACT follow-up`.
+
+## ACT follow-up
+
+Interactive runs only (a user in the conversation; never with `GILBERTO_UNATTENDED=1`). No offer when the narrative is `_nothing new_` or `_nothing on <query>_`, or on an error exit (`plan` exit 1). `gilberto-process-act` not installed ⇒ omit the offer silently.
+
+- Otherwise end with exactly one line: "Want to act on this? Tell me the action and I'll hand it to `/gilberto-process-act`." — after the narrative, never inside it; the narrative stays unchanged.
+- The user states an action ⇒ build the intention from their words and hand over to `/gilberto-process-act` (its `plan`, the explicit `yes`, `run`); never propose an intention yourself, no confirmation bypass. Here: never dispatch a utility, never write `## Actions`.
+- Ignored or declined ⇒ nothing runs, nothing is written.
 
 ## `write` (`morning-briefing` only)
 
