@@ -9,10 +9,11 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from _lib.result import ArgParser, MechanicError, log  # noqa: E402
 
 MAX_BYTES = 100_000
+CJK = "\u3000-\u303f\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af\uff00-\uffef\u2014\u2018-\u201f\u2026"
 SPANS = (
     ("code", r"```.*?```|`[^`\n]+`"),
     ("wikilink", r"\[\[[^\]\n]+\]\]"),
-    ("url", r"https?://[^\s<>\]\)]*[^\s<>\]\).,;:!?'\"]"),
+    ("url", rf"https?://[^\s<>\]\){CJK}]*[^\s<>\]\).,;:!?'\"{CJK}]"),
     ("email", r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+"),
     ("mention", r"(?<![\w@])@\w[\w.-]*\w|(?<![\w@])@\w"),
 )
