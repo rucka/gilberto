@@ -141,15 +141,13 @@ def _internal(monkeypatch):
     monkeypatch.setattr(net, "_resolve", lambda host: ["169.254.169.254"] if host == "internal.test" else ["93.184.216.34"])
 
 
-@pytest.mark.parametrize("tool", ["browser_navigate", "browser_get_markdown"])
 @pytest.mark.parametrize("key", ["url", "finalUrl", "currentUrl"])
-def test_non_public_final_url_is_invalid_url(monkeypatch, tool, key):
+def test_non_public_final_url_is_invalid_url(monkeypatch, key):
     import json
 
     _internal(monkeypatch)
     reported = json.dumps({key: "http://internal.test/admin", "title": "x"})
-    results = {tool: reported}
-    with Stub(results=results) as s:
+    with Stub(results={"browser_navigate": reported}) as s:
         with pytest.raises(MechanicError) as e:
             browseros.fetch(URL, env(s))
     assert e.value.code == "INVALID_URL"
@@ -161,3 +159,23 @@ def test_public_final_url_is_accepted(monkeypatch):
     _internal(monkeypatch)
     with Stub(results={"browser_navigate": json.dumps({"url": "https://members.example.com/home"})}) as s:
         assert browseros.fetch(URL, env(s))[0] == "Members Page"
+
+
+def test_every_reported_url_key_is_checked(monkeypatch):
+    import json
+
+    _internal(monkeypatch)
+    reported = json.dumps({"url": URL, "finalUrl": "http://internal.test/admin"})
+    with Stub(results={"browser_navigate": reported}) as s:
+        with pytest.raises(MechanicError) as e:
+            browseros.fetch(URL, env(s))
+    assert e.value.code == "INVALID_URL"
+
+
+def test_page_content_is_never_read_as_tool_metadata(monkeypatch):
+    import json
+
+    _internal(monkeypatch)
+    body = json.dumps({"name": "pkg", "url": "http://internal.test/"})
+    with Stub(results={"browser_get_markdown": body}) as s:
+        assert "internal.test" in browseros.fetch(URL, env(s))[1]

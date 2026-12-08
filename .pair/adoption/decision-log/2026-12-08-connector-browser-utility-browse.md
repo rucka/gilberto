@@ -17,7 +17,7 @@ SPA and login pages return nothing to `utility-download-html`. Two browser backe
 - **Pin**: `agent-browser` is an npm CLI, pinned in `plugins/connector-browser/npm-requirements.txt` (0.45.0); CLI surface verified against 0.45.0 (`open`/`read`/`close` with `--session` and `--json`, `open` → `data.title`, `read` → `data.content`).
 - **Configured** = installed at the pin (or MCP reachable with discovered tools) and recorded in `anatomy/preferences.md > ## Integrations` (`- <backend>: <pin|endpoint>`); setup is interactive-only with a confirm per install/write, unattended returns `<backend>-not-configured` + hint.
 - **BrowserOS** endpoint `http://127.0.0.1:9200/mcp` (`BROWSEROS_MCP_URL`, loopback only); tool names discovered via `tools/list`, not hard-coded. Unverified against a live BrowserOS: external — pending live verification.
-- **SSRF**: public-address check before launching and on the final URL after render; a browser may still contact a private host while rendering a hostile redirect before the check.
+- **SSRF**: public-address check before launching and on the final URL after render (`browseros`: only URLs its MCP navigate result reports as `url`/`finalUrl`/`currentUrl`; none reported = not rechecked); a browser may still contact a private host while rendering a hostile redirect before the check.
 - `connector-browser` added to ADR-0003 packaging.
 
 ## References
