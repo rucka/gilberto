@@ -33,11 +33,23 @@ def _write(path, data):
         raise MechanicError("OUT_UNWRITABLE", path=path, reason=e.strerror)
 
 
+def _inside(path, root):
+    """True when path is root or below it, by filesystem identity (case-insensitive / normalising volumes), not by text."""
+    p = path
+    while True:
+        if os.path.lexists(p) and os.path.samefile(p, root):
+            return True
+        parent = os.path.dirname(p)
+        if parent == p:
+            return False
+        p = parent
+
+
 def _run(argv, env):
     a = _args(argv)
     root = vault_io.vault_root(env)
     out = os.path.realpath(a.out)
-    if out == root or out.startswith(root + os.sep):
+    if _inside(out, root):
         raise MechanicError("VAULT_PATH_REFUSED", path=out, reason="the vault is cloud-synced: write the bundle outside it")
     if os.path.isdir(out):
         raise MechanicError("OUT_UNWRITABLE", path=out, reason="is a directory")

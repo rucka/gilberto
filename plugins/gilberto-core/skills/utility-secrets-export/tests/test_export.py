@@ -97,6 +97,16 @@ def test_vault_reached_via_symlinked_root(export, stored, bundle_vault, tmp_path
     assert code == 1 and res["errors"][0]["code"] == "VAULT_PATH_REFUSED"
 
 
+def test_case_variant_vault_path_refused(export, stored, bundle_vault, tree):  # AC-2: case-insensitive volume
+    variant = bundle_vault.parent / bundle_vault.name.upper()
+    if not variant.exists():
+        pytest.skip("case-sensitive filesystem")
+    before = tree(bundle_vault)
+    code, res, _ = export("--out", str(variant / "me" / "b.age"))
+    assert code == 1 and res["errors"][0]["code"] == "VAULT_PATH_REFUSED"
+    assert tree(bundle_vault) == before
+
+
 def test_sibling_prefix_dir_allowed(export, stored, bundle_vault):
     out = bundle_vault.parent / (bundle_vault.name + "-backup.age")
     code, res, _ = export("--out", str(out))
