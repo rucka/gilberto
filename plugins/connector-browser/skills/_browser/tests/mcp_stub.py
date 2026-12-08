@@ -42,8 +42,11 @@ class Stub:
                     res = {"tools": stub.tools}
                 elif m == "tools/call":
                     out = stub.results.get(p["name"], ("no such tool", True))
-                    text, err = out if isinstance(out, tuple) else (out, False)
-                    res = {"content": [{"type": "text", "text": text}], "isError": err}
+                    if isinstance(out, dict):  # structuredContent-only result
+                        res = {"content": [{"type": "text", "text": "ok"}], "isError": False, "structuredContent": out}
+                    else:
+                        text, err = out if isinstance(out, tuple) else (out, False)
+                        res = {"content": [{"type": "text", "text": text}], "isError": err}
                 else:
                     res = {}
                 msg = json.dumps({"jsonrpc": "2.0", "id": body["id"], "result": res})

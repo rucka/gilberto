@@ -179,3 +179,11 @@ def test_page_content_is_never_read_as_tool_metadata(monkeypatch):
     body = json.dumps({"name": "pkg", "url": "http://internal.test/"})
     with Stub(results={"browser_get_markdown": body}) as s:
         assert "internal.test" in browseros.fetch(URL, env(s))[1]
+
+
+def test_structured_content_url_is_checked(monkeypatch):
+    _internal(monkeypatch)
+    with Stub(results={"browser_navigate": {"finalUrl": "http://internal.test/admin"}}) as s:
+        with pytest.raises(MechanicError) as e:
+            browseros.fetch(URL, env(s))
+    assert e.value.code == "INVALID_URL"
