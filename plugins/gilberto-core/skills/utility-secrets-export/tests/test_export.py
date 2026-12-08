@@ -107,6 +107,16 @@ def test_case_variant_vault_path_refused(export, stored, bundle_vault, tree):  #
     assert tree(bundle_vault) == before
 
 
+def test_vault_guard_compares_identity_not_text(export, stored, bundle_vault, tree, monkeypatch):  # AC-2: fs-independent
+    same = lambda a, b: os.path.realpath(a).lower() == os.path.realpath(b).lower()  # a case-insensitive volume
+    monkeypatch.setattr(os.path, "samefile", same)
+    monkeypatch.setattr(os.path, "lexists", lambda p: True)
+    before = tree(bundle_vault)
+    code, res, _ = export("--out", str(bundle_vault.parent / bundle_vault.name.upper() / "me" / "b.age"))
+    assert code == 1 and res["errors"][0]["code"] == "VAULT_PATH_REFUSED"
+    assert tree(bundle_vault) == before
+
+
 def test_sibling_prefix_dir_allowed(export, stored, bundle_vault):
     out = bundle_vault.parent / (bundle_vault.name + "-backup.age")
     code, res, _ = export("--out", str(out))
