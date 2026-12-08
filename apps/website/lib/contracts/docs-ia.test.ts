@@ -1,7 +1,18 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { mkdirSync, mkdtempSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { DOCS, frontmatter, mdxFiles } from './docs-tree'
+
+/** every directory under root (excl. root) lacking meta.json or index.mdx */
+const incomplete = (root: string): string[] =>
+  readdirSync(root).flatMap(n => {
+    const d = join(root, n)
+    if (!statSync(d).isDirectory()) return []
+    const bad = ['meta.json', 'index.mdx'].filter(f => !existsSync(join(d, f)))
+    return [...(bad.length ? [`${d}: missing ${bad.join(', ')}`] : []), ...incomplete(d)]
+  })
 
 const readPages = (dir: string): string[] =>
   (JSON.parse(readFileSync(join(dir, 'meta.json'), 'utf8')) as { pages: string[] }).pages
@@ -36,6 +47,20 @@ describe('docs information architecture', () => {
   it.each(SECTIONS)('section %s has meta.json and an index page', s => {
     expect(existsSync(join(DOCS, s, 'meta.json')), 'meta.json').toBe(true)
     expect(existsSync(join(DOCS, s, 'index.mdx')), 'index.mdx').toBe(true)
+  })
+
+  it('every docs directory has meta.json and index.mdx', () => {
+    expect(incomplete(DOCS)).toEqual([])
+  })
+
+  it('directory contract flags a directory missing meta.json/index', () => {
+    const root = mkdtempSync(join(tmpdir(), 'docs-ia-'))
+    mkdirSync(join(root, 'guides', 'zzz'), { recursive: true })
+    writeFileSync(join(root, 'guides', 'zzz', 'a.mdx'), '')
+    writeFileSync(join(root, 'guides', 'meta.json'), '{}')
+    writeFileSync(join(root, 'guides', 'index.mdx'), '')
+    expect(incomplete(root)).toHaveLength(1)
+    expect(incomplete(root)[0]).toContain('zzz: missing meta.json, index.mdx')
   })
 
   it('guides lists the seven groups in order', () => {
