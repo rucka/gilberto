@@ -24,6 +24,12 @@ SUBJECT = {
     "sample-synonym-it": HEAD_IT + ["Tipo campione: urine del mattino"] + ANALYTES_IT,
     "sample-synonym-en": HEAD_EN + ["Sample: morning urine"] + ANALYTES_EN,
 }
+COMBINED = {
+    "blood-plus-urine-heading-it": HEAD_IT + BLOOD_IT + ["Esame delle urine", "Colore: giallo"],
+    "blood-plus-two-dipsticks-it": HEAD_IT + BLOOD_IT + ["Chetoni: assenti", "Nitriti: negativi"],
+    "blood-plus-urinalysis-heading-en": HEAD_EN + ["Test: CBC", "Hemoglobin 14.2 g/dL reference range 12-16", "Cholesterol 180 mg/dL", "Specimen: serum", "Urinalysis", "Color: yellow"],
+    "blood-plus-two-dipsticks-en": HEAD_EN + ["Test: CBC", "Hemoglobin 14.2 g/dL reference range 12-16", "Cholesterol 180 mg/dL", "Specimen: serum", "Ketones: negative", "Nitrites: negative"],
+}
 INCIDENTAL = {
     "blood-urine-result-line-it": HEAD_IT + BLOOD_IT + ["Esame urine: nella norma", "Esito: nella norma"],
     "blood-urinalysis-result-line-en": HEAD_EN + ["Test: CBC", "Hemoglobin 14.2 g/dL reference range 12-16", "Glucose 92 mg/dL", "Cholesterol 180 mg/dL", "Specimen: serum", "Urinalysis: normal", "Result: within normal limits"],
@@ -48,6 +54,12 @@ def test_urine_subject_without_specimen_line_is_lab_report(tmp_path, classify, k
     assert out["type"] == "lab-report"
     assert out["confidence"] >= 0.6
     assert not _side(p).exists()
+
+
+@pytest.mark.parametrize("kind", list(COMBINED))
+def test_blood_panel_with_urine_heading_or_dipsticks_stays_blood_work(tmp_path, classify, kind):  # r0-1 blood evidence dominates
+    out = classify(_go(tmp_path, COMBINED[kind]))
+    assert out["type"] == "blood-work"
 
 
 @pytest.mark.parametrize("kind", list(INCIDENTAL))

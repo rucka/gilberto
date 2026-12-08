@@ -18,6 +18,7 @@ RULES = {
     "lab-report": [r"laboratory report|referto di laboratorio|referto del laboratorio", r"pathology|patologia|anatomia patologica", r"\bculture\b|coltura|colturale", r"microbiolog|istolog|histolog", r"\burin[ae]\b|urinalysis|urinari", r"\bspecimen\b|campione", r"reference range|valori di riferimento", r"\bmethod\b|metodo", r"\banalysis\b|\bprotocol\b|protocollo", r"\bresult\b|\bresults\b|\besito\b"],
 }
 GENERIC_LAB = 5
+BLOOD_ONLY = (0, 3, 5, 6, 7, 8)  # blood-work rules a urinalysis does not carry (emoglobina/glucosio/leucociti do appear in urine)
 URINE = 4
 SUBJECT_BONUS = 2
 URINE_SPECIMEN = re.compile(r"(?:campione|specimen|sample|materiale)\s*:[^\n]*\burin", re.I)
@@ -88,7 +89,9 @@ def _language_ok(text, hits):
 
 
 def _scores(hits, text):
-    subject = bool(URINE_SPECIMEN.search(text) or URINE_HEADING.search(text) or sum(bool(r.search(text.lower())) for r in URINE_DIPSTICK) >= 2)
+    blood_only = any(hits["blood-work"][i] for i in BLOOD_ONLY)
+    heading = URINE_HEADING.search(text) or sum(bool(r.search(text.lower())) for r in URINE_DIPSTICK) >= 2
+    subject = bool(URINE_SPECIMEN.search(text) or (heading and not blood_only))
     w = 1 if subject or not any(hits["blood-work"]) else GENERIC_WEIGHT
     if not subject and any(hits["blood-work"]):
         hits = {**hits, "lab-report": [x and i != URINE for i, x in enumerate(hits["lab-report"])]}
