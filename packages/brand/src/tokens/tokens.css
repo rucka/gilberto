@@ -1,0 +1,65 @@
+/* Gilberto brand design tokens - CSS custom properties. Values mirror colors.ts. */
+
+:root {
+  /* Light mode (default) */
+  --gilberto-primary: #b45309;
+  --gilberto-primary-fg: #ffffff;
+  --gilberto-secondary: #3730a3;
+  --gilberto-secondary-fg: #ffffff;
+  --gilberto-bg: #fffbf5;
+  --gilberto-text: #1c1917;
+  --gilberto-muted: #57534e;
+  --gilberto-border: #e8dcc6;
+
+  /* Typography */
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Courier New', monospace;
+
+  /* Transitions */
+  --ease-elastic: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* Spacing */
+  --gilberto-gap: 1rem;
+  --gilberto-radius: 1rem;
+}
+
+/* Dark mode */
+.dark {
+  --gilberto-primary: #fbbf24;
+  --gilberto-primary-fg: #1c1917;
+  --gilberto-secondary: #a5b4fc;
+  --gilberto-secondary-fg: #1e1b4b;
+  --gilberto-bg: #15120f;
+  --gilberto-text: #faf5ec;
+  --gilberto-muted: #a8a29e;
+  --gilberto-border: #3a332b;
+}
+
+/* Card glass: translucent token bg (higher specificity than bg utility) */
+.gilberto-card.gilberto-glass {
+  background-color: color-mix(in srgb, var(--gilberto-bg) 70%, transparent);
+}
+
+/* Card hover glow (no motion when reduced motion is requested) */
+.gilberto-glow {
+  border-color: var(--gilberto-primary);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gilberto-glow {
+    transition:
+      box-shadow 0.3s ease,
+      transform 0.3s ease;
+  }
+
+  .gilberto-glow:hover {
+    box-shadow: 0 0 30px color-mix(in srgb, var(--gilberto-primary) 25%, transparent);
+    transform: translateY(-2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gilberto-glow:hover {
+    box-shadow: 0 0 30px color-mix(in srgb, var(--gilberto-primary) 25%, transparent);
+  }
+}

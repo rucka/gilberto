@@ -32,7 +32,7 @@
 ## Website (`apps/website/`)
 
 - Fumadocs on Next.js (App Router) + MDX
-- Tailwind + brand tokens (CSS vars + JSON)
+- Tailwind + brand tokens (CSS vars + TS)
 - Content: MDX in `apps/website/content/`
 
 ## Shared Tooling (`tools/`)

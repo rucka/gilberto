@@ -16,6 +16,11 @@ __pycache__/
 *.pyc
 *.lcov
 
+# Playwright
+**/playwright/.cache/
+**/playwright-report/
+**/test-results/
+
 # Temporary
 .tmp/
 *.tsbuildinfo

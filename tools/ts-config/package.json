@@ -6,7 +6,8 @@
   "license": "MIT",
   "files": [
     "base.json",
-    "node.json"
+    "node.json",
+    "ui.json"
   ],
   "keywords": [
     "typescript",
@@ -14,6 +15,6 @@
     "config"
   ],
   "scripts": {
-    "ts:check": "node -e \"JSON.parse(require('fs').readFileSync('./base.json','utf8')); JSON.parse(require('fs').readFileSync('./node.json','utf8')); console.log('ok')\""
+    "ts:check": "node -e \"JSON.parse(require('fs').readFileSync('./base.json','utf8')); JSON.parse(require('fs').readFileSync('./node.json','utf8')); JSON.parse(require('fs').readFileSync('./ui.json','utf8')); console.log('ok')\""
   }
 }
