@@ -96,3 +96,14 @@ def test_crlf_registry_keeps_line_endings(mechanic, vault):
     p.write_bytes(p.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
     mechanic("forge-scope", "--slug=a", "--layout=tag")
     assert b"\n" not in p.read_bytes().replace(b"\r\n", b"") and b"| a | tag" in p.read_bytes()
+
+
+
+@pytest.mark.parametrize("tail", ["\r\n\r\n", "\r\n", ""])
+def test_crlf_registry_single_blank_line_before_table(mechanic, vault, tail):
+    p = vault / "anatomy/scopes.md"
+    p.write_bytes(("---\r\ntype: anatomy-scopes\r\n---\r\n\r\n# Scopes" + tail).encode())
+    mechanic("forge-scope", "--slug=a", "--layout=tag")
+    b = p.read_bytes()
+    assert b"\n" not in b.replace(b"\r\n", b"")
+    assert b"# Scopes\r\n\r\n| " in b and b"\r\n\r\n\r\n" not in b

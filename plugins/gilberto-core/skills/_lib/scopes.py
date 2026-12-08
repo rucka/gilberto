@@ -77,10 +77,11 @@ def _eol(text):
 
 def append_row(text, line):
     nl = _eol(text)
-    lines, _, end = _table(text.replace("\r\n", "\n"))
+    text = text.replace("\r\n", "\n")
+    lines, _, end = _table(text)
     if end is None:
         sep = "" if text.endswith("\n\n") or not text else ("\n" if text.endswith("\n") else "\n\n")
-        return f"{text}{sep}{HEADER}{line}\n".replace("\r\n", "\n").replace("\n", nl)
+        return f"{text}{sep}{HEADER}{line}\n".replace("\n", nl)
     lines.insert(end + 1, line)
     return nl.join(lines)
 
