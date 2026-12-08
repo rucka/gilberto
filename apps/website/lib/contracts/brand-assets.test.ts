@@ -32,7 +32,9 @@ describe('website brand asset set', () => {
     const b = readFileSync(join(pub, 'favicon.ico'))
     expect([b.readUInt16LE(0), b.readUInt16LE(2)]).toEqual([0, 1])
     const count = b.readUInt16LE(4)
-    const sizes = Array.from({ length: count }, (_, i) => b[6 + i * 16] || 256).sort((a, c) => a - c)
+    const sizes = Array.from({ length: count }, (_, i) => b[6 + i * 16] || 256).sort(
+      (a, c) => a - c,
+    )
     expect(sizes).toEqual([16, 32, 48])
   })
 
@@ -64,7 +66,13 @@ describe('website brand asset set', () => {
 describe('layout metadata', () => {
   it('links every generated asset it serves', () => {
     const src = readFileSync(join(site, 'app/layout.tsx'), 'utf8')
-    for (const f of ['/favicon.svg', '/favicon.ico', '/apple-touch-icon.png', '/site.webmanifest', '/social-preview.png']) {
+    for (const f of [
+      '/favicon.svg',
+      '/favicon.ico',
+      '/apple-touch-icon.png',
+      '/site.webmanifest',
+      '/social-preview.png',
+    ]) {
       expect(src).toContain(f)
       expect(existsSync(join(pub, f))).toBe(true)
     }

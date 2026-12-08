@@ -12,10 +12,12 @@ describe('logo docs', () => {
   it('README header shows the logo', () => {
     const readme = readFileSync(join(repo, 'README.md'), 'utf8')
     const head = readme.split('\n').slice(0, 12).join('\n')
-    expect(head).toMatch(/<img [^>]*src="packages\/brand\/public\/logo-full\.svg"[^>]*alt="gilberto"/)
+    expect(head).toMatch(
+      /<img [^>]*src="packages\/brand\/public\/logo-full\.svg"[^>]*alt="gilberto"/,
+    )
   })
 
-  it('BRAND.md documents construction, variants, minimum sizes, clear space and don\'ts', () => {
+  it("BRAND.md documents construction, variants, minimum sizes, clear space and don'ts", () => {
     const md = readFileSync(join(process.cwd(), 'BRAND.md'), 'utf8')
     const logo = md.slice(md.indexOf('## Logo'))
     expect(md).toContain('## Logo')

@@ -30,8 +30,7 @@ export function Logo({ variant = 'navbar', size, className = '' }: LogoProps) {
       height={height}
       role='img'
       aria-label='gilberto'
-      className={`gilberto-logo ${className}`.trim()}
-    >
+      className={`gilberto-logo ${className}`.trim()}>
       <g transform={`scale(${l.scale})`}>
         <path
           data-logo-mark=''
@@ -52,8 +51,7 @@ export function Logo({ variant = 'navbar', size, className = '' }: LogoProps) {
           fontWeight={700}
           letterSpacing={text.spacing}
           fill='var(--gilberto-text)'
-          style={{ fontFamily: 'var(--font-sans)' }}
-        >
+          style={{ fontFamily: 'var(--font-sans)' }}>
           gilberto
         </text>
       )}
