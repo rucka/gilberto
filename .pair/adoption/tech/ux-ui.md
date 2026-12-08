@@ -43,9 +43,10 @@
 ## Brand Identity
 
 - Tone: alive, expressive, warmth + structure (not corporate/sterile)
-- Delivery: dedicated Claude Design study (curated brief; ≥2 concept iterations; rationale documented)
-- Outputs: logo system (mark + wordmark, light/dark) · palette · type pair · hero illustration · OG card · CLI ASCII banner
-- Tokens exported as CSS variables + JSON
+- Delivery: `@gilberto/brand` (`packages/brand`), ported from pair's `@pair/brand`; Claude Design study replaced (see decision-log/2026-12-08-brand-identity-pair-reuse)
+- Palette: warm amber primary + deep indigo secondary, warm neutrals; light + dark; WCAG AA enforced by tests. Type pair: Plus Jakarta Sans + JetBrains Mono
+- Outputs: tokens (CSS variables `--gilberto-*` + TS) · Tailwind preset · Button/Card/Callout/ThemeToggle · gallery; logo, hero illustration, OG card, CLI ASCII banner follow
+- Details: `packages/brand/BRAND.md`
 - Applied cross-surface: website · CLI banner · GitHub social preview · README header
 
 ## Accessibility

@@ -4,6 +4,14 @@ packages:
   - 'tools/*'
 
 catalog:
+  '@axe-core/playwright': 4.11.1
+  '@playwright/experimental-ct-react': ^1.50.0
+  '@testing-library/react': 16.1.0
+  '@vitejs/plugin-react': ^4.7.0
+  jsdom: 25.0.1
+  next-themes: 0.4.6
+  vite: ^7.0.0
+  vitest-axe: 1.0.0-pre.5
   '@changesets/changelog-github': ^0.7.0
   '@changesets/cli': ^2.31.0
   '@commitlint/cli': 21.0.1

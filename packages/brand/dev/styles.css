@@ -1,0 +1,11 @@
+@import '../src/tokens/tokens.css';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  background: var(--gilberto-bg);
+  color: var(--gilberto-text);
+}

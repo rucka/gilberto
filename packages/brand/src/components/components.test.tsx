@@ -1,0 +1,121 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { render, screen, fireEvent } from '@testing-library/react'
+import { axe } from 'vitest-axe'
+import { describe, it, expect, vi } from 'vitest'
+import { Button } from './Button'
+import { Card } from './Card'
+import { Callout } from './Callout'
+import { ThemeToggle } from './ThemeToggle'
+
+const theme = vi.hoisted(() => ({ value: 'light', set: vi.fn() }))
+vi.mock('next-themes', () => ({
+  useTheme: () => ({ theme: theme.value, setTheme: theme.set }),
+}))
+
+describe('Button', () => {
+  it.each(['primary', 'secondary', 'ghost', 'outline'] as const)('%s uses token classes', v => {
+    render(<Button variant={v}>go</Button>)
+    const cls = screen.getByRole('button').className
+    expect(cls).toContain('gilberto-')
+    expect(cls).toContain(v)
+  })
+
+  it('defaults to primary and renders a button', () => {
+    render(<Button>go</Button>)
+    expect(screen.getByRole('button').className).toContain('bg-gilberto-primary')
+  })
+
+  it('renders an anchor with as="a"', () => {
+    render(
+      <Button as='a' href='/x'>
+        go
+      </Button>,
+    )
+    expect(screen.getByRole('link').getAttribute('href')).toBe('/x')
+  })
+
+  it('has no a11y violations', async () => {
+    const { container } = render(<Button>go</Button>)
+    expect((await axe(container)).violations).toEqual([])
+  })
+})
+
+describe('Card', () => {
+  it('uses token classes and custom className', () => {
+    const { container } = render(<Card className='mine'>c</Card>)
+    expect(container.firstElementChild?.className).toMatch(/gilberto-card.*bg-gilberto-bg.*mine/)
+  })
+
+  it('glass and glow variants', () => {
+    const { container } = render(
+      <Card glass variant='glow'>
+        c
+      </Card>,
+    )
+    expect(container.firstElementChild?.className).toContain('gilberto-glass')
+    expect(container.firstElementChild?.className).toContain('gilberto-glow')
+  })
+})
+
+describe('Callout', () => {
+  it.each([
+    ['info', 'border-l-gilberto-secondary'],
+    ['warning', 'border-l-gilberto-primary'],
+    ['tip', 'border-l-gilberto-muted'],
+  ] as const)('%s type border', (type, cls) => {
+    const { container } = render(<Callout type={type}>body</Callout>)
+    expect(container.firstElementChild?.className).toContain(cls)
+  })
+
+  it('renders title only when given', () => {
+    const { rerender } = render(<Callout>body</Callout>)
+    expect(screen.queryByText('T')).toBeNull()
+    rerender(<Callout title='T'>body</Callout>)
+    expect(screen.getByText('T')).toBeDefined()
+  })
+})
+
+describe('ThemeToggle', () => {
+  it('toggles to the other theme on click', () => {
+    theme.value = 'light'
+    render(<ThemeToggle />)
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to dark mode' }))
+    expect(theme.set).toHaveBeenCalledWith('dark')
+  })
+
+  it('labels switch to light in dark mode', () => {
+    theme.value = 'dark'
+    render(<ThemeToggle />)
+    expect(screen.getByRole('button', { name: 'Switch to light mode' })).toBeDefined()
+  })
+
+  it('renders a neutral placeholder before hydration', async () => {
+    const { renderToString } = await import('react-dom/server')
+    const html = renderToString(<ThemeToggle />)
+    expect(html).not.toContain('<button')
+    expect(html).toContain('aria-hidden="true"')
+  })
+
+  it('honors reduced motion', () => {
+    render(<ThemeToggle />)
+    expect(screen.getByRole('button').className).toContain('motion-reduce:transition-none')
+  })
+})
+
+describe('brand tokens only', () => {
+  const dir = join(process.cwd(), 'src/components')
+  const sources = readdirSync(dir).filter(f => /\.tsx$/.test(f) && !/test/.test(f))
+
+  it.each(sources)('%s has no hex, rgb or hsl colors', f => {
+    const src = readFileSync(join(dir, f), 'utf8')
+    expect(src).not.toMatch(/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/)
+  })
+
+  it.each(sources)('%s has no non-token palette utilities or dark: variants', f => {
+    const src = readFileSync(join(dir, f), 'utf8')
+    expect(src).not.toMatch(
+      /\b(?:bg|text|border|ring)-(?:white|black|slate|blue|teal|amber|gray)\b|\bdark:/,
+    )
+  })
+})
