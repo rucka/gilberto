@@ -89,3 +89,10 @@ def test_ac8_requires_root(mechanic, vault):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     assert mod.main(["--slug=a", "--layout=tag"], {}) == 1
+
+
+def test_crlf_registry_keeps_line_endings(mechanic, vault):
+    p = vault / "anatomy/scopes.md"
+    p.write_bytes(p.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+    mechanic("forge-scope", "--slug=a", "--layout=tag")
+    assert b"\n" not in p.read_bytes().replace(b"\r\n", b"") and b"| a | tag" in p.read_bytes()

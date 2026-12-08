@@ -71,23 +71,29 @@ def row(slug, layout, private, storage, accounts):
     return f"| {slug} | {layout} | {'yes' if private else 'no'} | {storage} | {', '.join(accounts)} |"
 
 
+def _eol(text):
+    return "\r\n" if "\r\n" in text else "\n"
+
+
 def append_row(text, line):
-    lines, _, end = _table(text)
+    nl = _eol(text)
+    lines, _, end = _table(text.replace("\r\n", "\n"))
     if end is None:
         sep = "" if text.endswith("\n\n") or not text else ("\n" if text.endswith("\n") else "\n\n")
-        return f"{text}{sep}{HEADER}{line}\n"
+        return f"{text}{sep}{HEADER}{line}\n".replace("\r\n", "\n").replace("\n", nl)
     lines.insert(end + 1, line)
-    return "\n".join(lines)
+    return nl.join(lines)
 
 
 def set_layout(text, slug, layout):
-    lines, start, end = _table(text)
+    nl = _eol(text)
+    lines, start, end = _table(text.replace("\r\n", "\n"))
     for i in range(start + 2, end + 1):
         c = _cells(lines[i])
         if c[0] == slug:
             c[1] = layout
             lines[i] = "| " + " | ".join(c) + " |"
-            return "\n".join(lines)
+            return nl.join(lines)
     raise MechanicError("SCOPE_NOT_FOUND", scope=slug)
 
 

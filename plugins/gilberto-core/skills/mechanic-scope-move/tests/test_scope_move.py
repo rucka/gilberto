@@ -137,3 +137,26 @@ def test_crlf_preserved(mechanic, vault):
     (p / "c.md").write_bytes(b'---\r\ntype: "projects-index"\r\nscope: "acme"\r\n---\r\nline [[projects/c/c]]\r\n')
     mechanic("scope-move", "--slug=acme", "--to=folder")
     assert (vault / "scopes/acme/projects/c/c.md").read_bytes() == b'---\r\ntype: "projects-index"\r\nscope: "acme"\r\n---\r\nline [[scopes/acme/projects/c/c]]\r\n'
+
+
+def test_folder_to_tag_attachment_embeds_rewritten(mechanic, vault):
+    scope_row(vault, "folder")
+    put(vault, "scopes/acme/projects/y/y.md", note("![[scopes/acme/projects/y/img.png]]\n"))
+    put(vault, "scopes/acme/projects/y/img.png", "bin")
+    put(vault, "journal/n.md", note("![[scopes/acme/projects/y/img.png]]\n"))
+    mechanic("scope-move", "--slug=acme", "--to=tag")
+    assert "![[projects/y/img.png]]" in (vault / "projects/y/y.md").read_text()
+    assert (vault / "journal/n.md").read_text() == note("![[projects/y/img.png]]\n")
+
+
+def test_table_escaped_alias_rewritten(mechanic, tagged):
+    put(tagged, "journal/t.md", "| a | [[projects/x/x\\|X]] |\n")
+    mechanic("scope-move", "--slug=acme", "--to=folder")
+    assert (tagged / "journal/t.md").read_text() == "| a | [[scopes/acme/projects/x/x\\|X]] |\n"
+
+
+def test_crlf_registry_keeps_line_endings(mechanic, tagged):
+    p = tagged / "anatomy/scopes.md"
+    p.write_bytes(p.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+    mechanic("scope-move", "--slug=acme", "--to=folder")
+    assert b"\n" not in p.read_bytes().replace(b"\r\n", b"")

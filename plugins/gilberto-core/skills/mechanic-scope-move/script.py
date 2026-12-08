@@ -9,7 +9,7 @@ from _lib import frontmatter, result, scopes, vault_io  # noqa: E402
 from _lib.atomic_write import Transaction, atomic_write  # noqa: E402
 from _lib.result import MechanicError  # noqa: E402
 
-_LINK = re.compile(r"(!?\[\[)([^\]|#\n]+)([#|][^\]\n]*)?(\]\])")
+_LINK = re.compile(r"(!?\[\[)([^\]|#\n]+?)(\\(?=\|))?([#|][^\]\n]*)?(\]\])")
 
 
 def _read(path):
@@ -61,7 +61,7 @@ def _rewrite(text, links):
         if key not in links:
             return m.group(0)
         new = links[key] + (".md" if target.endswith(".md") else "")
-        return f"{m.group(1)}{new}{m.group(3) or ''}{m.group(4)}"
+        return f"{m.group(1)}{new}{m.group(3) or ''}{m.group(4) or ''}{m.group(5)}"
 
     return _LINK.sub(sub, text)
 
@@ -83,7 +83,7 @@ def _run(argv, env):
     conflicts = sorted(new for new in moves.values() if os.path.lexists(vault_io.resolve(root, new)))
     if conflicts:
         raise MechanicError("MOVE_CONFLICT", conflicts=conflicts)
-    links = {o[:-3]: n[:-3] for o, n in moves.items() if o.endswith(".md")}
+    links = {o[:-3] if o.endswith(".md") else o: n[:-3] if n.endswith(".md") else n for o, n in moves.items()}
     today = datetime.date.today().isoformat()
     reg = vault_io.resolve(root, scopes.REGISTRY)
     reg_text = scopes.read(root)
