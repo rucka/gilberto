@@ -65,6 +65,8 @@ Other capabilities and utilities (e.g. `gilberto-capability-fetch`, connector ut
 | `utility-download-html` | download a web article as clean Markdown to `_ingest/<slug>.md` with canonical frontmatter; idempotent, atomic | `--url` `[--force]` |
 | `utility-fetch-rss` | fetch an RSS/Atom feed, one Markdown file per new item in `_ingest/intelligence/`; incremental (`_state.json`), idempotent, atomic | `--url` `[--profile]` |
 | `utility-humanize` | polish a structured text into natural language: `extract` protected spans (URLs, wikilinks, mentions, code, dates, numbers) + tone from `anatomy/preferences.md ## Tone`; agent polishes; `verify` fails closed (`PROTECTED_SPAN_LOST`); read-only | `extract\|verify` `[--text]` `[--polished]` |
+| `utility-secrets-export` | export every stored connector secret to one age passphrase-encrypted bundle (`{version:1, entries}`), mode `600`; refuses an `--out` inside the vault (realpath), an existing out without `--force`, an empty store; passphrase from `GILBERTO_BUNDLE_PASSPHRASE` or TTY, never argv; values never printed | `--out` `[--force]` |
+| `utility-secrets-import` | restore secrets from that bundle via `_lib/secrets.set`; identical skipped, a different existing secret is a `CONFLICT` (nothing written) unless `--force`; wrong passphrase / corrupt / unknown version write nothing | `--in` `[--profile=<provider>:<profile>]` `[--force]` |
 | `utility-translate` | translate content into a target language keeping protected spans (URLs, emails, wikilinks, mentions, code) verbatim: `extract` spans; agent translates; `verify` fails closed (`PROTECTED_SPAN_LOST`); read-only | `extract\|verify` `--to` `[--from]` `[--text]` `[--translated]` |
 
 ## Mechanics — vault entities

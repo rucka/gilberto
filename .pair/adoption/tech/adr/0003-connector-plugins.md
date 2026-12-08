@@ -41,7 +41,7 @@ Accepted
 
 | Plugin                  | Providers / utilities                                            | Notes                                   |
 | ----------------------- | ---------------------------------------------------------------- | --------------------------------------- |
-| `gilberto-core`         | `gilberto-capability-fetch` dispatcher, `utility-fetch-rss`, `utility-download-html` | only provider-free connectors |
+| `gilberto-core`         | `gilberto-capability-fetch` dispatcher, `utility-fetch-rss`, `utility-download-html`, `utility-secrets-export` / `utility-secrets-import` | only provider-free connectors |
 | `connector-google`      | Gmail, Calendar, Drive/Docs/Sheets                               | shared Google OAuth; suggested at bootstrap (M5) |
 | `connector-slack`       | Slack read/write                                                 |                                         |
 | `connector-notion`      | Notion read/write                                                |                                         |

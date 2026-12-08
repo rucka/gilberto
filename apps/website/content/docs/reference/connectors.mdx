@@ -41,6 +41,8 @@ Shared helpers live in `plugins/gilberto-core/skills/_lib/` (`connector.py`, `in
 - Read: keychain, then file. A file looser than `0600` → `auth` error naming path and `chmod 600` fix; value not returned.
 - Absent → `not-found`; `delete` is idempotent; empty value rejected.
 - Vault refs: `secret: keychain:gilberto/<provider>/<profile>`; `parse_ref` / `resolve(ref)`. Vault files never hold the value.
+- `list(root)`: stored `(provider, profile)` pairs, no values: fallback files + keychain hits for profiles configured in `anatomy/integrations/`.
+- Machine migration: `utility-secrets-export` / `utility-secrets-import` (age passphrase bundle, never in the vault; see [skills](/docs/reference/skills)).
 
 ## Profile resolution
 

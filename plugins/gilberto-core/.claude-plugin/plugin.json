@@ -43,6 +43,8 @@
     "./skills/utility-download-html",
     "./skills/utility-fetch-rss",
     "./skills/utility-humanize",
+    "./skills/utility-secrets-export",
+    "./skills/utility-secrets-import",
     "./skills/utility-translate"
   ],
   "gilberto": {
