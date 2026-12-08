@@ -49,6 +49,7 @@ Accepted
 | `connector-messaging`   | Telegram (Bot/MTProto), WhatsApp (Business Cloud API)            | WhatsApp personal: unsupported (ToS)    |
 | `connector-social`      | LinkedIn, Meta (Facebook/Instagram Graph), Reddit                | write = official APIs only; no scraping |
 | `connector-media`       | YouTube video download + transcript, local video transcript      | `yt-dlp` + captions/Whisper fallback    |
+| `connector-browser`     | `utility-browse`: JS/login pages (`agent-browser` default, BrowserOS opt-in) | BrowserOS via MCP only (AGPL)           |
 
 v1.0 scope: `connector-google`, `connector-media`, `connector-slack`. Others backlog P2 (one epic each). Alternative providers (`caldav`, `icalbuddy`, Outlook/Graph, IMAP, Apple Mail) backlog P2.
 | `pulse-health-tracking` | Oura, Withings                                                   | unchanged (domain plugin)               |

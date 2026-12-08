@@ -16,6 +16,11 @@
       "description": "Gilberto media connectors (YouTube captions + Whisper fallback, local video transcripts)"
     },
     {
+      "name": "connector-browser",
+      "source": "./plugins/connector-browser",
+      "description": "Gilberto browser connectors (JS/login pages: agent-browser default, BrowserOS opt-in)"
+    },
+    {
       "name": "projects-editorial",
       "source": "./plugins/projects-editorial",
       "description": "Gilberto editorial project workflows (LinkedIn engagement ingest)"
