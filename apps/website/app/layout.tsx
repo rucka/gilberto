@@ -1,9 +1,11 @@
 import { RootProvider } from 'fumadocs-ui/provider'
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
+import { SITE_URL } from '@/lib/site'
 import './global.css'
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: { default: 'gilberto', template: '%s | gilberto' },
   description: 'Personal AI-native second brain: a markdown vault operated by portable skills.',
   manifest: '/site.webmanifest',

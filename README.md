@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="packages/brand/public/logo-full.svg" alt="gilberto" width="260">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="packages/brand/public/logo-full-dark.svg">
+    <img src="packages/brand/public/logo-full-light.svg" alt="gilberto" width="260">
+  </picture>
 </p>
 
 # gilberto

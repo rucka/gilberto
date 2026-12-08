@@ -63,7 +63,27 @@ describe('website brand asset set', () => {
   })
 })
 
+describe('README logo (AC-5)', () => {
+  const readme = readFileSync(join(site, '../../README.md'), 'utf8')
+  const refs = [...readme.matchAll(/(?:src|srcset)="([^"]*logo[^"]*)"/g)].map(m => m[1] ?? '')
+
+  it('references existing separate light and dark logos via <picture>', () => {
+    expect(readme).toMatch(/<picture>[\s\S]*prefers-color-scheme: dark[\s\S]*<\/picture>/)
+    expect(refs.some(r => r.endsWith('logo-full-light.svg'))).toBe(true)
+    expect(refs.some(r => r.endsWith('logo-full-dark.svg'))).toBe(true)
+    for (const r of refs) expect(existsSync(join(site, '../..', r))).toBe(true)
+  })
+})
+
 describe('layout metadata', () => {
+  it('sets an absolute metadataBase so og:image is not localhost', async () => {
+    const { SITE_URL } = await import('@/lib/site')
+    expect(SITE_URL).toMatch(/^https:\/\//)
+    expect(readFileSync(join(site, 'app/layout.tsx'), 'utf8')).toMatch(
+      /metadataBase:\s*new URL\(SITE_URL\)/,
+    )
+  })
+
   it('links every generated asset it serves', () => {
     const src = readFileSync(join(site, 'app/layout.tsx'), 'utf8')
     for (const f of [

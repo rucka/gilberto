@@ -3,7 +3,14 @@ import { join } from 'node:path'
 import { describe, it, expect } from 'vitest'
 
 const dir = join(process.cwd(), 'public')
-const FILES = ['favicon.svg', 'logo-navbar.svg', 'logo-full.svg', 'og-template.svg'] as const
+const FILES = [
+  'favicon.svg',
+  'logo-navbar.svg',
+  'logo-full.svg',
+  'logo-full-light.svg',
+  'logo-full-dark.svg',
+  'og-template.svg',
+] as const
 const read = (f: string): string => readFileSync(join(dir, f), 'utf8')
 
 const repo = join(process.cwd(), '../..')
@@ -13,7 +20,7 @@ describe('logo docs', () => {
     const readme = readFileSync(join(repo, 'README.md'), 'utf8')
     const head = readme.split('\n').slice(0, 12).join('\n')
     expect(head).toMatch(
-      /<img [^>]*src="packages\/brand\/public\/logo-full\.svg"[^>]*alt="gilberto"/,
+      /<img [^>]*src="packages\/brand\/public\/logo-full-light\.svg"[^>]*alt="gilberto"/,
     )
   })
 
@@ -37,7 +44,7 @@ describe('logo docs', () => {
 })
 
 describe('brand SVG assets', () => {
-  it('public holds exactly the four logo SVGs', () => {
+  it('public holds exactly the logo SVGs', () => {
     expect(readdirSync(dir).sort()).toEqual([...FILES].sort())
   })
 
@@ -57,6 +64,24 @@ describe('brand SVG assets', () => {
     it('has a title for assistive tech', () => {
       expect(read(f)).toMatch(/<title>gilberto<\/title>/)
     })
+  })
+
+  it('fixed light/dark logos have no media query and a >=3:1 wordmark on their background', () => {
+    const lum = (h: string): number => {
+      const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255)
+      const [r = 0, g = 0, b = 0] = c.map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+    const ratio = (a: string, b: string): number => {
+      const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p)
+      return ((x ?? 0) + 0.05) / ((y ?? 0) + 0.05)
+    }
+    for (const [f, bg] of [['logo-full-light.svg', '#FFFFFF'], ['logo-full-dark.svg', '#0D1117']] as const) {
+      const svg = read(f)
+      expect(svg).not.toContain('prefers-color-scheme')
+      const fill = /\.t\{fill:(#[0-9A-Fa-f]{6})/.exec(svg)?.[1] ?? ''
+      expect(ratio(fill, bg)).toBeGreaterThanOrEqual(3)
+    }
   })
 
   it('og template is 1200x630', () => {
