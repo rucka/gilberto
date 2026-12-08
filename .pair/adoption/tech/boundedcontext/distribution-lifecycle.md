@@ -43,7 +43,7 @@ This context is what makes adoption possible. Without a coherent install path, b
 
 ## Team Alignment
 
-Single-contributor in v1 (Gianluca). One external dependency: brand identity delivered via Claude Design on a curated brief. Profile required: full-stack (Node CLI, Next.js/MDX, GitHub Actions, design-system basics). Coordinated tightly with Vault Runtime via the on-disk contract — every change to dataset layout or manifest schema is a joint design step.
+Single-contributor in v1 (Gianluca). Brand identity reuses pair's `@pair/brand` (ported as `@gilberto/brand`); logo/OG are follow-ups. Profile required: full-stack (Node CLI, Next.js/MDX, GitHub Actions, design-system basics). Coordinated tightly with Vault Runtime via the on-disk contract — every change to dataset layout or manifest schema is a joint design step.
 
 Future split (post-v1): a release/DevEx engineer could own this context independently, since the contract with Vault Runtime is the only interface to maintain.
 

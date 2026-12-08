@@ -35,6 +35,11 @@
   --gilberto-border: #3a332b;
 }
 
+/* Card glass: translucent token bg (higher specificity than bg utility) */
+.gilberto-card.gilberto-glass {
+  background-color: color-mix(in srgb, var(--gilberto-bg) 70%, transparent);
+}
+
 /* Card hover glow (no motion when reduced motion is requested) */
 .gilberto-glow {
   border-color: var(--gilberto-primary);

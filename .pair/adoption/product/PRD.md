@@ -104,7 +104,7 @@ Both converge on the same `gilberto install` execution; the CLI is the single fi
 4. **`gilberto-capability-fetch` cross-pillar dispatcher:** Universal source-fetcher with default scripts (RSS) plus utility-overrides registered in anatomy (Oura, Withings, calendar, mail, etc.).
 5. **Anatomy as operating manual:** Data-driven `playbooks/` + `preferences/` + `templates/` files that govern process behavior without hard-coding.
 6. **Plugin protocol:** First-party + external plugins installable via CLI. Anatomy registry (`anatomy/plugins.md`) tracks state and routing.
-7. **Landing page + documentation site with coherent brand identity:** Fumadocs-based site (`apps/website/`) with landing page (hero + features + install CTA), reference documentation (architecture, processes, plugin authoring, glossary), auto-generated releases index, and a **coherent visual identity**: logo (mark + wordmark), color palette, typography, hero illustration, OG card. Logo and identity delivered via Claude Design on a curated brief; same identity applied across website, CLI banner, and GitHub repo. Without a presentable public surface and consistent visual identity, the framework cannot launch publicly with the credibility required to attract external users.
+7. **Landing page + documentation site with coherent brand identity:** Fumadocs-based site (`apps/website/`) with landing page (hero + features + install CTA), reference documentation (architecture, processes, plugin authoring, glossary), auto-generated releases index, and a **coherent visual identity**: logo (mark + wordmark), color palette, typography, hero illustration, OG card. Identity reuses pair's brand system (`@gilberto/brand`, tokens + typography); logo/OG card are follow-ups; same identity applied across website, CLI banner, and GitHub repo. Without a presentable public surface and consistent visual identity, the framework cannot launch publicly with the credibility required to attract external users.
 8. **GitHub Release Action (CI/CD for distribution):** Automated workflow that on every release tag (a) builds and publishes the npm CLI package, (b) builds and deploys the website (landing + docs) to GitHub Pages or Vercel, (c) generates release notes from `CHANGELOG.md`, (d) appends the release to the website's "Releases" index. Without release automation, distribution is manual and fragile — incompatible with a public launch.
 
 #### Should-Have (P1)
@@ -211,7 +211,7 @@ Monorepo (`rucka/gilberto`) using pnpm + turbo (pair-aligned). Top-level workspa
 
 ### Visual Requirements
 
-- **Logo + identity — alive, with personality:** gilberto is an assistant, so the visual identity must convey **personality and character**, not a cold/corporate/sterile brand. The system should feel **alive**: expressive marks, recognizable visual character, hints of motion or organic form, warmth + structure together (not warmth at the expense of clarity, nor structure at the expense of soul). Italian historical resonance ("brilliant", "companion") informs tone but isn't decorative. Functional constraints: readable at 16px, monogrammable in light/dark, OG-card friendly. **Delivered via a dedicated Claude Design study** (curated brief, multiple iterations, downstream applied across website, CLI banner, and GitHub repo).
+- **Logo + identity — alive, with personality:** gilberto is an assistant, so the visual identity must convey **personality and character**, not a cold/corporate/sterile brand. The system should feel **alive**: expressive marks, recognizable visual character, hints of motion or organic form, warmth + structure together (not warmth at the expense of clarity, nor structure at the expense of soul). Italian historical resonance ("brilliant", "companion") informs tone but isn't decorative. Functional constraints: readable at 16px, monogrammable in light/dark, OG-card friendly. **Brand system reused from pair (`@gilberto/brand`); logo/OG are follow-ups** (downstream applied across website, CLI banner, and GitHub repo).
 - **Documentation site:** Fumadocs-based, Next.js + MDX. Clean typography, generous whitespace. Hero with install CTA, sidebar navigation by topic. The site **inhabits the brand identity** (color, typography, illustration) — not a vanilla Fumadocs theme.
 - **CLI output:** Structured, color-aware, progress indicators. Conversational confirmations for destructive operations. ASCII banner for the CLI consistent with the brand mark.
 - **Vault visualization:** Optimized for Obsidian rendering (folder-notes, wikilinks, frontmatter consistent across pillars).
@@ -274,7 +274,7 @@ Monorepo (`rucka/gilberto`) using pnpm + turbo (pair-aligned). Top-level workspa
 - CLI npm release (v0.1.0-alpha)
 - GitHub Release Action (build + publish + changelog + website deploy)
 - Documentation site (Fumadocs at `apps/website/`)
-- Logo + visual identity via Claude Design
+- Logo + visual identity: pair brand reuse (`@gilberto/brand`); logo/OG follow-ups
 - Landing page + releases auto-generated index
 - **M5:** Daily agenda populated from Google Calendar + scheduled tasks.
 - **M6:** External user can run the recommended install path (e.g., `npm install -g gilberto && gilberto install`) and obtain a working v1.0 instance.
@@ -357,7 +357,7 @@ Monorepo (`rucka/gilberto`) using pnpm + turbo (pair-aligned). Top-level workspa
 
 ### Mockups & Prototypes
 
-- Visual identity: TBD via Claude Design on a curated brief covering tone, semantic references, constraints, and required outputs (logo system, palette, typography pair, hero, OG card).
+- Visual identity: pair brand reuse (`@gilberto/brand`: tokens, typography); logo, hero, OG card are follow-ups.
 - Documentation site mockups: TBD; will follow Fumadocs conventions adapted to gilberto branding.
 
 ### Additional Resources

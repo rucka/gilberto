@@ -54,6 +54,10 @@ for (const [mode, palette] of modes) {
       await expect(card).toHaveCSS('background-color', rgb(palette.bg))
       await expect(card).toHaveCSS('color', rgb(palette.text))
       await expect(card).toHaveCSS('border-top-color', rgb(palette.border))
+      const glass = component.getByText('Glass')
+      const bg = await glass.evaluate(e => getComputedStyle(e).backgroundColor)
+      expect(bg).not.toBe(rgb(palette.bg))
+      expect(bg).toMatch(/\/ 0?\.\d+\)|rgba\(.*, 0?\.\d+\)/)
       await checkA11y()
     })
 

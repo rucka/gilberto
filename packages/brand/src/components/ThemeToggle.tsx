@@ -7,14 +7,14 @@ const BOX =
   'fixed right-4 top-4 z-50 inline-flex h-10 w-10 items-center justify-center rounded-xl border'
 
 export function ThemeToggle() {
-  const { theme, setTheme } = useTheme()
+  const { resolvedTheme, setTheme } = useTheme()
   const [mounted, setMounted] = useState(false)
 
   useEffect(() => setMounted(true), [])
 
   if (!mounted) return <span aria-hidden='true' className={`${BOX} border-transparent`} />
 
-  const isDark = theme === 'dark'
+  const isDark = resolvedTheme === 'dark'
 
   return (
     <button

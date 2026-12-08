@@ -8,9 +8,9 @@ import { Card } from './Card'
 import { Callout } from './Callout'
 import { ThemeToggle } from './ThemeToggle'
 
-const theme = vi.hoisted(() => ({ value: 'light', set: vi.fn() }))
+const theme = vi.hoisted(() => ({ value: 'light', resolved: 'light', set: vi.fn() }))
 vi.mock('next-themes', () => ({
-  useTheme: () => ({ theme: theme.value, setTheme: theme.set }),
+  useTheme: () => ({ theme: theme.value, resolvedTheme: theme.resolved, setTheme: theme.set }),
 }))
 
 describe('Button', () => {
@@ -78,16 +78,25 @@ describe('Callout', () => {
 
 describe('ThemeToggle', () => {
   it('toggles to the other theme on click', () => {
-    theme.value = 'light'
+    theme.value = theme.resolved = 'light'
     render(<ThemeToggle />)
     fireEvent.click(screen.getByRole('button', { name: 'Switch to dark mode' }))
     expect(theme.set).toHaveBeenCalledWith('dark')
   })
 
   it('labels switch to light in dark mode', () => {
-    theme.value = 'dark'
+    theme.value = theme.resolved = 'dark'
     render(<ThemeToggle />)
     expect(screen.getByRole('button', { name: 'Switch to light mode' })).toBeDefined()
+  })
+
+  it('uses resolvedTheme when theme is system', () => {
+    theme.value = 'system'
+    theme.resolved = 'dark'
+    theme.set.mockClear()
+    render(<ThemeToggle />)
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to light mode' }))
+    expect(theme.set).toHaveBeenCalledWith('light')
   })
 
   it('renders a neutral placeholder before hydration', async () => {
