@@ -15,7 +15,7 @@ try:
     from _lib.result import MechanicError  # noqa: E402
     from _lib.url_validate import validate_url  # noqa: E402
 
-    from _browser import agent_browser, download_html  # noqa: E402
+    from _browser import agent_browser, browseros, download_html, setup  # noqa: E402
     from _browser.select import CHOICES, select_backend  # noqa: E402
 except ImportError:
     import json
@@ -24,8 +24,10 @@ except ImportError:
     sys.exit(1)
 
 OUT = "_ingest"
+CHECKED = ("download-html", "agent-browser", "browseros")
 TYPE = "intelligence-source"
-ADAPTERS = {"download-html": download_html.fetch, "agent-browser": agent_browser.fetch}
+ensure = setup.ensure  # tests replace it; the real one reads preferences + the CLI
+ADAPTERS = {"download-html": download_html.fetch, "agent-browser": agent_browser.fetch, "browseros": browseros.fetch}
 
 
 def _parse(argv):
@@ -34,8 +36,10 @@ def _parse(argv):
     p.add_argument("--backend", default="auto", choices=CHOICES)
     p.add_argument("--needs-login", action="store_true")
     p.add_argument("--force", action="store_true")
+    p.add_argument("--check", action="store_true")
+    p.add_argument("--setup", nargs="?", const="", choices=("", *setup.CONFIGURABLE))
     a = p.parse_args(argv)
-    if not a.url:
+    if not a.url and not (a.check or a.setup is not None):
         raise MechanicError("INVALID_ARGS", detail="--url is required")
     if a.needs_login and a.backend not in ("auto", "browseros"):
         raise MechanicError("INVALID_ARGS", detail="--needs-login needs --backend auto or browseros")
@@ -78,28 +82,43 @@ def _code(e):
     return "NO_CONTENT" if e.code == "NO_CONTENT" else "auth-required" if e.code == "auth" else e.code
 
 
-def _fetch(url, flags, env):
+def _fetch(url, flags, env, root):
     """Walk the selector until a backend returns (backend, (title, markdown)); else re-raise the last failure."""
     prior, last = None, None
     while (backend := select_backend(url, flags, prior)) is not None:
         try:
+            ensure(backend, env, root)
             return backend, ADAPTERS[backend](url, env)
         except MechanicError as e:
             last, prior = e, {"backend": backend, "code": _code(e)}
     raise last
 
 
+def _admin(a, env):
+    """--setup[=backend] then --check: JSON `backends` = {backend: {configured, version, missing[]}}; setup writes only preferences.md."""
+    root = vault_io.vault_root(env)
+    written = []
+    if a.setup is not None:
+        target = a.setup or (a.backend if a.backend != "auto" else "agent-browser")
+        _, written = setup.setup(target, env, root)
+    names = (a.backend,) if a.backend != "auto" else CHECKED
+    return written, [], {"backends": setup.check(env, root, names)}
+
+
 def _run(argv, env):
     a = _parse(argv)
+    if a.check or a.setup is not None:
+        return _admin(a, env)
     validate_url(a.url)
-    ingest = os.path.join(vault_io.vault_root(env), OUT)
+    root = vault_io.vault_root(env)
+    ingest = os.path.join(root, OUT)
     if not os.path.isdir(ingest):
         raise MechanicError("PATH_NOT_FOUND", path=OUT)
     existing = _find(ingest, a.url)
     if existing and not a.force:
         result.log("skipped (idempotent)")
         return [], [f"{OUT}/{os.path.basename(existing)}"]
-    backend, (title, body) = _fetch(a.url, {"backend": a.backend, "needs_login": a.needs_login}, env)
+    backend, (title, body) = _fetch(a.url, {"backend": a.backend, "needs_login": a.needs_login}, env, root)
     slug = _slug(title, a.url)
     validate.slug(slug)
     path = existing or _free(ingest, slug)

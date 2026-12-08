@@ -10,7 +10,9 @@ from bw_helpers import load
 
 @pytest.fixture
 def mod():
-    return load()
+    m = load()
+    m.ensure = lambda backend, env, root: None  # adapters are stubbed; setup/ensure have their own tests
+    return m
 
 
 @pytest.fixture
