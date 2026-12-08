@@ -75,8 +75,12 @@ def _kc(op, service, hexv=None):
     return r.stdout.strip() if op == "get" else True
 
 
+def _dir():
+    return os.path.join(os.path.expanduser("~"), ".config", "gilberto", "secrets")
+
+
 def _path(provider, profile):
-    return os.path.join(os.path.expanduser("~"), ".config", "gilberto", "secrets", provider, f"{profile}.env")
+    return os.path.join(_dir(), provider, f"{profile}.env")
 
 
 def _write_file(path, value):
@@ -131,6 +135,39 @@ def get(provider, profile):
     if value is None:
         raise ConnectorError("not-found", provider=provider, profile=profile)
     return value
+
+
+def _pairs(base, suffix):
+    """(provider, profile) for <base>/<provider>/<profile><suffix> with valid segments."""
+    try:
+        providers = os.listdir(base)
+    except OSError:
+        return
+    for provider in providers:
+        try:
+            names = os.listdir(os.path.join(base, provider))
+        except OSError:
+            continue
+        for n in names:
+            profile = n[: -len(suffix)]
+            if n.endswith(suffix) and _SEG.fullmatch(provider) and _SEG.fullmatch(profile):
+                yield provider, profile
+
+
+def list(root=None):  # noqa: A001
+    """Stored (provider, profile) pairs, sorted, no values: fallback files + keychain hits for
+    profiles configured in <root>/anatomy/integrations/ (<provider>/<profile>.md, flat <provider>.md = default)."""
+    found = {*_pairs(_dir(), ".env")}
+    if root:
+        base = os.path.join(root, "anatomy", "integrations")
+        candidates = {*_pairs(base, ".md")}
+        try:
+            flat = os.listdir(base)
+        except OSError:
+            flat = ()
+        candidates |= {(n[:-3], "default") for n in flat if n.endswith(".md") and _SEG.fullmatch(n[:-3])}
+        found |= {(p, pr) for p, pr in candidates - found if _kc("get", f"gilberto/{p}/{pr}")}
+    return sorted(found)
 
 
 def delete(provider, profile):
