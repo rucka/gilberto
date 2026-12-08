@@ -1,11 +1,12 @@
 """Secrets migration bundle: JSON {version:1, entries:[{provider, profile, value}]} encrypted whole with age scrypt (passphrase)."""
 import getpass
 import json
+import os
 import sys
 
 import pyrage
 
-from .result import MechanicError
+from .result import MechanicError, log
 from .secrets import _SEG
 
 VERSION = 1
@@ -72,3 +73,23 @@ def read_passphrase(env, confirm=False):
     if confirm and getpass.getpass("Repeat passphrase: ") != value:
         raise MechanicError("PASSPHRASE_MISMATCH")
     return value
+
+
+def parse(parser, argv):
+    """parse_known_args that never echoes a stray argument: it may be a passphrase."""
+    a, extra = parser.parse_known_args(argv)
+    if extra:
+        raise MechanicError("INVALID_ARGS", detail="unrecognized arguments", flags=[x.split("=", 1)[0] for x in extra if x.startswith("-")])
+    return a
+
+
+def cli(fn, argv, env):
+    """fn(argv, env) -> dict printed as JSON, exit 0; MechanicError -> {status:error, errors}, exit 1."""
+    try:
+        out = fn(sys.argv[1:] if argv is None else argv, os.environ if env is None else env)
+    except MechanicError as e:
+        log(f"error: {e.code}")
+        print(json.dumps({"status": "error", "errors": [e.as_dict()]}))
+        return 1
+    print(json.dumps(out))
+    return 0

@@ -1,21 +1,17 @@
-import json
 import os
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 from _lib import bundle, secrets, vault_io  # noqa: E402
-from _lib.result import ArgParser, MechanicError, log  # noqa: E402
+from _lib.result import ArgParser, MechanicError  # noqa: E402
 
 
 def _args(argv):
     p = ArgParser(prog="utility-secrets-export", allow_abbrev=False, add_help=False)
     p.add_argument("--out", required=True)
     p.add_argument("--force", action="store_true")
-    a, extra = p.parse_known_args(argv)
-    if extra:  # never echo values: a stray argument may be a passphrase
-        raise MechanicError("INVALID_ARGS", detail="unrecognized arguments", flags=[x.split("=", 1)[0] for x in extra if x.startswith("-")])
-    return a
+    return bundle.parse(p, argv)
 
 
 def _write(path, data):
@@ -56,14 +52,7 @@ def _run(argv, env):
 
 
 def main(argv=None, env=None):
-    try:
-        out = _run(sys.argv[1:] if argv is None else argv, os.environ if env is None else env)
-    except MechanicError as e:
-        log(f"error: {e.code}")
-        print(json.dumps({"status": "error", "errors": [e.as_dict()]}))
-        return 1
-    print(json.dumps(out))
-    return 0
+    return bundle.cli(_run, argv, env)
 
 
 if __name__ == "__main__":
