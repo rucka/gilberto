@@ -1,7 +1,4 @@
 {
   "title": "Tutorials",
-  "pages": [
-    "index",
-    "a-day-with-gilberto"
-  ]
+  "pages": ["index", "a-day-with-gilberto"]
 }

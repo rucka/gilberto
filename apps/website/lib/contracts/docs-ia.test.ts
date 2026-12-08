@@ -7,7 +7,15 @@ const readPages = (dir: string): string[] =>
   (JSON.parse(readFileSync(join(dir, 'meta.json'), 'utf8')) as { pages: string[] }).pages
 
 const GUIDES = ['daily', 'capture', 'intelligence', 'act', 'vault', 'connectors', 'operations']
-const SECTIONS = ['getting-started', 'concepts', 'tutorials', 'guides', 'reference', 'support', 'contributing']
+const SECTIONS = [
+  'getting-started',
+  'concepts',
+  'tutorials',
+  'guides',
+  'reference',
+  'support',
+  'contributing',
+]
 
 describe('docs information architecture', () => {
   it('root order follows the target IA', () => {
@@ -45,7 +53,8 @@ describe('docs information architecture', () => {
       const { title, description } = frontmatter(f)
       expect(title).not.toBe('')
       expect(description).not.toBe('')
-      for (const v of [title, description]) expect(v.startsWith('"') || !v.includes(': ')).toBe(true)
+      for (const v of [title, description])
+        expect(v.startsWith('"') || !v.includes(': ')).toBe(true)
     },
   )
 
