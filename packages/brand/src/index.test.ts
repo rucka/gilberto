@@ -45,5 +45,6 @@ describe('@gilberto/brand exports', () => {
     expect(brand.Callout).toBeDefined()
     expect(brand.ThemeToggle).toBeDefined()
     expect(brand.GitHubIcon).toBeDefined()
+    expect(brand.Logo).toBeDefined()
   })
 })

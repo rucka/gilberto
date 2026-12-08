@@ -63,3 +63,19 @@
     box-shadow: 0 0 30px color-mix(in srgb, var(--gilberto-primary) 25%, transparent);
   }
 }
+
+/* Logo: mark nudges on hover only when motion is welcome */
+.gilberto-logo-mark {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gilberto-logo-mark {
+    transition: transform 0.3s var(--ease-elastic);
+  }
+
+  .gilberto-logo:hover .gilberto-logo-mark {
+    transform: rotate(-8deg);
+  }
+}
