@@ -19,7 +19,10 @@ RULES = {
 }
 GENERIC_LAB = 5
 URINE = 4
-URINE_SPECIMEN = re.compile(r"(?:campione|specimen)\s*:[^\n]*\burin", re.I)
+SUBJECT_BONUS = 2
+URINE_SPECIMEN = re.compile(r"(?:campione|specimen|sample|materiale)\s*:[^\n]*\burin", re.I)
+URINE_HEADING = re.compile(r"^\s*(?:(?:esame|test|analisi|tipo esame)\s*:\s*)?(?:(?:esame|analisi)\s+(?:(?:completo|chimico[- ]fisico)\s+)?(?:delle?\s+)?urin[ae](?:\s+completo)?|urine(?:\s+(?:analysis|routine|completo))?|urinalysis)\s*$", re.I | re.M)
+URINE_DIPSTICK = [re.compile(r) for r in (r"peso specifico|specific gravity", r"nitriti|nitrites?", r"chetoni|ketones?", r"urobilinogeno|urobilinogen")]
 GENERIC_WEIGHT = 0.25
 STOP = {
     "it": {"il", "lo", "la", "di", "che", "per", "con", "del", "della", "dei", "delle", "una", "nel", "non", "al", "un", "da", "e", "dal", "sono", "paziente", "referto", "esame"},
@@ -85,11 +88,14 @@ def _language_ok(text, hits):
 
 
 def _scores(hits, text):
-    subject = bool(URINE_SPECIMEN.search(text))
+    subject = bool(URINE_SPECIMEN.search(text) or URINE_HEADING.search(text) or sum(bool(r.search(text.lower())) for r in URINE_DIPSTICK) >= 2)
     w = 1 if subject or not any(hits["blood-work"]) else GENERIC_WEIGHT
     if not subject and any(hits["blood-work"]):
         hits = {**hits, "lab-report": [x and i != URINE for i, x in enumerate(hits["lab-report"])]}
-    return {t: sum(w if t == "lab-report" and i >= GENERIC_LAB else 1 for i, x in enumerate(h) if x) for t, h in hits.items()}
+    scores = {t: sum(w if t == "lab-report" and i >= GENERIC_LAB else 1 for i, x in enumerate(h) if x) for t, h in hits.items()}
+    if subject:
+        scores["lab-report"] += SUBJECT_BONUS
+    return scores
 
 
 def _conf(hits):
@@ -134,8 +140,16 @@ def _run(argv):
     if out["type"] == "other":
         side = a.pdf + ".classification.json"
         body = json.dumps({**out, "candidates": cand}, sort_keys=True, indent=2) + "\n"
-        if not (os.path.isfile(side) and open(side, encoding="utf-8").read() == body):
-            atomic_write(side, body)
+        try:
+            if not (os.path.isfile(side) and open(side, encoding="utf-8").read() == body):
+                atomic_write(side, body)
+        except OSError as e:
+            raise MechanicError("sidecar-unwritable", detail=e.strerror or type(e).__name__)
+    elif os.path.isfile(a.pdf + ".classification.json"):
+        try:
+            os.unlink(a.pdf + ".classification.json")
+        except OSError as e:
+            raise MechanicError("sidecar-unwritable", detail=e.strerror or type(e).__name__)
     return json.dumps(out, sort_keys=True)
 
 
