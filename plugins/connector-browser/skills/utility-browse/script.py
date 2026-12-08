@@ -15,7 +15,7 @@ try:
     from _lib.result import MechanicError  # noqa: E402
     from _lib.url_validate import validate_url  # noqa: E402
 
-    from _browser import download_html  # noqa: E402
+    from _browser import agent_browser, download_html  # noqa: E402
     from _browser.select import CHOICES, select_backend  # noqa: E402
 except ImportError:
     import json
@@ -25,7 +25,7 @@ except ImportError:
 
 OUT = "_ingest"
 TYPE = "intelligence-source"
-ADAPTERS = {"download-html": download_html.fetch}
+ADAPTERS = {"download-html": download_html.fetch, "agent-browser": agent_browser.fetch}
 
 
 def _parse(argv):
