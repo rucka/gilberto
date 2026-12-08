@@ -47,6 +47,12 @@ def test_empty_after_agent_browser_is_no_content(run, backends):
     assert out["errors"][0]["code"] == "NO_CONTENT" and calls == ["download-html", "agent-browser"]
 
 
+def test_stray_oserror_in_an_adapter_is_a_provider_error(run, root, backends):
+    backends(download_html=OSError("connection reset"))
+    code, out, _ = run(f"--url={URL}")
+    assert code == 1 and out["errors"][0] == {"code": "provider", "reason": "connection reset"} and files(root) == []
+
+
 def test_failing_download_html_with_other_error_does_not_escalate(run, backends):
     calls = backends(download_html=ConnectorError("rate-limit", status=429), agent_browser=("x", "x"))
     code, out, _ = run(f"--url={URL}")

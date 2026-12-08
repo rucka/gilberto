@@ -9,6 +9,7 @@ HERE = Path(__file__).resolve().parent
 SCRIPT = HERE.parent / "script.py"
 SKILLS = HERE.parents[1]
 sys.path.insert(0, str(SKILLS))
+sys.path.insert(0, str(SKILLS / "_browser" / "tests"))  # mcp_stub
 CORE = HERE.parents[3] / "gilberto-core" / "skills"
 sys.path.insert(0, str(CORE))
 ARTICLE = (CORE / "utility-download-html" / "tests" / "fixtures" / "article.html").read_bytes()

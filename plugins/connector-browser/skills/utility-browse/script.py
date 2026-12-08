@@ -12,6 +12,7 @@ try:
     import _browser  # noqa: E402,F401  (puts core `_lib` on sys.path)
     from _lib import frontmatter, result, validate, vault_io  # noqa: E402
     from _lib.atomic_write import atomic_write  # noqa: E402
+    from _lib.connector import ConnectorError  # noqa: E402
     from _lib.result import MechanicError  # noqa: E402
     from _lib.url_validate import validate_url  # noqa: E402
 
@@ -91,6 +92,8 @@ def _fetch(url, flags, env, root):
             return backend, ADAPTERS[backend](url, env)
         except MechanicError as e:
             last, prior = e, {"backend": backend, "code": _code(e)}
+        except OSError as e:  # a stray I/O failure inside an adapter is a provider error, never a traceback
+            last, prior = ConnectorError("provider", reason=str(e)[:200]), {"backend": backend, "code": "provider"}
     raise last
 
 
