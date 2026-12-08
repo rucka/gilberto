@@ -13,7 +13,7 @@ VALUES = {("google", "learnn"): "SECRET-A", ("google", "personal"): "SECRET-B", 
 
 
 @pytest.fixture
-def stored(home):
+def stored(bundle_home):
     for (p, pr), v in VALUES.items():
         secrets.set(p, pr, v)
 
@@ -31,12 +31,12 @@ def test_exports_all_profiles_mode_600(export, stored, tmp_path):  # AC-1
     assert all(v not in str(res) + err for v in VALUES.values())
 
 
-def test_keychain_profiles_exported(export, home, vault, tmp_path, monkeypatch):  # AC-1 (keychain + integrations config)
+def test_keychain_profiles_exported(export, bundle_home, bundle_vault, tmp_path, monkeypatch):  # AC-1 (keychain + integrations config)
     monkeypatch.setattr(sys, "platform", "darwin")
     monkeypatch.setattr(secrets.shutil, "which", lambda n: "/bin/" + n)
     monkeypatch.setattr(secrets, "_run", Keychain())
-    (vault / "anatomy/integrations/google").mkdir(parents=True)
-    (vault / "anatomy/integrations/google/learnn.md").write_text("---\nprovider: google\n---\n")
+    (bundle_vault / "anatomy/integrations/google").mkdir(parents=True)
+    (bundle_vault / "anatomy/integrations/google/learnn.md").write_text("---\nprovider: google\n---\n")
     secrets.set("google", "learnn", "KC-SECRET")
     code, res, _ = export("--out", str(tmp_path / "b.age"))
     assert code == 0 and res["entries"] == ["google:learnn"]
@@ -56,54 +56,54 @@ def test_overwrite_existing_with_force_keeps_600(export, stored, tmp_path):
     assert len(bundle.decrypt(out.read_bytes(), PW)) == 3
 
 
-@pytest.mark.parametrize("rel", ["b.age", "me/b.age", "anatomy/integrations/b.age", "."])
-def test_vault_path_refused(export, stored, vault, tree, rel):  # AC-2
-    before = tree(vault)
-    code, res, _ = export("--out", str(vault / rel), "--force")
+@pytest.mark.parametrize("rel", ["b.age", "me/b.age", "anatomy/b.age", "."])
+def test_vault_path_refused(export, stored, bundle_vault, tree, rel):  # AC-2
+    before = tree(bundle_vault)
+    code, res, _ = export("--out", str(bundle_vault / rel), "--force")
     assert code == 1 and res["errors"][0]["code"] == "VAULT_PATH_REFUSED"
-    assert tree(vault) == before
+    assert tree(bundle_vault) == before
 
 
-def test_relative_out_inside_vault_refused(export, stored, vault, tree, monkeypatch):  # AC-2
-    monkeypatch.chdir(vault / "me")
-    before = tree(vault)
+def test_relative_out_inside_vault_refused(export, stored, bundle_vault, tree, monkeypatch):  # AC-2
+    monkeypatch.chdir(bundle_vault / "me")
+    before = tree(bundle_vault)
     code, res, _ = export("--out", "../b.age")
     assert code == 1 and res["errors"][0]["code"] == "VAULT_PATH_REFUSED"
-    assert tree(vault) == before
+    assert tree(bundle_vault) == before
 
 
-def test_symlinked_dir_into_vault_refused(export, stored, vault, tree, tmp_path):  # AC-2 (realpath)
+def test_symlinked_dir_into_vault_refused(export, stored, bundle_vault, tree, tmp_path):  # AC-2 (realpath)
     link = tmp_path / "outside"
-    link.symlink_to(vault / "me")
-    before = tree(vault)
+    link.symlink_to(bundle_vault / "me")
+    before = tree(bundle_vault)
     code, res, _ = export("--out", str(link / "b.age"))
     assert code == 1 and res["errors"][0]["code"] == "VAULT_PATH_REFUSED"
-    assert tree(vault) == before
+    assert tree(bundle_vault) == before
 
 
-def test_symlinked_file_into_vault_refused(export, stored, vault, tree, tmp_path):  # AC-2 (dangling symlink followed)
+def test_symlinked_file_into_vault_refused(export, stored, bundle_vault, tree, tmp_path):  # AC-2 (dangling symlink followed)
     link = tmp_path / "b.age"
-    link.symlink_to(vault / "me" / "b.age")
-    before = tree(vault)
+    link.symlink_to(bundle_vault / "me" / "b.age")
+    before = tree(bundle_vault)
     code, res, _ = export("--out", str(link), "--force")
     assert code == 1 and res["errors"][0]["code"] == "VAULT_PATH_REFUSED"
-    assert tree(vault) == before
+    assert tree(bundle_vault) == before
 
 
-def test_vault_reached_via_symlinked_root(export, stored, vault, tmp_path):  # AC-2: GILBERTO_ROOT itself a symlink
+def test_vault_reached_via_symlinked_root(export, stored, bundle_vault, tmp_path):  # AC-2: GILBERTO_ROOT itself a symlink
     alias = tmp_path / "alias"
-    alias.symlink_to(vault)
-    code, res, _ = export("--out", str(vault / "b.age"), env={"GILBERTO_ROOT": str(alias), "GILBERTO_BUNDLE_PASSPHRASE": PW})
+    alias.symlink_to(bundle_vault)
+    code, res, _ = export("--out", str(bundle_vault / "b.age"), env={"GILBERTO_ROOT": str(alias), "GILBERTO_BUNDLE_PASSPHRASE": PW})
     assert code == 1 and res["errors"][0]["code"] == "VAULT_PATH_REFUSED"
 
 
-def test_sibling_prefix_dir_allowed(export, stored, vault):
-    out = vault.parent / (vault.name + "-backup.age")
+def test_sibling_prefix_dir_allowed(export, stored, bundle_vault):
+    out = bundle_vault.parent / (bundle_vault.name + "-backup.age")
     code, res, _ = export("--out", str(out))
     assert code == 0, res
 
 
-def test_no_secrets(export, home, tmp_path):  # AC-8
+def test_no_secrets(export, bundle_home, tmp_path):  # AC-8
     out = tmp_path / "b.age"
     code, res, _ = export("--out", str(out))
     assert code == 1 and res["errors"][0]["code"] == "NO_SECRETS"
@@ -119,10 +119,10 @@ def test_passphrase_never_argv(export, stored, tmp_path):  # AC-9
     assert not out.exists()
 
 
-def test_passphrase_required(export, stored, tmp_path, vault, monkeypatch):  # AC-9: no env, no TTY
+def test_passphrase_required(export, stored, tmp_path, bundle_vault, monkeypatch):  # AC-9: no env, no TTY
     monkeypatch.setattr(bundle.sys, "stdin", open(os.devnull))
     out = tmp_path / "b.age"
-    code, res, _ = export("--out", str(out), env={"GILBERTO_ROOT": str(vault)})
+    code, res, _ = export("--out", str(out), env={"GILBERTO_ROOT": str(bundle_vault)})
     assert code == 1 and res["errors"][0]["code"] == "PASSPHRASE_REQUIRED"
     assert not out.exists()
 
