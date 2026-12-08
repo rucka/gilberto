@@ -6,6 +6,34 @@ const dir = join(process.cwd(), 'public')
 const FILES = ['favicon.svg', 'logo-navbar.svg', 'logo-full.svg', 'og-template.svg'] as const
 const read = (f: string): string => readFileSync(join(dir, f), 'utf8')
 
+const repo = join(process.cwd(), '../..')
+
+describe('logo docs', () => {
+  it('README header shows the logo', () => {
+    const readme = readFileSync(join(repo, 'README.md'), 'utf8')
+    const head = readme.split('\n').slice(0, 12).join('\n')
+    expect(head).toMatch(/<img [^>]*src="packages\/brand\/public\/logo-full\.svg"[^>]*alt="gilberto"/)
+  })
+
+  it('BRAND.md documents construction, variants, minimum sizes, clear space and don\'ts', () => {
+    const md = readFileSync(join(process.cwd(), 'BRAND.md'), 'utf8')
+    const logo = md.slice(md.indexOf('## Logo'))
+    expect(md).toContain('## Logo')
+    for (const h of ['Construction', 'Variants', 'Minimum size', 'Clear space', "Don'ts"])
+      expect(logo).toContain(`### ${h}`)
+    for (const v of ['favicon', 'navbar', 'full']) expect(logo).toContain(v)
+  })
+
+  it('brand ADL carries the logo rationale', () => {
+    const adl = readFileSync(
+      join(repo, '.pair/adoption/decision-log/2026-12-08-brand-identity-pair-reuse.md'),
+      'utf8',
+    )
+    expect(adl).toMatch(/## Logo/)
+    expect(adl).not.toMatch(/Not ported: Logo/)
+  })
+})
+
 describe('brand SVG assets', () => {
   it('public holds exactly the four logo SVGs', () => {
     expect(readdirSync(dir).sort()).toEqual([...FILES].sort())

@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="packages/brand/public/logo-full.svg" alt="gilberto" width="260">
+</p>
+
 # gilberto
 
 ![CI](https://github.com/rucka/gilberto/actions/workflows/ci.yml/badge.svg)
