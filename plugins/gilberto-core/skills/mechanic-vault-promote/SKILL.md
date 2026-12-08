@@ -14,6 +14,7 @@ python3 "$(dirname "$0")/script.py" --path=<pillar>/<name>.md
 Vault root: `$GILBERTO_ROOT`. Surface the stdout JSON `{status, written, skipped, errors}` as-is; prose is on stderr.
 
 - Moves the note into `<name>/<name>.md`; content and frontmatter unchanged except `updated` (today). Wikilinks and other files are never touched (no backlink rewrite).
+- Scope paths: `scopes/<scope>/<projects|intelligence|journal>/<name>.md` work as in root; the scope must be in `anatomy/scopes.md` → else `SCOPE_NOT_FOUND`.
 - Already promoted: `already promoted`, no write, exit 0.
 - Every path component must match `^[a-z0-9][a-z0-9-]{0,63}$` (`.md` on the last) → else `INVALID_SLUG`; first component must be a pillar → `PILLAR_NOT_FOUND`; real path escaping the vault → `INVALID_PATH`.
 - `ENTITY_NOT_FOUND`: neither file nor folder-note exists. `CONFLICT`: both exist (nothing written).

@@ -74,6 +74,11 @@ $GILBERTO_ROOT/
 - v1 starts unscoped: root pillars only, empty `anatomy/scopes.md`, path resolver with root-only behavior.
 - Scope mechanics (`forge-scope`, `scope-move`) and scope-aware processes come after Initiative #2 (intelligence), shaped with real data; reshaping later is a content migration via `scope-move`.
 
+### Rollout note (#76)
+
+- Shipped: `_lib/scopes.py` resolver (`resolve(root, pillar, scope=None)`), `mechanic-forge-scope`, `mechanic-scope-move`; `promote`/`collapse` accept `scopes/<scope>/<pillar>/…`. Decisions: [ADL](../../decision-log/2026-12-08-scope-mechanics.md).
+- Still open: scope filters in processes, connector scope routing, `vault-export`/`archive` `scope=`.
+
 ## Consequences
 
 - Bootstrap seeds root pillars + empty `anatomy/scopes.md`; wizard optionally asks scopes and their layout (#10, #44, #45, #54, #58).

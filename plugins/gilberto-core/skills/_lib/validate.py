@@ -1,6 +1,7 @@
 import os
 import re
 
+from . import scopes
 from .result import MechanicError
 
 SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
@@ -24,7 +25,7 @@ def pillar(root, name):
 
 
 def rel_path(root, raw, suffix=""):
-    """Validate a vault-relative `<pillar>/<slug>[/...]<suffix>` path; -> list of slug components."""
+    """Validate a vault-relative `<pillar>/<slug>[/...]<suffix>` (or `scopes/<scope>/<pillar>/<slug>...`) path; -> list of slug components."""
     if not isinstance(raw, str) or not raw.endswith(suffix):
         raise MechanicError("INVALID_SLUG", input=raw)
     parts = (raw[: len(raw) - len(suffix)] if suffix else raw).split("/")
@@ -33,6 +34,13 @@ def rel_path(root, raw, suffix=""):
     for p in parts:
         if not SLUG.fullmatch(p):
             raise MechanicError("INVALID_SLUG", input=raw)
+    if parts[0] == "scopes":
+        if len(parts) < 4:
+            raise MechanicError("INVALID_SLUG", input=raw)
+        scopes.get(root, parts[1])
+        if parts[2] not in scopes.CONTENT_PILLARS or not os.path.isdir(os.path.join(root, *parts[:3])):
+            raise MechanicError("PILLAR_NOT_FOUND", pillar="/".join(parts[:3]))
+        return parts
     pillar(root, parts[0])
     return parts
 

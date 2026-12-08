@@ -18,4 +18,5 @@ Vault root: `$GILBERTO_ROOT`. Surface the stdout JSON `{status, written, skipped
 - Already collapsed: `already collapsed`, no write, exit 0.
 - Path components must match `^[a-z0-9][a-z0-9-]{0,63}$` → else `INVALID_SLUG`; first must be a pillar → `PILLAR_NOT_FOUND`; escape → `INVALID_PATH`; `ENTITY_NOT_FOUND`; `CONFLICT` (file and folder-note both exist).
 - Atomic (write new, then remove old; note restored on failure) → `WRITE_FAILED`.
+- Scope paths: `scopes/<scope>/<projects|intelligence|journal>/<name>` work as in root; unknown scope → `SCOPE_NOT_FOUND`.
 - No network, no CLI, nothing outside `$GILBERTO_ROOT`.
