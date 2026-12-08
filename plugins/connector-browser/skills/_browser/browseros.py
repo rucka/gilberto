@@ -115,11 +115,37 @@ def _text(result):
     return out
 
 
+def _reported_url(result):
+    """URL the tool reports (structuredContent or a JSON text part: url|finalUrl|currentUrl), else None."""
+    objs = [result.get("structuredContent")]
+    for c in result.get("content") or []:
+        if isinstance(c, dict) and c.get("type") == "text":
+            try:
+                objs.append(json.loads(c.get("text") or ""))
+            except ValueError:
+                pass
+    for o in objs:
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if k.lower() in ("url", "finalurl", "currenturl") and isinstance(v, str) and v.strip():
+                    return v.strip()
+    return None
+
+
+def _checked(result):
+    """Result -> text, after rechecking the final URL it reports (redirects). Unreported -> not checkable (SKILL.md)."""
+    out = _text(result)
+    final = _reported_url(result)
+    if final:
+        net.check_public(final)
+    return out
+
+
 def fetch(url, env):
     """Authenticated browsing through the user's BrowserOS over MCP (no credentials handled here) -> (title, markdown)."""
     net.check_public(url)
     client, nav, arg, content = connect(env)
-    _text(client.call("tools/call", {"name": nav["name"], "arguments": {arg: url}}))
-    body = _text(client.call("tools/call", {"name": content["name"], "arguments": {}}))
+    _checked(client.call("tools/call", {"name": nav["name"], "arguments": {arg: url}}))
+    body = _checked(client.call("tools/call", {"name": content["name"], "arguments": {}}))
     m = re.match(r"\s*#\s+(.+)", body)
     return page.finish(url, m.group(1) if m else "", body)

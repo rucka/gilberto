@@ -135,3 +135,29 @@ def test_non_public_target_never_contacts_the_server(monkeypatch):
         with pytest.raises(MechanicError):
             browseros.fetch("https://intranet.example.com/", env(s))
     assert s.requests == []
+
+
+def _internal(monkeypatch):
+    monkeypatch.setattr(net, "_resolve", lambda host: ["169.254.169.254"] if host == "internal.test" else ["93.184.216.34"])
+
+
+@pytest.mark.parametrize("tool", ["browser_navigate", "browser_get_markdown"])
+@pytest.mark.parametrize("key", ["url", "finalUrl", "currentUrl"])
+def test_non_public_final_url_is_invalid_url(monkeypatch, tool, key):
+    import json
+
+    _internal(monkeypatch)
+    reported = json.dumps({key: "http://internal.test/admin", "title": "x"})
+    results = {tool: reported}
+    with Stub(results=results) as s:
+        with pytest.raises(MechanicError) as e:
+            browseros.fetch(URL, env(s))
+    assert e.value.code == "INVALID_URL"
+
+
+def test_public_final_url_is_accepted(monkeypatch):
+    import json
+
+    _internal(monkeypatch)
+    with Stub(results={"browser_navigate": json.dumps({"url": "https://members.example.com/home"})}) as s:
+        assert browseros.fetch(URL, env(s))[0] == "Members Page"
