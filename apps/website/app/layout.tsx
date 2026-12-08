@@ -6,6 +6,13 @@ import './global.css'
 export const metadata: Metadata = {
   title: { default: 'gilberto', template: '%s | gilberto' },
   description: 'Personal AI-native second brain: a markdown vault operated by portable skills.',
+  manifest: '/site.webmanifest',
+  icons: {
+    icon: [{ url: '/favicon.svg', type: 'image/svg+xml' }, { url: '/favicon.ico' }],
+    apple: '/apple-touch-icon.png',
+  },
+  openGraph: { images: [{ url: '/social-preview.png', width: 1200, height: 630 }] },
+  twitter: { card: 'summary_large_image', images: ['/social-preview.png'] },
 }
 
 export default function RootLayout({ children }: { children: ReactNode }) {
