@@ -1,4 +1,9 @@
 {
   "title": "Reference",
-  "pages": ["cli", "skills", "connectors"]
+  "pages": [
+    "index",
+    "cli",
+    "skills",
+    "connectors"
+  ]
 }
