@@ -81,6 +81,8 @@ Other capabilities and utilities (e.g. `gilberto-capability-fetch`, connector ut
 
 | Skill | Purpose | Inputs |
 | --- | --- | --- |
+| `mechanic-forge-scope` | register a scope in `anatomy/scopes.md`; `folder` also creates `scopes/<scope>/` | `--slug` `--layout=folder\|tag` `[--private]` `[--storage=reference\|copy]` `[--accounts=a,b]` |
+| `mechanic-scope-move` | switch a scope `tag` ↔ `folder`: move files, rewrite path wikilinks and `scope`, all-or-nothing | `--slug` `--to=folder\|tag` |
 | `mechanic-forge-topic` | register a topic in `anatomy/topics.md`, optionally seed folder-notes | `--slug` `[--seed=<pillar>,…]` `[--description]` |
 | `mechanic-forge-template` | create `anatomy/templates/<pillar>/<name>/` | `--name` `--pillar` `[--description]` |
 | `mechanic-forge-type` | define an entity type schema under `## Types` | `--name` `[--scope]` `--schema='{"required":[…],"optional":[…]}'` `[--merge]` |

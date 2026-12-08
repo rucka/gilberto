@@ -51,6 +51,19 @@ trailing prose
 """
 
 
+SCOPES = """---
+type: anatomy-scopes
+created: '2026-01-01'
+updated: '2026-01-01'
+---
+
+# Scopes
+
+| Scope | Layout | Private | Storage mode | Accounts |
+| ----- | ------ | ------- | ------------ | -------- |
+"""
+
+
 @pytest.fixture
 def vault(tmp_path):
     """Tmp vault: 5 pillars + network/ + anatomy/ (anatomy.md, topics.md, templates/projects/generic/generic.md)."""
@@ -62,6 +75,7 @@ def vault(tmp_path):
     (tpl / "generic.md").write_text(TEMPLATE)
     (root / "anatomy" / "anatomy.md").write_text(TYPES_TABLE)
     (root / "anatomy" / "topics.md").write_text(TOPICS)
+    (root / "anatomy" / "scopes.md").write_text(SCOPES)
     return root
 
 
@@ -79,7 +93,7 @@ def mechanic(capsys, vault):
     """mechanic(name, *argv, root=vault) -> (exit code, parsed stdout JSON); runs script.py in-process."""
 
     def run(name, *argv, root=None):
-        folder = f"mechanic-{name}" if name.startswith("forge-") else f"mechanic-vault-{name}"
+        folder = f"mechanic-{name}" if name.startswith(("forge-", "scope-")) else f"mechanic-vault-{name}"
         path = SKILLS / folder / "script.py"
         spec = importlib.util.spec_from_file_location(f"mechanic_{name}", path)
         mod = importlib.util.module_from_spec(spec)
