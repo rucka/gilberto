@@ -15,6 +15,14 @@ const CONNECTORS = ['install-a-connector', 'media', 'browser']
 const OPERATIONS = ['cadences-and-hooks', 'scopes', 'secrets-migration']
 /** utilities documented as Planned: absent from plugins/ today; when one ships this contract flips */
 const PLANNED: Record<string, number> = { 'utility-slack-send': 64, 'utility-gmail-write': 27 }
+/** connector plugins documented as Planned (issue per plugin); absent from plugins/ today */
+const PLANNED_PLUGINS: Record<string, number> = {
+  'connector-google': 27,
+  'connector-slack': 64,
+  'connector-notion': 65,
+  'connector-github': 66,
+  'connector-messaging': 67,
+}
 const SAFETY = [
   /confirmation is the default/i,
   /unattended runs never write externally/i,
@@ -43,7 +51,9 @@ const FLAG = /(?<![\w-])--[a-z][a-z0-9-]*/g
 const CODE = /`([A-Z][A-Z_]{3,})`/g
 const flagsIn = (t: string): string[] => [...new Set(t.match(FLAG) ?? [])]
 const codesIn = (t: string): string[] => [...new Set([...t.matchAll(CODE)].map(m => m[1] ?? ''))]
-const sourceOf = (t: string): string => named(t).map(skillDoc).join('\n')
+const INTEGRATIONS = join(REPO, 'plugins', 'gilberto-core', 'skills', '_lib', 'integrations.py')
+const sourceOf = (t: string): string =>
+  [...named(t).map(skillDoc), t.includes('anatomy/integrations/') ? read(INTEGRATIONS) : ''].join('\n')
 const section = (t: string, h: string): string =>
   t.split(new RegExp(`^## ${h}$`, 'm'))[1]?.split(/^## /m)[0] ?? ''
 
@@ -63,7 +73,10 @@ describe('act, connectors and operations guides: pages (AC-1, AC-2, AC-3, AC-4)'
 
   it('connectors index has a planned-connector table with issue links', () => {
     const t = index('connectors')
-    for (const n of [27, 64, 65, 66, 67]) expect(t, `#${n}`).toContain(`/issues/${n})`)
+    for (const [c, n] of Object.entries(PLANNED_PLUGINS)) {
+      expect(t, c).toContain(`\`${c}\``)
+      expect(t, `#${n}`).toContain(`/issues/${n})`)
+    }
     expect(t).toMatch(/^\| Connector \| Status \|/m)
     expect(t).toMatch(/\*\*Planned\*\*/)
   })
@@ -108,6 +121,7 @@ describe('act, connectors and operations guides: content (AC-3, AC-4, AC-5, AC-6
 
   it('planned utilities are really absent from plugins/ (flip this contract when they ship)', () => {
     for (const u of Object.keys(PLANNED)) expect(pluginOf(u), u).toBeUndefined()
+    for (const c of Object.keys(PLANNED_PLUGINS)) expect(plugins(), c).not.toContain(c)
   })
 
   it('every mention of a planned utility sits in a paragraph with its Planned flag, anywhere in these guides', () => {
@@ -195,7 +209,12 @@ describe('act, connectors and operations guides: content (AC-3, AC-4, AC-5, AC-6
 
 describe('act, connectors and operations guides: parity', () => {
   it.each(NEW_PAGES)('guides/%s/%s names only existing skills, plugins or planned utilities', (g, p) => {
-    const known = new Set([...skillNames(), ...plugins(), ...Object.keys(PLANNED)])
+    const known = new Set([
+      ...skillNames(),
+      ...plugins(),
+      ...Object.keys(PLANNED),
+      ...Object.keys(PLANNED_PLUGINS),
+    ])
     expect(named(page(g, p)).filter(s => !known.has(s))).toEqual([])
   })
 
