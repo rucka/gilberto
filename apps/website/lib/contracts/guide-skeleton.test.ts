@@ -30,9 +30,7 @@ describe('guide skeleton', () => {
       'Troubleshooting',
     ])
     expect(
-      skeletonMissing(
-        '## Run\n## When to use\n## What it writes\n## Example\n## Troubleshooting',
-      ),
+      skeletonMissing('## Run\n## When to use\n## What it writes\n## Example\n## Troubleshooting'),
     ).toEqual(['order'])
     expect(skeletonMissing(SKELETON.map(s => `## ${s}`).join('\n'))).toEqual([])
   })

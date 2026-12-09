@@ -5,7 +5,13 @@ import { DOCS, SKILL_NAME, mdxFiles, skillNames } from './docs-tree'
 
 const DAILY = join(DOCS, 'guides', 'daily')
 const OPS = join(DOCS, 'guides', 'operations')
-const PAGES = ['morning-briefing', 'pre-meeting', 'weekly-and-on-demand', 'reflect-day', 'next-step']
+const PAGES = [
+  'morning-briefing',
+  'pre-meeting',
+  'weekly-and-on-demand',
+  'reflect-day',
+  'next-step',
+]
 const read = (f: string): string => readFileSync(f, 'utf8')
 const daily = (s: string): string => read(join(DAILY, `${s}.mdx`))
 const ops = (): string => read(join(OPS, 'cadences-and-hooks.mdx'))
