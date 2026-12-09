@@ -4,7 +4,7 @@ import pytest
 from act_helpers import DAY
 
 GMAIL = '''#!/usr/bin/env python3
-import json, os, sys
+import json, os, sys, time
 log = os.environ["FAKE_LOG"]
 n = sum(1 for _ in open(log)) if os.path.exists(log) else 0
 with open(log, "a") as f:
@@ -14,6 +14,8 @@ if mode != "ok" and n < fails:
     print(json.dumps({"errors": [{"code": mode}]}))
     sys.exit(1)
 print(json.dumps({"items": [{"id": "r-123", "message": {"id": "m-9"}, "token": "ya29-secret"}]}))
+if os.environ.get("GMAIL_LINGER"):  # EOF on pipes before exit: parent's Popen.wait(timeout) polls with time.sleep
+    sys.stdout.flush(); os.close(1); os.close(2); time.sleep(float(os.environ["GMAIL_LINGER"]))
 '''
 BODY = {"to": "bob@example.com", "subject": "Hi Bob", "body": "hello"}
 
@@ -28,7 +30,7 @@ def gmail(uskills):
 @pytest.fixture(autouse=True)
 def nosleep(act_mod, monkeypatch):
     s = []
-    monkeypatch.setattr(act_mod.time, "sleep", s.append)
+    monkeypatch.setattr(act_mod, "_sleep", s.append)
     return s
 
 
@@ -90,6 +92,11 @@ def test_non_yes_declines(act, gmail, avault, fake_log, answer):
 def test_rate_limit_retries_then_succeeds(act, gmail, avault, fake_log, nosleep):
     code, out, _ = act("run", f"--intention={itn()}", "--confirmed=yes", env={"GMAIL_MODE": "rate-limit", "GMAIL_FAILS": "2"})
     assert code == 0 and out["status"] == "ok" and len(calls(fake_log)) == 3 and nosleep == [0.5, 1.0]
+
+
+def test_subprocess_wait_polling_not_counted_as_backoff(act, gmail, nosleep):
+    code, out, _ = act("run", f"--intention={itn()}", "--confirmed=yes", env={"GMAIL_LINGER": "0.3"})
+    assert code == 0 and out["status"] == "ok" and nosleep == []
 
 
 def test_rate_limit_exhausted_fails(act, gmail, avault, fake_log):
