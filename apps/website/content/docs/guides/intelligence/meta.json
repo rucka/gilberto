@@ -1,9 +1,4 @@
 {
   "title": "Intelligence",
-  "pages": [
-    "index",
-    "structure-ingested",
-    "summarize-and-distill",
-    "promote-archive-refresh"
-  ]
+  "pages": ["index", "structure-ingested", "summarize-and-distill", "promote-archive-refresh"]
 }

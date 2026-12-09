@@ -81,7 +81,10 @@ describe('capture and intelligence guides: content (AC-3, AC-4)', () => {
 
   it('every page says which paths it writes', () => {
     for (const [g, p] of PAGES) {
-      const w = page(g, p).split(/^## What it writes$/m)[1]?.split(/^## /m)[0] ?? ''
+      const w =
+        page(g, p)
+          .split(/^## What it writes$/m)[1]
+          ?.split(/^## /m)[0] ?? ''
       expect(w, `${g}/${p}`).toMatch(/`[^`]*\/[^`]*`|nothing/i)
     }
   })
