@@ -17,6 +17,18 @@ const figures = (text: string) =>
 
 const concept = (n: string): string => readFileSync(join(DOCS, 'concepts', `${n}.mdx`), 'utf8')
 
+const lum = (hex: string) => {
+  const [r = 0, g = 0, b = 0] = [1, 3, 5].map(i => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+const contrast = (a: string, b: string) => {
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p)
+  return ((x ?? 0) + 0.05) / ((y ?? 0) + 0.05)
+}
+
 describe('docs diagrams', () => {
   it.each(['architecture', 'cycles'])('%s has at least one diagram figure', n => {
     expect(figures(concept(n)).filter(f => f.img).length).toBeGreaterThan(0)
@@ -55,6 +67,14 @@ describe('docs diagrams', () => {
       expect(n.endsWith('.svg'), n).toBe(true)
       const svg = readFileSync(join(DIAGRAMS, n), 'utf8')
       expect(svg, n).toContain('currentColor')
+      expect(svg, n).not.toContain('prefers-color-scheme')
+      const bg = /<rect[^>]*width="100%"[^>]*height="100%"[^>]*fill="(#[0-9a-fA-F]{6})"/.exec(
+        svg,
+      )?.[1]
+      const fg = /svg\s*\{\s*color:\s*(#[0-9a-fA-F]{6})/.exec(svg)?.[1]
+      expect(bg, n + ': opaque background rect').toBeDefined()
+      expect(fg, n + ': fixed svg color').toBeDefined()
+      expect(contrast(fg ?? '', bg ?? ''), n + ' contrast').toBeGreaterThanOrEqual(4.5)
       expect(svg, n).not.toMatch(/<image\b|data:image|<foreignObject/)
       expect(svg, n).toMatch(/<title[^>]*>[^<]+<\/title>/)
     }

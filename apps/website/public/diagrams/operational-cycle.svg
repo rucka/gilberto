@@ -3,7 +3,6 @@
   <desc id="d">Capture, structure, surface, act, reflect and next, looping back to capture; reflect also feeds an evolve check.</desc>
   <style>
     svg { color: #1f2937 }
-    @media (prefers-color-scheme: dark) { svg { color: #e5e7eb } }
     .b { fill: none; stroke: currentColor; stroke-width: 1.5 }
     .f { fill: currentColor; fill-opacity: 0.08; stroke: currentColor; stroke-width: 1.5 }
     .m { font-size: 12px; fill: currentColor; opacity: 0.75 }
@@ -11,6 +10,7 @@
     .a { fill: none; stroke: currentColor; stroke-width: 1.5; marker-end: url(#h) }
   </style>
   <defs><marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+  <rect width="100%" height="100%" fill="#ffffff"/>
   <rect class="f" x="10" y="40" width="104" height="50" rx="8"/>
   <text class="" x="62" y="62" text-anchor="middle" font-weight="600">CAPTURE</text>
   <rect class="f" x="134" y="40" width="104" height="50" rx="8"/>

@@ -55,7 +55,7 @@ Install `gilberto-core` (see [Install](/docs/getting-started/install)), then inv
 | `gilberto-capability-pulse-summarize` | narrative summary of pulse entities created/updated in a date window: `script.py` selects deterministically (JSON grouped sub → entities; `_uncategorized` as `Uncategorized`; unreadable entities in `skipped`), the agent writes one section per sub citing every entity as `[[pulse/<s>/<e>\|<e>]]`; `medical` sub and `sensitive`-tagged entities are `redacted` by the script (title/type/dates/link only, no body, no advice); empty ⇒ `_no new pulse_`; read-only | `[--since=YYYY-MM-DD] [--until=YYYY-MM-DD]` (default today) |
 | `gilberto-capability-projects-summarize` | narrative summary of projects entities created/updated in a date window: `script.py` selects deterministically (JSON grouped sub → entities with `status`; `_uncategorized` as `Uncategorized`; unreadable entities in `skipped`), the agent writes one section per sub citing every entity as `[[projects/<s>/<e>\|<e>]]` with its status; no redaction; empty ⇒ `_no new projects_`; read-only | `[--since=YYYY-MM-DD] [--until=YYYY-MM-DD]` (default today) |
 
-Other capabilities and utilities (e.g. `gilberto-capability-fetch`, connector utilities) are **Planned**: [#11](https://github.com/rucka/gilberto/issues/11), [#18](https://github.com/rucka/gilberto/issues/18), [#23](https://github.com/rucka/gilberto/issues/23), [#26](https://github.com/rucka/gilberto/issues/26), [#59](https://github.com/rucka/gilberto/issues/59).
+Other capabilities and utilities (e.g. `gilberto-capability-fetch`) are **Planned**: [#11](https://github.com/rucka/gilberto/issues/11), [#18](https://github.com/rucka/gilberto/issues/18), [#23](https://github.com/rucka/gilberto/issues/23), [#26](https://github.com/rucka/gilberto/issues/26).
 
 ## Utilities
 
@@ -96,6 +96,6 @@ Allowed values:
 - source `type`: `rss atom youtube medical oura withings google-calendar outlook-calendar icloud-calendar caldav gmail outlook-mail imap-mail apple-mail http`; `cadence`: `realtime hourly daily weekly monthly`; `target-pillar`: `pulse intelligence journey`
 - playbook `domain`: `ingest structure surface act reflect next`
 
-Planned mechanics: `mechanic-forge-scope`, `mechanic-scope-move` ([#76](https://github.com/rucka/gilberto/issues/76)).
+Scope mechanics `mechanic-forge-scope`, `mechanic-scope-move` are available.
 
 `gilberto-process-reflect` details: playbook `anatomy/playbooks/reflect/day` (core, then contributors by filename, duplicates dropped; `NO_PLAYBOOK`/`INVALID_PLAYBOOK` ⇒ nothing written); day note ensured via `gilberto-capability-journey-daily-link-day` first; inputs unchanged since the last run ⇒ `skipped (idempotent)`, no write; another run active (hook + launchd) ⇒ `skipped (locked)`; text in `## Summary` outside the block is byte-stable; empty day ⇒ `_no activity_`; an entity not cited as `[[wikilink]]` ⇒ `INVALID_NARRATIVE`; unpaired markers ⇒ `INVALID_INDEX`; missing capability ⇒ `STEP_MISSING` logged, the run continues; `gilberto-capability-anatomy-evolution-check` runs after the summary.

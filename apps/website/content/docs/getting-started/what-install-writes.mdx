@@ -35,7 +35,7 @@ JSON-merges three hooks into `.claude/settings.json` (atomic), dispatchers in `.
 | `gilberto.pre-compact` | PreCompact | `/gilberto-process-capture` |
 | `gilberto.session-end` | SessionEnd | `/gilberto-process-reflect day` (first end of the day) |
 
-The capture and reflect skills are available; the next skill is **Planned** ([#20](https://github.com/rucka/gilberto/issues/20)). Dispatchers invoke Claude asynchronously from the vault root, allowing marketplace skill discovery. They exit 0 and suppress Claude output, including failures or missing-skill errors.
+The capture, reflect and next skills are available. Dispatchers invoke Claude asynchronously from the vault root, allowing marketplace skill discovery. They exit 0 and suppress Claude output, including failures or missing-skill errors.
 
 ## Step 8 — launchd (macOS)
 
