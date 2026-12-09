@@ -22,7 +22,10 @@ describe('docs claims', () => {
             : [],
         ),
     )
-    expect(bad).toEqual([])
+    expect(
+      bad,
+      'Planned mention links an issue not in OPEN_PLANNED: register the open issue number in OPEN_PLANNED (docs-claims.test.ts), or remove the Planned claim if the issue is closed',
+    ).toEqual([])
   })
 
   it('philosophy states all seven principles (AC-1)', () => {

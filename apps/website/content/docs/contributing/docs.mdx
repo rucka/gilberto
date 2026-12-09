@@ -14,7 +14,7 @@ description: Conventions for writing these docs and flagging what is not shipped
 
 ## Planned flag
 
-Mark anything not shipped with a bold **Planned** and the issue that tracks it, in the same paragraph: `**Planned**, [#25](https://github.com/rucka/gilberto/issues/25)`. Remove the flag when the issue closes; a contract fails a Planned mention that links an issue known to be closed.
+Mark anything not shipped with a bold **Planned** and the issue that tracks it, in the same paragraph: `**Planned**, [#25](https://github.com/rucka/gilberto/issues/25)`. Remove the flag when the issue closes; a Planned mention must link an OPEN issue registered in `OPEN_PLANNED` in `apps/website/lib/contracts/docs-claims.test.ts`, or a contract fails.
 
 ## Check your change
 

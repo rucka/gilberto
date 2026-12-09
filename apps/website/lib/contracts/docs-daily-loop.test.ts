@@ -116,7 +116,7 @@ describe('daily loop guides: claims (AC-5, AC-6)', () => {
         if (block.includes('**Planned**')) expect(block, f).toMatch(/\/issues\/\d+/)
   })
 
-  it('weekly/monthly reflect jobs and calendar agenda are marked Planned', () => {
+  it('only the day cadence is shipped; calendar agenda is marked Planned', () => {
     expect(ops()).toMatch(/only the `day` cadence[^\n]*(weekly|monthly)/i)
     expect(daily('pre-meeting')).toMatch(/\*\*Planned\*\*[^\n]*calendar/i)
   })
