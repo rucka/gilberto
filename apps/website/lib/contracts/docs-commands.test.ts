@@ -23,7 +23,8 @@ const walk = (dir: string, keep: (p: string) => boolean): string[] =>
 const FLAG = /(?<![\w-])--[a-z][a-z0-9]*(?:-[a-z0-9]+)*/g
 const flagsIn = (t: string): Set<string> => new Set(t.match(FLAG) ?? [])
 
-const SKILL = /(?<![\w@-])(?:gilberto-(?:process|capability)|mechanic|utility|connector)-[a-z0-9]+(?:-[a-z0-9]+)*/g
+const SKILL =
+  /(?<![\w@-])(?:gilberto-(?:process|capability)|mechanic|utility|connector)-[a-z0-9]+(?:-[a-z0-9]+)*/g
 
 const cliSource = join(REPO, 'apps', 'cli', 'src')
 const knownFlags = (): Set<string> => {
@@ -51,7 +52,13 @@ describe('getting-started docs pages (AC-1..5)', () => {
 
   it('getting-started lists its pages in reading order', () => {
     const meta = JSON.parse(read(join(GS, 'meta.json'))) as { pages: string[] }
-    expect(meta.pages).toEqual(['index', 'install', 'quickstart', 'what-install-writes', 'next-steps'])
+    expect(meta.pages).toEqual([
+      'index',
+      'install',
+      'quickstart',
+      'what-install-writes',
+      'next-steps',
+    ])
   })
 
   it('tutorials lists a-day-with-gilberto', () => {
@@ -74,9 +81,7 @@ describe('getting-started docs pages (AC-1..5)', () => {
 
   it('install flags and exit codes equal the CLI install metadata (AC-1, ADR-0002)', () => {
     const meta = read(join(cliSource, 'commands', 'install', 'metadata.ts'))
-    const cliFlags = [...meta.matchAll(/flags: '([^']+)'/g)].flatMap(m => [
-      ...flagsIn(m[1] ?? ''),
-    ])
+    const cliFlags = [...meta.matchAll(/flags: '([^']+)'/g)].flatMap(m => [...flagsIn(m[1] ?? '')])
     const t = read(join(GS, 'install.mdx'))
     const section = t.split(/^### Flags$/m)[1]?.split(/^## /m)[0] ?? ''
     expect(cliFlags.length).toBeGreaterThan(0)
@@ -159,9 +164,11 @@ describe('docs command and skill parity (AC-6)', () => {
       '--no-hooks',
       '--seed-topics',
     ])
-    expect(
-      [...('/gilberto-process-surface x mechanic-vault-new @a/gilberto-vault-bootstrap'.match(SKILL) ?? [])],
-    ).toEqual(['gilberto-process-surface', 'mechanic-vault-new'])
+    expect([
+      ...('/gilberto-process-surface x mechanic-vault-new @a/gilberto-vault-bootstrap'.match(
+        SKILL,
+      ) ?? []),
+    ]).toEqual(['gilberto-process-surface', 'mechanic-vault-new'])
   })
 
   it('parity catches an unknown name', () => {

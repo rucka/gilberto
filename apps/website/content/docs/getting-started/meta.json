@@ -1,10 +1,4 @@
 {
   "title": "Getting started",
-  "pages": [
-    "index",
-    "install",
-    "quickstart",
-    "what-install-writes",
-    "next-steps"
-  ]
+  "pages": ["index", "install", "quickstart", "what-install-writes", "next-steps"]
 }
