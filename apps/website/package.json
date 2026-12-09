@@ -9,12 +9,14 @@
     "build": "next build",
     "start": "next start",
     "postinstall": "fumadocs-mdx",
-    "test": "vitest run",
+    "ct": "playwright test -c playwright-ct.config.ts",
+    "test": "vitest run && pnpm ct",
     "ts:check": "fumadocs-mdx && tsc --noEmit",
     "lint": "eslint . --config eslint.config.cjs",
     "lint:fix": "eslint . --config eslint.config.cjs --fix"
   },
   "dependencies": {
+    "@gilberto/brand": "workspace:*",
     "@types/mdx": "catalog:",
     "fumadocs-core": "catalog:",
     "fumadocs-mdx": "catalog:",
@@ -24,11 +26,14 @@
     "react-dom": "catalog:"
   },
   "devDependencies": {
+    "@axe-core/playwright": "catalog:",
     "@gilberto/eslint-config": "workspace:*",
     "@gilberto/ts-config": "workspace:*",
+    "@playwright/experimental-ct-react": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
     "autoprefixer": "catalog:",
     "eslint": "catalog:",
     "postcss": "catalog:",
