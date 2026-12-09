@@ -1,0 +1,55 @@
+---
+title: Glossary
+description: The terms gilberto uses, in one place.
+---
+
+**Vault**
+: The plain folder (`$GILBERTO_ROOT`) that holds all your data and your operating manual. See [Vault](/docs/concepts/vault).
+
+**Pillar**
+: A top-level area of the vault (`me`, `network`, `pulse`, `journey`, `projects`, `intelligence`, `journal`).
+
+**Entity**
+: One note about one thing: a person, a company, a day, an article. A file or a folder-note.
+
+**Folder-note**
+: An entity stored as `<pillar>/<name>/<name>.md`, with room for sub-content. [Promote and collapse](/docs/guides/vault/promote-and-collapse) switch between file and folder-note.
+
+**Anatomy**
+: The `anatomy/` folder, the vault's operating manual: types, registries, preferences, playbooks, templates. See [Skills and anatomy](/docs/concepts/skills-and-anatomy).
+
+**Topic**
+: A horizontal label (`ai`, `health`) registered in `anatomy/topics.md` that can span pillars and scopes.
+
+**Scope**
+: A vertical context (an employer, a venture, personal life), registered in `anatomy/scopes.md`. Optional. See [Scopes and topics](/docs/concepts/scopes-and-topics).
+
+**Playbook**
+: A per-event file in `anatomy/playbooks/<domain>/<event>/` that tells a process which skills to run. Core and plugins each contribute one file.
+
+**Process**
+: A thin skill that runs one step of a cycle by reading the merged playbooks: ingest, structure, surface, act, reflect, next.
+
+**Capability**
+: A pillar-level skill, for example archiving or summarizing intelligence entities.
+
+**Utility**
+: A low-level helper skill, including connector operations such as `utility-youtube-read`.
+
+**Mechanic**
+: A skill that extends the vault or its anatomy in place: create an entity, register a topic, define a type.
+
+**Plugin**
+: A package of skills plus the anatomy it contributes. `gilberto-core` is itself a plugin. See [Plugins](/docs/concepts/plugins).
+
+**Connector**
+: A plugin per provider family with a uniform utility contract. See [Connectors](/docs/concepts/connectors).
+
+**Cycle**
+: The lifecycle cycle (A: bootstrap, upgrade, export) or the operational cycle (B: capture to next). See [Cycles](/docs/concepts/cycles).
+
+**Fork-on-write**
+: The update rule: a file you edited is never overwritten; the upstream copy is written beside it.
+
+**Ingest**
+: The `_ingest/` drop zone where captured sources land before they are structured.

@@ -1,0 +1,57 @@
+---
+title: Plugin authoring
+description: Write a plugin with a manifest, skills, playbooks and templates, and install it from a URL.
+---
+
+A plugin bundles skills with the anatomy it contributes. See [Plugins](/docs/concepts/plugins) for the model.
+
+## Manifest
+
+`.claude-plugin/plugin.json`. Anthropic keys stay top-level; gilberto fields live under one `gilberto` key (unknown keys are rejected). Paths are relative to the plugin directory.
+
+| Key | Notes |
+| --- | --- |
+| `name`, `description` | required |
+| `skills` | skill directories; each must exist, no duplicates |
+| `gilberto.kind` | required: `core`, `pillar` or `connector` |
+| `gilberto.pillar` | required when `kind` is `pillar`, forbidden otherwise |
+| `gilberto.playbooks` | `"<domain>/<event>": path`, pillar plugins only |
+| `gilberto.templates` | entity templates |
+| `gilberto.preferences` | file of `## <Section>` blocks merged into `anatomy/preferences.md` |
+| `gilberto.routes` | `"<process>": "<skill>"` for `next`, `surface`, `reflect`; pillar plugins only |
+
+Manifests carry no `version`. The full reference is [plugins/MANIFEST.md](https://github.com/rucka/gilberto/blob/main/plugins/MANIFEST.md).
+
+```json
+{
+  "name": "pulse-health-tracking",
+  "description": "Health tracking for the pulse pillar.",
+  "skills": ["./skills/pulse-capability-log"],
+  "gilberto": {
+    "kind": "pillar",
+    "pillar": "pulse",
+    "playbooks": { "surface/morning-briefing": "./playbooks/health.md" }
+  }
+}
+```
+
+## Skills
+
+One directory per skill with a `SKILL.md`. Follow the naming in [Skills and anatomy](/docs/concepts/skills-and-anatomy): `utility-<scope>-<op>`, `gilberto-capability-<pillar>-<op>`. Skills are never copied by the CLI; users install them from the marketplace. Skill tests live next to the skill in `tests/test_*.py` and run with the quality gate.
+
+## Playbooks
+
+A pillar plugin adds one file per event, installed to `anatomy/playbooks/<domain>/<event>/<plugin-name>.md`. Domain is one of `ingest structure surface act reflect next`; the event is a slug. The plugin name `core` is reserved. Two plugins never edit the same file.
+
+## Templates
+
+Entity templates install under `anatomy/templates/<pillar>/<name>/`. Declare them in `gilberto.templates`.
+
+## Install from URL
+
+```bash
+gilberto plugin install <name|repo-url> --dry-run
+gilberto plugin install <repo-url>
+```
+
+Run it inside a vault. Preview first with `--dry-run`. Later, `gilberto plugin update` re-reads the recorded source and keeps the user's edits (fork-on-write). See the [CLI reference](/docs/reference/cli).

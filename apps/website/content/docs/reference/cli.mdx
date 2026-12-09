@@ -17,7 +17,30 @@ The CLI (`npm: gilberto`) is install/update tooling only; the vault never needs 
 
 ## `gilberto install [target]` — available
 
-Bootstrap a vault. Flags, wizard steps and exit codes: [Install](/docs/getting-started/install).
+Bootstrap a vault. Wizard steps: [Install](/docs/getting-started/install).
+
+| Option | Effect |
+| --- | --- |
+| `--seed-topics <list>` | topic seeds per pillar, e.g. `"intelligence=ai,product;pulse=health"` |
+| `--non-interactive` | never prompt; use arguments and defaults |
+| `--no-hooks` | skip installing `.claude` hooks (step 7) |
+| `--no-launchd` | skip writing launchd plists (step 8) |
+| `--launchd-in-ci` | write launchd plists even when `CI=true` (macOS) |
+| `-v`, `--verbose` | one line per wizard decision |
+
+### Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | declined (or success) |
+| 1 | target is a file |
+| 2 | vault already exists |
+| 13 | target not writable |
+| 28 | disk full |
+| 64 | bad or missing input |
+| 65 | invalid `settings.json`, or plist/plutil failure |
+| 70 | `vault-bootstrap` missing |
+| 130 | aborted |
 
 ```bash
 gilberto install ~/vault --seed-topics "intelligence=ai,product;pulse=health"
@@ -39,11 +62,13 @@ Bare `gilberto plugin` prints help.
 | Action | Usage | Options |
 | --- | --- | --- |
 | `list` | `gilberto plugin list` | |
-| `enable` | `gilberto plugin enable <name>` | |
-| `disable` | `gilberto plugin disable <name>` | |
-| `install` | `gilberto plugin install <source>` | `--force` overwrite existing |
+| `enable` | `gilberto plugin enable <name>` | `--dry-run` |
+| `disable` | `gilberto plugin disable <name>` | `--dry-run` |
+| `install` | `gilberto plugin install <name\|repo-url>` | `--force` overwrite existing, `--dry-run` |
 | `update` | `gilberto plugin update [name]` | `--dry-run` |
-| `remove` | `gilberto plugin remove <name>` | `--purge` also delete plugin data |
+| `remove` | `gilberto plugin remove <name>` | `--purge` also delete user-modified contributions, `--dry-run` |
+
+`--dry-run` shows what would change without writing. Skills are never copied by the CLI: install them with `/plugin install <name>`.
 
 ### `plugin update` — fork-on-write
 

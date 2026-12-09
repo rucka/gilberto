@@ -1,0 +1,23 @@
+---
+title: Docs
+description: Conventions for writing these docs and flagging what is not shipped.
+---
+
+## Conventions
+
+- Pages live in `apps/website/content/docs`; every folder has a `meta.json` and an `index.mdx`.
+- Frontmatter has a `title` and a `description`. Quote a value that contains a colon.
+- Link internally with absolute `/docs/...` paths; contracts check that each one resolves.
+- Name skills and flags exactly as they exist; contracts check them against the code.
+- Guides follow the same headings: When to use, Run, What it writes, Example, Troubleshooting.
+- Never paste real tokens or personal data.
+
+## Planned flag
+
+Mark anything not shipped with a bold **Planned** and the issue that tracks it, in the same paragraph: `**Planned**, [#25](https://github.com/rucka/gilberto/issues/25)`. Remove the flag when the issue closes; a contract fails a Planned mention that links an issue known to be closed.
+
+## Check your change
+
+```bash
+pnpm --filter @gilberto/website test
+```
