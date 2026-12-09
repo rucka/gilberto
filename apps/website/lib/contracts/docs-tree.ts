@@ -27,4 +27,18 @@ export const frontmatter = (file: string): { title: string; description: string 
   return { title: field('title'), description: field('description') }
 }
 
+export const SKILL_NAME =
+  /(?<![\w@-])(?:gilberto-(?:process|capability)|mechanic|utility|connector)-[a-z0-9]+(?:-[a-z0-9]+)*/g
+
+/** every skill directory name under plugins/*\/skills */
+export const skillNames = (): Set<string> => {
+  const plugins = join(REPO, 'plugins')
+  return new Set(
+    readdirSync(plugins).flatMap(p => {
+      const sk = join(plugins, p, 'skills')
+      return existsSync(sk) ? readdirSync(sk) : []
+    }),
+  )
+}
+
 export const hasMeta = (dir: string): boolean => existsSync(join(dir, 'meta.json'))

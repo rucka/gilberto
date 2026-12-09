@@ -1,0 +1,43 @@
+---
+title: Weekly and on demand
+description: A weekly digest and free-form questions answered from your vault.
+---
+
+Only `morning-briefing` writes the vault. `weekly` and `on-demand` only answer: nothing is saved unless you ask for an action.
+
+## When to use
+
+- **weekly**: a Friday or Monday digest of the last seven days.
+- **on-demand**: "what do I know about X?" across the last 30 days.
+
+## Run
+
+```text
+/gilberto-process-surface weekly
+/gilberto-process-surface on-demand --query="vector databases"
+```
+
+`--query` is required and non-empty for `on-demand` and invalid on the others. Optional: `--date=YYYY-MM-DD`. There is no scheduled job for either: you start them.
+
+## What it writes
+
+Nothing. It does not create or edit the day note. The answer is a narrative in the conversation. `weekly` with nothing to report: `_nothing new_`; `on-demand` with no match: `_nothing on <query>_`.
+
+## Example
+
+```text
+/gilberto-process-surface on-demand --query="vector databases"
+
+### Intelligence
+
+- [[intelligence/ai/example-feed/vector-search-primer|Vector search primer]] compares three index types.
+- Your earlier note [[projects/website/search-options|Search options]] lists the trade-offs you wrote down.
+```
+
+Interactive runs end with one line, "Want to act on this? Tell me the action and I'll hand it to `/gilberto-process-act`." (see [Act guides](/docs/guides/act)). It is never offered in unattended runs.
+
+## Troubleshooting
+
+- **`INVALID_ARGS`**: missing `--query` on `on-demand`, or an unknown archetype or flag.
+- **Answer too thin**: the window is fixed (7 days for `weekly`, 30 for `on-demand`); capture more first with [Capture guides](/docs/guides/capture).
+- **`INVALID_REGISTRY`**: your plugin registry (`anatomy/plugins.md`) is malformed; nothing runs until it is fixed.

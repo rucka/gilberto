@@ -1,0 +1,81 @@
+---
+title: Cadences and hooks
+description: The scheduled jobs and Claude Code hooks that run the daily loop, and how to change them.
+---
+
+## When to use
+
+- Change when the briefing or the reflect run.
+- Check that a job or a hook is wired.
+- Load, unload or debug a launchd job.
+
+## Run
+
+### launchd jobs (macOS)
+
+`gilberto install` writes these to `~/Library/LaunchAgents/` without loading them.
+
+| Label | When | Runs |
+| --- | --- | --- |
+| `com.foomakers.gilberto.morning-briefing` | 07:00 | `/gilberto-process-surface morning-briefing` |
+| `com.foomakers.gilberto.reflect-day` | 22:00 | `/gilberto-process-reflect day` |
+| `com.foomakers.gilberto.ingest` | on change in `_ingest/` | `/gilberto-process-ingest` |
+
+The briefing and ingest jobs load on their skill's first manual run. The reflect job loads only when its `activate.py` is run; the SessionEnd hook covers it meanwhile.
+
+### Claude Code hooks
+
+| Event | Runs | Notes |
+| --- | --- | --- |
+| SessionStart | `/gilberto-process-next` | off with `- session-start: off` in `anatomy/preferences.md` |
+| PreCompact | `/gilberto-process-capture` | snapshots the session into `## Journal` |
+| SessionEnd | `/gilberto-process-reflect day` | runs once a day, at the first session end |
+
+### Change a time
+
+Edit `anatomy/preferences.md` under `## Cadences`, 24h `HH:MM`:
+
+```markdown
+- morning-briefing: 07:30
+- reflect-day: 21:30
+```
+
+The new time is applied to the job's plist on the next activation of its skill (reloaded only if the job is loaded). Missing or invalid values fall back to the defaults.
+
+### Load, unload, inspect
+
+```bash
+LABEL=com.foomakers.gilberto.morning-briefing
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/$LABEL.plist   # load
+launchctl bootout gui/$(id -u)/$LABEL                                  # unload
+launchctl print gui/$(id -u)/$LABEL                                    # inspect
+launchctl kickstart gui/$(id -u)/$LABEL                                # run now
+launchctl list | grep gilberto                                         # which are loaded
+```
+
+> **Planned** — weekly and monthly reflect jobs; only the `day` cadence ships today: [#13](https://github.com/rucka/gilberto/issues/13).
+
+## What it writes
+
+- Jobs and hooks run `claude -p` and write what each skill writes: [Morning briefing](/docs/guides/daily/morning-briefing) fills `## Briefing`, [Reflect day](/docs/guides/daily/reflect-day) fills `## Summary`.
+- Hooks write `.claude/settings.json` and `.claude/hooks/` at install time; see [What install writes](/docs/getting-started/what-install-writes).
+- Only an edit of `## Cadences` changes times; nothing else here is touched.
+
+## Example
+
+```text
+$ launchctl print gui/501/com.foomakers.gilberto.morning-briefing
+...
+        state = not running
+        runs = 1
+        last exit code = 0
+```
+
+## Troubleshooting
+
+- **Mac asleep at job time**: launchd does not rerun a missed calendar job at wake in every case; run the skill manually.
+- **Reflect did not run twice**: SessionEnd reflects once a day by design; run `/gilberto-process-reflect day` to force.
+- **Hook seems silent**: dispatchers hide output and exit 0; run the skill by hand to see errors.
+- **Job not found**: it was never loaded; run its skill once or `launchctl bootstrap`.
+- **`claude` not found by a job**: it is resolved from `PATH` at install; re-run install after moving it.
+- **Linux**: no launchd. Use cron or a systemd timer to run `claude -p "/gilberto-process-surface morning-briefing"` from the vault root; the hooks work unchanged.

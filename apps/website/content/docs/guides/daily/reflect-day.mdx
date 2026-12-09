@@ -1,0 +1,67 @@
+---
+title: Reflect day
+description: Consolidate the day into your day note and review proposed vault evolutions.
+---
+
+## When to use
+
+- End of day: turn what you captured into a short narrative.
+- Review the EVOLVE proposals gilberto made from patterns in your vault.
+
+## Run
+
+Automatic: the SessionEnd hook runs `/gilberto-process-reflect day` at the first session end of each day (once a day). On macOS the `com.foomakers.gilberto.reflect-day` job at 22:00 also exists; it loads only when the reflect skill's `activate.py` is run. Manually:
+
+```text
+/gilberto-process-reflect day
+```
+
+Optional: `--date=YYYY-MM-DD` (default today). Details: [Cadences and hooks](/docs/guides/operations/cadences-and-hooks).
+
+## What it writes
+
+- File: today's day note, `journey/YYYY/MM/YYYY-MM-DD.md`.
+- Section: `## Summary`. The narrative sits between `<!-- gilberto:day-summary -->` markers and cites every entity as a wikilink. No entities: `_no activity_`.
+- EVOLVE check: after the summary, `gilberto-capability-anatomy-evolution-check` writes a block between `<!-- gilberto:evolve -->` markers under `### Evolution proposals`. It proposes a new topic, source or playbook when a pattern appears at least 3 times in the last 7 days (thresholds in `anatomy/preferences.md` under `## Thresholds`).
+- Unchanged inputs: `skipped (idempotent)`. Another run active: `skipped (locked)`.
+
+## Accept or decline a proposal
+
+Each proposal has two checkboxes in the day note:
+
+```markdown
+- topic `vector-search` — 4 <!-- gilberto:evolve-item {...} -->
+  - [ ] accept
+  - [ ] reject
+```
+
+- Tick `- [x] accept`: the next reflect run creates the topic, source or playbook and replaces the line with `accepted <date>`.
+- Tick `- [x] reject`: the next run adds an `evolve-reject` line under `## Silence` in `anatomy/preferences.md` and the proposal is never made again.
+- Ignore it: it stays pending and shows up in [Next step](/docs/guides/daily/next-step). Ticks are read for 7 days.
+- Both ticked: left untouched.
+
+## Example
+
+```markdown
+## Summary
+
+<!-- gilberto:day-summary -->
+Filed two articles under [[intelligence/ai/example-feed/agents-in-the-loop|Agents in the loop]] and drafted notes for [[projects/website/website|Website]].
+<!-- /gilberto:day-summary -->
+
+<!-- gilberto:evolve -->
+### Evolution proposals
+
+- topic `vector-search` — 4
+  - [ ] accept
+  - [ ] reject
+<!-- /gilberto:evolve -->
+```
+
+## Troubleshooting
+
+- **No summary after 22:00**: the job is not loaded or the Mac was asleep. Run the command above.
+- **`skipped (locked)`**: the hook and the job ran together; the other run does the work.
+- **`INVALID_NARRATIVE`**: an entity was not cited as a wikilink; rerun.
+- **`INVALID_INDEX`**: unpaired markers in the day note; fix by hand.
+- **Accept shows `error: <CODE>`**: the line is kept and retried at the next run.

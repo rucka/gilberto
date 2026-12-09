@@ -1,0 +1,52 @@
+---
+title: Morning briefing
+description: What is new per topic, written into today's day note at 07:00.
+---
+
+Only `morning-briefing` writes the vault; `weekly`, `pre-meeting` and `on-demand` only answer ([Weekly and on-demand](/docs/guides/daily/weekly-and-on-demand), [Pre-meeting](/docs/guides/daily/pre-meeting)).
+
+## When to use
+
+- Start the day knowing what changed in your vault since yesterday.
+- Regenerate the briefing after an ingest, or after you cleared the block.
+
+## Run
+
+Automatic on macOS: the `com.foomakers.gilberto.morning-briefing` job at 07:00, loaded by the skill's first manual run. Otherwise, or to refresh:
+
+```text
+/gilberto-process-surface morning-briefing
+```
+
+Optional flags: `--date=YYYY-MM-DD` (default today), `--force` (rewrite a briefing that is already filled). It never asks questions: it is built to run unattended. Change the time in [Cadences and hooks](/docs/guides/operations/cadences-and-hooks).
+
+## What it writes
+
+- File: today's day note, `journey/YYYY/MM/YYYY-MM-DD.md` (created if missing).
+- Section: `## Briefing`, between the markers `<!-- gilberto:briefing -->` and `<!-- /gilberto:briefing -->`. Only that block and the frontmatter `updated` change.
+- Window: yesterday to today. Facts come only from your playbook steps and plugin routes; nothing is invented.
+- Already filled: reported as `skipped (idempotent)`, nothing is written (`--force` overrides).
+- Nothing new: the block says `_nothing new_`.
+
+## Example
+
+```markdown
+## Briefing
+
+<!-- gilberto:briefing -->
+### Intelligence
+
+- 2 new notes in [[intelligence/ai/example-feed/agents-in-the-loop|Agents in the loop]] and [[intelligence/ai/example-feed/small-models|Small models]].
+
+### Projects
+
+- [[projects/website/website|Website]]: one open todo carried over from yesterday.
+<!-- /gilberto:briefing -->
+```
+
+## Troubleshooting
+
+- **Nothing at 07:00**: the Mac was asleep or the job is not loaded. Run the command above; see [Cadences and hooks](/docs/guides/operations/cadences-and-hooks) to inspect the job.
+- **`skipped (idempotent)`**: the block is already filled; rerun with `--force`.
+- **`_<skill> unavailable_` in a part**: that playbook step is missing or failed; the other parts are still written.
+- **`INVALID_BRIEFING`**: the two markers are unpaired or duplicated in the day note; fix them by hand, then rerun.
