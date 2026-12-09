@@ -28,7 +28,7 @@ def slack(uskills):
 @pytest.fixture(autouse=True)
 def nosleep(act_mod, monkeypatch):
     s = []
-    monkeypatch.setattr(act_mod.time, "sleep", s.append)
+    monkeypatch.setattr(act_mod, "_sleep", s.append)
     return s
 
 

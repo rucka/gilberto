@@ -21,6 +21,7 @@ UTILITY = re.compile(r"(utility|connector)-[a-z0-9-]+")
 SECRET = re.compile(r"secret|token|pass|credential|auth|key", re.I)
 ID_MARK = re.compile(r"<!-- id:([\w.-]+) -->")
 TIMEOUT = 300
+_sleep = time.sleep  # own handle: tests stub this, not the global time module (subprocess polls it)
 SLACK, SLACK_MAX, PREVIEW = "utility-slack-send", 40000, 200
 REF = re.compile(r"[^\w.:/#?=&%~+-]")
 GMAIL, GMAIL_MAX = "utility-gmail-write", 100000
@@ -164,7 +165,7 @@ def _execute(env, i):
         return r
 
     try:
-        return connector.retry(attempt, sleep=lambda s: time.sleep(s))
+        return connector.retry(attempt, sleep=lambda s: _sleep(s))
     except ConnectorError:
         return "failed", None, "rate-limit"
 
