@@ -1,4 +1,13 @@
 {
   "title": "Capture",
-  "pages": ["index", "capture-a-source"]
+  "pages": [
+    "index",
+    "drop-a-file",
+    "capture-a-session",
+    "rss-feed",
+    "web-page",
+    "youtube-and-video",
+    "browse-a-site",
+    "capture-a-source"
+  ]
 }

@@ -3,6 +3,15 @@ title: Add a topic
 description: Register a new horizontal topic and seed its folder-notes.
 ---
 
+Requires: `gilberto-core`.
+
+## When to use
+
+- A new area of interest that spans pillars (health data in pulse, reading in intelligence).
+- Before filing notes under it: unregistered topics land in `_uncategorized`.
+
+## Run
+
 ```text
 /mechanic-forge-topic
 > add topic "climbing", seed it in pulse and intelligence
@@ -12,10 +21,28 @@ description: Register a new horizontal topic and seed its folder-notes.
 python3 script.py --slug=climbing --seed=pulse,intelligence --description="Climbing training and gear"
 ```
 
-Writes:
+Seed pillars: `me pulse projects intelligence journey network` (default none).
 
-- `pulse/climbing/climbing.md` + `pulse/climbing/history/`
-- `intelligence/climbing/climbing.md`
-- a row in `anatomy/topics.md` (last write)
+## What it writes
 
-Seed notes come from `anatomy/templates/<pillar>/topic/topic.md` if present, else a built-in default; existing notes are never overwritten. Re-run → `skipped (idempotent)`. Pillar names and `anatomy` are reserved (`RESERVED_NAME`).
+- `pulse/climbing/climbing.md` + `pulse/climbing/history/`.
+- `intelligence/climbing/climbing.md`.
+- A row in the `anatomy/topics.md` table, written last.
+- Seed notes come from `anatomy/templates/<pillar>/topic/topic.md` when present, else a built-in default. Existing notes are never overwritten.
+
+## Example
+
+```text
+pulse/climbing/climbing.md
+pulse/climbing/history/
+intelligence/climbing/climbing.md
+anatomy/topics.md   | climbing | Climbing training and gear |
+```
+
+## Troubleshooting
+
+- **`skipped (idempotent)`**: same inputs again; nothing to do.
+- **`RESERVED_NAME`**: pillar names and `anatomy` cannot be topics.
+- **`INVALID_SLUG`**: lowercase letters, digits and hyphens, 64 characters at most.
+- **`PILLAR_NOT_FOUND`**: the seed pillar folder is missing in this vault.
+- **`REGISTRY_NOT_FOUND`**: `anatomy/topics.md` is missing.

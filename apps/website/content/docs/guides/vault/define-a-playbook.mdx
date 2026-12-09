@@ -3,18 +3,48 @@ title: Define a playbook
 description: Declare what happens on an event — triggers and the skills to dispatch.
 ---
 
+Requires: `gilberto-core`.
+
+## When to use
+
+- A process should run more skills on an event (add a step to the morning briefing).
+- A plugin contributes its own steps without editing the core playbook.
+
+## Run
+
 ```text
 /mechanic-forge-playbook
-> on surface "morning-briefing" at 07:00, dispatch to gilberto-capability-journey-summarize
+> on surface "morning-briefing" at 07:00, dispatch to gilberto-capability-intelligence-summarize
 ```
 
 ```bash
 python3 script.py --event=morning-briefing --domain=surface --mode=core \
-  --frontmatter='{"triggers":[{"cron":"0 7 * * *"}],"dispatch_to":["gilberto-capability-journey-summarize"],"silence_learned":[]}'
+  --frontmatter='{"triggers":[{"cron":"0 7 * * *"}],"dispatch_to":["gilberto-capability-intelligence-summarize"],"silence_learned":[]}'
 ```
 
-Target layout: `anatomy/playbooks/surface/morning-briefing/core.md` (gilberto-core base); `--mode=core` skips when `core.md` or a legacy flat `morning-briefing.md` exists. A plugin uses `--mode=contributor --contributor=<plugin>` → `anatomy/playbooks/surface/morning-briefing/<plugin>.md`, leaving other files untouched; `gilberto plugin install` writes the same file from the manifest's `gilberto.playbooks: {"surface/morning-briefing": path}` (plugin name `core` is reserved). The effective playbook is `core.md` + contributors merged by `_lib.playbook.resolve` — order and rules are documented once in `plugins/gilberto-core/skills/_lib/playbook.py` (legacy flat file first, `core.md`, then contributors by filename; lists concatenated, duplicates dropped, first wins).
+A plugin uses `--mode=contributor --contributor=<plugin>`; `gilberto plugin install` writes the same file from the plugin manifest. Triggers: single-key objects `cron`, `keyword`, `file`, `event`. Domains: `ingest structure surface act reflect next`.
 
-Triggers: single-key objects `cron` · `keyword` · `file` · `event`. Domains: `ingest structure surface act reflect next`. The mechanic does not check that dispatched skills exist.
+## What it writes
 
-> The process skills that read playbooks and dispatch (NEXT) are available. The skill name above is illustrative.
+- Core: `anatomy/playbooks/surface/morning-briefing/core.md`; skipped when `core.md` or a legacy flat `morning-briefing.md` exists.
+- Contributor: `anatomy/playbooks/surface/morning-briefing/<plugin>.md`; other files of the event are untouched.
+- The effective playbook is `core.md` plus contributors merged by filename: lists concatenated, duplicates dropped, first wins.
+
+## Example
+
+```markdown
+---
+event: "morning-briefing"
+triggers: [{"cron": "0 7 * * *"}]
+dispatch_to: ["gilberto-capability-intelligence-summarize"]
+silence_learned: []
+---
+```
+
+## Troubleshooting
+
+- **`skipped (idempotent)`**: the target file exists; edit it by hand to change it.
+- **`INVALID_DOMAIN`**: domain outside the list above; nothing written.
+- **`INVALID_FRONTMATTER`**: a missing or unknown key, or a trigger that is not a single-key object.
+- **`INVALID_MODE`**: `--contributor` given in core mode, or missing in contributor mode.
+- **A dispatched skill does nothing**: the mechanic does not check that skills exist; the process reports the missing one when it runs.
