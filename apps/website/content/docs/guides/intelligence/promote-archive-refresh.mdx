@@ -1,0 +1,70 @@
+---
+title: Promote, archive and refresh
+description: File a note by hand, give a growing entity its own folder, and keep the indexes current.
+---
+
+Requires: `gilberto-core`.
+
+## When to use
+
+- Archive: file a note you wrote yourself under a topic and a source, from a template.
+- Promote: an entity needs attachments or sub-notes, so it becomes a folder.
+- Refresh: the index or the pillar state looks stale, or an index grew too long to read.
+
+## Run
+
+```text
+/gilberto-capability-intelligence-archive
+> archive "small-models" under ai, source example-feed, as a note
+```
+
+```bash
+python3 script.py --topic=ai --source=example-feed --entity=small-models --template=note
+```
+
+A topic not in `anatomy/topics.md`: in chat you are asked, yes reruns with `--confirm-topic`; unattended, the note goes to `_uncategorized`. A new source asks the same way (`--confirm-source`).
+
+```text
+/gilberto-capability-intelligence-promote
+```
+
+```bash
+python3 script.py --topic=ai --source=example-feed --entity=small-models
+```
+
+Refresh (no arguments; `gilberto-capability-intelligence-split-index` runs the same refresh):
+
+```text
+/gilberto-capability-intelligence-refresh-index
+/gilberto-capability-intelligence-refresh-state
+```
+
+## What it writes
+
+- Archive: `intelligence/<topic>/<source>/<entity>.md` with `type`, `topics`, `created`, `updated`; never overwrites.
+- Promote: moves it to `intelligence/<topic>/<source>/<entity>/<entity>.md` (only `updated` changes), then refreshes the index. Bare `[[entity]]` links keep resolving; path-qualified links are not rewritten. `mechanic-vault-collapse` reverses it.
+- Refresh index: the managed block `<!-- gilberto:index -->` in `intelligence/intelligence.md` and `intelligence/<topic>/<topic>.md`. Above `index-max-entries` (`anatomy/preferences.md > ## Thresholds`, default 200) a topic splits into source notes and `_index/<key>.md` buckets.
+- Refresh state: the block `<!-- gilberto:state -->` in `intelligence/intelligence.md`: counts, last ingest, topics stale for more than `topic-stale-days` (default 30).
+- Text outside the managed blocks is never touched.
+
+## Example
+
+```markdown
+<!-- gilberto:index -->
+- [[intelligence/ai/ai|ai]] (12)
+- [[intelligence/product/product|product]] (4)
+
+## Uncategorized
+
+- [[intelligence/_uncategorized/ingest/untitled-scan|untitled-scan]]
+<!-- /gilberto:index -->
+```
+
+## Troubleshooting
+
+- **`CONFLICT`** on archive: same path, different content; choose another entity slug. On promote: the flat file and the folder both exist; merge them by hand.
+- **`SOURCE_UNCONFIRMED`**: confirm the new source, or use a known one.
+- **`TEMPLATE_NOT_FOUND`**: no `anatomy/templates/intelligence/<template>/<template>.md`; create it ([Create an entity](/docs/guides/vault/create-an-entity)).
+- **`ENTITY_NOT_FOUND`** on promote: wrong slug, or `--entity` equal to `--source`.
+- **`INVALID_INDEX`** / **`INVALID_STATE`**: the markers in the folder-note are unpaired or duplicated; fix them by hand and rerun.
+- **Stale sub-indexes after lowering the threshold**: they are logged, never deleted; remove them by hand.

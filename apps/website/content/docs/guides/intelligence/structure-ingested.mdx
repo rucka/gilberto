@@ -1,0 +1,60 @@
+---
+title: Structure ingested items
+description: Turn a file ingest archived flat into a topic entity with its original kept.
+---
+
+Requires: `gilberto-core`.
+
+## When to use
+
+- Automatic: ingest archived at least one file and calls `gilberto-process-structure`.
+- By hand: a structure run failed and you fixed the cause, or you dropped files while the job was off.
+
+## Run
+
+```text
+/gilberto-process-structure
+```
+
+The skill lists the flat items, picks per item a `topic` (from `anatomy/topics.md`), a `source` (known, else `ingest`), an `entity` slug and a `template` (default `note`), then runs the pillar's playbook `anatomy/playbooks/structure/intelligence-ingested/core.md`:
+
+```bash
+python3 script.py scan
+python3 script.py apply --file=intelligence/report.pdf --topic=ai --entity=agents-report
+python3 script.py finish
+```
+
+The seeded playbook dispatches, in order: `gilberto-capability-intelligence-archive` (create the entity), `gilberto-capability-intelligence-archive-source` (keep the original), `gilberto-capability-intelligence-refresh-index` (once per run, at `finish`).
+
+## What it writes
+
+- Entity: `intelligence/<topic>/<source>/<entity>.md`; a topic not registered goes to `intelligence/_uncategorized/<source>/`.
+- Original: `intelligence/<topic>/<source>/_sources/<entity>.<ext>`, linked from the entity's `original` frontmatter.
+- The loose `intelligence/<name>` and its `.ingest.json` are removed only once the original is in `_sources/`.
+- Index: `intelligence/intelligence.md` and `intelligence/<topic>/<topic>.md`, managed block only.
+- A pillar without a structure playbook (e.g. pulse) is left untouched.
+
+## Example
+
+```text
+intelligence/report.pdf + report.pdf.ingest.json
+→ intelligence/ai/ingest/agents-report.md
+→ intelligence/ai/ingest/_sources/agents-report.pdf
+```
+
+```markdown
+---
+type: intelligence-note
+topics: [ai]
+original: "[[intelligence/ai/ingest/_sources/agents-report.pdf]]"
+---
+```
+
+## Troubleshooting
+
+- **`<name>.error.md` next to the item**: a step failed; the choices are kept in `<name>.structure.json` and a rerun reuses them (finished steps report `skipped (idempotent)`).
+- **`STEP_MISSING`**: a capability of the playbook is not installed; reinstall `gilberto-core`.
+- **`CONFLICT`**: an entity with that path and different content exists; pick another entity slug.
+- **`SOURCE_UNCONFIRMED`**: the source is new; confirm it in chat (structure never creates a source by itself).
+- **`INVALID_PLAYBOOK`**: the playbook frontmatter is malformed; nothing is dispatched for that pillar.
+- **Index not updated**: `finish` failed (e.g. `INVALID_INDEX`); entities are kept and the next `finish` retries.
