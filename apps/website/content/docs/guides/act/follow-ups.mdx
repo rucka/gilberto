@@ -1,0 +1,48 @@
+---
+title: Follow-ups
+description: The one-line offer to act at the end of an interactive briefing or reflect, and when it never appears.
+---
+
+Requires: `gilberto-core`.
+
+> **Safety.** Confirmation is the default. Unattended runs never write externally. Secrets never live in the vault.
+
+## When to use
+
+- After an on-demand briefing, weekly or pre-meeting view, or a manual `/gilberto-process-reflect day`, you want to act on what you just read.
+
+## Run
+
+At the end of an interactive run, `gilberto-process-surface` and `gilberto-process-reflect` add exactly one line:
+
+```text
+Want to act on this? Tell me the action and I'll hand it to /gilberto-process-act.
+```
+
+Tell it the action in your own words. The assistant builds the intention and hands over to [ACT](/docs/guides/act/confirmation-and-thresholds): plan, explicit `yes`, run. It never proposes an intention itself and never skips the confirmation.
+
+No offer when:
+
+- the run is unattended: `GILBERTO_HOOK=1` (SessionEnd hook) or `GILBERTO_UNATTENDED=1` (launchd jobs), including the 07:00 morning briefing;
+- the result is `_nothing new_`, `_nothing on <query>_`, `_no activity_`, skipped or an error;
+- `gilberto-process-act` is not installed.
+
+## What it writes
+
+- Nothing from the offer itself. Ignore or decline it and nothing runs, nothing is written.
+- Once you act, ACT traces the outcome under `## Actions` of the day note.
+
+## Example
+
+```text
+/gilberto-process-surface on-demand
+> what's open with Acme?
+… narrative …
+Want to act on this? Tell me the action and I'll hand it to /gilberto-process-act.
+> draft a reply to bob@example.com
+```
+
+## Troubleshooting
+
+- **No offer after a briefing**: the run was unattended, empty or ACT is not installed.
+- **The offer appeared inside a note**: it never should; it is printed after the narrative, never written.

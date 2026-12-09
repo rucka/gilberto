@@ -1,0 +1,64 @@
+---
+title: Confirmation and thresholds
+description: How ACT turns an intention into a plan, waits for an explicit yes, and when an opt-in rule may skip the question.
+---
+
+Requires: `gilberto-core`.
+
+> **Safety.** Confirmation is the default. Unattended runs never write externally. Secrets never live in the vault.
+
+## When to use
+
+- Before any consequential action: a message, a draft, anything that leaves the vault.
+- To allow one specific action without asking each time (an opt-in rule, off by default).
+
+## Run
+
+`gilberto-process-act` converses; its `script.py` plans, dispatches and traces. Three steps:
+
+1. Build the intention: `{"id", "action", "utility", "params"}`.
+2. `plan` shows what would happen and writes nothing. Params named like secret, token, key, pass or auth show as `***`.
+3. `run` executes only on the literal answer `yes`.
+
+```bash
+python3 script.py plan --intention='{"id":"note-1","action":"draft","utility":"utility-gmail-write","params":{"to":"bob@example.com","subject":"Hi","body":"Hello"}}'
+python3 script.py run  --intention='<same json>' --confirmed=yes
+```
+
+Anything other than exactly `yes` (empty, "ok", no confirmation channel) is `declined`: nothing executes, even when a rule matches. An explicit answer always wins.
+
+### Auto-confirm rules
+
+Opt-in allowlist in `anatomy/preferences.md`; the default is confirm-always. Write a rule only when you say so.
+
+```markdown
+## Thresholds
+
+- act-auto-confirm: utility-slack-send/send
+```
+
+`## Silence` also works, as `- act:<utility>[/<action>]`. Matching is exact on utility and action (no wildcards). A missing file, a rule in another section or an invalid selector is ignored and confirmation stays required.
+
+## What it writes
+
+- A line under `## Actions` of the day note `journey/YYYY/MM/<date>.md`: `- HH:MM <action> — <status> — <utility>`, plus ` — error: <code>` when failed and ` — auto: thresholds` when a rule matched. Params are never traced.
+- Same `id` twice: `skipped`, the utility does not run again.
+- `plan` writes nothing.
+
+## Example
+
+```text
+- 09:12 draft — executed — utility-gmail-write — ref: <draft id>
+- 09:40 send — declined — utility-slack-send
+- 10:05 send — failed — utility-slack-send — error: auth
+```
+
+Declined and failed actions are traced too: you can see what was asked and what happened.
+
+## Troubleshooting
+
+- **`CONFIRMATION_REQUIRED`**: `run` without `--confirmed` and no matching rule; nothing ran.
+- **`UTILITY_FAILED`**: the utility exited non-zero; traced `failed` with its error code.
+- **`UTILITY_NOT_FOUND`**: the utility is not installed; see [Install a connector](/docs/guides/connectors/install-a-connector).
+- **`TRACE_WRITE_FAILED`**: the action already ran; the error carries its result. Do not run it again.
+- **Rule ignored**: check the section name and that the bullet names the utility exactly.

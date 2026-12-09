@@ -1,0 +1,58 @@
+---
+title: Scopes
+description: Create a scope, choose folder or tag layout, keep it private, bind accounts and pick reference or copy.
+---
+
+Requires: `gilberto-core`.
+
+> **Safety.** Confirmation is the default. Unattended runs never write externally. Secrets never live in the vault.
+
+## When to use
+
+- You have separate contexts (an employer, a venture, personal life) and want them segregated, while the person, the days and the health data stay singular.
+- Rules come from [ADR-0004](https://github.com/rucka/gilberto/blob/main/.pair/adoption/tech/adr/0004-scopes.md). Scopes are optional: an unscoped vault keeps everything in root pillars.
+
+## Run
+
+Create (`mechanic-forge-scope`):
+
+```bash
+python3 script.py --slug=acme --layout=folder --private --storage=reference --accounts=work
+```
+
+- `layout: folder`: content lives under `scopes/<slug>/` (segregated: easy to archive or export).
+- `layout: tag`: content stays in root pillars with frontmatter `scope: <slug>` (logical only).
+- `--private`: the `private` flag. ADR-0004: a private scope is excluded from other scopes' context unless explicitly linked. The registry records the flag; process-side filtering follows the ADR rollout.
+- `--storage`: `reference` (default) keeps a summary and a link to the source of truth; `copy` stores the content.
+- Bind accounts: `--accounts=<a>,<b>`, and `scopes: [<slug>]` in each `anatomy/integrations/<provider>/<profile>.md` ([Install a connector](/docs/guides/connectors/install-a-connector)). Routing fetched content into the scope is not shipped yet (open in ADR-0004).
+
+Switch layout later (`mechanic-scope-move`, all-or-nothing):
+
+```bash
+python3 script.py --slug=acme --to=tag
+```
+
+Wikilinks work across scopes; path-form links to moved files are rewritten.
+
+## What it writes
+
+- A row in the `anatomy/scopes.md` table (`Scope | Layout | Private | Storage mode | Accounts`), written last.
+- `folder`: `scopes/<slug>/<slug>.md` plus `projects/`, `intelligence/`, `journal/`, `_ingest/`.
+- `scope-move`: moves files between root pillars and `scopes/<slug>/`, rewrites frontmatter `scope` and path wikilinks.
+- Person-level data (`me`, `network`, `pulse`, `journey`) never moves.
+
+## Example
+
+```text
+anatomy/scopes.md   | acme | folder | yes | reference | work |
+scopes/acme/acme.md
+scopes/acme/_ingest/
+```
+
+## Troubleshooting
+
+- **`SCOPE_EXISTS`**: the slug is registered.
+- **`INVALID_SLUG`**, **`RESERVED_NAME`**: use lowercase letters, digits and hyphens; pillar names, `anatomy` and `scopes` are reserved.
+- **`REGISTRY_NOT_FOUND`**: no `anatomy/scopes.md`; bootstrap the vault first.
+- **`MOVE_CONFLICT`**: a target path exists; nothing moved. Resolve and rerun.
+- **`SCOPE_NOT_FOUND`**: register the scope before moving it.

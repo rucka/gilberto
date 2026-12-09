@@ -1,0 +1,57 @@
+---
+title: Set up connector-browser
+description: Install the browser backends once, then save rendered or login-gated pages.
+---
+
+Requires: `connector-browser` (with `gilberto-core`).
+
+> **Safety.** Confirmation is the default. Unattended runs never write externally. Secrets never live in the vault.
+
+## When to use
+
+- A page is built by JavaScript or sits behind your own login and the plain fetch returns nothing (`utility-browse`).
+
+No account is stored: a login is the session of your own browser. The usage guide is [Browse a site](/docs/guides/capture/browse-a-site).
+
+## Run
+
+```text
+/plugin install connector-browser@gilberto
+```
+
+```bash
+gilberto plugin install connector-browser
+```
+
+The second command registers the plugin in `anatomy/plugins.md`; `gilberto-capability-fetch` only searches registered plugins.
+
+Set up once from a terminal (interactive, it asks before each install and before writing your preference):
+
+```bash
+python3 script.py --setup
+python3 script.py --check
+```
+
+- `--setup` installs `agent-browser` at its pinned version, runs a smoke call and records it under `## Integrations` of `anatomy/preferences.md`. `--setup=browseros` only guides the BrowserOS side (an MCP server on `127.0.0.1`).
+- `--check` reports per backend whether it is configured and what is `missing`.
+- A decline or a failure persists nothing. Re-running a configured setup does nothing.
+
+## What it writes
+
+- `anatomy/preferences.md`: one line per configured backend under `## Integrations`.
+- Fetches write `_ingest/<slug>.md`; see the usage guide.
+- No credentials: unattended runs never install anything.
+
+## Example
+
+```text
+- agent-browser: <pin>
+- browseros: http://127.0.0.1:9200/mcp
+```
+
+## Troubleshooting
+
+- **`provider` (`agent-browser-not-configured`)**: an unattended run never installs; run `--setup` from a terminal.
+- **`--check` shows `version:<pin>`**: the installed version differs from the pin; run `--setup` again.
+- **`provider` (`browseros-unavailable`)**: BrowserOS is not running or not reachable on loopback.
+- **`INVALID_ARGS`**: `--needs-login` combined with a backend other than `auto` or `browseros`.

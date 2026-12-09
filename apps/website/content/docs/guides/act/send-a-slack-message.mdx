@@ -1,0 +1,46 @@
+---
+title: Send a Slack message
+description: Plan, confirm and trace a Slack message through ACT.
+---
+
+Requires: `gilberto-core`.
+
+> **Safety.** Confirmation is the default. Unattended runs never write externally. Secrets never live in the vault.
+
+## When to use
+
+- You want gilberto to post a message to a channel or thread after you approve the exact text, through `gilberto-process-act`.
+
+**Planned**: the sending utility `utility-slack-send` ships with `connector-slack` ([#64](https://github.com/rucka/gilberto/issues/64)). The ACT flow below is shipped and tested; until the plugin exists, `UTILITY_NOT_FOUND` is the expected result of a run.
+
+## Run
+
+```bash
+python3 script.py plan --intention='{"id":"digest-1","action":"send","utility":"utility-slack-send","params":{"channel":"<channel>","text":"Weekly digest"}}'
+python3 script.py run  --intention='<same json>' --confirmed=yes
+```
+
+- `channel` and `text` are non-empty strings, `text` at most 40000 characters; `thread` is optional.
+- The plan effect reads `posts to Slack`, with a text preview cut at 200 characters.
+- `rate-limit` is retried (3 attempts, backoff). `auth`, `not-found`, `provider` and timeouts are not retried.
+
+Unattended runs (`GILBERTO_UNATTENDED=1`, e.g. launchd jobs) make no call: a pending task lands in `journey/tasks.md`, status `pending`.
+
+## What it writes
+
+- Executed: a line under `## Actions` of the day note, with ` — ref: <permalink|ts>`. The token is never traced.
+- Unattended: one pending line in `journey/tasks.md`; no day-note trace.
+- Declined or failed: traced with the status, and `failed` carries the error code.
+
+## Example
+
+```text
+- 09:40 send — executed — utility-slack-send — ref: <permalink>
+```
+
+## Troubleshooting
+
+- **`INVALID_INTENTION`**: empty `channel` or `text`, or text over the limit.
+- **`UTILITY_FAILED` with `auth`**: the stored token is missing or rejected; re-run the connector setup.
+- **Nothing sent, task in `journey/tasks.md`**: the run was unattended. Approve it in an interactive session.
+- **Declined**: any answer other than `yes`. Nothing ran.
