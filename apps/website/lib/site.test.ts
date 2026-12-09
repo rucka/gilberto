@@ -20,6 +20,11 @@ describe('SITE_URL', () => {
     expect(await load(undefined)).toBe(host)
   })
 
+  it('empty NEXT_PUBLIC_SITE_URL falls back to default', async () => {
+    expect(await load('')).toBe(await load(undefined))
+    expect(await load('')).toMatch(/^https:\/\//)
+  })
+
   it('honours NEXT_PUBLIC_SITE_URL override', async () => {
     expect(await load('https://example.org')).toBe('https://example.org')
   })

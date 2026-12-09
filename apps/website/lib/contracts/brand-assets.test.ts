@@ -1,7 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 
 const site = process.cwd()
 const pub = join(site, 'public')
@@ -77,7 +77,10 @@ describe('README logo (AC-5)', () => {
 
 describe('layout metadata', () => {
   it('sets an absolute metadataBase so og:image is not localhost', async () => {
+    vi.resetModules()
+    vi.stubEnv('NEXT_PUBLIC_SITE_URL', undefined)
     const { SITE_URL } = await import('@/lib/site')
+    vi.unstubAllEnvs()
     expect(SITE_URL).toMatch(/^https:\/\//)
     expect(readFileSync(join(site, 'app/layout.tsx'), 'utf8')).toMatch(
       /metadataBase:\s*new URL\(SITE_URL\)/,
