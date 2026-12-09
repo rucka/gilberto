@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 40" width="176" height="40">
+  <title>gilberto</title>
+  <style>
+    .m{fill:none;stroke:#B45309;stroke-width:7;stroke-linecap:round;stroke-linejoin:round}
+    .t{fill:#1C1917;font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;font-weight:700}
+    @media (prefers-color-scheme: dark){.m{stroke:#FBBF24}.t{fill:#FAF5EC}}
+  </style>
+  <g transform="scale(0.625)"><path class="m" d="M44 26A12 12 0 1 0 20 26A12 12 0 1 0 44 26M44 12V42Q44 52 32 52H22"/></g>
+  <text class="t" x="44" y="29" font-size="28" letter-spacing="-0.5">gilberto</text>
+</svg>

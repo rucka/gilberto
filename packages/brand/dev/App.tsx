@@ -1,4 +1,4 @@
-import { Button, Callout, Card, GitHubIcon, ThemeToggle } from '../src'
+import { Button, Callout, Card, GitHubIcon, Logo, ThemeToggle } from '../src'
 import { LIGHT } from '../src/tokens/colors'
 
 export function App() {
@@ -6,6 +6,12 @@ export function App() {
     <main className='mx-auto max-w-3xl space-y-8 p-8'>
       <ThemeToggle />
       <h1 className='text-3xl font-bold'>@gilberto/brand</h1>
+      <section className='flex flex-wrap items-center gap-6'>
+        <Logo variant='favicon' size={16} />
+        <Logo variant='favicon' />
+        <Logo variant='navbar' />
+        <Logo variant='full' />
+      </section>
       <section className='flex flex-wrap gap-3'>
         <Button>Primary</Button>
         <Button variant='secondary'>Secondary</Button>

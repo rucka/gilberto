@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="packages/brand/public/logo-full-dark.svg">
+    <img src="packages/brand/public/logo-full-light.svg" alt="gilberto" width="260">
+  </picture>
+</p>
+
 # gilberto
 
 ![CI](https://github.com/rucka/gilberto/actions/workflows/ci.yml/badge.svg)

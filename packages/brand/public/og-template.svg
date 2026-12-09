@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <title>gilberto</title>
+  <rect width="1200" height="630" fill="#FFFBF5"/>
+  <rect x="0" y="606" width="1200" height="24" fill="#B45309"/>
+  <g transform="translate(96 150) scale(3)"><path d="M44 26A12 12 0 1 0 20 26A12 12 0 1 0 44 26M44 12V42Q44 52 32 52H22" fill="none" stroke="#B45309" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <text x="340" y="290" font-size="136" font-weight="700" letter-spacing="-4" fill="#1C1917" font-family="'Plus Jakarta Sans',system-ui,-apple-system,sans-serif">gilberto</text>
+  <text x="344" y="372" font-size="40" fill="#57534E" font-family="'Plus Jakarta Sans',system-ui,-apple-system,sans-serif">personal ai-native second brain</text>
+</svg>

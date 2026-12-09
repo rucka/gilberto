@@ -14,7 +14,8 @@
     "./tailwind-preset": "./src/tailwind-preset.ts"
   },
   "files": [
-    "src"
+    "src",
+    "public"
   ],
   "scripts": {
     "dev": "vite dev",
