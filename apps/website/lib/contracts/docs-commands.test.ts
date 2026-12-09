@@ -230,6 +230,23 @@ describe('job activation claims match the skill source', () => {
     }
   })
 
+  it.each(walk(DOCS, p => /\.mdx?$/.test(p)).map(f => [rel(f), f] as const))(
+    '%s makes no blanket or wrong activation claim',
+    (_, f) => {
+      const bad = read(f)
+        .split('\n')
+        .filter(
+          l =>
+            /(each|every|all) process skill/i.test(l) ||
+            (/\b(activat|loads? (its|the|own))/i.test(l) &&
+              /\b(structure|act|reflect)\b/.test(l) &&
+              /first run/i.test(l) &&
+              !/reflect[^.]*(activate\.py|SessionEnd)/.test(l)),
+        )
+      expect(bad).toEqual([])
+    },
+  )
+
   it('skills reference does not claim first-run loading for reflect', () => {
     const row = skillsRef.split('\n').find(l => l.includes('| `gilberto-process-reflect`')) ?? ''
     expect(row).not.toMatch(/first run loads/)
