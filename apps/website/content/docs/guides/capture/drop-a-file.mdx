@@ -1,0 +1,66 @@
+---
+title: Drop a file
+description: Drop a file in _ingest/ and gilberto files it into the right pillar.
+---
+
+Requires: `gilberto-core`.
+
+## When to use
+
+- You have a PDF, a note, a page or a picture to keep and no time to decide where it goes.
+- A connector or utility wrote items into `_ingest/` and they need filing.
+
+## Run
+
+Drop the file in `_ingest/` (or `_ingest/intelligence/`). On macOS the `com.foomakers.gilberto.ingest` job watches the folder and runs `gilberto-process-ingest`; the job is loaded by the skill's first manual run. Otherwise, or to retry:
+
+```text
+/gilberto-process-ingest
+```
+
+The skill reads each file and classifies it: one pillar among me, pulse, projects, intelligence, journey, with a confidence between 0 and 1. The deterministic call:
+
+```bash
+python3 script.py apply --file=report.pdf --pillar=intelligence --confidence=0.86
+```
+
+Threshold: `--threshold`, else the `ingest-confidence: <0..1>` line under `## Thresholds` in `anatomy/preferences.md`, else 0.7.
+
+### Below the threshold
+
+The file stays in `_ingest/` with a `<name>.classification.json` sidecar: the proposed pillar, its confidence, the threshold and the alternatives. Ask for the pending files, then confirm or reject:
+
+```text
+/gilberto-process-ingest
+> what is pending? file report.pdf into intelligence
+```
+
+```bash
+python3 script.py status
+python3 script.py confirm --file=report.pdf --pillar=intelligence
+python3 script.py reject --file=report.pdf
+```
+
+`confirm` archives the file (optionally into another pillar than the proposal); `reject` drops the sidecar and writes `report.pdf.error.md`, so the file is not proposed again.
+
+## What it writes
+
+- Archived: `<pillar>/<name>` plus `<pillar>/<name>.ingest.json` (`source`, `pillar`, `confidence`, `ingested_at`); the file leaves `_ingest/`. A name already taken gets a suffix (`a.pdf` → `a-1.pdf`), never an overwrite.
+- Below the threshold: `_ingest/<name>.classification.json`, the file stays.
+- Error: `_ingest/<name>.error.md`, the file stays.
+- After at least one archive, `gilberto-process-structure` turns the flat item into an entity: see [Structure ingested items](/docs/guides/intelligence/structure-ingested).
+
+## Example
+
+```json
+{ "status": "kept", "reason": "below-threshold", "file": "report.pdf", "confidence": 0.55, "threshold": 0.7 }
+```
+
+`_ingest/report.pdf.classification.json` now waits for your answer; after `confirm` the file is `intelligence/report.pdf` with its `.ingest.json`.
+
+## Troubleshooting
+
+- **Unsupported file type** (supported: pdf md txt html docx png jpg jpeg): `UNSUPPORTED`, the file stays with an `.error.md`. Convert it, delete the `.error.md`, drop it again.
+- **Fits no pillar**: `UNCLASSIFIABLE`, same handling; move it by hand or confirm with an explicit pillar.
+- **`ARCHIVE_MISSING`**: the pillar's `gilberto-capability-<pillar>-archive` is not installed (intelligence, pulse and projects ship).
+- **Nothing happens**: files copied less than 5 s ago are skipped and retried on the next event; another run holds the lock (`skipped`, `locked`). A file with an `.error.md` is not listed until you delete it.
