@@ -54,7 +54,7 @@ Skills ship in plugins: `gilberto-core`, `connector-media`, `connector-browser` 
 | `gilberto-capability-pulse-summarize` | narrative summary of pulse entities created/updated in a date window: `script.py` selects deterministically (JSON grouped sub → entities; `_uncategorized` as `Uncategorized`; unreadable entities in `skipped`), the agent writes one section per sub citing every entity as `[[pulse/<s>/<e>\|<e>]]`; `medical` sub and `sensitive`-tagged entities are `redacted` by the script (title/type/dates/link only, no body, no advice); empty ⇒ `_no new pulse_`; read-only | `[--since=YYYY-MM-DD] [--until=YYYY-MM-DD]` (default today) |
 | `gilberto-capability-projects-summarize` | narrative summary of projects entities created/updated in a date window: `script.py` selects deterministically (JSON grouped sub → entities with `status`; `_uncategorized` as `Uncategorized`; unreadable entities in `skipped`), the agent writes one section per sub citing every entity as `[[projects/<s>/<e>\|<e>]]` with its status; no redaction; empty ⇒ `_no new projects_`; read-only | `[--since=YYYY-MM-DD] [--until=YYYY-MM-DD]` (default today) |
 
-`gilberto-capability-fetch` (provider-routed fetch into `_ingest/`, used by capture) is listed with the connector utilities below. Further capabilities are **Planned**: [#11](https://github.com/rucka/gilberto/issues/11), [#18](https://github.com/rucka/gilberto/issues/18), [#23](https://github.com/rucka/gilberto/issues/23), [#26](https://github.com/rucka/gilberto/issues/26).
+`gilberto-capability-fetch` (provider-routed fetch into `_ingest/`, used by capture) is listed with the connector utilities below. Further capabilities are **Planned**: [#26](https://github.com/rucka/gilberto/issues/26).
 
 ## Utilities
 
