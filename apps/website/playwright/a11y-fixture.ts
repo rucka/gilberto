@@ -8,10 +8,11 @@ type Fixtures = { setMode: (mode: Mode) => Promise<void>; checkA11y: () => Promi
 export const test = base.extend<Fixtures>({
   setMode: async ({ page }, use) => {
     await use(async mode => {
-      await page.evaluate(
-        m => document.documentElement.classList.toggle('dark', m === 'dark'),
-        mode,
-      )
+      await page.evaluate(async m => {
+        document.documentElement.classList.toggle('dark', m === 'dark')
+        await new Promise(requestAnimationFrame)
+        await Promise.all(document.getAnimations().map(a => a.finished))
+      }, mode)
     })
   },
   checkA11y: async ({ page }, use) => {
