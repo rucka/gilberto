@@ -45,14 +45,17 @@ test('navbar shows the logo linking home and a GitHub link', async ({ mount }) =
   const home = component.getByRole('link', { name: 'gilberto' }).first()
   await expect(home).toHaveAttribute('href', '/')
   await expect(home.getByRole('img', { name: 'gilberto' })).toBeVisible()
-  await expect(component.locator('a[href="https://github.com/rucka/gilberto"]').first()).toBeAttached()
+  await expect(component.getByRole('link', { name: 'GitHub' }).first()).toHaveAttribute(
+    'href',
+    'https://github.com/rucka/gilberto',
+  )
 })
 
 test('theme toggle switches theme and persists the choice', async ({ mount, page }) => {
   const component = await mount(<DocsApp />)
   const html = page.locator('html')
   await expect(html).not.toHaveClass(/dark/)
-  await page.locator('[data-theme-toggle]').first().click()
+  await page.getByRole('button', { name: 'Toggle theme' }).locator('visible=true').click()
   await expect(html).toHaveClass(/dark/)
   expect(await page.evaluate(() => localStorage.getItem('theme'))).toBe('dark')
   await component.unmount()

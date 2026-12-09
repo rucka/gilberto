@@ -16,10 +16,16 @@ describe('@gilberto/brand package', () => {
     expect(pkg.private).toBe(true)
   })
 
-  it('exposes ., ./tokens.css and ./tailwind-preset pointing to existing files', () => {
-    expect(Object.keys(pkg.exports).sort()).toEqual(['.', './tailwind-preset', './tokens.css'])
+  it('exposes ., ./colors, ./tokens.css and ./tailwind-preset pointing to existing files', () => {
+    expect(Object.keys(pkg.exports).sort()).toEqual([
+      '.',
+      './colors',
+      './tailwind-preset',
+      './tokens.css',
+    ])
     const targets = [
       (pkg.exports['.'] as { import: string }).import,
+      pkg.exports['./colors'] as string,
       pkg.exports['./tokens.css'] as string,
       pkg.exports['./tailwind-preset'] as string,
     ]
