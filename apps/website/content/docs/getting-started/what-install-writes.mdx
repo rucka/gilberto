@@ -47,4 +47,4 @@ Three plists in `~/Library/LaunchAgents/`, `RunAtLoad=false`, linted with `pluti
 | `com.foomakers.gilberto.reflect-day` | 22:00 | `/gilberto-process-reflect day` |
 | `com.foomakers.gilberto.ingest` | on change in `<vault>/_ingest/` | `/gilberto-process-ingest` |
 
-Jobs run `claude -p` (resolved from `PATH` at install). Each process skill activates its own job when installed: ingest ([#70](https://github.com/rucka/gilberto/issues/70)), structure, surface, act and reflect are available. Re-run install after moving `claude`.
+Jobs run `claude -p` (resolved from `PATH` at install). Only ingest ([#70](https://github.com/rucka/gilberto/issues/70)) and surface load their job on first run; reflect loads its job only when its `activate.py` is run (the SessionEnd hook covers it meanwhile); structure and act have no job. Re-run install after moving `claude`.

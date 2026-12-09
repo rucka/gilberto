@@ -3,7 +3,14 @@ title: Install
 description: Two entry points, one engine — both run `gilberto install`.
 ---
 
-Both paths converge on `gilberto install`, the only filesystem mutator ([ADR-0002](https://github.com/rucka/gilberto/blob/main/.pair/adoption/tech/adr/0002-distribution-and-dual-entry-bootstrap.md)). Requires Node ≥ 22.12. Platform: macOS first, Linux supported, Windows out of v1.
+Both paths converge on `gilberto install`, the only filesystem mutator ([ADR-0002](https://github.com/rucka/gilberto/blob/main/.pair/adoption/tech/adr/0002-distribution-and-dual-entry-bootstrap.md)). Platform: macOS first, Linux supported (no launchd jobs), Windows out of v1.
+
+## Prerequisites
+
+- Node ≥ 22.12 (`node -v`).
+- An AI assistant that runs skills. Claude Code is the one Path A and the scheduled jobs use.
+
+Then follow the [Quickstart](/docs/getting-started/quickstart) for a first capture and briefing.
 
 ## Path A — skill-led (Claude Code)
 
@@ -34,7 +41,7 @@ npx gilberto install ~/vault
 npm i -g gilberto && gilberto install ~/vault
 ```
 
-Interactive by default; pass `--non-interactive` for scripts. Finals publish on npm `latest`; pre/rc (`X.Y.Z-pre.N`, `-rc.N`) on `next` — use `gilberto@next` to try one.
+Same command as `gilberto install <vault>`. Interactive by default; pass `--non-interactive` for scripts. Finals publish on npm `latest`; pre/rc (`X.Y.Z-pre.N`, `-rc.N`) on `next` — use `gilberto@next` to try one.
 
 ### Flags
 
@@ -48,7 +55,9 @@ Interactive by default; pass `--non-interactive` for scripts. Finals publish on 
 | `--launchd-in-ci` | write launchd plists even when `CI=true` (macOS) |
 | `-v`, `--verbose` | one line per wizard decision |
 
-Global options (any command): `--log-level <debug|info|warn|error>`, `--no-banner`, `--json`, `-V/--version`.
+## Global options
+
+Any command: `--log-level <debug|info|warn|error>`, `--no-banner`, `--json`, `-V/--version`.
 
 ## Wizard steps
 
@@ -80,3 +89,12 @@ Step 8 runs on macOS only (Linux: stub, cron/systemd **Planned** in [#5](https:/
 | 130 | aborted |
 
 Path A maps these to friendly messages (exit 2 shows CLI stderr verbatim). Any other code reports `unexpected CLI failure (exit N)`.
+
+## Troubleshooting
+
+| Symptom | Fix |
+| --- | --- |
+| Node too old (`engine` error or syntax error) | Install Node ≥ 22.12, check `node -v`, re-run. |
+| CLI missing in Path A (`which gilberto` empty, npx unreachable) | Run Path B (`npx gilberto install <vault>`), then re-run the skill. |
+| Existing vault (exit 2) | The CLI never overwrites a vault: pick another target. Another existing path asks `overwrite?` (default No); answer No to keep it. |
+| launchd job not loaded | Plists are written, never loaded. Ingest and surface load their job on first run (`activate.py`); reflect only when its `activate.py` is run (SessionEnd hook covers it); structure and act have no job. Run `/gilberto-process-surface morning-briefing` once, then look for `com.foomakers.gilberto.morning-briefing` in `launchctl list`. A moved `claude` needs a re-run of install. |

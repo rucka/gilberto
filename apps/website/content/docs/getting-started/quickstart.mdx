@@ -1,0 +1,46 @@
+---
+title: Quickstart
+description: From a clean machine to a vault, a first capture and a first briefing.
+---
+
+About five minutes. macOS is the primary platform; on Linux skip the launchd parts (jobs are not scheduled there, run each skill by hand). Needs [Node and an AI assistant](/docs/getting-started/install).
+
+## Step 1 — Install the vault
+
+```bash
+npx gilberto install ~/vault --seed-topics "intelligence=ai;pulse=health"
+```
+
+**Expected**: the wizard prints one line per step, ends with a summary (target, pillars, hooks, launchd) and exit code 0. `~/vault` now holds `me/`, `pulse/`, `intelligence/`, `projects/`, `anatomy/`, `_ingest/` and `.claude/`. Details: [What install writes](/docs/getting-started/what-install-writes).
+
+## Step 2 — Open the vault in your assistant
+
+```bash
+cd ~/vault && claude
+```
+
+**Expected**: the session starts in the vault root; the SessionStart hook runs `/gilberto-process-next` in the background and suggests what to work on. Marketplace skills are discovered from the vault root.
+
+## Step 3 — First capture
+
+```bash
+cp ~/Downloads/some-article.pdf ~/vault/_ingest/
+```
+
+On macOS the `ingest` job fires on the change, but only after its skill's first manual run (that run loads the job). Until then, ask the assistant:
+
+```text
+/gilberto-process-ingest
+```
+
+**Expected**: the file leaves `_ingest/` and lands in a pillar (for example `intelligence/`) with a `.classification.json` sidecar. Below the confidence threshold (default 0.7) it stays in `_ingest/` with the proposal for you to confirm.
+
+## Step 4 — First briefing
+
+```text
+/gilberto-process-surface morning-briefing
+```
+
+**Expected**: today's day note `journey/YYYY/MM/YYYY-MM-DD.md` exists and its `## Briefing` holds a short narrative with wikilinks to what you just captured (or `_nothing new_`). This first manual run also loads the 07:00 launchd job, so tomorrow it runs by itself.
+
+Stuck? See [Troubleshooting](/docs/getting-started/install#troubleshooting). Next: [Next steps](/docs/getting-started/next-steps).
