@@ -5,7 +5,9 @@ import { LandingApp as App } from './landing-app.story'
 
 test('renders the eight sections in order', async ({ mount, page }) => {
   await mount(<App />)
-  const ids = await page.locator('[data-section]').evaluateAll(els => els.map(e => e.getAttribute('data-section')))
+  const ids = await page
+    .locator('[data-section]')
+    .evaluateAll(els => els.map(e => e.getAttribute('data-section')))
   expect(ids).toEqual(SECTIONS)
   expect(SECTIONS).toEqual([
     'hero',
@@ -23,17 +25,24 @@ test('hero: logo, claim, install command with copy, CTAs', async ({ mount, page 
   await mount(<App />)
   const hero = page.locator('[data-section="hero"]')
   await expect(hero.getByRole('img', { name: 'gilberto' })).toBeVisible()
-  await expect(hero.getByRole('heading', { level: 1 })).toHaveText('Your second brain, on your filesystem.')
+  await expect(hero.getByRole('heading', { level: 1 })).toHaveText(
+    'Your second brain, on your filesystem.',
+  )
   await expect(hero.getByTestId('install-command')).toHaveText(COMMAND)
   await expect(hero.getByRole('button', { name: 'Copy install command' })).toBeVisible()
-  await expect(hero.getByRole('link', { name: 'Get started' })).toHaveAttribute('href', '/docs/getting-started')
+  await expect(hero.getByRole('link', { name: 'Get started' })).toHaveAttribute(
+    'href',
+    '/docs/getting-started',
+  )
   await expect(hero.getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', GITHUB_URL)
 })
 
 test('copy button copies the command (keyboard)', async ({ mount, page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await mount(<App />)
-  const button = page.locator('[data-section="hero"]').getByRole('button', { name: 'Copy install command' })
+  const button = page
+    .locator('[data-section="hero"]')
+    .getByRole('button', { name: 'Copy install command' })
   await button.focus()
   await page.keyboard.press('Enter')
   await expect(button).toHaveText('Copied')

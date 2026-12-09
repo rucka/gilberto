@@ -69,14 +69,23 @@ export const ARCHITECTURE = {
   intro: 'Two worlds: the source repository ships tools, the vault is your private instance.',
   repo: {
     title: 'Repository',
-    lines: ['apps/cli: install and update', 'vault-bootstrap: anatomy, pillars, hooks', 'plugins: skills on the marketplace'],
+    lines: [
+      'apps/cli: install and update',
+      'vault-bootstrap: anatomy, pillars, hooks',
+      'plugins: skills on the marketplace',
+    ],
   },
   vault: {
     title: 'Your vault',
-    lines: ['pillars: your content', 'anatomy: the operating manual', 'skills: what the assistant can do'],
+    lines: [
+      'pillars: your content',
+      'anatomy: the operating manual',
+      'skills: what the assistant can do',
+    ],
   },
   pillars: ['me', 'network', 'pulse', 'journey', 'projects', 'intelligence', 'journal'],
-  anatomy: 'The anatomy layer holds structure, playbooks and preferences, so behavior is data you can edit.',
+  anatomy:
+    'The anatomy layer holds structure, playbooks and preferences, so behavior is data you can edit.',
   skills: [
     { name: 'process', role: 'orchestrates a cycle step' },
     { name: 'capability', role: 'pillar-level operation' },
