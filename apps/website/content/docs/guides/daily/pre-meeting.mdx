@@ -1,0 +1,45 @@
+---
+title: Pre-meeting
+description: Get the context you hold on a meeting subject, on demand.
+---
+
+Only `morning-briefing` writes the vault. `pre-meeting` only answers: the narrative comes back in the conversation.
+
+## When to use
+
+- Five minutes before a call, to recall what your vault knows about the person, company or project.
+
+## Run
+
+```text
+/gilberto-process-surface pre-meeting --meeting="Acme roadmap sync"
+```
+
+`--meeting` is required and non-empty. Optional: `--date=YYYY-MM-DD` (default today). The window is the last 30 days.
+
+> **Planned** — a calendar agenda that finds the meeting and its attendees for you: [#27](https://github.com/rucka/gilberto/issues/27), [#69](https://github.com/rucka/gilberto/issues/69). Today you name the subject yourself.
+
+## What it writes
+
+Nothing. It does not write the day note or any other file. The narrative keeps only the parts relevant to the subject, with wikilinks to your notes. Nothing relevant: `_nothing on <subject>_`.
+
+## Example
+
+```text
+/gilberto-process-surface pre-meeting --meeting="Acme roadmap sync"
+
+### Acme
+
+- Last contact: [[network/companies/acme|Acme]] shared a draft roadmap, see [[intelligence/planning/acme-roadmap-draft|Acme roadmap draft]].
+- Open point from your notes: pricing tiers still undecided.
+
+Want to act on this? Tell me the action and I'll hand it to `/gilberto-process-act`.
+```
+
+Interactive runs end with one line, "Want to act on this? Tell me the action and I'll hand it to `/gilberto-process-act`." (see [Act guides](/docs/guides/act)). It is never offered in unattended runs.
+
+## Troubleshooting
+
+- **`INVALID_ARGS`**: `--meeting` is missing or empty, or you passed it to another archetype.
+- **`_nothing on <subject>_`**: nothing in the last 30 days matches; try another spelling or a person's name.
+- **`_<skill> unavailable_` in a part**: a playbook step is missing or failed; the rest is still returned.

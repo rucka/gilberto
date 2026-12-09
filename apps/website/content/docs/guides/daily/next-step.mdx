@@ -1,0 +1,48 @@
+---
+title: Next step
+description: Ranked options for what to do next, across tasks, todos and proposals.
+---
+
+## When to use
+
+- Opening a session and unsure where to start.
+- Picking the highest-leverage item across pillars.
+
+## Run
+
+Automatic: the SessionStart hook runs `/gilberto-process-next`. Turn it off with `- session-start: off` in `anatomy/preferences.md`. Manually:
+
+```text
+/gilberto-process-next
+```
+
+The default window is the last 7 day notes and the default list has 5 options.
+
+## What it writes
+
+Nothing. It does not write the vault and does not run the step you pick. To execute, use `/gilberto-process-act plan`, which asks for an explicit `yes`.
+
+Ranking, highest first:
+
+| Source | Origin | Score |
+| --- | --- | --- |
+| `task` | open item in `journey/tasks.md` | 50 (70 if marked `pending confirmation:`) |
+| `review` | pending EVOLVE proposal in a day note | 60 + recency |
+| `journey` | open todo in a day note | 40 + recency |
+
+## Example
+
+```text
+1. Send the roadmap draft [task]
+2. vector-search topic — accept or reject [review]
+3. Follow up on [[network/people/example-person|Example Person]] [journey]
+
+Pick a number, or none.
+```
+
+## Troubleshooting
+
+- **`_nothing pending_`**: no open items; this is normal on a fresh vault.
+- **Nothing at session start**: the hook runs in the background and hides its output; run the command manually. Check the hook in [Cadences and hooks](/docs/guides/operations/cadences-and-hooks).
+- **`INVALID_ENCODING`**: a day note is not UTF-8.
+- **`INVALID_PATH`**: `GILBERTO_ROOT` is not set.
