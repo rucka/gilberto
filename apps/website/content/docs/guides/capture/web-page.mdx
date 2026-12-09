@@ -1,0 +1,54 @@
+---
+title: Web page
+description: Save a web article as clean Markdown in the ingest inbox.
+---
+
+Requires: `gilberto-core` and Python `trafilatura` (`pip install -r plugins/gilberto-core/requirements.txt`).
+
+## When to use
+
+- An article you want to keep, without navigation, ads or footer.
+- Static pages only: for a page built by JavaScript or behind a login use [Browse a site](/docs/guides/capture/browse-a-site).
+
+## Run
+
+```text
+/utility-download-html
+> save https://example.com/blog/agents-in-the-loop
+```
+
+```bash
+python3 script.py --url=https://example.com/blog/agents-in-the-loop
+```
+
+`--force` rewrites a page saved before (`created` kept). Registered `http` sources are fetched by `/gilberto-capability-fetch` through the same utility.
+
+## What it writes
+
+- `_ingest/<slug>.md`: frontmatter `type: intelligence-source`, `topics: []`, `source` (the url), `title`, `created`, `updated`; body = the article as Markdown.
+- Slug from the title, else host and path; a different page with the same slug gets `-2`, `-3`.
+- Nothing outside `_ingest/`. Next: ingest files it ([Drop a file](/docs/guides/capture/drop-a-file)).
+
+## Example
+
+```markdown
+---
+type: intelligence-source
+topics: []
+source: https://example.com/blog/agents-in-the-loop
+title: Agents in the loop
+created: 2026-03-02
+updated: 2026-03-02
+---
+
+Agents work best when a person confirms each step that changes the world...
+```
+
+## Troubleshooting
+
+- **`skipped (idempotent)`**: the url was already saved; add `--force` to refresh it.
+- **`NO_CONTENT`**: the page has no readable article, often a JavaScript app: use [Browse a site](/docs/guides/capture/browse-a-site).
+- **`FETCH_FAILED`**: DNS, timeout (15 s) or a non-2xx answer.
+- **`UNSUPPORTED_CONTENT`**: not HTML (a PDF: download it and [drop the file](/docs/guides/capture/drop-a-file)).
+- **`INVALID_URL`**: not http(s), or a host that resolves to a private address.
+- **`PATH_NOT_FOUND`**: `_ingest/` is missing; the vault is not bootstrapped.

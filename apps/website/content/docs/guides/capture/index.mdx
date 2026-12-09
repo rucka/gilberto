@@ -1,8 +1,16 @@
 ---
 title: Capture
-description: Bring information into the vault.
+description: Bring information into the vault — files, sessions, feeds, pages, videos.
 ---
 
-- [Capture a source](/docs/guides/capture/capture-a-source) — register a feed, channel or device (register: available · fetch: **Planned**)
+Everything lands in `_ingest/`; [Drop a file](/docs/guides/capture/drop-a-file) explains how ingest files it from there.
 
-On-demand capture runs through `gilberto-process-capture`; a dedicated guide is **Planned**.
+- [Drop a file](/docs/guides/capture/drop-a-file) — classify a file into a pillar, resolve low confidence
+- [Capture a session](/docs/guides/capture/capture-a-session) — save a session into `## Journal` before compaction
+- [RSS feed](/docs/guides/capture/rss-feed) — new feed items as notes
+- [Web page](/docs/guides/capture/web-page) — an article as clean Markdown
+- [YouTube and video](/docs/guides/capture/youtube-and-video) — transcripts, Whisper fallback (`connector-media`)
+- [Browse a site](/docs/guides/capture/browse-a-site) — JavaScript or login pages (`connector-browser`)
+- [Capture a source](/docs/guides/capture/capture-a-source) — register a feed or channel, then fetch it
+
+Next: [Structure ingested items](/docs/guides/intelligence/structure-ingested).

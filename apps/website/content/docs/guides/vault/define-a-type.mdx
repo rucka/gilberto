@@ -3,7 +3,16 @@ title: Define a type
 description: Give an entity type a schema; add relationship levels for people.
 ---
 
-## Type schema
+Requires: `gilberto-core`.
+
+## When to use
+
+- Entities of a type must carry some keys (a book needs an author): the schema makes `mechanic-vault-new` check them.
+- People need levels of closeness that processes can read.
+
+## Run
+
+Type schema:
 
 ```text
 /mechanic-forge-type
@@ -14,12 +23,42 @@ description: Give an entity type a schema; add relationship levels for people.
 python3 script.py --name=book --scope=intelligence --schema='{"required":["author"],"optional":["isbn"]}'
 ```
 
-Appends `### intelligence-book` + a YAML block under `anatomy/anatomy.md > ## Types`. Same schema again → skipped; different schema → `TYPE_CONFLICT` unless `--merge` (union of keys; a key now required leaves `optional`). `person` / `company` take no `--scope`.
+`--merge` extends an existing schema. `person` and `company` take no `--scope`.
 
-## Relationship level
+Relationship level:
+
+```text
+/mechanic-forge-relationship-level
+> level "inner-circle": talk weekly, trusted with personal matters
+```
 
 ```bash
 python3 script.py --name=inner-circle --criteria="talk weekly, trusted with personal matters"
 ```
 
-Adds `inner-circle` under `anatomy/anatomy.md > ## Relationship levels` (list item or table row, matching the section). Dedup by name.
+## What it writes
+
+- Type: `### intelligence-book` + a YAML block appended under `anatomy/anatomy.md > ## Types`.
+- Level: `inner-circle` under `anatomy/anatomy.md > ## Relationship levels`, as a list item or a table row, matching the section.
+- Existing content stays byte-identical.
+
+## Example
+
+````markdown
+### intelligence-book
+
+```yaml
+required:
+  - author
+optional:
+  - isbn
+```
+````
+
+## Troubleshooting
+
+- **`skipped (idempotent)`**: same schema, or a level with that name, already exists (criteria are not updated).
+- **`TYPE_CONFLICT`**: a different schema exists; rerun with `--merge` (union of keys; a key now required leaves `optional`).
+- **`INVALID_SCOPE`**, **`INVALID_SCHEMA`**: scope outside the allowed list, or schema keys other than `required`/`optional`.
+- **`INVALID_CRITERIA`**: empty criteria.
+- **`REGISTRY_NOT_FOUND`**: `anatomy/anatomy.md` or its section is missing.

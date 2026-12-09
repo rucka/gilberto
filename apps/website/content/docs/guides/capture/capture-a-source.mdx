@@ -1,26 +1,62 @@
 ---
 title: Capture a source
-description: Register a feed, channel or device as an ingestion source.
+description: Register a feed, channel or device as an ingestion source, then fetch it.
 ---
+
+Requires: `gilberto-core`; `connector-media` for `youtube` sources.
+
+## When to use
+
+- You follow a feed, a channel or a device and want its new items in the vault without dropping them by hand.
+- One registration per url; fetching is a separate, repeatable step.
+
+## Run
+
+Register:
 
 ```text
 /mechanic-forge-source
-> follow https://simonwillison.net/atom/everything/ daily into intelligence/ai
+> follow https://example.com/feed.xml daily into intelligence/ai
 ```
 
 ```bash
-python3 script.py --type=atom --url=https://simonwillison.net/atom/everything/ \
+python3 script.py --type=rss --url=https://example.com/feed.xml \
   --cadence=daily --target-pillar=intelligence --target-topic=ai
 ```
 
-Appends a YAML block keyed by url to `anatomy/playbooks/intelligence/sources/core.md`. Dedup by normalized url. Plugins pass `--contributor=<plugin>` to write their own file.
+Types: `rss atom youtube medical oura withings google-calendar outlook-calendar icloud-calendar caldav gmail outlook-mail imap-mail apple-mail http`. Cadence: `realtime hourly daily weekly monthly`. Target pillar: `pulse intelligence journey`. A plugin passes `--contributor=<plugin>` to write its own file.
 
-## Classify a drop
+Fetch every registered source (or one, with `--pillar` / `--source`):
 
-A file dropped in `_ingest/` triggers the `gilberto-process-ingest` launchd job (loaded on the skill's first run, once the skill is installed). It classifies the file into a pillar and hands it to `gilberto-capability-<pillar>-archive`; the file lands in the pillar with an `.ingest.json` sidecar and leaves `_ingest/`. Low confidence, unsupported or unclassifiable files stay (errors get an `.error.md`).
+```text
+/gilberto-capability-fetch
+```
 
-## Structure the archived item
+`gilberto-capability-fetch` routes each entry to a utility by `provider:`, else `type`: `rss`/`atom` → `utility-fetch-rss`, `http` → `utility-download-html`, `youtube` → `utility-youtube-read`. No utility: `fallback: mcp` asks the assistant to read through its MCP connector, `none` (default) tells you to drop the content into `_ingest/`.
 
-When ingest archived at least one file it invokes `gilberto-process-structure`: per the pillar's `structure/<pillar>-ingested` playbook the item becomes `intelligence/<topic>/<source>/<entity>.md` (unknown topic ⇒ `_uncategorized`), its original is kept in `_sources/`, the loose file and sidecar are removed only once the original is archived in `_sources/` (otherwise kept), and the folder-note index is refreshed once per run. A pillar without a playbook is left untouched; a failed step keeps the file and writes `<name>.error.md`.
+## What it writes
 
-> **Planned** — fetching registered sources (`gilberto-capability-fetch`, RSS utility) and the pillar archive capabilities: [#11](https://github.com/rucka/gilberto/issues/11), [#71](https://github.com/rucka/gilberto/issues/71), [#72](https://github.com/rucka/gilberto/issues/72).
+- Register: a YAML block keyed by url appended to `anatomy/playbooks/<pillar>/sources/core.md` (or `<contributor>.md`).
+- Fetch: one file per new item in `_ingest/` (feeds: `_ingest/intelligence/`), plus the state `anatomy/playbooks/<pillar>/sources/<contributor>/_state.json`. Nothing else.
+- Then [Drop a file](/docs/guides/capture/drop-a-file) takes over: ingest classifies and files each item.
+
+## Example
+
+````markdown
+```yaml
+"https://example.com/feed.xml":
+  type: rss
+  cadence: daily
+  target_topic: ai
+```
+````
+
+A second fetch with no new item returns `skipped` (`already-fetched` per item).
+
+## Troubleshooting
+
+- **`skipped (idempotent)`** on register: the url (normalized) is already there.
+- **`INVALID_TYPE`**, **`INVALID_CADENCE`**, **`INVALID_URL`**: a value outside the lists above, or a url with credentials.
+- **`PILLAR_DOES_NOT_HOLD_SOURCES`**: only pulse, intelligence and journey take sources.
+- **`UNKNOWN_TYPE`** on fetch: no utility for that type is installed; install the connector plugin or set `fallback`.
+- **`PROFILE_UNRESOLVED`**: a `provider:` entry with no profile anywhere; see the [connector contract](/docs/reference/connectors).

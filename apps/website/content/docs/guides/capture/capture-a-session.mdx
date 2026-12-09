@@ -1,0 +1,55 @@
+---
+title: Capture a session
+description: Save what a Claude Code session learned into today's day note before compaction.
+---
+
+Requires: `gilberto-core`.
+
+## When to use
+
+- A long session produced decisions, facts or todos you want to keep.
+- Automatic: the `gilberto.pre-compact` hook runs it before Claude Code compacts the conversation.
+
+## Run
+
+Automatic on `PreCompact` (hook installed by `gilberto install`). By hand, inside the vault:
+
+```text
+/gilberto-process-capture
+```
+
+The skill reads the transcript, writes one-line observations (decisions, facts learned, open todos, ideas) and hands them to the script:
+
+```bash
+python3 script.py read <transcript_path>
+python3 script.py write --transcript=<transcript_path> --to=<to> --observations-file=/tmp/obs.txt
+```
+
+The transcript is read-only and never copied verbatim. Only the part after the last capture is read.
+
+## What it writes
+
+- File: today's day note `journey/YYYY/MM/YYYY-MM-DD.md` (via `gilberto-capability-journey-daily-link-day`).
+- Section: `## Journal`, inside the session block `<!-- gilberto:capture:<session> -->`, one `### HH:MM` entry per capture.
+- Cursor: `journey/.capture.json`, advanced in the same transaction. No observations: only the cursor moves.
+
+## Example
+
+```markdown
+## Journal
+
+<!-- gilberto:capture:example-session -->
+### 15:42
+
+- Decided to keep the reading list in [[intelligence/ai/example-feed/small-models|Small models]].
+- Todo: compare two summarizers on the same week.
+<!-- /gilberto:capture:example-session -->
+```
+
+## Troubleshooting
+
+- **`skipped` (`idempotent`)**: nothing new since the last capture.
+- **`skipped` (`locked`)**: another capture runs; the cursor is unchanged, so the next compaction catches up.
+- **`INVALID_INDEX`**: the capture markers in the day note are unpaired or duplicated; fix them by hand.
+- **`STEP_MISSING`**: `gilberto-capability-journey-daily-link-day` is not installed; reinstall `gilberto-core`.
+- **`NOT_FOUND`**: the transcript path does not exist; run without a path to use the current session.

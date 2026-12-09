@@ -3,7 +3,16 @@ title: Promote / collapse notes
 description: Switch an entity between file and folder-note without breaking links.
 ---
 
-## Promote — a note needs sub-content
+Requires: `gilberto-core`.
+
+## When to use
+
+- Promote: a note needs sub-content (attachments, child notes).
+- Collapse: the folder is back to a single note and you want the flat file again.
+
+## Run
+
+Promote:
 
 ```text
 /mechanic-vault-promote
@@ -14,12 +23,35 @@ description: Switch an entity between file and folder-note without breaking link
 python3 script.py --path=projects/garden.md
 ```
 
-`projects/garden.md` → `projects/garden/garden.md`; only `updated` changes. Wikilinks keep resolving (same name). Already promoted → no write.
+Collapse:
 
-## Collapse — back to a single file
+```text
+/mechanic-vault-collapse
+> collapse projects/garden
+```
 
 ```bash
 python3 script.py --path=projects/garden
 ```
 
-Moves the folder-note back to `projects/garden.md`, removes its sidecar and the folder. Any other child (hidden included) → exit 1 `HAS_CHILDREN` with the list, nothing written.
+Scope paths (`scopes/<scope>/projects/<name>`) work the same.
+
+## What it writes
+
+- Promote: `projects/garden.md` → `projects/garden/garden.md`; only `updated` changes. Wikilinks keep resolving (same name), none are rewritten.
+- Collapse: `projects/garden/garden.md` → `projects/garden.md` (`updated` bumped); the `.garden.json` sidecar and the folder are removed.
+
+## Example
+
+```text
+projects/garden.md          → promote →  projects/garden/garden.md
+projects/garden/garden.md   → collapse → projects/garden.md
+```
+
+## Troubleshooting
+
+- **`already promoted`** / **`already collapsed`**: nothing to do, exit 0.
+- **`HAS_CHILDREN`** (collapse): the folder holds other files, hidden ones included; the list is returned and nothing is written. Move them first.
+- **`CONFLICT`**: both `garden.md` and `garden/garden.md` exist; merge by hand.
+- **`ENTITY_NOT_FOUND`**: neither form exists at that path.
+- **`SCOPE_NOT_FOUND`**: the scope is not in `anatomy/scopes.md`.

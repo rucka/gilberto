@@ -1,0 +1,49 @@
+---
+title: RSS feed
+description: Pull new items of an RSS or Atom feed into the ingest inbox.
+---
+
+Requires: `gilberto-core` and Python `feedparser` (`pip install -r plugins/gilberto-core/requirements.txt`).
+
+## When to use
+
+- A blog or newsletter publishes a feed and you want each new post as a note.
+- Once now: run the utility. Regularly: register the feed ([Capture a source](/docs/guides/capture/capture-a-source)) and fetch.
+
+## Run
+
+Once:
+
+```text
+/utility-fetch-rss
+> read https://example.com/feed.xml
+```
+
+```bash
+python3 script.py --url=https://example.com/feed.xml
+```
+
+Registered feeds (`type: rss` or `atom`) go through `/gilberto-capability-fetch`, which calls the same utility. Optional `--profile=<provider>:<profile>` is recorded as `source_profile`.
+
+## What it writes
+
+- One file per new item: `_ingest/intelligence/<date>-<slug>-<hash8>.md`. Frontmatter `type: intelligence-source`, `source` (item link), `created` (item date), `title`; body `# title`, the item as Markdown, `[Source](link)`.
+- State: `_ingest/intelligence/.fetch-rss/_state.json`; a re-run writes only items not seen before. An existing file is never overwritten.
+- Next: `gilberto-process-ingest` picks the files up from `_ingest/intelligence/` ([Drop a file](/docs/guides/capture/drop-a-file)).
+
+## Example
+
+```json
+{ "items": [{ "id": "https://example.com/posts/small-models", "path": "_ingest/intelligence/2026-03-02-small-models-1a2b3c4d.md" }] }
+```
+
+A second run on the same feed: `{ "items": [] }`.
+
+## Troubleshooting
+
+- **`not-found`**: the feed answered 404 or 410; check the url.
+- **`rate-limit`**: HTTP 429; retried with backoff, then try later.
+- **`provider`**: network failure, a feed with zero entries, or an invalid `--profile`.
+- **`INVALID_URL`**: not an http(s) url, or a private address.
+- **`INVALID_PATH`**: `GILBERTO_ROOT` is unset; run inside the vault.
+- **`ModuleNotFoundError: feedparser`**: install the requirements above.

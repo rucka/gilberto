@@ -3,7 +3,16 @@ title: Bootstrap a vault
 description: From zero to a working vault, from the chat or the terminal.
 ---
 
-## From Claude Code
+Requires: `gilberto-core` (chat path) or Node.js ≥ 22.12 (terminal path).
+
+## When to use
+
+- First setup on a machine: no vault yet.
+- Not for an existing vault: install refuses to touch it.
+
+## Run
+
+From Claude Code:
 
 ```text
 /plugin marketplace add rucka/gilberto
@@ -12,18 +21,35 @@ description: From zero to a working vault, from the chat or the terminal.
 > target ~/vault, seed intelligence with ai and product, pulse with health
 ```
 
-The skill runs:
+The skill finds the CLI (global, else `npx`) and runs:
 
 ```bash
 gilberto install ~/vault --non-interactive --seed-topics "intelligence=ai,product;pulse=health"
 ```
 
-## From the terminal
+From the terminal:
 
 ```bash
 npx gilberto install ~/vault --seed-topics "intelligence=ai,product;pulse=health"
 ```
 
-## Result
+## What it writes
 
-Pillars with one folder-note per seeded topic, `anatomy/` seeds, Claude Code hooks, and (macOS) three launchd plists written but not loaded. See [What install writes](/docs/getting-started/what-install-writes). Re-running on an existing vault exits `2` and changes nothing.
+- The pillars, one folder-note per seeded topic, `anatomy/` seeds, `_ingest/`.
+- Claude Code hooks in `.claude/settings.json`; on macOS three launchd plists, written but not loaded.
+- Full list: [What install writes](/docs/getting-started/what-install-writes).
+
+## Example
+
+```text
+~/vault/
+  anatomy/  intelligence/ai/ai.md  intelligence/product/product.md
+  pulse/health/health.md  journey/  _ingest/  .claude/
+```
+
+## Troubleshooting
+
+- **Exit `2`**: the target already holds a vault; nothing changed. Pick another path.
+- **CLI version outside the supported range**: the skill asks `upgrade` or `npx`; it never proceeds silently.
+- **Registry unreachable with `npx`**: install the CLI globally first, or retry online.
+- More: [Install](/docs/getting-started/install).

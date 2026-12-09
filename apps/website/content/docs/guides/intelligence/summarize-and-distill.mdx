@@ -1,0 +1,61 @@
+---
+title: Summarize and distill
+description: Read what entered the vault in a window, then extract claims, contradictions and todos.
+---
+
+Requires: `gilberto-core`.
+
+## When to use
+
+- Summarize: what is new in intelligence today, this week, since a date. The briefing and reflect call it for you.
+- Distill: turn a day's notes into claims and contradictions, and push the explicit todos into your task list.
+
+## Run
+
+```text
+/gilberto-capability-intelligence-summarize
+> what did I collect since Monday?
+```
+
+```bash
+python3 script.py --since=2026-03-02 --until=2026-03-06
+```
+
+No dates: today. The script selects the entities created or updated in the window; the skill reads them and writes one paragraph per topic, citing each entity as a wikilink.
+
+```text
+/gilberto-capability-intelligence-distill
+```
+
+```bash
+python3 script.py scan --date=2026-03-06
+python3 script.py apply --date=2026-03-06 < result.json
+```
+
+`scan` returns the day's entities; the skill builds claims, contradictions and todos from them; `apply` validates and writes the todos.
+
+## What it writes
+
+- Summarize: nothing. It returns text; `gilberto-process-surface` and `gilberto-process-reflect` own `## Briefing` and `## Summary`.
+- Distill: only `journey/tasks.md`, one line per todo `- [ ] <todo> — [[<link>|<entity>]]` (file created with `type: tasks` when missing). Claims and contradictions are returned to the caller.
+
+## Example
+
+```markdown
+### ai
+
+Two notes on small models: [[intelligence/ai/example-feed/small-models|small-models]] argues they win on cost,
+[[intelligence/ai/example-feed/agents-in-the-loop|agents-in-the-loop]] adds a person to confirm each step.
+```
+
+```markdown
+- [ ] Try the evaluation checklist on one agent — [[intelligence/ai/example-feed/agents-in-the-loop|agents-in-the-loop]]
+```
+
+## Troubleshooting
+
+- **`_no new intelligence_`**: nothing created or updated in the window; widen it.
+- **Entity missing from the summary**: its `created`/`updated` are missing or invalid; it is listed under `skipped` (`INVALID_DATES`).
+- **`INVALID_ARGS`**: a date not in `YYYY-MM-DD`, or `since` after `until`.
+- **`INVALID_RESULT`** / **`INVALID_LINK`**: the distill result has an unknown key, a multi-line todo, a todo over 200 characters, or links an entity not in the scan; nothing is written.
+- **Todo appears once**: an identical line is `skipped (idempotent)`.
