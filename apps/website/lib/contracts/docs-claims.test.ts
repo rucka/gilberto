@@ -24,9 +24,32 @@ describe('docs claims', () => {
     expect(bad).toEqual([])
   })
 
-  it('philosophy states the confirm-before-acting principle', () => {
+  it('philosophy states all seven principles (AC-1)', () => {
     const t = readFileSync(join(DOCS, 'concepts', 'philosophy.mdx'), 'utf8')
-    expect(t).toContain('**Confirm before acting**')
+    for (const p of [
+      'Own your data',
+      'No lock-in',
+      'Self-sufficient vault',
+      'Conversational over procedural',
+      'Confirm before acting',
+      'Behavior as data',
+      'Portable skills',
+    ])
+      expect(t, p).toContain(`**${p}**`)
+  })
+
+  it('architecture has every AC-2 section (AC-2)', () => {
+    const t = readFileSync(join(DOCS, 'concepts', 'architecture.mdx'), 'utf8')
+    for (const h of [
+      'Repo versus vault',
+      'Pillars and network',
+      'Anatomy',
+      'Skill taxonomy',
+      'Cycles A and B',
+      'Scheduling and hooks',
+      'Plugins and connectors',
+    ])
+      expect(t, h).toMatch(new RegExp(`^## ${h}$`, 'm'))
   })
 
   it('architecture links ADR-0001..0004 and they resolve', () => {
