@@ -6,6 +6,7 @@ packages:
 catalog:
   '@axe-core/playwright': 4.11.1
   '@playwright/experimental-ct-react': ^1.50.0
+  '@playwright/test': 1.62.1
   '@testing-library/react': 16.1.0
   '@vitejs/plugin-react': ^4.7.0
   jsdom: 25.0.1
@@ -44,6 +45,7 @@ catalog:
   markdownlint-cli: 0.47.0
   prettier: 3.6.2
   ts-node: 10.9.2
+  tsx: ^4.20.0
   turbo: '^2.3.3'
   typescript: ^5.9.0
   vite-tsconfig-paths: 5.1.4

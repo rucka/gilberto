@@ -7,5 +7,5 @@ import * as config from './source.config'
 export default defineConfig({
   plugins: [mdx(config), react()],
   resolve: { alias: { '@': resolve(__dirname) } },
-  test: { exclude: [...configDefaults.exclude, '**/*.ct.test.tsx'] },
+  test: { exclude: [...configDefaults.exclude, '**/*.ct.test.tsx', '**/*.e2e.test.ts'] },
 })

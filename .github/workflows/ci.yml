@@ -56,11 +56,17 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
 
-      - name: Install Chromium (brand component tests)
+      - name: Install Chromium (component and e2e tests)
         run: pnpm --filter @gilberto/brand exec playwright install --with-deps chromium
 
       - name: Quality gate (verify-only)
         run: pnpm quality-gate:ci
+
+      - name: Website docs staleness
+        run: pnpm --filter @gilberto/website docs:staleness
+
+      - name: Website e2e (smoke + a11y)
+        run: pnpm --filter @gilberto/website e2e
 
       - name: Pack check
         run: node scripts/release-check.js && pnpm build && node scripts/pack-check.js

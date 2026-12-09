@@ -1,9 +1,18 @@
+import { CodeBlock, Pre } from 'fumadocs-ui/components/codeblock'
 import defaultMdxComponents from 'fumadocs-ui/mdx'
 import { DocsBody, DocsDescription, DocsPage, DocsTitle } from 'fumadocs-ui/page'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import type { HTMLAttributes } from 'react'
 import { source } from '@/lib/source'
 import { Releases } from '../releases-list'
+
+// axe scrollable-region-focusable: an overflowing code viewport must be keyboard-focusable
+const pre = (props: HTMLAttributes<HTMLPreElement>) => (
+  <CodeBlock {...props} viewportProps={{ tabIndex: 0 }}>
+    <Pre>{props.children}</Pre>
+  </CodeBlock>
+)
 
 interface PageProps {
   params: Promise<{ slug?: string[] }>
@@ -20,7 +29,7 @@ export default async function Page(props: PageProps) {
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription>{page.data.description}</DocsDescription>
       <DocsBody>
-        <MDX components={{ ...defaultMdxComponents, Releases }} />
+        <MDX components={{ ...defaultMdxComponents, pre, Releases }} />
       </DocsBody>
     </DocsPage>
   )
