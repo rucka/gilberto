@@ -1,0 +1,80 @@
+---
+title: YouTube and video
+description: Turn a YouTube video, a channel or a local recording into a transcript note.
+---
+
+Requires: `connector-media` (with `gilberto-core`), plus its pinned `yt-dlp` and `faster-whisper`.
+
+## When to use
+
+- A talk or tutorial on YouTube you want as searchable text.
+- A channel you follow: its new videos, a few per run.
+- A local recording (meeting, voice memo) to transcribe offline.
+
+## Run
+
+Install once:
+
+```text
+/plugin install connector-media@gilberto
+```
+
+```bash
+pip install -r plugins/connector-media/requirements.txt
+gilberto plugin install connector-media
+```
+
+The last line registers the plugin in `anatomy/plugins.md`, so `gilberto-capability-fetch` routes `youtube` sources to it. Then a video:
+
+```text
+/utility-youtube-read
+> transcript of https://www.youtube.com/watch?v=VIDEO_ID
+```
+
+```bash
+python3 script.py --url=https://www.youtube.com/watch?v=VIDEO_ID [--lang=en] [--max=3]
+```
+
+Captions first (manual over automatic, `--lang` else the video's language else `en`). No captions: the audio is transcribed locally by Whisper (`--model=base` by default, CPU, no cloud); `--no-whisper` turns the fallback off. A channel url (`/@handle`) reads up to `--max` new videos per run. A local file:
+
+```text
+/utility-video-transcript
+> transcribe ~/Movies/team-sync.mp4
+```
+
+```bash
+python3 script.py --file=team-sync.mp4 [--lang=en] [--model=small]
+```
+
+## What it writes
+
+- `_ingest/<slug>.md`: frontmatter `type: intelligence-source`, `source` (canonical video url, or the file path), `created`, `source_profile`, `title`, `transcript` (`captions:manual`, `captions:auto` or `whisper:<model>`); body `# title` + the transcript, no timestamps.
+- State: `_ingest/.youtube-read/_state.json` (by video id), `_ingest/.video-transcript/_state.json` (by file sha256). Already read: `{ "items": [] }`, no write; `--force` rereads.
+- The media file is only read. Next: ingest files the note ([Drop a file](/docs/guides/capture/drop-a-file)).
+
+## Example
+
+```json
+{ "items": [{ "id": "VIDEO_ID", "path": "_ingest/designing-small-agents.md" }] }
+```
+
+```markdown
+---
+type: intelligence-source
+source: https://www.youtube.com/watch?v=VIDEO_ID
+title: Designing small agents
+transcript: captions:manual
+---
+
+# Designing small agents
+```
+
+## Troubleshooting
+
+- **No captions**: handled by the Whisper fallback; the first run downloads the model, so offline it fails `provider` (`model-unavailable`).
+- **`not-found`**: private or removed video, or no captions with `--no-whisper`.
+- **`auth`**: age-gated or sign-in video; not supported.
+- **`provider`** (`yt-dlp` missing, `whisper-missing`): run the `pip install` above in the Python that runs the skills.
+- **Long video through fetch fails**: fetch stops a utility after 120 s; run `utility-youtube-read` directly, it has no limit.
+- **`unsupported-extension`**: local files must be mp4 mov mkv webm m4a mp3 wav.
+- Behavior depends on the machine (`yt-dlp` version, CPU speed): keep the pinned versions from `requirements.txt`.

@@ -1,0 +1,65 @@
+---
+title: Browse a site
+description: Save a JavaScript-rendered or login-gated page through a real browser.
+---
+
+Requires: `connector-browser` (with `gilberto-core`), plus `agent-browser` for rendered pages or BrowserOS for pages behind a login.
+
+## When to use
+
+- [Web page](/docs/guides/capture/web-page) returned `NO_CONTENT`: the page is built by JavaScript.
+- The page needs your login (a paid newsletter, an intranet): your own browser session reads it.
+
+## Run
+
+Install and set up once (interactive, asks before each install):
+
+```text
+/plugin install connector-browser@gilberto
+```
+
+```bash
+python3 script.py --setup
+python3 script.py --check
+```
+
+Then:
+
+```text
+/utility-browse
+> save https://example.com/app/report
+```
+
+```bash
+python3 script.py --url=https://example.com/app/report
+python3 script.py --url=https://example.com/members/post --needs-login
+```
+
+`auto` (default) tries the static `download-html` first, then `agent-browser` when there is no content, then `browseros` on HTTP 401/403. `--needs-login` goes straight to `browseros`. `--backend=<b>` forces one backend, never a fallback.
+
+## What it writes
+
+- `_ingest/<slug>.md`: frontmatter `type: intelligence-source`, `topics: []`, `source`, `title`, `created`, `updated`, `fetched-by` (the backend that read it); body = the page as Markdown.
+- `--setup` also records the backend under `## Integrations` in `anatomy/preferences.md`.
+- No credentials are read or stored: a login is the session of your own browser. Next: ingest files the note ([Drop a file](/docs/guides/capture/drop-a-file)).
+
+## Example
+
+```markdown
+---
+type: intelligence-source
+topics: []
+source: https://example.com/app/report
+title: Quarterly report
+fetched-by: agent-browser
+---
+```
+
+## Troubleshooting
+
+- **Page behind a login, nothing saved**: open BrowserOS, sign in there, rerun with `--needs-login`. MCP not reachable: `provider` (`browseros-unavailable`).
+- **`provider` (`agent-browser-not-configured`)**: an unattended run never installs; run `--setup` once from a terminal.
+- **`provider` (`blocked`)**: a captcha or bot wall; nothing is written and nothing escalates.
+- **`NO_CONTENT`**: empty in every backend tried.
+- **`skipped (idempotent)`**: already saved; add `--force` to refresh.
+- **`--check` shows `version:<pin>`**: the installed `agent-browser` differs from the pin; run `--setup` again.
