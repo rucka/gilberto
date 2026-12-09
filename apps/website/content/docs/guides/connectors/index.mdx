@@ -1,6 +1,26 @@
 ---
 title: Connectors
-description: Connect providers such as Google, media and Slack.
+description: Connect providers such as media, a browser, Slack and Google.
 ---
 
-**Planned**: setup guides per provider family. Meanwhile: the [concept](/docs/concepts/connectors) and the [connector contract](/docs/reference/connectors).
+> **Safety.** Confirmation is the default. Unattended runs never write externally. Secrets never live in the vault.
+
+How a connector works: the [concept](/docs/concepts/connectors) and the [connector contract](/docs/reference/connectors).
+
+- [Install a connector](/docs/guides/connectors/install-a-connector): plugin, integration note, secret, scope
+- [Set up connector-media](/docs/guides/connectors/media): YouTube and local transcripts
+- [Set up connector-browser](/docs/guides/connectors/browser): rendered and login-gated pages
+
+## Status
+
+| Connector | Status |
+| --- | --- |
+| `connector-media` | Shipped: [setup](/docs/guides/connectors/media) |
+| `connector-browser` | Shipped: [setup](/docs/guides/connectors/browser) |
+| `connector-google` (Gmail, Calendar, Drive) | **Planned** ([#27](https://github.com/rucka/gilberto/issues/27)) |
+| `connector-slack` (read, send) | **Planned** ([#64](https://github.com/rucka/gilberto/issues/64)) |
+| `connector-notion` | **Planned** ([#65](https://github.com/rucka/gilberto/issues/65)) |
+| `connector-github` | **Planned** ([#66](https://github.com/rucka/gilberto/issues/66)) |
+| `connector-messaging` (Telegram, WhatsApp Business) | **Planned** ([#67](https://github.com/rucka/gilberto/issues/67)) |
+
+Planned connectors have no setup page yet; the ACT flow for [Slack](/docs/guides/act/send-a-slack-message) and [Gmail](/docs/guides/act/draft-a-gmail) is shipped and waits for their utilities.

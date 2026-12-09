@@ -1,0 +1,51 @@
+---
+title: Translate and humanize
+description: Prepare a message in the recipient's language and in your tone before ACT sends it.
+---
+
+Requires: `gilberto-core`.
+
+> **Safety.** Confirmation is the default. Unattended runs never write externally. Secrets never live in the vault.
+
+## When to use
+
+- The recipient reads another language: `utility-translate`.
+- A structured or tone-less text must read as you wrote it: `utility-humanize`.
+
+Both are read-only: no network, nothing written to the vault. The script protects spans; the assistant does the wording.
+
+## Run
+
+```bash
+python3 script.py extract --to=it
+python3 script.py verify  --to=it --translated='<translated text>'
+```
+
+```bash
+python3 script.py extract
+python3 script.py verify --polished='<polished text>'
+```
+
+1. `extract` lists the protected spans: code spans, wikilinks, URLs, emails, @mentions (humanize adds dates and numbers).
+2. The assistant rewrites the text keeping every protected span verbatim.
+3. `verify` accepts it, or fails with `PROTECTED_SPAN_LOST` and `missing`: fix and verify again. Unverified text is never used.
+
+Tone comes from the `## Tone` section of `anatomy/preferences.md`; absent, it is `neutral first-person`.
+
+## What it writes
+
+- Nothing. The result is returned to the conversation; hand it to ACT as the `text` or `body` param.
+
+## Example
+
+```text
+Task done: see https://example.com/a, ping @bob.
+→ Fatto: vedi https://example.com/a, avvisa @bob.
+```
+
+## Troubleshooting
+
+- **`PROTECTED_SPAN_LOST`**: a link or mention changed or disappeared; the error lists it.
+- **`INVALID_LANG`**: `--to` is not a language code like `it` or `pt-BR`.
+- **`INVALID_ARGS`**: empty text, over 100000 bytes, or `verify` without the translated or polished text.
+- **`INVALID_ENCODING`**: input is not UTF-8.

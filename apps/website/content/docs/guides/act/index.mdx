@@ -1,8 +1,14 @@
 ---
 title: Act
-description: Act on what the vault knows.
+description: Act on what the vault knows, with confirmation by default.
 ---
 
-Available today: the `gilberto-process-act` process, see [A day with gilberto](/docs/tutorials/a-day-with-gilberto).
+> **Safety.** Confirmation is the default. Unattended runs never write externally. Secrets never live in the vault.
 
-**Planned**: task guides, connector-backed actions.
+- [Confirmation and thresholds](/docs/guides/act/confirmation-and-thresholds): intention, plan, explicit `yes`, opt-in rules, trace
+- [Send a Slack message](/docs/guides/act/send-a-slack-message): ACT flow shipped; the sending utility is **Planned** ([#64](https://github.com/rucka/gilberto/issues/64))
+- [Draft a Gmail](/docs/guides/act/draft-a-gmail): drafts only, never sent; the writing utility is **Planned** ([#27](https://github.com/rucka/gilberto/issues/27))
+- [Translate and humanize](/docs/guides/act/translate-and-humanize): language and tone before sending
+- [Follow-ups](/docs/guides/act/follow-ups): the one-line offer after a briefing or reflect
+
+Set up providers first: [Connectors](/docs/guides/connectors).

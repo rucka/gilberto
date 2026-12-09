@@ -1,0 +1,54 @@
+---
+title: Set up connector-media
+description: Read YouTube videos and transcribe local recordings with captions and local Whisper.
+---
+
+Requires: `connector-media` (with `gilberto-core`).
+
+> **Safety.** Confirmation is the default. Unattended runs never write externally. Secrets never live in the vault.
+
+## When to use
+
+- Capture a YouTube video or channel as a transcript note.
+- Transcribe a local mp4, mov, mkv, webm, m4a, mp3 or wav file offline.
+
+No account, no secret: everything is local or public. The usage guide is [YouTube and video](/docs/guides/capture/youtube-and-video).
+
+## Run
+
+```text
+/plugin install connector-media@gilberto
+```
+
+```bash
+pip install -r plugins/connector-media/requirements.txt
+```
+
+The requirements pin `yt-dlp` and `faster-whisper`. The first Whisper run downloads the model to your Hugging Face cache, outside the vault.
+
+```bash
+python3 script.py --url=https://www.youtube.com/watch?v=<id>
+python3 script.py --file=<path> --model=base
+```
+
+The first runs `utility-youtube-read`: captions first, local Whisper when there are none (`--no-whisper` turns that off). The second runs `utility-video-transcript` on a local file.
+
+## What it writes
+
+- `_ingest/<slug>.md`, type `intelligence-source`, with a `transcript` field (`captions:manual`, `captions:auto` or `whisper:<model>`).
+- State in `_ingest/.youtube-read/_state.json` or `_ingest/.video-transcript/_state.json`.
+- Nothing outside `_ingest/`; no secret is read or stored.
+
+## Example
+
+```bash
+python3 script.py --url=https://youtu.be/<id> --lang=en --max=3
+```
+
+## Troubleshooting
+
+- **`provider` (`whisper-missing`)**: the requirements are not installed; run the `pip install` above.
+- **`provider` (`model-unavailable`)**: first Whisper run while offline.
+- **`auth`**: the video is age-gated or needs a sign-in; use [Browse a site](/docs/guides/connectors/browser).
+- **`not-found`**: private or removed video, or no captions with `--no-whisper`.
+- **`rate-limit`**: retried three times with backoff, then reported.

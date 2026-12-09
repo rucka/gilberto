@@ -1,0 +1,45 @@
+---
+title: Draft a Gmail
+description: Create a Gmail draft through ACT. The draft is never sent.
+---
+
+Requires: `gilberto-core`.
+
+> **Safety.** Confirmation is the default. Unattended runs never write externally. Secrets never live in the vault.
+
+## When to use
+
+- You want a reply or a first message prepared in Gmail for you to review and send yourself, through `gilberto-process-act`.
+
+**Planned**: the writing utility `utility-gmail-write` ships with `connector-google` ([#27](https://github.com/rucka/gilberto/issues/27)). The ACT flow below is shipped and tested; until the plugin exists, `UTILITY_NOT_FOUND` is the expected result of a run.
+
+## Run
+
+```bash
+python3 script.py plan --intention='{"id":"mail-1","action":"draft","utility":"utility-gmail-write","params":{"to":"bob@example.com","subject":"Hi","body":"Hello"}}'
+python3 script.py run  --intention='<same json>' --confirmed=yes
+```
+
+- Only `action: draft` is accepted; any other action is `INVALID_INTENTION`. A draft is never sent.
+- `to`, `cc`, `bcc` contain `@` and no control characters; `body` is non-empty, at most 100000 characters.
+- The plan effect reads `creates Gmail draft (not sent)`, body preview cut at 200 characters.
+- Polish or translate the body first: [Translate and humanize](/docs/guides/act/translate-and-humanize).
+
+Unattended runs make no call: a pending task `gmail:<profile> draft — <to> <subject>` (no body) lands in `journey/tasks.md`.
+
+## What it writes
+
+- Executed: a line under `## Actions` with ` — ref: <draft id>`. Recipients, subject, body and token are never traced.
+- Unattended: one pending line in `journey/tasks.md`.
+
+## Example
+
+```text
+- 11:20 draft — executed — utility-gmail-write — ref: <draft id>
+```
+
+## Troubleshooting
+
+- **`INVALID_INTENTION`**: wrong action, a recipient without `@`, or an empty body.
+- **`UTILITY_FAILED`**: traced `failed` with the code (`auth`, `rate-limit`, `provider`).
+- **Draft missing in Gmail after `yes`**: check the day note for `failed`; a `pending` entry means the run was unattended.

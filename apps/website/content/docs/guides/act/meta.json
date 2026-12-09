@@ -1,4 +1,11 @@
 {
   "title": "Act",
-  "pages": ["index"]
+  "pages": [
+    "index",
+    "confirmation-and-thresholds",
+    "send-a-slack-message",
+    "draft-a-gmail",
+    "translate-and-humanize",
+    "follow-ups"
+  ]
 }

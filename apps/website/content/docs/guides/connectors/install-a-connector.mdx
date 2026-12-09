@@ -1,0 +1,65 @@
+---
+title: Install a connector
+description: Add a connector plugin, bind an account to a scope and keep its secret out of the vault.
+---
+
+Requires: `gilberto-core`.
+
+> **Safety.** Confirmation is the default. Unattended runs never write externally. Secrets never live in the vault.
+
+## When to use
+
+- You want a provider (YouTube, a rendered web page, later Slack or Google) to feed or serve the vault.
+- You add a second account for the same provider.
+
+## Run
+
+1. Install the plugin from the marketplace, one provider family per plugin:
+
+```text
+/plugin install connector-media@gilberto
+```
+
+2. Describe the account in `anatomy/integrations/<provider>/<profile>.md` (`default` for a single account; a flat `<provider>.md` also counts as `default`). Frontmatter keys only: `type`, `provider`, `profile`, `cadence`, `accounts`, `scopes`, `channels`, `fallback` (`mcp` or `none`), `auto_write`, `secret`.
+3. Store the credential outside the vault. The OS keychain is the default (service `gilberto/<provider>/<profile>`); if it is unavailable, a `0600` file in `~/.config/gilberto/secrets/<provider>/<profile>.env` is used. The note only holds a reference:
+
+```yaml
+secret: keychain:gilberto/<provider>/<profile>
+```
+
+A literal token, a known token prefix or a long opaque value in that note is rejected with `INVALID_INTEGRATION`.
+
+4. Bind the account to a scope with `scope:`; fetched content lands there ([Scopes](/docs/guides/operations/scopes)).
+
+`auto_write` allowlists specific non-send actions; an action with a `send` segment is rejected. Everything else needs confirmation ([ACT](/docs/guides/act/confirmation-and-thresholds)). An unattended run writes nothing externally: it appends a pending line to `journey/tasks.md`.
+
+Which profile is used: the source entry's `profile:`, else the nearest folder note `connectors:`, else `## Integrations` in `anatomy/preferences.md`, else `profile-unresolved`. Never a guess.
+
+## What it writes
+
+- Install: the plugin's skills, and a row in `anatomy/plugins.md`. Plugin keys are described in the [plugin manifest](https://github.com/rucka/gilberto/blob/main/plugins/MANIFEST.md).
+- Integration note: `anatomy/integrations/<provider>/<profile>.md`, no secret.
+- Secret: keychain, or `~/.config/gilberto/secrets/<provider>/<profile>.env`. Never a vault path.
+
+## Example
+
+```markdown
+---
+type: integration
+provider: slack
+profile: work
+scopes: [acme]
+fallback: none
+secret: keychain:gilberto/slack/work
+---
+```
+
+Shipped connectors: [media](/docs/guides/connectors/media) and [browser](/docs/guides/connectors/browser). The full status table is on the [connectors index](/docs/guides/connectors).
+
+## Troubleshooting
+
+- **`profile-unresolved`**: no explicit profile, folder note or `## Integrations` line names one. Add one.
+- **`auth`**: the fallback secret file is looser than `0600` (`chmod 600` it) or the credential is rejected.
+- **Keychain unavailable**: gilberto falls back to the `~/.config` file by itself, outside the vault.
+- **`INVALID_INTEGRATION`**: a secret-looking value or an unknown key in the note.
+- **Moving machines**: [Secrets migration](/docs/guides/operations/secrets-migration).
