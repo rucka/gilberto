@@ -190,3 +190,12 @@ describe('docs command and skill parity (AC-6)', () => {
     expect(bad).toEqual([])
   })
 })
+
+describe('launchd job claims need the first-run caveat', () => {
+  it.each([PAGES[1], PAGES[4]].map(f => [rel(f), f] as const))('%s', (_, f) => {
+    const bad = read(f)
+      .split('\n')
+      .filter(l => /\bjob\b/.test(l) && !/first manual run/.test(l))
+    expect(bad).toEqual([])
+  })
+})

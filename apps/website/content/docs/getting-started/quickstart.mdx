@@ -27,7 +27,7 @@ cd ~/vault && claude
 cp ~/Downloads/some-article.pdf ~/vault/_ingest/
 ```
 
-On macOS the `ingest` job fires on the change. Without it, ask the assistant:
+On macOS the `ingest` job fires on the change, but only after its skill's first manual run (that run loads the job). Until then, ask the assistant:
 
 ```text
 /gilberto-process-ingest
@@ -41,6 +41,6 @@ On macOS the `ingest` job fires on the change. Without it, ask the assistant:
 /gilberto-process-surface morning-briefing
 ```
 
-**Expected**: today's day note `journey/YYYY/MM/YYYY-MM-DD.md` exists and its `## Briefing` holds a short narrative with wikilinks to what you just captured (or `_nothing new_`). The first run also loads the 07:00 launchd job, so tomorrow it runs by itself.
+**Expected**: today's day note `journey/YYYY/MM/YYYY-MM-DD.md` exists and its `## Briefing` holds a short narrative with wikilinks to what you just captured (or `_nothing new_`). This first manual run also loads the 07:00 launchd job, so tomorrow it runs by itself.
 
 Stuck? See [Troubleshooting](/docs/getting-started/install#troubleshooting). Next: [Next steps](/docs/getting-started/next-steps).
