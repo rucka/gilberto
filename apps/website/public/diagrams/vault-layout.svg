@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 380" width="760" height="380" role="img" aria-labelledby="t d" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14">
+  <title id="t">Vault layout</title>
+  <desc id="d">Pillars me, pulse, projects, intelligence, journey and the transversal network, plus anatomy, the ingest drop zone and optional scopes.</desc>
+  <style>
+    svg { color: #1f2937 }
+    @media (prefers-color-scheme: dark) { svg { color: #e5e7eb } }
+    .b { fill: none; stroke: currentColor; stroke-width: 1.5 }
+    .f { fill: currentColor; fill-opacity: 0.08; stroke: currentColor; stroke-width: 1.5 }
+    .m { font-size: 12px; fill: currentColor; opacity: 0.75 }
+    text { fill: currentColor }
+    .a { fill: none; stroke: currentColor; stroke-width: 1.5; marker-end: url(#h) }
+  </style>
+  <defs><marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+  <text class="m" x="20" y="24">$GILBERTO_ROOT/</text>
+  <rect class="f" x="20" y="40" width="130" height="64" rx="8"/>
+  <text class="" x="85" y="62" text-anchor="middle" font-weight="600">me/</text>
+  <text class="m" x="85" y="80" text-anchor="middle">person</text>
+  <rect class="f" x="164" y="40" width="130" height="64" rx="8"/>
+  <text class="" x="229" y="62" text-anchor="middle" font-weight="600">pulse/</text>
+  <text class="m" x="229" y="80" text-anchor="middle">health &amp; life</text>
+  <rect class="f" x="308" y="40" width="130" height="64" rx="8"/>
+  <text class="" x="373" y="62" text-anchor="middle" font-weight="600">projects/</text>
+  <text class="m" x="373" y="80" text-anchor="middle">work</text>
+  <rect class="f" x="452" y="40" width="130" height="64" rx="8"/>
+  <text class="" x="517" y="62" text-anchor="middle" font-weight="600">intelligence/</text>
+  <text class="m" x="517" y="80" text-anchor="middle">knowledge</text>
+  <rect class="f" x="596" y="40" width="130" height="64" rx="8"/>
+  <text class="" x="661" y="62" text-anchor="middle" font-weight="600">journey/</text>
+  <text class="m" x="661" y="80" text-anchor="middle">days &amp; tasks</text>
+  <rect class="f" x="20" y="130" width="350" height="64" rx="8"/>
+  <text class="" x="195" y="152" text-anchor="middle" font-weight="600">network/</text>
+  <text class="m" x="195" y="170" text-anchor="middle">people, companies (transversal)</text>
+  <rect class="f" x="390" y="130" width="350" height="64" rx="8"/>
+  <text class="" x="565" y="152" text-anchor="middle" font-weight="600">scopes/&lt;scope>/</text>
+  <text class="m" x="565" y="170" text-anchor="middle">optional vertical contexts</text>
+  <rect class="f" x="20" y="220" width="350" height="64" rx="8"/>
+  <text class="" x="195" y="242" text-anchor="middle" font-weight="600">anatomy/</text>
+  <text class="m" x="195" y="260" text-anchor="middle">operating manual: rules, topics, playbooks</text>
+  <rect class="f" x="390" y="220" width="350" height="64" rx="8"/>
+  <text class="" x="565" y="242" text-anchor="middle" font-weight="600">_ingest/</text>
+  <text class="m" x="565" y="260" text-anchor="middle">drop zone for new material</text>
+  <rect class="b" x="20" y="310" width="720" height="50" rx="8"/>
+  <text class="" x="380" y="332" text-anchor="middle" font-weight="600">.claude/skills/  ·  .claude/settings.json</text>
+  <text class="m" x="380" y="350" text-anchor="middle">operations installed with the vault</text>
+</svg>

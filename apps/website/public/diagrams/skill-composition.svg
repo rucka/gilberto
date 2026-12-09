@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 330" width="760" height="330" role="img" aria-labelledby="t d" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14">
+  <title id="t">Skill composition</title>
+  <desc id="d">Process skills read anatomy playbooks and dispatch to capability skills, which call utility skills. Mechanics are orthogonal and edit the vault and anatomy.</desc>
+  <style>
+    svg { color: #1f2937 }
+    @media (prefers-color-scheme: dark) { svg { color: #e5e7eb } }
+    .b { fill: none; stroke: currentColor; stroke-width: 1.5 }
+    .f { fill: currentColor; fill-opacity: 0.08; stroke: currentColor; stroke-width: 1.5 }
+    .m { font-size: 12px; fill: currentColor; opacity: 0.75 }
+    text { fill: currentColor }
+    .a { fill: none; stroke: currentColor; stroke-width: 1.5; marker-end: url(#h) }
+  </style>
+  <defs><marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+  <rect class="b" x="20" y="30" width="160" height="70" rx="8"/>
+  <text class="" x="100" y="52" text-anchor="middle" font-weight="600">anatomy/playbooks</text>
+  <text class="m" x="100" y="70" text-anchor="middle">core.md + plugin files</text>
+  <rect class="f" x="240" y="30" width="200" height="70" rx="8"/>
+  <text class="" x="340" y="52" text-anchor="middle" font-weight="600">process</text>
+  <text class="m" x="340" y="70" text-anchor="middle">thin dispatcher</text>
+  <rect class="f" x="240" y="140" width="200" height="70" rx="8"/>
+  <text class="" x="340" y="162" text-anchor="middle" font-weight="600">capability</text>
+  <text class="m" x="340" y="180" text-anchor="middle">pillar-level operation</text>
+  <rect class="f" x="240" y="250" width="200" height="60" rx="8"/>
+  <text class="" x="340" y="272" text-anchor="middle" font-weight="600">utility</text>
+  <text class="m" x="340" y="290" text-anchor="middle">helper / connector call</text>
+  <rect class="b" x="540" y="140" width="200" height="70" rx="8"/>
+  <text class="" x="640" y="162" text-anchor="middle" font-weight="600">mechanic</text>
+  <text class="m" x="640" y="180" text-anchor="middle">vault / anatomy extension</text>
+  <path class="a" d="M180 65L240 65"/>
+  <text class="m" x="210" y="59" text-anchor="middle">read</text>
+  <path class="a" d="M340 100L340 140"/>
+  <text class="m" x="340" y="114" text-anchor="middle">dispatch_to</text>
+  <path class="a" d="M340 210L340 250"/>
+  <text class="m" x="340" y="224" text-anchor="middle">calls</text>
+  <path class="a" d="M640 140L640 65L560 65" stroke-dasharray="5 4"/>
+  <text class="m" x="650" y="105">edits in place</text>
+</svg>

@@ -1,0 +1,29 @@
+---
+title: Plugins
+description: How skills and anatomy contributions are packaged, installed and merged.
+---
+
+A plugin bundles skills with the anatomy it contributes. The core is itself a plugin: `gilberto-core`.
+
+## Anatomy of a plugin
+
+- Manifest `.claude-plugin/plugin.json` (Anthropic convention; adapters materialize it for Codex and generic drop-in).
+- `skills/`, optional `templates/` and `playbooks/`.
+- Registered in `anatomy/plugins.md`.
+
+## Merging
+
+Plugins add one file per contributor in the same playbook directory (`core.md` plus `<plugin>.md`). The process skill reads the merged set, so two plugins never edit the same file.
+
+## Lifecycle
+
+`gilberto plugin {list,enable,disable,install,update,remove}` manages anatomy contributions; skills come through the marketplace. External plugins install from a repository URL. The plugin protocol is available ([#15](https://github.com/rucka/gilberto/issues/15) closed).
+
+## What ships
+
+- `gilberto-core`: processes, capabilities, mechanics and core utilities.
+- `connector-media` and `connector-browser`: see [Connectors](/docs/concepts/connectors).
+- `projects-editorial`: first capability in the repo; the plugin is in progress, [#22](https://github.com/rucka/gilberto/issues/22).
+- `pulse-health-tracking`: **Planned**, [#16](https://github.com/rucka/gilberto/issues/16).
+
+Personal apps and data are not part of the public repo: they live as private plugins installed on the owner's instance only.

@@ -33,9 +33,10 @@ describe('docs diagrams', () => {
         expect(img, 'img src=/diagrams/*.svg alt="…"').not.toBeNull()
         expect(img?.[2]?.trim(), 'alt').not.toBe('')
         expect(caption, 'caption').not.toBe('')
-        expect(existsSync(join(DIAGRAMS, img?.[1]?.replace('/diagrams/', '') ?? '')), img?.[1]).toBe(
-          true,
-        )
+        expect(
+          existsSync(join(DIAGRAMS, img?.[1]?.replace('/diagrams/', '') ?? '')),
+          img?.[1],
+        ).toBe(true)
       }
     },
   )
@@ -55,7 +56,7 @@ describe('docs diagrams', () => {
       const svg = readFileSync(join(DIAGRAMS, n), 'utf8')
       expect(svg, n).toContain('currentColor')
       expect(svg, n).not.toMatch(/<image\b|data:image|<foreignObject/)
-      expect(svg, n).toMatch(/<title>[^<]+<\/title>/)
+      expect(svg, n).toMatch(/<title[^>]*>[^<]+<\/title>/)
     }
   })
 })

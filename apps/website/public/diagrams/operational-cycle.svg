@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 190" width="760" height="190" role="img" aria-labelledby="t d" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14">
+  <title id="t">Operational cycle B</title>
+  <desc id="d">Capture, structure, surface, act, reflect and next, looping back to capture; reflect also feeds an evolve check.</desc>
+  <style>
+    svg { color: #1f2937 }
+    @media (prefers-color-scheme: dark) { svg { color: #e5e7eb } }
+    .b { fill: none; stroke: currentColor; stroke-width: 1.5 }
+    .f { fill: currentColor; fill-opacity: 0.08; stroke: currentColor; stroke-width: 1.5 }
+    .m { font-size: 12px; fill: currentColor; opacity: 0.75 }
+    text { fill: currentColor }
+    .a { fill: none; stroke: currentColor; stroke-width: 1.5; marker-end: url(#h) }
+  </style>
+  <defs><marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+  <rect class="f" x="10" y="40" width="104" height="50" rx="8"/>
+  <text class="" x="62" y="62" text-anchor="middle" font-weight="600">CAPTURE</text>
+  <rect class="f" x="134" y="40" width="104" height="50" rx="8"/>
+  <text class="" x="186" y="62" text-anchor="middle" font-weight="600">STRUCTURE</text>
+  <rect class="f" x="258" y="40" width="104" height="50" rx="8"/>
+  <text class="" x="310" y="62" text-anchor="middle" font-weight="600">SURFACE</text>
+  <rect class="f" x="382" y="40" width="104" height="50" rx="8"/>
+  <text class="" x="434" y="62" text-anchor="middle" font-weight="600">ACT</text>
+  <rect class="f" x="506" y="40" width="104" height="50" rx="8"/>
+  <text class="" x="558" y="62" text-anchor="middle" font-weight="600">REFLECT</text>
+  <rect class="b" x="630" y="40" width="104" height="50" rx="8"/>
+  <text class="" x="682" y="62" text-anchor="middle" font-weight="600">NEXT</text>
+  <path class="a" d="M114 65L134 65"/>
+  <path class="a" d="M238 65L258 65"/>
+  <path class="a" d="M362 65L382 65"/>
+  <path class="a" d="M486 65L506 65"/>
+  <path class="a" d="M610 65L630 65"/>
+  <path class="a" d="M682 90L682 140L62 140L62 90"/>
+  <text class="m" x="380" y="132" text-anchor="middle">next cycle</text>
+  <text class="m" x="380" y="170" text-anchor="middle">REFLECT also runs the EVOLVE check on anatomy</text>
+</svg>

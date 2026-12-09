@@ -1,0 +1,33 @@
+---
+title: Cycles
+description: The lifecycle cycle (A) and the operational cycle (B) and which steps ship today.
+---
+
+## Cycle B — operational
+
+<figure>
+  <img src="/diagrams/operational-cycle.svg" alt="Six steps in a row: capture, structure, surface, act, reflect and next, with a return arrow from next back to capture." />
+  <figcaption>Cycle B. REFLECT also runs the EVOLVE check on anatomy.</figcaption>
+</figure>
+
+| Step | Process | Status |
+| --- | --- | --- |
+| CAPTURE | `gilberto-process-ingest` (drop zone), `gilberto-process-capture` (session snapshot on PreCompact) | available |
+| STRUCTURE | `gilberto-process-structure` runs the pillar's playbook on ingested items | available |
+| SURFACE | `gilberto-process-surface`: morning briefing, weekly, pre-meeting, on-demand | available |
+| ACT | `gilberto-process-act`: plan, then run only on explicit confirmation | available |
+| REFLECT | `gilberto-process-reflect`: day summary, then the EVOLVE check | available |
+| NEXT | `gilberto-process-next`: ranked next steps, read-only | available |
+
+Each step is a thin process that dispatches through the playbooks in `anatomy/playbooks/`, so plugins add behavior without changing the process.
+
+## Cycle A — lifecycle
+
+Bootstrap, then upgrade and migrate as the framework moves, then export or archive.
+
+- Bootstrap (`gilberto-process-vault-bootstrap`, or `gilberto install`): available.
+- Upgrade, migrate, export, archive: **Planned**, [#25](https://github.com/rucka/gilberto/issues/25).
+
+## Triggers
+
+Every process can run on a schedule, on an event (hook), on demand as a command, or on demand in plain language. See [Architecture](/docs/concepts/architecture) for the hooks and jobs that ship, and [A day with gilberto](/docs/tutorials/a-day-with-gilberto) for the cycle in use.

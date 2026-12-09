@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 300" width="760" height="300" role="img" aria-labelledby="t d" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14">
+  <title id="t">Repo versus vault</title>
+  <desc id="d">The rucka/gilberto repo is source only; the CLI installs it into the vault, which then runs on its own.</desc>
+  <style>
+    svg { color: #1f2937 }
+    @media (prefers-color-scheme: dark) { svg { color: #e5e7eb } }
+    .b { fill: none; stroke: currentColor; stroke-width: 1.5 }
+    .f { fill: currentColor; fill-opacity: 0.08; stroke: currentColor; stroke-width: 1.5 }
+    .m { font-size: 12px; fill: currentColor; opacity: 0.75 }
+    text { fill: currentColor }
+    .a { fill: none; stroke: currentColor; stroke-width: 1.5; marker-end: url(#h) }
+  </style>
+  <defs><marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+  <rect class="f" x="20" y="40" width="270" height="200" rx="8"/>
+  <text class="" x="155" y="62" text-anchor="middle" font-weight="600">Repo rucka/gilberto</text>
+  <text class="m" x="155" y="80" text-anchor="middle">source only, never an instance</text>
+  <text class="m" x="155" y="98" text-anchor="middle">apps/cli · packages/vault-bootstrap</text>
+  <text class="m" x="155" y="116" text-anchor="middle">plugins/* · tools/*</text>
+  <rect class="f" x="470" y="40" width="270" height="200" rx="8"/>
+  <text class="" x="605" y="62" text-anchor="middle" font-weight="600">Vault $GILBERTO_ROOT</text>
+  <text class="m" x="605" y="80" text-anchor="middle">your data + anatomy/</text>
+  <text class="m" x="605" y="98" text-anchor="middle">.claude/skills/</text>
+  <text class="m" x="605" y="116" text-anchor="middle">self-sufficient at runtime</text>
+  <path class="a" d="M290 140L470 140"/>
+  <text class="m" x="380" y="134" text-anchor="middle">gilberto install / update</text>
+  <text class="m" x="380" y="270" text-anchor="middle">After install nothing in the runtime path reads the repo or the CLI (ADR-0001)</text>
+</svg>

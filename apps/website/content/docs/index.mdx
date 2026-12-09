@@ -5,7 +5,9 @@ description: A personal AI-native second brain — a markdown vault on your file
 
 gilberto is a **second brain you own**: a folder of markdown + JSON files (the *vault*) plus a set of skills that any AI assistant (Claude Code, Codex, …) can run on any model to capture, structure, surface and reflect on your information. No cloud backend, no lock-in.
 
-> **Status: alpha.** The installer and the vault mechanics are available; ingest, structure, surface, act and reflect (skill + job activation) are available; NEXT and the pillar archive capabilities are **Planned**. Every page marks planned parts with the issue that tracks them.
+> **Status: alpha.** The installer, the vault mechanics, scopes, the connector framework and the operational cycle (capture, structure, surface, act, reflect, next) are available. Lifecycle processes beyond bootstrap are **Planned** ([#25](https://github.com/rucka/gilberto/issues/25)). Every page marks planned parts with the issue that tracks them.
+
+Start with the [philosophy](/docs/concepts/philosophy) for the why and the [architecture](/docs/concepts/architecture) for the how.
 
 ## Two worlds: repo vs vault
 
@@ -22,8 +24,8 @@ The `gilberto` CLI is install/update tooling only. After install, everything run
 - **Anatomy** — `anatomy/`, the vault's operating manual: structure rules, topics, types, templates, playbooks, preferences. See [Skills & anatomy](/docs/concepts/skills-and-anatomy).
 - **Topics** — horizontal subjects (`ai`, `health`, …) registered in `anatomy/topics.md`.
 - **Scopes** — optional vertical contexts (an employer, a venture). See [Scopes & topics](/docs/concepts/scopes-and-topics).
-- **Skills** — process · capability · utility · mechanic. Shipped today: the bootstrap process and 9 mechanics. See [Skills catalog](/docs/reference/skills).
-- **Connectors** — opt-in plugins per provider family (Google, media, Slack, …). **Planned**. See [Connectors](/docs/concepts/connectors).
+- **Skills** — process · capability · utility · mechanic. See [Skills catalog](/docs/reference/skills) and [Cycles](/docs/concepts/cycles).
+- **Connectors** — opt-in plugins per provider family; media and browser ship, Google and Slack are **Planned** ([#27](https://github.com/rucka/gilberto/issues/27), [#64](https://github.com/rucka/gilberto/issues/64)). See [Connectors](/docs/concepts/connectors).
 
 ## Next
 
