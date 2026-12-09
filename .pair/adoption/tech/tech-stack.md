@@ -46,7 +46,8 @@
 
 - Vitest (unit + integration; co-located `*.test.ts`)
 - pytest for skill scripts (co-located `plugins/*/skills/*/tests/`), run via `tools/skill-tests` turbo `test` task
-- Playwright (website E2E, only if/when complexity warrants)
+- Playwright: website component tests (`ct`) and E2E (`e2e`: production build, Chromium only, offline), with `@axe-core/playwright` WCAG 2.1 AA sweeps — see [ADL](../decision-log/2026-12-10-website-e2e-and-tsx.md)
+- tsx: runner for website TS scripts (`docs:staleness`)
 - Coverage threshold deferred to first measurement
 
 ## Quality Gates
