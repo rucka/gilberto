@@ -18,6 +18,16 @@ const readPages = (dir: string): string[] =>
   (JSON.parse(readFileSync(join(dir, 'meta.json'), 'utf8')) as { pages: string[] }).pages
 
 const GUIDES = ['daily', 'capture', 'intelligence', 'act', 'vault', 'connectors', 'operations']
+const CONCEPTS = [
+  'philosophy',
+  'architecture',
+  'vault',
+  'scopes-and-topics',
+  'skills-and-anatomy',
+  'cycles',
+  'plugins',
+  'connectors',
+]
 const SECTIONS = [
   'getting-started',
   'concepts',
@@ -82,6 +92,25 @@ describe('docs information architecture', () => {
         expect(v.startsWith('"') || !v.includes(': ')).toBe(true)
     },
   )
+
+  it('concepts lists the required pages and the index links them', () => {
+    const pages = readPages(join(DOCS, 'concepts'))
+    const index = readFileSync(join(DOCS, 'concepts', 'index.mdx'), 'utf8')
+    const home = readFileSync(join(DOCS, 'index.mdx'), 'utf8')
+    for (const s of CONCEPTS) {
+      expect(pages, s).toContain(s)
+      expect(existsSync(join(DOCS, 'concepts', `${s}.mdx`)), s).toBe(true)
+      expect(index, s).toContain(`/docs/concepts/${s}`)
+    }
+    for (const s of ['philosophy', 'architecture']) expect(home, s).toContain(`/docs/concepts/${s}`)
+  })
+
+  it('every **Planned** mention carries its issue link', () => {
+    for (const f of mdxFiles(join(DOCS, 'concepts')))
+      for (const block of readFileSync(f, 'utf8').split(/\n\s*\n/))
+        if (block.includes('**Planned**'))
+          expect(block, `${f}: ${block.slice(0, 60)}`).toMatch(/\/issues\/\d+/)
+  })
 
   it('moved pages live in their new sections', () => {
     for (const f of [
