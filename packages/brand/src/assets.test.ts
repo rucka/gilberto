@@ -18,9 +18,13 @@ const repo = join(process.cwd(), '../..')
 describe('logo docs', () => {
   it('README header shows the logo', () => {
     const readme = readFileSync(join(repo, 'README.md'), 'utf8')
-    const head = readme.split('\n').slice(0, 12).join('\n')
-    expect(head).toMatch(
-      /<img [^>]*src="packages\/brand\/public\/logo-full-light\.svg"[^>]*alt="gilberto"/,
+    const pic =
+      /<picture>([\s\S]*?)<\/picture>/.exec(readme.split('\n').slice(0, 12).join('\n'))?.[1] ?? ''
+    expect(
+      /<source [^>]*media="\(prefers-color-scheme: dark\)"[^>]*srcset="([^"]+)"/.exec(pic)?.[1],
+    ).toBe('packages/brand/public/logo-full-dark.svg')
+    expect(/<img [^>]*src="([^"]+)"[^>]*alt="gilberto"/.exec(pic)?.[1]).toBe(
+      'packages/brand/public/logo-full-light.svg',
     )
   })
 
@@ -69,14 +73,19 @@ describe('brand SVG assets', () => {
   it('fixed light/dark logos have no media query and a >=3:1 wordmark on their background', () => {
     const lum = (h: string): number => {
       const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255)
-      const [r = 0, g = 0, b = 0] = c.map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+      const [r = 0, g = 0, b = 0] = c.map(v =>
+        v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4,
+      )
       return 0.2126 * r + 0.7152 * g + 0.0722 * b
     }
     const ratio = (a: string, b: string): number => {
       const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p)
       return ((x ?? 0) + 0.05) / ((y ?? 0) + 0.05)
     }
-    for (const [f, bg] of [['logo-full-light.svg', '#FFFFFF'], ['logo-full-dark.svg', '#0D1117']] as const) {
+    for (const [f, bg] of [
+      ['logo-full-light.svg', '#FFFFFF'],
+      ['logo-full-dark.svg', '#0D1117'],
+    ] as const) {
       const svg = read(f)
       expect(svg).not.toContain('prefers-color-scheme')
       const fill = /\.t\{fill:(#[0-9A-Fa-f]{6})/.exec(svg)?.[1] ?? ''
