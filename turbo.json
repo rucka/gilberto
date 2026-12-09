@@ -13,6 +13,9 @@
     "ts:check": {
       "dependsOn": ["^build"]
     },
+    "@gilberto/website#ts:check": {
+      "dependsOn": ["^build", "build"]
+    },
     "lint": {
       "dependsOn": ["^build"]
     },
