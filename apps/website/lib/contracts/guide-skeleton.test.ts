@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { DOCS, mdxFiles } from './docs-tree'
 
 /** guide groups already on the five-heading skeleton; add a group when its guides adopt it */
-export const SKELETON_GROUPS = ['daily', 'operations', 'capture', 'intelligence', 'vault']
+export const SKELETON_GROUPS = ['daily', 'operations', 'capture', 'intelligence', 'vault', 'act', 'connectors']
 export const SKELETON = ['When to use', 'Run', 'What it writes', 'Example', 'Troubleshooting']
 
 export const headings = (text: string): string[] =>
