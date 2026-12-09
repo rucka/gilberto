@@ -1,4 +1,4 @@
 {
   "title": "Contributing",
-  "pages": ["index"]
+  "pages": ["index", "development", "plugin-authoring", "docs"]
 }

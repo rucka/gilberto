@@ -29,7 +29,7 @@ The skill is a thin orchestrator. It never writes to the vault, `.claude/` or `~
 - always runs `gilberto install <target> --non-interactive`; adds `--no-launchd` on non-macOS hosts;
 - reports a summary (target, pillars, anatomy seeds, hooks, launchd); `verbose` appends the CLI output.
 
-Skill arguments: `target_path`, `seed_topics`, `enable_plugins` (accepted, not forwarded yet — CLI flag **Planned**, [#15](https://github.com/rucka/gilberto/issues/15)), `disable_hooks`, `disable_launchd`, `verbose`.
+Skill arguments: `target_path`, `seed_topics`, `enable_plugins` (accepted, not forwarded yet; use `gilberto plugin install` after install), `disable_hooks`, `disable_launchd`, `verbose`.
 
 If the npm registry is unreachable during the npx fallback, the skill exits non-zero: install the CLI via Path B, then re-run the skill.
 

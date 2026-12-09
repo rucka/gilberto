@@ -3,6 +3,7 @@ import { DocsBody, DocsDescription, DocsPage, DocsTitle } from 'fumadocs-ui/page
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { source } from '@/lib/source'
+import { Releases } from '../releases-list'
 
 interface PageProps {
   params: Promise<{ slug?: string[] }>
@@ -19,7 +20,7 @@ export default async function Page(props: PageProps) {
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription>{page.data.description}</DocsDescription>
       <DocsBody>
-        <MDX components={defaultMdxComponents} />
+        <MDX components={{ ...defaultMdxComponents, Releases }} />
       </DocsBody>
     </DocsPage>
   )

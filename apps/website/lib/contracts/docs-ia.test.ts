@@ -51,6 +51,7 @@ describe('docs information architecture', () => {
       'reference',
       'support',
       'contributing',
+      'releases',
     ])
   })
 

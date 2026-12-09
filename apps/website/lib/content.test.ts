@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const DOCS = join(__dirname, '..', 'content', 'docs')
-const SKILLS = join(__dirname, '..', '..', '..', 'plugins', 'gilberto-core', 'skills')
+const PLUGINS = join(__dirname, '..', '..', '..', 'plugins')
 
 const metaDirs = (dir: string): string[] =>
   readdirSync(dir)
@@ -23,10 +23,21 @@ describe('docs content tree', () => {
     }
   })
 
-  it('skills catalog lists every gilberto-core skill', () => {
+  it('skills catalog lists every skill of every plugin', () => {
     const catalog = readFileSync(join(DOCS, 'reference', 'skills.mdx'), 'utf8')
-    const skills = readdirSync(SKILLS).filter(n => existsSync(join(SKILLS, n, 'SKILL.md')))
-    expect(skills.length).toBeGreaterThan(0)
+    const skills = readdirSync(PLUGINS).flatMap(p => {
+      const dir = join(PLUGINS, p, 'skills')
+      return existsSync(dir)
+        ? readdirSync(dir).filter(n => existsSync(join(dir, n, 'SKILL.md')))
+        : []
+    })
+    expect(skills.length).toBeGreaterThan(40)
     for (const s of skills) expect(catalog, s).toContain(`\`${s}\``)
+  })
+
+  it('skills catalog groups skills by category', () => {
+    const catalog = readFileSync(join(DOCS, 'reference', 'skills.mdx'), 'utf8')
+    for (const h of ['Processes', 'Capabilities', 'Utilities', 'Mechanics'])
+      expect(catalog, h).toMatch(new RegExp(`^## ${h}`, 'm'))
   })
 })

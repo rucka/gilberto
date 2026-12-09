@@ -1,0 +1,38 @@
+---
+title: Development
+description: Set up the repo, run the quality gate and add a changeset.
+---
+
+## Setup
+
+- Node 22.12 or newer and pnpm.
+- [uv](https://docs.astral.sh/uv/getting-started/installation/) for the skill tests (it provisions Python and pinned dependencies).
+- `pnpm install` also installs the Husky hooks.
+
+```bash
+pnpm install
+pnpm --filter @gilberto/website dev
+```
+
+## Quality gate
+
+`pnpm quality-gate` runs type-check, tests and lint, then formatting and hygiene. The `pre-push` hook runs it; CI runs the same checks. Do not bypass hooks with `--no-verify` except in a true emergency.
+
+## Commits and branches
+
+- Conventional Commits, enforced by commitlint: `<type>(<scope>): <subject>`. Scopes: `cli`, `dataset`, `website`, `plugin`, `docs`, `infra`.
+- Short-lived branch from `main`, squash-merged. Put `Closes #<issue>` in the PR body.
+
+## Changesets
+
+Every user-facing PR carries a changeset: `.changeset/<story-id>.md`, with the package, the bump and a one-line note. Below 1.0 a breaking change is `minor`.
+
+```md
+---
+'gilberto': minor
+---
+
+Add the thing, in one line.
+```
+
+A PR with no release-relevant change takes the `no-changeset` label instead. A merge never releases: releases are dispatched by hand (`pre`, `rc`, `final`) and listed on [Releases](/docs/releases). Details: [release process decision](https://github.com/rucka/gilberto/blob/main/.pair/adoption/decision-log/2026-11-02-release-process.md).

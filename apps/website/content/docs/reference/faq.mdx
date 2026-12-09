@@ -1,0 +1,56 @@
+---
+title: FAQ
+description: Short answers to common questions.
+---
+
+### Do I need the CLI to use the vault?
+
+No. The CLI only installs and updates. The vault is plain Markdown and works without it. See [CLI](/docs/reference/cli).
+
+### Which Node version does the CLI need?
+
+Node 22.12 or newer. See [Install](/docs/getting-started/install).
+
+### Which AI assistant do I need?
+
+Any assistant that runs skills. Claude Code is the one the skill-led install and the scheduled jobs use.
+
+### Where is my data stored?
+
+In the vault folder you choose at install, on your filesystem. Data leaves it only when you ask.
+
+### Can I use Obsidian?
+
+Yes. The vault uses folder-notes, wikilinks and consistent frontmatter, so Obsidian or any Markdown editor opens it.
+
+### Can gilberto send messages or write externally on its own?
+
+No. Unattended runs never write externally. External effects go through ACT and need your explicit confirmation. See [Confirmation and thresholds](/docs/guides/act/confirmation-and-thresholds).
+
+### Where do connector secrets live?
+
+In the OS keychain with a config fallback, never in the vault. See [Secrets migration](/docs/guides/operations/secrets-migration).
+
+### How do I add a plugin?
+
+Install its skills in your assistant, then run `gilberto plugin install` with its name or repository URL. See [Install a connector](/docs/guides/connectors/install-a-connector).
+
+### Will an update overwrite my edits?
+
+No. Updates are fork-on-write: edited files stay and the upstream copy goes to `anatomy/.plugins/`. Use `--dry-run` to preview.
+
+### Does `gilberto update` or `gilberto status` work yet?
+
+Not yet. Both are placeholders; plugin updates work today with `gilberto plugin update`. Tracked in [#25](https://github.com/rucka/gilberto/issues/25).
+
+### How do I run something on a schedule?
+
+Cadences use launchd jobs and assistant hooks. See [Cadences and hooks](/docs/guides/operations/cadences-and-hooks).
+
+### How do I add my own topic, type or playbook?
+
+Use the mechanics from chat. See [Add a topic](/docs/guides/vault/add-a-topic), [Define a type](/docs/guides/vault/define-a-type) and [Define a playbook](/docs/guides/vault/define-a-playbook).
+
+### Where do I report a problem?
+
+See [Support](/docs/support).

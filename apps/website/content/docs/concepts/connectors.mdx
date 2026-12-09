@@ -5,7 +5,7 @@ description: Opt-in plugins per provider family with a uniform utility contract 
 
 From [ADR-0003](https://github.com/rucka/gilberto/blob/main/.pair/adoption/tech/adr/0003-connector-plugins.md). The connector framework is available ([#59](https://github.com/rucka/gilberto/issues/59) closed).
 
-- **Plugins per provider family** (shared auth). Shipped: `connector-media` (YouTube read and transcript, [#63](https://github.com/rucka/gilberto/issues/63)) and `connector-browser`. **Planned**: `connector-google` ([#27](https://github.com/rucka/gilberto/issues/27)) and `connector-slack` ([#64](https://github.com/rucka/gilberto/issues/64)); Notion, GitHub, messaging and social after v1.
+- **Plugins per provider family** (shared auth). Shipped: `connector-media` (YouTube read and transcript) and `connector-browser`. **Planned**: `connector-google` ([#27](https://github.com/rucka/gilberto/issues/27)) and `connector-slack` ([#64](https://github.com/rucka/gilberto/issues/64)); Notion, GitHub, messaging and social after v1.
 - **Uniform contract**: `utility-<provider>-<op>` skills.
 - **API-first**: deterministic scripts on official APIs; MCP connectors of the assistant only as fallback.
 - **Config** in `anatomy/integrations/<provider>.md` (each account declares its scope).
