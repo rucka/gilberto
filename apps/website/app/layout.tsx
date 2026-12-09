@@ -1,8 +1,12 @@
 import { RootProvider } from 'fumadocs-ui/provider'
 import type { Metadata } from 'next'
+import { JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google'
 import type { ReactNode } from 'react'
 import { SITE_URL } from '@/lib/site'
 import './global.css'
+
+const sans = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-jakarta', display: 'swap' })
+const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains', display: 'swap' })
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -19,9 +23,13 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang='en' suppressHydrationWarning>
+    <html lang='en' className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
       <body>
-        <RootProvider search={{ options: { type: 'static' } }}>{children}</RootProvider>
+        <RootProvider
+          theme={{ attribute: 'class', defaultTheme: 'system', enableSystem: true }}
+          search={{ options: { type: 'static' } }}>
+          {children}
+        </RootProvider>
       </body>
     </html>
   )

@@ -1,9 +1,23 @@
-import type { Config } from 'tailwindcss'
+import brandPreset from '@gilberto/brand/tailwind-preset'
 import { createPreset } from 'fumadocs-ui/tailwind-plugin'
+import type { Config } from 'tailwindcss'
+import { fumadocsBrandPreset } from './lib/fumadocs-theme'
 
-// Neutral fumadocs theme; brand tokens land with epic #29.
+// next/font exposes the brand families as these variables (see app/layout.tsx); the literal name is the fallback.
+const fonts = {
+  sans: ["var(--font-jakarta, 'Plus Jakarta Sans')", 'system-ui', '-apple-system', 'sans-serif'],
+  mono: ["var(--font-jetbrains, 'JetBrains Mono')", "'Courier New'", 'monospace'],
+}
+
 export default {
-  content: ['./app/**/*.{ts,tsx}', './content/**/*.mdx', './node_modules/fumadocs-ui/dist/**/*.js'],
+  content: [
+    './app/**/*.{ts,tsx}',
+    './lib/**/*.{ts,tsx}',
+    './content/**/*.mdx',
+    './node_modules/fumadocs-ui/dist/**/*.js',
+    '../../packages/brand/src/**/*.{ts,tsx}',
+  ],
   darkMode: 'class',
-  presets: [createPreset()],
+  presets: [createPreset({ preset: fumadocsBrandPreset }), brandPreset as Partial<Config>],
+  theme: { extend: { fontFamily: fonts } },
 } satisfies Config
