@@ -1,0 +1,60 @@
+---
+title: Architecture
+description: Repo versus vault, pillars and network, anatomy, skill taxonomy, cycles, scheduling and plugins.
+---
+
+> **Status: alpha.** Everything below describes what ships today unless marked Planned with its tracking issue.
+
+## Repo versus vault
+
+<figure>
+  <img src="/diagrams/repo-vs-vault.svg" alt="Two boxes: the source-only repo rucka/gilberto and the vault at GILBERTO_ROOT, joined by an arrow labelled gilberto install and update." />
+  <figcaption>The repo is source only. The CLI installs it into the vault, which then runs on its own.</figcaption>
+</figure>
+
+| | What | Runs |
+| --- | --- | --- |
+| **Repo** `rucka/gilberto` | CLI, vault content package, plugin sources | never as an instance |
+| **Vault** `$GILBERTO_ROOT` | your data, anatomy, `.claude/skills/` | self-sufficient at runtime |
+
+The CLI is install/update tooling only (`install`, `update`, `status`, `plugin`). Distribution is split between marketplace plugins and an npm package, with two entry points that converge on `gilberto install`.
+
+- [ADR-0001](https://github.com/rucka/gilberto/blob/main/.pair/adoption/tech/adr/0001-vault-self-sufficiency.md) — vault self-sufficiency
+- [ADR-0002](https://github.com/rucka/gilberto/blob/main/.pair/adoption/tech/adr/0002-distribution-and-dual-entry-bootstrap.md) — distribution surface and dual-entry bootstrap
+
+## Pillars and network
+
+<figure>
+  <img src="/diagrams/vault-layout.svg" alt="Vault folder layout: pillars me, pulse, projects, intelligence and journey; network; optional scopes; anatomy; the ingest drop zone; and the claude skills folder." />
+  <figcaption>Vault layout. Pillars hold content, anatomy holds the rules, skills sit under .claude.</figcaption>
+</figure>
+
+Pillars are `me/`, `pulse/`, `projects/`, `intelligence/` and `journey/`, plus the transversal `network/` (people, companies). Scopes are optional vertical contexts ([ADR-0004](https://github.com/rucka/gilberto/blob/main/.pair/adoption/tech/adr/0004-scopes.md)). Details: [Vault](/docs/concepts/vault), [Scopes & topics](/docs/concepts/scopes-and-topics).
+
+## Anatomy
+
+`anatomy/` is the operating manual: structure rules, topic and plugin registries, preferences, templates and per-event playbooks. Skills read it at runtime, so behavior changes by editing data. See [Skills & anatomy](/docs/concepts/skills-and-anatomy).
+
+## Skill taxonomy
+
+<figure>
+  <img src="/diagrams/skill-composition.svg" alt="Process skills read anatomy playbooks and dispatch to capability skills, which call utility skills; mechanics sit apart and edit the vault and anatomy." />
+  <figcaption>Skill composition: process to capability to utility, with mechanics orthogonal.</figcaption>
+</figure>
+
+Four categories: **process** (orchestrates a cycle step), **capability** (pillar-level operation), **utility** (low-level helper or connector call) and **mechanic** (extends the vault or anatomy). Composition is process, then capability, then utility; mechanics are orthogonal. Catalog: [Skills](/docs/reference/skills).
+
+## Cycles A and B
+
+- **A — lifecycle**: bootstrap (available), then upgrade, migrate, export, archive (**Planned**, [#25](https://github.com/rucka/gilberto/issues/25)).
+- **B — operational**: CAPTURE, STRUCTURE, SURFACE, ACT, REFLECT, NEXT.
+
+See [Cycles](/docs/concepts/cycles).
+
+## Scheduling and hooks
+
+Claude Code hooks fire on SessionStart (`next`), PreCompact (capture) and SessionEnd (`reflect day`). Scheduled jobs (launchd) cover the ingest watch, the morning briefing and `reflect day`. Bootstrap writes the job files without loading them; each process activates its own job on first run. Hook dispatchers run asynchronously from the vault root and exit 0 even when Claude or a skill fails. Cadences are overridden in `anatomy/preferences.md`.
+
+## Plugins and connectors
+
+Skills ship as plugins; connectors are plugins per provider family with a uniform utility contract ([ADR-0003](https://github.com/rucka/gilberto/blob/main/.pair/adoption/tech/adr/0003-connector-plugins.md)). See [Plugins](/docs/concepts/plugins) and [Connectors](/docs/concepts/connectors).

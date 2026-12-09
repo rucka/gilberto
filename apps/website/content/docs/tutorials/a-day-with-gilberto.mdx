@@ -3,7 +3,7 @@ title: A day with gilberto
 description: The target experience, step by step — what works today and what is planned.
 ---
 
-> **Target experience.** Each step is labeled. Available today: the daily processes (ingest, structure, surface, act, reflect, capture), the install hooks and plists, and the mechanics that shape the vault. **Planned**: next process [#20](https://github.com/rucka/gilberto/issues/20), weekly/monthly/yearly reflect, connectors [#27](https://github.com/rucka/gilberto/issues/27).
+> **Target experience.** Each step is labeled. Available today: the daily processes (next, ingest, structure, surface, act, reflect, capture), the install hooks and plists, and the mechanics that shape the vault. **Planned**: weekly/monthly/yearly reflect, connectors [#27](https://github.com/rucka/gilberto/issues/27).
 
 ## 07:00 — Morning briefing
 
@@ -12,7 +12,7 @@ launchd fires `com.foomakers.gilberto.morning-briefing`, which runs `claude -p "
 - Available: `gilberto-process-surface morning-briefing` (first run loads the job); plist written at install; playbook seeded and extendable by plugins.
 - Planned: calendar via `connector-google` [#27](https://github.com/rucka/gilberto/issues/27).
 
-## 09:00 — Open a session · Planned
+## 09:00 — Open a session
 
 Claude Code starts in the vault; the SessionStart hook runs `/gilberto-process-next` to suggest what to work on. Disable with `- session-start: off` in `anatomy/preferences.md`.
 

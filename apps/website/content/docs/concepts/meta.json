@@ -1,4 +1,14 @@
 {
   "title": "Concepts",
-  "pages": ["index", "vault", "scopes-and-topics", "skills-and-anatomy", "connectors"]
+  "pages": [
+    "index",
+    "philosophy",
+    "architecture",
+    "vault",
+    "scopes-and-topics",
+    "skills-and-anatomy",
+    "cycles",
+    "plugins",
+    "connectors"
+  ]
 }
