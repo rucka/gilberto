@@ -84,12 +84,12 @@ describe('reference, contributing, support, releases (AC-3..6)', () => {
 })
 
 const mdx = (d: string): string[] =>
-  readdirSync(d).flatMap((n) =>
+  readdirSync(d).flatMap(n =>
     statSync(join(d, n)).isDirectory() ? mdx(join(d, n)) : n.endsWith('.mdx') ? [join(d, n)] : [],
   )
 
 describe('markdown table integrity', () => {
-  it.each(mdx(DOCS))('%s', (p) => {
+  it.each(mdx(DOCS))('%s', p => {
     const L = readFileSync(p, 'utf8').split('\n')
     const row = (s = ''): boolean => s.startsWith('|')
     const sep = (s = ''): boolean => /^\|[\s:|-]+\|$/.test(s) && s.includes('-')
@@ -99,10 +99,12 @@ describe('markdown table integrity', () => {
       if (fence || !row(l)) return
       const p0 = L[i - 1]
       if (sep(l)) expect(row(p0), `separator ${i + 1} lacks header`).toBe(true)
-      else if (!row(p0) && p0?.trim()) throw new Error(`line ${i + 1}: pipe row after non-table text`)
+      else if (!row(p0) && p0?.trim())
+        throw new Error(`line ${i + 1}: pipe row after non-table text`)
     })
     L.forEach((l, i) => {
-      if (sep(l) && L[i + 1] !== undefined && !row(L[i + 1])) throw new Error(`line ${i + 1}: separator not followed by row`)
+      if (sep(l) && L[i + 1] !== undefined && !row(L[i + 1]))
+        throw new Error(`line ${i + 1}: separator not followed by row`)
     })
   })
 })
