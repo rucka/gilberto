@@ -29,7 +29,10 @@ describe('vercel.json deploy build command', () => {
   })
 
   it('turbo schedules the site build after every workspace dependency build', () => {
-    const args = cmd.replace(/^pnpm turbo run /, '').split(/\s+/).filter(Boolean)
+    const args = cmd
+      .replace(/^pnpm turbo run /, '')
+      .split(/\s+/)
+      .filter(Boolean)
     let out: string
     try {
       out = execFileSync('pnpm', ['turbo', 'run', ...args, '--dry=json'], {
@@ -40,7 +43,9 @@ describe('vercel.json deploy build command', () => {
       })
     } catch (e) {
       const err = e as { stdout?: string; stderr?: string; message?: string }
-      throw new Error(`turbo rejected ${cmd}: ${[err.stdout, err.stderr].join('\n').trim() || err.message}`)
+      throw new Error(
+        `turbo rejected ${cmd}: ${[err.stdout, err.stderr].join('\n').trim() || err.message}`,
+      )
     }
     const plan = JSON.parse(out) as { tasks: { taskId: string; dependencies?: string[] }[] }
     const site = plan.tasks.find(t => t.taskId === `${pkg.name}#build`)
