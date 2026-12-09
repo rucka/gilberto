@@ -53,7 +53,7 @@ See [Cycles](/docs/concepts/cycles).
 
 ## Scheduling and hooks
 
-Claude Code hooks fire on SessionStart (`next`), PreCompact (capture) and SessionEnd (`reflect day`). Scheduled jobs (launchd) cover the ingest watch, the morning briefing and `reflect day`. Bootstrap writes the job files without loading them; each process activates its own job on first run. Hook dispatchers run asynchronously from the vault root and exit 0 even when Claude or a skill fails. Cadences are overridden in `anatomy/preferences.md`.
+Claude Code hooks fire on SessionStart (`next`), PreCompact (capture) and SessionEnd (`reflect day`). Scheduled jobs (launchd) cover the ingest watch, the morning briefing and `reflect day`. Bootstrap writes the job files without loading them; ingest and surface activate their own job on first run; reflect relies on the SessionEnd hook unless its `activate.py` is run. Hook dispatchers run asynchronously from the vault root and exit 0 even when Claude or a skill fails. Cadences are overridden in `anatomy/preferences.md`.
 
 ## Plugins and connectors
 

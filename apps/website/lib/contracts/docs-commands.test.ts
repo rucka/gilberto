@@ -195,7 +195,43 @@ describe('launchd job claims need the first-run caveat', () => {
   it.each([PAGES[1], PAGES[4]].map(f => [rel(f), f] as const))('%s', (_, f) => {
     const bad = read(f)
       .split('\n')
-      .filter(l => /\bjob\b/.test(l) && !/first manual run/.test(l))
+      .filter(l => /\bjob\b/.test(l) && !/first manual run|reflect-day/.test(l))
     expect(bad).toEqual([])
+  })
+})
+
+describe('job activation claims match the skill source', () => {
+  const skillsDir = join(REPO, 'plugins', 'gilberto-core', 'skills')
+  // first-run: SKILL.md Run flow starts with a "First run: activation" step; hook: it does not (SessionEnd hook is the day-one path)
+  const MECH = {
+    ingest: { skill: 'gilberto-process-ingest', how: 'first-run' },
+    'morning-briefing': { skill: 'gilberto-process-surface', how: 'first-run' },
+    'reflect-day': { skill: 'gilberto-process-reflect', how: 'hook' },
+  } as const
+  const skillMd = (s: string): string => read(join(skillsDir, s, 'SKILL.md'))
+  const tutorial = read(join(DOCS, 'tutorials', 'a-day-with-gilberto.mdx'))
+  const skillsRef = read(join(DOCS, 'reference', 'skills.mdx'))
+
+  it.each(Object.entries(MECH))('mechanism map is true for %s', (_, m) => {
+    expect(/^## First run: activation/m.test(skillMd(m.skill))).toBe(m.how === 'first-run')
+  })
+
+  it.each(Object.entries(MECH))('tutorial claims for %s job match its mechanism', (job, m) => {
+    const label =
+      job === 'reflect-day' ? 'reflect-day' : job === 'ingest' ? 'ingest' : 'morning-briefing'
+    const lines = tutorial.split('\n').filter(l => l.includes(label) && /\bjob\b/.test(l))
+    expect(lines.length).toBeGreaterThan(0)
+    for (const l of lines) {
+      if (m.how === 'first-run') expect(l).toMatch(/first manual run/)
+      else {
+        expect(l).not.toMatch(/first (manual )?run/)
+        expect(l).toMatch(/SessionEnd/)
+      }
+    }
+  })
+
+  it('skills reference does not claim first-run loading for reflect', () => {
+    const row = skillsRef.split('\n').find(l => l.includes('| `gilberto-process-reflect`')) ?? ''
+    expect(row).not.toMatch(/first run loads/)
   })
 })
