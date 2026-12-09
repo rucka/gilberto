@@ -53,7 +53,9 @@ const flagsIn = (t: string): string[] => [...new Set(t.match(FLAG) ?? [])]
 const codesIn = (t: string): string[] => [...new Set([...t.matchAll(CODE)].map(m => m[1] ?? ''))]
 const INTEGRATIONS = join(REPO, 'plugins', 'gilberto-core', 'skills', '_lib', 'integrations.py')
 const sourceOf = (t: string): string =>
-  [...named(t).map(skillDoc), t.includes('anatomy/integrations/') ? read(INTEGRATIONS) : ''].join('\n')
+  [...named(t).map(skillDoc), t.includes('anatomy/integrations/') ? read(INTEGRATIONS) : ''].join(
+    '\n',
+  )
 const section = (t: string, h: string): string =>
   t.split(new RegExp(`^## ${h}$`, 'm'))[1]?.split(/^## /m)[0] ?? ''
 
@@ -109,15 +111,18 @@ describe('act, connectors and operations guides: content (AC-3, AC-4, AC-5, AC-6
       expect(t, s).toContain(s)
   })
 
-  it.each(['send-a-slack-message', 'draft-a-gmail'])('%s documents ACT shipped, utility Planned', p => {
-    const t = page('act', p)
-    const u = p === 'send-a-slack-message' ? 'utility-slack-send' : 'utility-gmail-write'
-    expect(t).toContain('gilberto-process-act')
-    expect(t).toContain(u)
-    const block = t.split(/\n\s*\n/).find(b => b.includes(u) && b.includes('**Planned**'))
-    expect(block, 'Planned block').toBeDefined()
-    expect(block).toContain(`/issues/${PLANNED[u]})`)
-  })
+  it.each(['send-a-slack-message', 'draft-a-gmail'])(
+    '%s documents ACT shipped, utility Planned',
+    p => {
+      const t = page('act', p)
+      const u = p === 'send-a-slack-message' ? 'utility-slack-send' : 'utility-gmail-write'
+      expect(t).toContain('gilberto-process-act')
+      expect(t).toContain(u)
+      const block = t.split(/\n\s*\n/).find(b => b.includes(u) && b.includes('**Planned**'))
+      expect(block, 'Planned block').toBeDefined()
+      expect(block).toContain(`/issues/${PLANNED[u]})`)
+    },
+  )
 
   it('planned utilities are really absent from plugins/ (flip this contract when they ship)', () => {
     for (const u of Object.keys(PLANNED)) expect(pluginOf(u), u).toBeUndefined()
@@ -141,13 +146,24 @@ describe('act, connectors and operations guides: content (AC-3, AC-4, AC-5, AC-6
 
   it('translate-and-humanize covers both utilities and protected spans', () => {
     const t = page('act', 'translate-and-humanize')
-    for (const s of ['utility-translate', 'utility-humanize', 'PROTECTED_SPAN_LOST', 'wikilink', '## Tone'])
+    for (const s of [
+      'utility-translate',
+      'utility-humanize',
+      'PROTECTED_SPAN_LOST',
+      'wikilink',
+      '## Tone',
+    ])
       expect(t, s).toContain(s)
   })
 
   it('follow-ups covers the interactive offer and its unattended exclusion', () => {
     const t = page('act', 'follow-ups')
-    for (const s of ['gilberto-process-surface', 'gilberto-process-reflect', 'GILBERTO_HOOK', 'GILBERTO_UNATTENDED'])
+    for (const s of [
+      'gilberto-process-surface',
+      'gilberto-process-reflect',
+      'GILBERTO_HOOK',
+      'GILBERTO_UNATTENDED',
+    ])
       expect(t, s).toContain(s)
   })
 
@@ -208,15 +224,18 @@ describe('act, connectors and operations guides: content (AC-3, AC-4, AC-5, AC-6
 })
 
 describe('act, connectors and operations guides: parity', () => {
-  it.each(NEW_PAGES)('guides/%s/%s names only existing skills, plugins or planned utilities', (g, p) => {
-    const known = new Set([
-      ...skillNames(),
-      ...plugins(),
-      ...Object.keys(PLANNED),
-      ...Object.keys(PLANNED_PLUGINS),
-    ])
-    expect(named(page(g, p)).filter(s => !known.has(s))).toEqual([])
-  })
+  it.each(NEW_PAGES)(
+    'guides/%s/%s names only existing skills, plugins or planned utilities',
+    (g, p) => {
+      const known = new Set([
+        ...skillNames(),
+        ...plugins(),
+        ...Object.keys(PLANNED),
+        ...Object.keys(PLANNED_PLUGINS),
+      ])
+      expect(named(page(g, p)).filter(s => !known.has(s))).toEqual([])
+    },
+  )
 
   it.each(NEW_PAGES)('guides/%s/%s cites only flags of the skills it names', (g, p) => {
     const t = page(g, p)
