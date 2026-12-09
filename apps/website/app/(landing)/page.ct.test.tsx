@@ -50,12 +50,21 @@ test('copy button copies the command (keyboard)', async ({ mount, page, context 
 })
 
 test('copy without clipboard permission leaves the command selectable', async ({ mount, page }) => {
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(e.message))
   await mount(<App />)
   await page.evaluate(() => {
-    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: () => Promise.reject(new Error('denied')) },
+      configurable: true,
+    })
   })
   const hero = page.locator('[data-section="hero"]')
-  await hero.getByRole('button', { name: 'Copy install command' }).click()
+  const button = hero.getByRole('button', { name: 'Copy install command' })
+  await button.click()
+  await page.waitForTimeout(200)
+  expect(errors).toEqual([])
+  await expect(button).toHaveText('Copy')
   const command = hero.getByTestId('install-command')
   await expect(command).toBeVisible()
   await expect(command).not.toHaveCSS('user-select', 'none')
