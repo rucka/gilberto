@@ -154,6 +154,8 @@ describe('act, connectors and operations guides: content (AC-3, AC-4, AC-5, AC-6
       '## Tone',
     ])
       expect(t, s).toContain(s)
+    expect(t).not.toMatch(/URLs, emails/)
+    expect(t).toMatch(/translate[^.\n]*emails/i)
   })
 
   it('follow-ups covers the interactive offer and its unattended exclusion', () => {
@@ -175,6 +177,14 @@ describe('act, connectors and operations guides: content (AC-3, AC-4, AC-5, AC-6
     expect(page('connectors', 'media')).toContain('utility-youtube-read')
     expect(page('connectors', 'browser')).toMatch(/^Requires: .*`connector-browser`/m)
     expect(page('connectors', 'browser')).toContain('--setup')
+    for (const [d, n] of [
+      ['connectors', 'install-a-connector'],
+      ['connectors', 'media'],
+      ['connectors', 'browser'],
+      ['capture', 'browse-a-site'],
+      ['capture', 'youtube-and-video'],
+    ])
+      expect(page(d, n), n).toContain('gilberto plugin install')
   })
 
   it('scopes: create, layout folder vs tag, private, binding, reference vs copy, ADR-0004', () => {
@@ -202,11 +212,19 @@ describe('act, connectors and operations guides: content (AC-3, AC-4, AC-5, AC-6
     const install = page('connectors', 'install-a-connector')
     const pages = [install, page('operations', 'scopes')]
     const bound = pages.flatMap(t => t.split('\n').filter(l => /^(4\. |- )Bind/.test(l)))
-    const listed = /Frontmatter keys only: ([^(]*)/.exec(install)?.[1] ?? ''
+    const listed = /Frontmatter keys only: ([^\n]*)/.exec(install)?.[1] ?? ''
     expect(bound).toHaveLength(2)
     for (const [, k] of [...bound, listed].join('\n').matchAll(/`(\w+)(?::|`,)/g))
       expect(keys, k).toContain(k)
-    expect(pages.join('\n')).not.toMatch(/lands (there|in that scope)/i)
+    expect(
+      [...listed.matchAll(/`(\w+)`/g)]
+        .map(m => m[1])
+        .filter(k => keys.includes(k))
+        .sort(),
+    ).toEqual([...keys].sort())
+    const routing = /\blands?\b|\brouted? into\b|\bgoes (in|into) (the|that) scope/i
+    for (const s of pages.join('\n').split(/(?<=[.!?])\s+|\n/))
+      if (routing.test(s)) expect(s).toMatch(/not shipped|not yet/i)
   })
 
   it('secrets-migration: export/import, passphrase, vault refusal, conflicts, force, profile, keychain fallback', () => {

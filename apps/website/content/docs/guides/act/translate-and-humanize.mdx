@@ -26,7 +26,7 @@ python3 script.py extract
 python3 script.py verify --polished='<polished text>'
 ```
 
-1. `extract` lists the protected spans: code spans, wikilinks, URLs, emails, @mentions (humanize adds dates and numbers).
+1. `extract` lists the protected spans: code spans, wikilinks, URLs, @mentions (translate adds emails; humanize adds dates and numbers).
 2. The assistant rewrites the text keeping every protected span verbatim.
 3. `verify` accepts it, or fails with `PROTECTED_SPAN_LOST` and `missing`: fix and verify again. Unverified text is never used.
 

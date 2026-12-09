@@ -20,7 +20,13 @@ Requires: `gilberto-core`.
 /plugin install connector-media@gilberto
 ```
 
-2. Describe the account in `anatomy/integrations/<provider>/<profile>.md` (`default` for a single account; a flat `<provider>.md` also counts as `default`). Frontmatter keys only: `type`, `provider`, `profile`, `cadence`, `accounts`, `scopes`, `channels`, `fallback` (`mcp` or `none`), `auto_write`, `secret`.
+```bash
+gilberto plugin install connector-media
+```
+
+The second command registers the plugin in `anatomy/plugins.md`; `gilberto-capability-fetch` only searches registered plugins.
+
+2. Describe the account in `anatomy/integrations/<provider>/<profile>.md` (`default` for a single account; a flat `<provider>.md` also counts as `default`). Frontmatter keys only: `type`, `provider`, `profile`, `cadence`, `accounts`, `scopes`, `channels`, `fallback` (`mcp` or `none`), `auto_write`, `secret`, `created`, `updated`.
 3. Store the credential outside the vault. The OS keychain is the default (service `gilberto/<provider>/<profile>`); if it is unavailable, a `0600` file in `~/.config/gilberto/secrets/<provider>/<profile>.env` is used. The note only holds a reference:
 
 ```yaml
