@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { DOCS, REPO } from './docs-tree'
@@ -80,5 +80,29 @@ describe('reference, contributing, support, releases (AC-3..6)', () => {
   it('release notes are linked, never copied', () => {
     const src = readFileSync(join(REPO, 'apps', 'website', 'lib', 'releases.ts'), 'utf8')
     expect(src).not.toMatch(/\.body\b/)
+  })
+})
+
+const mdx = (d: string): string[] =>
+  readdirSync(d).flatMap((n) =>
+    statSync(join(d, n)).isDirectory() ? mdx(join(d, n)) : n.endsWith('.mdx') ? [join(d, n)] : [],
+  )
+
+describe('markdown table integrity', () => {
+  it.each(mdx(DOCS))('%s', (p) => {
+    const L = readFileSync(p, 'utf8').split('\n')
+    const row = (s = ''): boolean => s.startsWith('|')
+    const sep = (s = ''): boolean => /^\|[\s:|-]+\|$/.test(s) && s.includes('-')
+    let fence = false
+    L.forEach((l, i) => {
+      if (l.startsWith('```')) fence = !fence
+      if (fence || !row(l)) return
+      const p0 = L[i - 1]
+      if (sep(l)) expect(row(p0), `separator ${i + 1} lacks header`).toBe(true)
+      else if (!row(p0) && p0?.trim()) throw new Error(`line ${i + 1}: pipe row after non-table text`)
+    })
+    L.forEach((l, i) => {
+      if (sep(l) && L[i + 1] !== undefined && !row(L[i + 1])) throw new Error(`line ${i + 1}: separator not followed by row`)
+    })
   })
 })
