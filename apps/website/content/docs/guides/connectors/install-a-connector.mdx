@@ -29,7 +29,7 @@ secret: keychain:gilberto/<provider>/<profile>
 
 A literal token, a known token prefix or a long opaque value in that note is rejected with `INVALID_INTEGRATION`.
 
-4. Bind the account to a scope with `scope:`; fetched content lands there ([Scopes](/docs/guides/operations/scopes)).
+4. Bind the account to a scope with `scopes: [<slug>]` ([Scopes](/docs/guides/operations/scopes)). Routing fetched content into that scope is not shipped yet (open in [ADR-0004](https://github.com/rucka/gilberto/blob/main/.pair/adoption/tech/adr/0004-scopes.md)).
 
 `auto_write` allowlists specific non-send actions; an action with a `send` segment is rejected. Everything else needs confirmation ([ACT](/docs/guides/act/confirmation-and-thresholds)). An unattended run writes nothing externally: it appends a pending line to `journey/tasks.md`.
 

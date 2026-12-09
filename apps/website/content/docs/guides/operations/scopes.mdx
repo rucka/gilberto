@@ -24,7 +24,7 @@ python3 script.py --slug=acme --layout=folder --private --storage=reference --ac
 - `layout: tag`: content stays in root pillars with frontmatter `scope: <slug>` (logical only).
 - `--private`: the `private` flag. ADR-0004: a private scope is excluded from other scopes' context unless explicitly linked. The registry records the flag; process-side filtering follows the ADR rollout.
 - `--storage`: `reference` (default) keeps a summary and a link to the source of truth; `copy` stores the content.
-- Bind accounts: `--accounts=<a>,<b>`, and `scope:` in each `anatomy/integrations/<provider>/<profile>.md` ([Install a connector](/docs/guides/connectors/install-a-connector)). Fetched content lands in that scope.
+- Bind accounts: `--accounts=<a>,<b>`, and `scopes: [<slug>]` in each `anatomy/integrations/<provider>/<profile>.md` ([Install a connector](/docs/guides/connectors/install-a-connector)). Routing fetched content into the scope is not shipped yet (open in ADR-0004).
 
 Switch layout later (`mechanic-scope-move`, all-or-nothing):
 

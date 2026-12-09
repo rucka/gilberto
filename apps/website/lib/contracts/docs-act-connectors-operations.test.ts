@@ -187,13 +187,26 @@ describe('act, connectors and operations guides: content (AC-3, AC-4, AC-5, AC-6
       '`private`',
       'anatomy/scopes.md',
       'anatomy/integrations/',
-      'scope:',
       '`reference`',
       '`copy`',
       '0004-scopes',
       'excluded',
     ])
       expect(t, s).toContain(s)
+  })
+
+  it('integration-note keys match the parser; no scope-routing claim (ADR-0004 open)', () => {
+    const src = /KEYS = \(([^)]*)\)/.exec(read(INTEGRATIONS))?.[1] ?? ''
+    const keys = [...src.matchAll(/"(\w+)"/g)].map(m => m[1])
+    expect(keys).toContain('scopes')
+    const install = page('connectors', 'install-a-connector')
+    const pages = [install, page('operations', 'scopes')]
+    const bound = pages.flatMap(t => t.split('\n').filter(l => /^(4\. |- )Bind/.test(l)))
+    const listed = /Frontmatter keys only: ([^(]*)/.exec(install)?.[1] ?? ''
+    expect(bound).toHaveLength(2)
+    for (const [, k] of [...bound, listed].join('\n').matchAll(/`(\w+)(?::|`,)/g))
+      expect(keys, k).toContain(k)
+    expect(pages.join('\n')).not.toMatch(/lands (there|in that scope)/i)
   })
 
   it('secrets-migration: export/import, passphrase, vault refusal, conflicts, force, profile, keychain fallback', () => {
