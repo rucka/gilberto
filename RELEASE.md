@@ -18,7 +18,7 @@ pnpm release final --version 1.0.0
 
 - Needs `gh` installed and authenticated; `--dry-run` does not.
 - Only tags on `origin` count (no `origin`: local tags).
-- Plan reads the local tree but CI releases `main`: refused unless `HEAD` equals freshly fetched `origin/main` (no `origin`: not checked).
+- Plan reads the local tree but CI releases `main`: refused unless `HEAD` equals freshly fetched `origin/main` (no `origin`: not checked). Also refused when `git status --porcelain` is non-empty (untracked included): CI ignores local changes.
 - Refusal exits 1 with `Refused: <reason>`: `--version` not above the last final, backward channel, no pending changesets and no `--version`.
 
 ## Changesets

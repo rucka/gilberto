@@ -1,4 +1,6 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -13,6 +15,7 @@ type RunDeps = {
   changesets: string[]
   tags: string[]
   atOriginMain: () => boolean
+  clean: () => boolean
   authed: () => boolean
   gh: (args: string[]) => number
   log: (s: string) => void
@@ -43,6 +46,7 @@ function harness(
     tags: string[]
     authed: boolean
     atOriginMain: boolean
+    clean: boolean
     ghStatus: number
   }> = {},
 ) {
@@ -55,6 +59,7 @@ function harness(
       changesets: over.changesets ?? [cs('minor')],
       tags: over.tags ?? [],
       atOriginMain: () => over.atOriginMain ?? true,
+      clean: () => over.clean ?? true,
       authed: () => over.authed ?? true,
       gh: args => {
         calls.push(args)
@@ -140,6 +145,12 @@ describe('buildPlan', () => {
 })
 
 describe('run', () => {
+  it.each([[['pre']], [['pre', '--dry-run']]])('refuses when tree is dirty %j', argv => {
+    const h = harness({ clean: false })
+    expect(h.code(argv)).toBe(1)
+    expect(h.err.join()).toMatch(/Refused: working tree is not clean/)
+    expect(h.calls).toEqual([])
+  })
   it.each([[['pre']], [['pre', '--dry-run']]])('refuses when HEAD is not origin/main %j', argv => {
     const h = harness({ atOriginMain: false })
     expect(h.code(argv)).toBe(1)
@@ -245,4 +256,60 @@ describe('AC5 root docs', () => {
     expect(
       (JSON.parse(read('package.json')) as { scripts: Record<string, string> }).scripts['release'],
     ).toBe('node scripts/release.js'))
+})
+
+describe('real git deps', () => {
+  const git = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, encoding: 'utf8' })
+  const { realDeps } = require(join(root, 'scripts/release.js')) as {
+    realDeps: (r: string) => RunDeps
+  }
+  function repo() {
+    const base = mkdtempSync(join(tmpdir(), 'rel-'))
+    const bare = join(base, 'o.git')
+    const wc = join(base, 'wc')
+    git(base, 'init', '--bare', '-b', 'main', bare)
+    git(base, 'init', '-b', 'main', wc)
+    git(wc, 'config', 'user.email', 't@t')
+    git(wc, 'config', 'user.name', 't')
+    mkdirSync(join(wc, 'apps/cli'), { recursive: true })
+    mkdirSync(join(wc, '.changeset'))
+    writeFileSync(join(wc, 'apps/cli/package.json'), '{"version":"0.1.0"}')
+    writeFileSync(join(wc, '.changeset/a.md'), "---\n'g': minor\n---\n")
+    git(wc, 'add', '.')
+    git(wc, 'commit', '-m', 'init')
+    git(wc, 'remote', 'add', 'origin', bare)
+    git(wc, 'push', '-u', 'origin', 'main')
+    return wc
+  }
+  const go = (wc: string, argv: string[]) => {
+    const err: string[] = []
+    const out: string[] = []
+    const code = run(argv, {
+      ...realDeps(wc),
+      log: (s: string) => out.push(s),
+      error: (s: string) => err.push(s),
+    })
+    return { code, out: out.join('\n'), err: err.join('\n') }
+  }
+  it('atOriginMain true at origin/main, false when ahead', () => {
+    const wc = repo()
+    expect(realDeps(wc).atOriginMain()).toBe(true)
+    writeFileSync(join(wc, 'x'), '1')
+    git(wc, 'add', '.')
+    git(wc, 'commit', '-m', 'x')
+    expect(realDeps(wc).atOriginMain()).toBe(false)
+  })
+  it.each([[['pre']], [['pre', '--dry-run']]])('refuses untracked major changeset %j', argv => {
+    const wc = repo()
+    writeFileSync(join(wc, '.changeset/zz.md'), "---\n'g': major\n---\n")
+    const r = go(wc, argv)
+    expect(r.code).toBe(1)
+    expect(r.err).toMatch(/Refused: working tree is not clean/)
+    expect(r.out).not.toMatch(/v1\.0\.0/)
+  })
+  it('clean tree plans', () => {
+    const r = go(repo(), ['pre', '--dry-run'])
+    expect(r.code).toBe(0)
+    expect(r.out).toMatch(/v0\.2\.0-pre\.0/)
+  })
 })

@@ -72,6 +72,10 @@ function run(argv, deps) {
     deps.error('Refused: HEAD is not origin/main (CI releases main): checkout and pull main')
     return 1
   }
+  if (!deps.clean()) {
+    deps.error('Refused: working tree is not clean (CI plans from main): commit or stash changes')
+    return 1
+  }
   const bump = parseBumps(deps.changesets)
   const p = buildPlan({
     channel: o.channel,
@@ -118,8 +122,10 @@ function realDeps(root) {
     git('fetch', '--quiet', 'origin', 'main')
     return git('rev-parse', 'HEAD').trim() === git('rev-parse', 'origin/main').trim()
   }
+  const clean = () => git('status', '--porcelain').trim() === ''
   return {
     atOriginMain,
+    clean,
     version: JSON.parse(readFileSync(join(root, 'apps/cli/package.json'), 'utf8')).version,
     changesets: readdirSync(dir)
       .filter(f => f.endsWith('.md') && f !== 'README.md')
@@ -132,7 +138,7 @@ function realDeps(root) {
   }
 }
 
-module.exports = { parseBumps, nextBase, buildPlan, run, USAGE }
+module.exports = { parseBumps, nextBase, buildPlan, run, realDeps, USAGE }
 
 if (require.main === module) {
   const argv = process.argv.slice(2)
