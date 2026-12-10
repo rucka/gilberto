@@ -27,7 +27,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <RootProvider
           theme={{ attribute: 'class', defaultTheme: 'system', enableSystem: true }}
-          search={{ options: { type: 'static' } }}>
+          search={{ options: { type: 'static', api: '/search.json' } }}>
           {children}
         </RootProvider>
       </body>

@@ -1,4 +1,8 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test } from '../../playwright/e2e-fixture'
+import { redirects } from '../../redirects.mjs'
+import { renderRedirects } from '../../scripts/redirects-file.mjs'
 
 test('a docs page loads', async ({ page }) => {
   const res = await page.goto('/docs/getting-started/install')
@@ -35,8 +39,24 @@ test('/llms.txt is served', async ({ request }) => {
   expect(await res.text()).toContain('/docs/')
 })
 
-test('an old URL redirects to its new page', async ({ page }) => {
-  const res = await page.goto('/docs/use-cases/bootstrap-a-vault')
-  expect(res?.request().redirectedFrom()?.url()).toContain('/docs/use-cases/bootstrap-a-vault')
-  await expect(page).toHaveURL('/docs/guides/vault/bootstrap-a-vault')
+test('/llms-full.txt is served', async ({ request }) => {
+  const res = await request.get('/llms-full.txt')
+  expect(res.status()).toBe(200)
+  expect(await res.text()).toContain('# ')
+})
+
+test('the build-time search index is emitted', async ({ request }) => {
+  const res = await request.get('/search.json')
+  expect(res.status()).toBe(200)
+  expect(await res.text()).toContain('Morning briefing')
+})
+
+// The static server does not apply _redirects (Cloudflare Pages does): assert the generated file and that every target exists.
+test('every legacy URL is in _redirects and its target is served', async ({ request }) => {
+  const file = readFileSync(join(process.cwd(), 'out', '_redirects'), 'utf8')
+  expect(file).toBe(renderRedirects(redirects))
+  for (const r of redirects) {
+    expect(file).toContain(`${r.source} ${r.destination} 301`)
+    expect((await request.get(r.destination)).status(), r.destination).toBe(200)
+  }
 })

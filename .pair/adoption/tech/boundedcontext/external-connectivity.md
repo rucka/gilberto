@@ -17,7 +17,7 @@ Strategic stance (PRD §6 P0#4 + D-37 §3.3): *no cloud backend; the AI assistan
 
 - **External Integrations** provides utilities (`utility-fetch-{rss,gmail,oura,withings}`, `utility-calendar-gcalcli`, `utility-email-send`, `utility-slack-send`, `utility-calendar-create-event`) that are invoked synchronously by the cross-pillar dispatcher `gilberto-capability-fetch` and by ACT capabilities. Provider state machines (where required) live in JSON sidecars (`_state.json`).
 - **Scheduling Infrastructure** generates and registers `~/Library/LaunchAgents/com.gilberto.*` plists (macOS) / cron entries / systemd user timers (Linux) at bootstrap, and provides Claude Code hooks (SessionStart / PreCompact / SessionEnd). It does not execute skills directly; it triggers them.
-- Cross-context: this context **provides** data and event triggers to Vault Runtime; it **is consumed by** Distribution & Lifecycle only at release time (npm registry publish, Pages/Vercel deploy — not part of runtime).
+- Cross-context: this context **provides** data and event triggers to Vault Runtime; it **is consumed by** Distribution & Lifecycle only at release time (npm registry publish, Cloudflare Pages deploy — not part of runtime).
 
 ## Integration Patterns
 
