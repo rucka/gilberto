@@ -60,9 +60,18 @@ describe('website deploy workflows (AC-6)', () => {
   })
 
   it('deploy script rejects a preview --branch main unless --prod', () => {
-    const env = { ...process.env, CLOUDFLARE_API_TOKEN: 'x', CLOUDFLARE_ACCOUNT_ID: 'y', CF_PAGES_PROJECT: 'p' }
+    const env = {
+      ...process.env,
+      CLOUDFLARE_API_TOKEN: 'x',
+      CLOUDFLARE_ACCOUNT_ID: 'y',
+      CF_PAGES_PROJECT: 'p',
+    }
     const run = (...a: string[]) =>
-      spawnSync('./scripts/workflows/deploy-website.sh', [...a, '--dry-run'], { cwd: REPO, env, encoding: 'utf8' })
+      spawnSync('./scripts/workflows/deploy-website.sh', [...a, '--dry-run'], {
+        cwd: REPO,
+        env,
+        encoding: 'utf8',
+      })
     const bad = run('--branch', 'main')
     expect(bad.status).not.toBe(0)
     expect(bad.stdout).not.toContain('Command: wrangler')
@@ -121,7 +130,12 @@ describe('deploy enablement doc (AC-7)', () => {
 
   it('RELEASE.md ties the deploy to final, the gate variable and the manual workflow (AC-7b)', () => {
     const t = read('RELEASE.md')
-    for (const k of ['only on `final`', 'WEBSITE_DEPLOY_ENABLED', 'wrangler pages deploy', 'deploy-website.yml'])
+    for (const k of [
+      'only on `final`',
+      'WEBSITE_DEPLOY_ENABLED',
+      'wrangler pages deploy',
+      'deploy-website.yml',
+    ])
       expect(t, k).toContain(k)
   })
 
