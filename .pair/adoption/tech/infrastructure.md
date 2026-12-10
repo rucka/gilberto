@@ -3,7 +3,7 @@
 ## Hosting
 
 - CLI: npm registry (`gilberto`)
-- Website: Vercel (primary) / GitHub Pages (fallback)
+- Website: static export on Cloudflare Pages (direct upload via wrangler) — [ADL](../decision-log/2026-12-10-website-cloudflare-pages.md)
 - Source: `github.com/rucka/gilberto`
 - No application backend; no database hosting
 
@@ -19,7 +19,7 @@
 
 - SemVer via Changesets; release dispatch-only
 - CLI on npm as `gilberto` + `@foomakers/gilberto-vault-bootstrap` (fixed group): finals on `latest`, pre/rc on `next`
-- Website auto-deploys on tag (Vercel)
+- Website deploys to Cloudflare Pages on final release (gated by `WEBSITE_DEPLOY_ENABLED`)
 - Marketplaces: Claude Code (primary) · self-hosted `marketplace.json` · skills.sh · Codex (best-effort)
 - Alt installers post-v1: `curl ... | sh`, Homebrew
 
@@ -27,13 +27,13 @@
 
 - dev: developer machine (`gilberto install --dry-run` reads source directly)
 - prod: end-user machines (each `$GILBERTO_ROOT` independent)
-- No staging (Vercel previews substitute)
+- No staging (Cloudflare Pages PR previews via `--branch` substitute)
 
 ## Secrets
 
 - No central secret store
 - OAuth tokens/secrets in OS keychain (fallback `~/.config/gilberto/secrets/`, outside the vault) — see [ADR-0003](adr/0003-connector-plugins.md)
-- CI: `NPM_TOKEN`, `VERCEL_TOKEN` as repo secrets
+- CI: `NPM_TOKEN`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` as repo secrets (`CF_PAGES_PROJECT` as repo variable)
 - No telemetry by default (opt-in only post-v1)
 
 ## User-Side Scheduling
@@ -55,7 +55,6 @@
 - GitHub stars / forks (weekly)
 - npm install count (weekly)
 - Issue triage weekly; SLA: critical ≤1 week, others ≤1 month
-- Vercel Analytics (free) for website
 - No APM (no backend)
 
 ## Security
@@ -69,7 +68,7 @@
 
 ## DevOps
 
-- No IaC (Vercel-managed)
+- No IaC (Cloudflare Pages project managed in the dashboard)
 - No containers in v1
 - Reproducibility via lockfile
 

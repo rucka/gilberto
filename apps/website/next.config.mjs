@@ -1,12 +1,12 @@
 import { createMDX } from 'fumadocs-mdx/next'
-import { redirects } from './redirects.mjs'
 
 const withMDX = createMDX()
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   transpilePackages: ['@gilberto/brand'],
-  redirects: async () => redirects,
+  output: 'export',
+  images: { unoptimized: true },
 }
 
 export default withMDX(nextConfig)

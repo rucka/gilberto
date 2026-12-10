@@ -16,6 +16,8 @@ Tooling Preference
 
 Story #227. `tech-stack.md` allowed Playwright website E2E "only if/when complexity warrants"; the site now has a landing page, legacy redirects, client search and `/llms.txt`, which component tests cannot cover. The docs-staleness check needs a TypeScript script runner.
 
+> Amended by [2026-12-10-website-cloudflare-pages](2026-12-10-website-cloudflare-pages.md): e2e serves the static `out/`, not `next start`; redirects are asserted on `out/_redirects`.
+
 ## Decision
 
 - `@playwright/test` (pinned to the lockfile's Playwright, 1.62.1) runs `apps/website` e2e: production build + `next start`, Chromium only, retries 1, every non-localhost request aborted and failing the test.

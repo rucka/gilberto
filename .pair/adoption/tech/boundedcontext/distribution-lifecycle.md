@@ -21,13 +21,13 @@ This context is what makes adoption possible. Without a coherent install path, b
 - **Distribution & Onboarding** owns the CLI scaffold (commander/yargs), distribution adapters (Claude Code marketplace, Codex, generic), the website (landing + reference docs + auto-generated releases index), brand assets, and the GitHub Release Action.
 - **Vault Lifecycle** owns the five `gilberto-process-vault-*` processes plus `mechanic-vault-{new,promote,collapse}`. These are *skill source* in the dataset; at runtime they execute inside the user's vault (technically Vault Runtime territory), but their *design and lifecycle* belong here because they are invoked by the CLI and exist to manage the instance, not to operate on personal data.
 - **Plugin Ecosystem (CLI surface)** owns the `gilberto plugin {...}` commands. The plugin protocol (manifest schema, registry semantics, routing rules) lives in Vault Runtime; this context provides the user-facing entry points that mutate the plugin state on disk.
-- Cross-context: this context **provides** the on-disk artefacts that Vault Runtime consumes (skills, anatomy templates, plugin contents, scaffolding). It **invokes** External Connectivity only at release time (npm registry publish, Pages/Vercel deploy).
+- Cross-context: this context **provides** the on-disk artefacts that Vault Runtime consumes (skills, anatomy templates, plugin contents, scaffolding). It **invokes** External Connectivity only at release time (npm registry publish, Cloudflare Pages deploy).
 
 ## Integration Patterns
 
 - **Filesystem-as-contract (ACL) outbound** — the CLI never calls into the runtime; it writes files (skills, anatomy templates, plugins, plists) to the user's filesystem. The contract is the documented on-disk layout + the manifest/version schema. Fork-on-write protects user customisations during upgrade.
 - **Synchronous in-process** within the CLI — `gilberto install` invokes `gilberto-process-vault-bootstrap` as an in-process skill execution against the target directory; same pattern for `update` ↔ `vault-upgrade`, etc.
-- **Out-of-band release** — at git tag, the GitHub Release Action publishes to the npm registry and deploys the website (Pages/Vercel) and appends release notes. No runtime traffic; pipelines are external systems.
+- **Out-of-band release** — at git tag, the GitHub Release Action publishes to the npm registry and deploys the website (Cloudflare Pages) and appends release notes. No runtime traffic; pipelines are external systems.
 - **Anti-corruption layer for AI-assistant runtimes** — distribution adapters (`apps/cli/src/distribution/adapters/{claude-code,codex,generic}/`) translate the canonical dataset format into per-runtime formats (Anthropic plugin marketplace, Codex frontmatter superset, generic drop-in). New assistant support is a new adapter; the canonical dataset never changes.
 
 ## Data Ownership

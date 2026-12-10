@@ -35,7 +35,7 @@ A second consequence: integration is dominated by **filesystem-as-contract**. Th
 | Distribution & Lifecycle  | Vault Runtime             | Filesystem-as-contract (ACL)             | CLI writes skills/anatomy/plugins to disk; runtime reads them. Versioned via manifests.        |
 | Vault Runtime             | External Connectivity     | Synchronous in-process                   | Capabilities invoke utilities directly inside skill execution; no service boundary.            |
 | External Connectivity     | Vault Runtime             | Asynchronous trigger (OS scheduling)     | launchd/cron/systemd fires skill invocations at cadences declared in anatomy preferences.      |
-| Distribution & Lifecycle  | External Connectivity     | Out-of-band release pipeline             | Only at release time (npm publish, Pages/Vercel deploy). Not part of runtime.                  |
+| Distribution & Lifecycle  | External Connectivity     | Out-of-band release pipeline             | Only at release time (npm publish, Cloudflare Pages deploy). Not part of runtime.                  |
 | Distribution & Lifecycle  | Distribution & Lifecycle  | Anti-corruption layer (assistant adapters) | Canonical dataset → per-runtime format (Anthropic marketplace, Codex, generic). New runtime = new adapter. |
 
 Pattern counts: **sync 1**, **async 1**, **ACL 2** (filesystem contract + assistant adapters), **out-of-band 1**.

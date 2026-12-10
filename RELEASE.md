@@ -40,7 +40,7 @@ pnpm release final --version 1.0.0
 - A prerelease never moves `latest`.
 - No cleanup step: prereleases stay on npm.
 - GitHub Release body = the `## <version>` section of `apps/cli/CHANGELOG.md` (`scripts/release-notes.js`); no section: `--generate-notes` with a `::warning::`.
-- Website deploys only on `final`, after a successful publish and only when repo variable `WEBSITE_DEPLOY_ENABLED == 'true'` (separate job; a deploy failure does not undo the release). `deploy-website.yml` stays manually dispatchable.
+- Website deploys only on `final`, after a successful publish and only when repo variable `WEBSITE_DEPLOY_ENABLED == 'true'` (separate job; a deploy failure does not undo the release). The site is a static export deployed to Cloudflare Pages (`wrangler pages deploy`, secrets `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID`, variable `CF_PAGES_PROJECT`; setup in [apps/website/README.md](apps/website/README.md)). `deploy-website.yml` stays manually dispatchable.
 
 ## Version rules
 

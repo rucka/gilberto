@@ -39,36 +39,67 @@ describe('website deploy workflows (AC-6)', () => {
   const preview = wf('website-preview-deploy.yml')
   const prod = wf('deploy-website.yml')
 
-  it('previews PRs touching the site or the brand, gated on the repo variable', () => {
+  it('previews PRs touching the site or the brand, gated on the repo variable and same-repo PRs', () => {
     expect(preview).toMatch(/pull_request:[\s\S]*paths:[\s\S]*'apps\/website\/\*\*'/)
     expect(preview).toContain("- 'packages/brand/**'")
-    expect(preview).toContain("if: vars.WEBSITE_DEPLOY_ENABLED == 'true'")
+    expect(preview).toContain("vars.WEBSITE_DEPLOY_ENABLED == 'true'")
+    expect(preview).toContain('github.event.pull_request.head.repo.full_name == github.repository')
     expect(preview).toContain('environment_url="${{ steps.deploy.outputs.url }}"')
   })
 
+  it('previews with --branch <pr-branch> and posts or updates the URL on the PR', () => {
+    expect(preview).toContain('deploy-website.sh --branch "$PR_BRANCH"')
+    expect(preview).toContain('PR_BRANCH: ${{ github.head_ref || github.ref_name }}')
+    expect(preview).toContain('<!-- website-preview -->')
+    expect(preview).toMatch(/gh api -X (PATCH|POST)/)
+  })
+
   it('deploys production manually, from main only, gated on the repo variable', () => {
-    expect(prod).toMatch(/^on:\s+workflow_dispatch:\s*$/m)
+    expect(prod).toMatch(/^on:\s+workflow_dispatch:/m)
     expect(prod).not.toMatch(/^\s+(push|pull_request):/m)
     expect(prod).toContain("if: vars.WEBSITE_DEPLOY_ENABLED == 'true'")
     expect(prod).toContain('"${{ github.ref }}" != "refs/heads/main"')
+    expect(prod).toContain('deploy-website.sh --prod')
   })
 
-  it.each([preview, prod])('grants no write permission beyond deployments', y => {
-    const writes = [...y.matchAll(/^\s+([a-z-]+): write$/gm)].map(m => m[1])
-    expect(writes).toEqual(['deployments'])
+  it.each([
+    ['preview', preview],
+    ['prod', prod],
+  ])('%s passes the Cloudflare secrets and project var, no Vercel', (_n, y) => {
+    expect(y).toContain('CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}')
+    expect(y).toContain('CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}')
+    expect(y).toContain('CF_PAGES_PROJECT: ${{ vars.CF_PAGES_PROJECT }}')
+    expect(y).not.toMatch(/vercel/i)
+  })
+
+  it('grants no write permission beyond deployments (and PR comments on the preview)', () => {
+    const writes = (y: string) => [...y.matchAll(/^\s+([a-z-]+): write$/gm)].map(m => m[1])
+    expect(writes(prod)).toEqual(['deployments'])
+    expect(writes(preview)).toEqual(['deployments', 'pull-requests'])
   })
 })
 
 describe('deploy enablement doc (AC-7)', () => {
-  it('lists the maintainer steps', () => {
+  it('lists the maintainer steps for Cloudflare Pages', () => {
     const readme = read('apps', 'website', 'README.md')
     for (const k of [
-      'Vercel project',
-      'VERCEL_TOKEN',
-      'VERCEL_ORG_ID',
-      'VERCEL_PROJECT_ID',
+      'Cloudflare Pages project',
+      'CLOUDFLARE_API_TOKEN',
+      'CLOUDFLARE_ACCOUNT_ID',
+      'CF_PAGES_PROJECT',
       'WEBSITE_DEPLOY_ENABLED',
+      '--branch',
     ])
       expect(readme, k).toContain(k)
+    expect(readme).not.toMatch(/vercel/i)
+  })
+
+  it.each([
+    ['RELEASE.md', ['RELEASE.md']],
+    ['infrastructure.md', ['.pair', 'adoption', 'tech', 'infrastructure.md']],
+  ])('%s describes Cloudflare Pages, not Vercel', (_n, p) => {
+    const t = read(...p)
+    expect(t).toMatch(/Cloudflare Pages/)
+    expect(t).not.toMatch(/vercel/i)
   })
 })
