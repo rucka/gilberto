@@ -92,6 +92,7 @@ No `Effort` field — story points live in story body.
 
 - Type: `initiative`, `epic`, `user story`
 - Area: `cli`, `dataset`, `website`, `plugin`, `docs`, `infra`
+- Release: `no-changeset` — PR needs no changeset (no user-facing change); escape for the `changeset` check
 - Standard: `bug`, `enhancement`, `documentation`, `duplicate`, `good first issue`, `help wanted`, `invalid`, `question`, `wontfix`
 
 ### Status Transitions
