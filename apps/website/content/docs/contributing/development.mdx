@@ -35,4 +35,4 @@ Every user-facing PR carries a changeset: `.changeset/<story-id>.md`, with the p
 Add the thing, in one line.
 ```
 
-A PR with no release-relevant change takes the `no-changeset` label instead. A merge never releases: releases are dispatched by hand (`pre`, `rc`, `final`) and listed on [Releases](/docs/releases). Details: [release process decision](https://github.com/rucka/gilberto/blob/main/.pair/adoption/decision-log/2026-11-02-release-process.md).
+A PR with no release-relevant change takes the `no-changeset` label instead. A merge never releases: releases are dispatched by hand with `pnpm release <pre|rc|final> [--dry-run]` (prints the plan, then dispatches `version.yml`; see [RELEASE.md](https://github.com/rucka/gilberto/blob/main/RELEASE.md)) and listed on [Releases](/docs/releases). Details: [release process decision](https://github.com/rucka/gilberto/blob/main/.pair/adoption/decision-log/2026-11-02-release-process.md).

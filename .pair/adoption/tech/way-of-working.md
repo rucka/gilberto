@@ -171,7 +171,7 @@ No `Effort` field — story points live in story body.
 ## Release
 
 - Changesets (`@changesets/cli`), no pre mode; every user-facing PR carries `.changeset/<story>.md`
-- Dispatch-only, never merge-triggered: `gh workflow run version.yml -f channel=<pre|rc|final> [-f version=X.Y.Z]` → `version.yml` (changeset version, `scripts/release-plan.js`, tag) → dispatches `release.yml` (quality gate, pack check, `scripts/publish.js`, GitHub Release, smoke)
+- Dispatch-only, never merge-triggered: `pnpm release <pre|rc|final> [--version X.Y.Z] [--dry-run]` (plan, then dispatch; guide: root `RELEASE.md`), equivalent to `gh workflow run version.yml -f channel=<pre|rc|final> [-f version=X.Y.Z]` → `version.yml` (changeset version, `scripts/release-plan.js`, tag) → dispatches `release.yml` (quality gate, pack check, `scripts/publish.js`, GitHub Release, smoke)
 - Channels forward-only `pre` → `rc` → `final`, skippable: pre/rc `X.Y.Z-<ch>.N` on npm `next`, ephemeral commit + tag only; final `X.Y.Z` on npm `latest`, version commit + CHANGELOG on `main`
 - Fixed group `gilberto` + `@foomakers/gilberto-vault-bootstrap`; plugin manifests unversioned (track the commit)
 - SemVer, 0.x: breaking → minor; on-demand cadence

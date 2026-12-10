@@ -1,0 +1,63 @@
+# Release
+
+Source of truth: [ADL 2026-11-02-release-process](.pair/adoption/decision-log/2026-11-02-release-process.md). Dev setup: [DEVELOPMENT.md](DEVELOPMENT.md). Contribution rules: [CONTRIBUTING.md](CONTRIBUTING.md). Website copy: [contributing/development.mdx](apps/website/content/docs/contributing/development.mdx).
+
+## Dispatch model
+
+- Releases are dispatched by hand, never merge-triggered.
+- `pnpm release <pre|rc|final> [--version X.Y.Z] [--dry-run]` prints the plan, then runs `gh workflow run version.yml`.
+- `version.yml`: `changeset version`, `scripts/release-plan.js`, commit/tag, then dispatches `release.yml`.
+- `release.yml`: quality gate, pack check, `scripts/publish.js`, GitHub Release, smoke.
+- CI is authoritative: the local plan uses the same `plan()` but a refused plan never reaches CI.
+
+```bash
+pnpm release pre --dry-run       # print only: Release vX.Y.Z-pre.N (pre, base X.Y.Z) → npm next
+pnpm release pre                 # dispatch version.yml channel=pre
+pnpm release final --version 1.0.0
+```
+
+- Needs `gh` installed and authenticated; `--dry-run` does not.
+- Only tags on `origin` count (no `origin`: local tags).
+- Refusal exits 1 with `Refused: <reason>`: `--version` not above the last final, backward channel, no pending changesets and no `--version`.
+
+## Changesets
+
+- Every user-facing PR carries `.changeset/<story>.md`.
+- A PR with no release-relevant change takes the `no-changeset` label instead (enforced by the `changeset` CI check).
+- 0.x: a breaking change is `minor`.
+- Base version = `--version` or `apps/cli` version bumped by the highest pending bump (`major`/`minor`/`patch`).
+
+## Channels
+
+| Channel | Version        | npm dist-tag | Commit                          |
+| ------- | -------------- | ------------ | ------------------------------- |
+| `pre`   | `X.Y.Z-pre.N`  | `next`       | ephemeral, tag only             |
+| `rc`    | `X.Y.Z-rc.N`   | `next`       | ephemeral, tag only             |
+| `final` | `X.Y.Z`        | `latest`     | version commit + CHANGELOG on `main` |
+
+- Forward-only `pre` → `rc` → `final`, skippable.
+- A prerelease never moves `latest`.
+- No cleanup step: prereleases stay on npm.
+
+## Version rules
+
+- `--version` must be strictly above the last final tag.
+- Fixed group: `gilberto` + `@foomakers/gilberto-vault-bootstrap` share one version; plugin manifests are unversioned.
+
+## Workflows
+
+- `.github/workflows/version.yml`: dispatch entry (inputs `channel`, `version`).
+- `.github/workflows/release.yml`: publish.
+- `.github/workflows/changeset.yml`: PR changeset check.
+
+## Secrets
+
+- `NPM_TOKEN`: npm publish. Missing token: GitHub Release is still created, npm publish skipped with a warning.
+- `GITHUB_TOKEN`: workflow default; no other secrets.
+
+## Rollback
+
+- Not yet released: fix forward on `main`, dispatch a new prerelease.
+- Bad prerelease: leave it (ADL: prereleases stay); dispatch the next `pre`/`rc`.
+- Bad final: `npm deprecate gilberto@X.Y.Z "<reason>"`, move `latest` back with `npm dist-tag add gilberto@<good> latest`, then ship a patch final.
+- Hotfix: branch off `main`, fix + changeset, merge, dispatch `final`.

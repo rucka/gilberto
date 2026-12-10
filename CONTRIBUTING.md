@@ -56,6 +56,8 @@ If you bypass, fix the underlying issue in the next commit. Repeated bypasses de
 
 Use [`.github/pull_request_template.md`](.github/pull_request_template.md). Body includes `Closes #<issue>` for auto-close.
 
+Setup and scripts: [DEVELOPMENT.md](DEVELOPMENT.md). Releasing: [RELEASE.md](RELEASE.md).
+
 ## Skill tests
 
 Skill tests run with pytest via workspace `tools/skill-tests` (part of `pnpm quality-gate`).
