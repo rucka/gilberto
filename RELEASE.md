@@ -39,6 +39,8 @@ pnpm release final --version 1.0.0
 - Forward-only `pre` → `rc` → `final`, skippable.
 - A prerelease never moves `latest`.
 - No cleanup step: prereleases stay on npm.
+- GitHub Release body = the `## <version>` section of `apps/cli/CHANGELOG.md` (`scripts/release-notes.js`); no section: `--generate-notes` with a `::warning::`.
+- Website deploys only on `final`, after a successful publish and only when repo variable `WEBSITE_DEPLOY_ENABLED == 'true'` (separate job; a deploy failure does not undo the release). `deploy-website.yml` stays manually dispatchable.
 
 ## Version rules
 
@@ -48,7 +50,8 @@ pnpm release final --version 1.0.0
 ## Workflows
 
 - `.github/workflows/version.yml`: dispatch entry (inputs `channel`, `version`).
-- `.github/workflows/release.yml`: publish.
+- `.github/workflows/release.yml`: publish, GitHub Release, website deploy on final.
+- `.github/workflows/deploy-website.yml`: production docs deploy (manual or called by `release.yml`).
 - `.github/workflows/changeset.yml`: PR changeset check.
 
 ## Secrets

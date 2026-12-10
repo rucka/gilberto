@@ -24,6 +24,7 @@ jobs:
     outputs:
       published: ${{ steps.publish.outputs.published }}
       version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -102,10 +103,25 @@ jobs:
         run: |
           FLAGS=()
           [ "$PRE" = true ] && FLAGS+=(--prerelease --latest=false)
+          if node scripts/release-notes.js "${VERSION#v}" > "$RUNNER_TEMP/notes.md"; then
+            FLAGS+=(--notes-file "$RUNNER_TEMP/notes.md")
+          else
+            echo "::warning::No CHANGELOG section for ${VERSION#v} — falling back to generated notes"
+            FLAGS+=(--generate-notes)
+          fi
           gh release create "$VERSION" \
             --title "$VERSION" \
-            --generate-notes \
             --verify-tag "${FLAGS[@]}"
+
+  deploy-website:
+    name: Deploy website (final only)
+    needs: release
+    if: needs.release.outputs.published == 'true' && needs.release.outputs.prerelease == 'false'
+    permissions:
+      contents: read
+      deployments: write
+    uses: ./.github/workflows/deploy-website.yml
+    secrets: inherit
 
   smoke:
     name: Smoke (${{ matrix.os }}, node ${{ matrix.node }})

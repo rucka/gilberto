@@ -1,10 +1,11 @@
-# Production website deploy to Vercel (mirrors pair). Manual only.
+# Production website deploy to Vercel (mirrors pair). Manual, or called by release.yml on a final release.
 # Gated: runs only when repo variable WEBSITE_DEPLOY_ENABLED == 'true'.
 # Secrets: VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID.
 name: Deploy Website (production)
 
 on:
   workflow_dispatch:
+  workflow_call:
 
 concurrency:
   group: deploy-website-production

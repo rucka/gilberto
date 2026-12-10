@@ -23,6 +23,9 @@ const readJson = (p: string): Record<string, unknown> =>
   JSON.parse(readFileSync(join(root, p), 'utf8')) as Record<string, unknown>
 const config = readJson('.changeset/config.json')
 const preExists = existsSync(join(root, '.changeset/pre.json'))
+const { extractNotes } = require(join(root, 'scripts/release-notes.js')) as {
+  extractNotes: (changelog: string, version: string) => string | null
+}
 const PKGS = ['gilberto', '@foomakers/gilberto-vault-bootstrap']
 
 describe('release config (AC2/AC3, r0-4)', () => {
@@ -147,5 +150,88 @@ describe('publish (r0-1/r0-2)', () => {
     const wf = readFileSync(join(root, '.github/workflows/version.yml'), 'utf8')
     expect(wf).toMatch(/workflow_dispatch/)
     expect(wf).not.toMatch(/^\s*push:/m)
+  })
+})
+
+const CHANGELOG = `# gilberto
+
+## 0.2.0
+
+### Minor Changes
+
+- feat b
+
+## 0.2.0-pre.0
+
+- pre note
+
+## 0.1.0
+
+### Patch Changes
+
+- last note
+`
+
+describe('release notes extractor (AC1/AC2)', () => {
+  it('returns the section body up to the next heading', () => {
+    const n = extractNotes(CHANGELOG, '0.2.0')
+    expect(n).toContain('feat b')
+    expect(n).not.toContain('pre note')
+    expect(n).not.toMatch(/^## /m)
+  })
+  it('does not confuse a version with its prerelease', () =>
+    expect(extractNotes(CHANGELOG, '0.2.0-pre.0')).toMatch(/^- pre note$/m))
+  it('returns the last section to end of file', () =>
+    expect(extractNotes(CHANGELOG, '0.1.0')).toContain('last note'))
+  it('returns null when the section is missing', () => {
+    expect(extractNotes(CHANGELOG, '0.3.0')).toBeNull()
+    expect(extractNotes(CHANGELOG, '0.2')).toBeNull()
+    expect(extractNotes('', '0.1.0')).toBeNull()
+  })
+  it('CLI prints the section, exit 1 when missing', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'notes-'))
+    const f = join(dir, 'CHANGELOG.md')
+    writeFileSync(f, CHANGELOG)
+    const run = (v: string) =>
+      spawnSync('node', [join(root, 'scripts/release-notes.js'), v, f], { encoding: 'utf8' })
+    const ok = run('0.1.0')
+    expect(ok.status).toBe(0)
+    expect(ok.stdout).toContain('last note')
+    expect(run('9.9.9').status).toBe(1)
+  })
+})
+
+describe('release workflows (AC1-AC5)', () => {
+  const wf = (n: string) => readFileSync(join(root, '.github/workflows', n), 'utf8')
+  const release = wf('release.yml')
+  const deploy = wf('deploy-website.yml')
+  const jobBlock = (y: string, job: string) => {
+    const m = new RegExp(`^  ${job}:\\n([\\s\\S]*?)(?=^  \\S|(?![\\s\\S]))`, 'm').exec(y)
+    return m ? m[1] : ''
+  }
+  it('release uses the changelog notes file, falling back to generate-notes with a warning', () => {
+    expect(release).toMatch(/node scripts\/release-notes\.js/)
+    expect(release).toMatch(/--notes-file/)
+    expect(release).toMatch(/--generate-notes/)
+    expect(release).toMatch(/::warning::[^\n]*notes/i)
+  })
+  it('release exposes the prerelease output', () =>
+    expect(jobBlock(release, 'release')).toMatch(
+      /prerelease: \$\{\{ steps\.version\.outputs\.prerelease \}\}/,
+    ))
+  it('deploy-website job needs release, published and final only, reusable call', () => {
+    const j = jobBlock(release, 'deploy-website')
+    expect(j).toMatch(/needs: release/)
+    expect(j).toMatch(/needs\.release\.outputs\.published == 'true'/)
+    expect(j).toMatch(/needs\.release\.outputs\.prerelease == 'false'/)
+    expect(j).toMatch(/uses: \.\/\.github\/workflows\/deploy-website\.yml/)
+    expect(j).toMatch(/secrets: inherit/)
+    expect(j).toMatch(/deployments: write/)
+  })
+  it('deploy-website.yml keeps manual dispatch, adds workflow_call and stays gated on main', () => {
+    expect(deploy).toMatch(/^\s+workflow_dispatch:/m)
+    expect(deploy).toMatch(/^\s+workflow_call:/m)
+    expect(deploy).toMatch(/WEBSITE_DEPLOY_ENABLED == 'true'/)
+    expect(deploy).toMatch(/refs\/heads\/main/)
   })
 })
