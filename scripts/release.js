@@ -68,6 +68,10 @@ function run(argv, deps) {
     deps.error(USAGE)
     return 1
   }
+  if (!deps.atOriginMain()) {
+    deps.error('Refused: HEAD is not origin/main (CI releases main): checkout and pull main')
+    return 1
+  }
   const bump = parseBumps(deps.changesets)
   const p = buildPlan({
     channel: o.channel,
@@ -109,7 +113,13 @@ function realDeps(root) {
       : git('tag', '--list', 'v*').split('\n')
   ).filter(Boolean)
   const dir = join(root, '.changeset')
+  const atOriginMain = () => {
+    if (!hasOrigin) return true
+    git('fetch', '--quiet', 'origin', 'main')
+    return git('rev-parse', 'HEAD').trim() === git('rev-parse', 'origin/main').trim()
+  }
   return {
+    atOriginMain,
     version: JSON.parse(readFileSync(join(root, 'apps/cli/package.json'), 'utf8')).version,
     changesets: readdirSync(dir)
       .filter(f => f.endsWith('.md') && f !== 'README.md')

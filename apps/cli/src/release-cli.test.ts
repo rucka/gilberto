@@ -12,6 +12,7 @@ type RunDeps = {
   version: string
   changesets: string[]
   tags: string[]
+  atOriginMain: () => boolean
   authed: () => boolean
   gh: (args: string[]) => number
   log: (s: string) => void
@@ -41,6 +42,7 @@ function harness(
     changesets: string[]
     tags: string[]
     authed: boolean
+    atOriginMain: boolean
     ghStatus: number
   }> = {},
 ) {
@@ -52,6 +54,7 @@ function harness(
       version: over.version ?? '0.1.0',
       changesets: over.changesets ?? [cs('minor')],
       tags: over.tags ?? [],
+      atOriginMain: () => over.atOriginMain ?? true,
       authed: () => over.authed ?? true,
       gh: args => {
         calls.push(args)
@@ -137,6 +140,12 @@ describe('buildPlan', () => {
 })
 
 describe('run', () => {
+  it.each([[['pre']], [['pre', '--dry-run']]])('refuses when HEAD is not origin/main %j', argv => {
+    const h = harness({ atOriginMain: false })
+    expect(h.code(argv)).toBe(1)
+    expect(h.err.join()).toMatch(/Refused: HEAD is not origin\/main/)
+    expect(h.calls).toEqual([])
+  })
   it('AC1 dry-run prints plan, dispatches nothing', () => {
     const h = harness()
     expect(h.code(['pre', '--dry-run'])).toBe(0)
