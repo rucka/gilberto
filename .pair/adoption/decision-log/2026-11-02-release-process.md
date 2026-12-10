@@ -23,7 +23,7 @@ The alpha pipeline used Changesets pre mode (`next`) and a push-triggered `versi
 - pre/rc go to npm `next`, not GitHub Packages: `gilberto` is unscoped and cannot live on GitHub Packages; a single registry also keeps `npx gilberto@next` public.
 - No cleanup job (deleting pre/rc tags/package versions): npm forbids unpublish-reuse; prereleases stay.
 - No TS release state module: one ~40-line pure planner, tested in `release-contract.test.ts`. Amended (US-242): a thin CJS dispatch helper `pnpm release` (`scripts/release.js`) reuses `plan()` to print the plan and dispatch `version.yml`; `version.yml` stays the authority. Operator guide: root `RELEASE.md`.
-- No manual ZIP / KB artifacts, no website deploy (none exists yet).
+- No manual ZIP / KB artifacts. Amended (US-243): website deploy exists (#227) and runs on `final` only, via `release.yml` job `deploy-website` (reusable `workflow_call`, gated by `WEBSITE_DEPLOY_ENABLED`); GitHub Release notes come from the `apps/cli/CHANGELOG.md` section (`scripts/release-notes.js`).
 
 ## Alternatives Considered
 
