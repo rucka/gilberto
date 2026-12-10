@@ -65,7 +65,7 @@ describe('website deploy workflows (AC-6)', () => {
       spawnSync('./scripts/workflows/deploy-website.sh', [...a, '--dry-run'], { cwd: REPO, env, encoding: 'utf8' })
     const bad = run('--branch', 'main')
     expect(bad.status).not.toBe(0)
-    expect(bad.stdout).not.toContain('--branch main')
+    expect(bad.stdout).not.toContain('Command: wrangler')
     expect(run('--branch', 'feature/x').status).toBe(0)
     expect(run('--prod').status).toBe(0)
   })
