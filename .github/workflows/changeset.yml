@@ -1,0 +1,24 @@
+name: Changeset
+
+# Separate from ci.yml: that workflow skips .changeset/** paths, which would skip this check.
+# labeled/unlabeled re-run it when the no-changeset escape is toggled.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  changeset:
+    name: changeset
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require a changeset or the no-changeset label
+        env:
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: git diff --name-only --diff-filter=AM origin/main...HEAD | node scripts/changeset-check.js "$LABELS"
