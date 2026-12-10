@@ -63,5 +63,3 @@ next-env.d.ts
 apps/cli/plugins/
 .pytest_cache/
 
-# Vercel CLI link (project/org ids)
-.vercel/
