@@ -38,6 +38,7 @@
     "quality-gate": "turbo run ts:check test lint && pnpm prettier:fix && pnpm mdlint:fix && pnpm hygiene:check",
     "quality-gate:ci": "turbo run ts:check test lint && pnpm prettier:check && pnpm mdlint:check && pnpm hygiene:check",
     "hygiene:check": "node scripts/code-hygiene-check.js",
+    "release": "node scripts/release.js",
     "sync-deps": "echo 'sync-deps placeholder'",
     "pair:install": "pair-cli install",
     "pair:update": "pair-cli update",
