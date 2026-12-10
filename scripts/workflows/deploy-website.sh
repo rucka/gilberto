@@ -50,6 +50,9 @@ elif [ -z "$BRANCH" ]; then
   echo "Error: preview deploy needs --branch <name> (or use --prod)"
   usage
   exit 1
+elif [ "$BRANCH" = "main" ]; then
+  echo "Error: --branch main is the production branch; use --prod"
+  exit 1
 fi
 
 for var in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CF_PAGES_PROJECT; do

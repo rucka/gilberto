@@ -15,7 +15,7 @@ on:
 
 jobs:
   preview:
-    if: vars.WEBSITE_DEPLOY_ENABLED == 'true' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: vars.WEBSITE_DEPLOY_ENABLED == 'true' && (github.head_ref || github.ref_name) != 'main' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     permissions:
       contents: read

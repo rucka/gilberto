@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { REPO } from './docs-tree'
@@ -54,6 +55,21 @@ describe('website deploy workflows (AC-6)', () => {
     expect(preview).toMatch(/gh api -X (PATCH|POST)/)
   })
 
+  it('preview workflow refuses to run on main (production branch)', () => {
+    expect(preview).toMatch(/github\.head_ref \|\| github\.ref_name\) != 'main'/)
+  })
+
+  it('deploy script rejects a preview --branch main unless --prod', () => {
+    const env = { ...process.env, CLOUDFLARE_API_TOKEN: 'x', CLOUDFLARE_ACCOUNT_ID: 'y', CF_PAGES_PROJECT: 'p' }
+    const run = (...a: string[]) =>
+      spawnSync('./scripts/workflows/deploy-website.sh', [...a, '--dry-run'], { cwd: REPO, env, encoding: 'utf8' })
+    const bad = run('--branch', 'main')
+    expect(bad.status).not.toBe(0)
+    expect(bad.stdout).not.toContain('--branch main')
+    expect(run('--branch', 'feature/x').status).toBe(0)
+    expect(run('--prod').status).toBe(0)
+  })
+
   it('deploys production manually, from main only, gated on the repo variable', () => {
     expect(prod).toMatch(/^on:\s+workflow_dispatch:/m)
     expect(prod).not.toMatch(/^\s+(push|pull_request):/m)
@@ -101,5 +117,17 @@ describe('deploy enablement doc (AC-7)', () => {
     const t = read(...p)
     expect(t).toMatch(/Cloudflare Pages/)
     expect(t).not.toMatch(/vercel/i)
+  })
+
+  it('RELEASE.md ties the deploy to final, the gate variable and the manual workflow (AC-7b)', () => {
+    const t = read('RELEASE.md')
+    for (const k of ['only on `final`', 'WEBSITE_DEPLOY_ENABLED', 'wrangler pages deploy', 'deploy-website.yml'])
+      expect(t, k).toContain(k)
+  })
+
+  it('ADL exists and supersedes the Vercel decisions (AC-12)', () => {
+    const p = ['.pair', 'adoption', 'decision-log', '2026-12-10-website-cloudflare-pages.md']
+    expect(existsSync(join(REPO, ...p))).toBe(true)
+    expect(read(...p)).toMatch(/\*\*Supersedes:\*\*.*Vercel/)
   })
 })
