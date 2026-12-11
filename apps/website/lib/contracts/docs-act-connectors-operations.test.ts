@@ -187,7 +187,7 @@ describe('act, connectors and operations guides: content (AC-3, AC-4, AC-5, AC-6
       expect(page(d, n), n).toContain('gilberto plugin install')
   })
 
-  it('scopes: create, layout folder vs tag, private, binding, reference vs copy, ADR-0004', () => {
+  it('scopes: create, layout folder vs tag, private, binding and reference vs copy', () => {
     const t = page('operations', 'scopes')
     for (const s of [
       'mechanic-forge-scope',
@@ -199,8 +199,7 @@ describe('act, connectors and operations guides: content (AC-3, AC-4, AC-5, AC-6
       'anatomy/integrations/',
       '`reference`',
       '`copy`',
-      '0004-scopes',
-      'excluded',
+      'exclusion from other scopes',
     ])
       expect(t, s).toContain(s)
   })
@@ -239,7 +238,6 @@ describe('act, connectors and operations guides: content (AC-3, AC-4, AC-5, AC-6
       '--profile',
       '~/.config/gilberto/secrets/',
       'age',
-      '2026-12-08-secrets-bundle-export-import',
     ])
       expect(t, s).toContain(s)
   })

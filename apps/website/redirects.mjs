@@ -1,5 +1,6 @@
 /** Legacy docs URLs → new IA (path-level; the browser keeps anchors). */
 export const redirects = [
+  { source: '/docs/concepts/philosophy', destination: '/docs/concepts', permanent: true },
   { source: '/docs/use-cases', destination: '/docs/guides/vault', permanent: true },
   {
     source: '/docs/use-cases/add-a-topic',
