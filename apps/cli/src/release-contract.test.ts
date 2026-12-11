@@ -207,8 +207,16 @@ describe('release workflows (AC1-AC5)', () => {
   const deploy = wf('deploy-website.yml')
   const jobBlock = (y: string, job: string) => {
     const m = new RegExp(`^  ${job}:\\n([\\s\\S]*?)(?=^  \\S|(?![\\s\\S]))`, 'm').exec(y)
-    return m ? m[1] : ''
+    return m?.[1] ?? ''
   }
+  it('provisions Python, uv and Chromium before running the release quality gate', () => {
+    const releaseJob = jobBlock(release, 'release')
+    const beforeGate = releaseJob.split('run: pnpm quality-gate:ci')[0]
+    expect(releaseJob).toContain('run: pnpm quality-gate:ci')
+    expect(beforeGate).toContain('uses: actions/setup-python@')
+    expect(beforeGate).toContain('uses: astral-sh/setup-uv@')
+    expect(beforeGate).toContain('playwright install --with-deps chromium')
+  })
   it('release uses the changelog notes file, falling back to generate-notes with a warning', () => {
     expect(release).toMatch(/node scripts\/release-notes\.js/)
     expect(release).toMatch(/--notes-file/)
