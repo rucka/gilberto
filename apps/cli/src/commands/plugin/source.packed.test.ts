@@ -102,13 +102,14 @@ beforeAll(() => {
 afterAll(() => rmSync(tmp, { recursive: true, force: true }))
 
 describe('r0-2 bundled plugins ship inside the CLI package', () => {
-  it('W-r0-2a packed file list contains the whole repo plugins/ tree', () => {
+  it('W-r0-2a packs runtime plugin files and excludes skill eval suites', () => {
     expect(packed).toContain(PLUGIN_JSON)
     const missing = listFiles(join(repoRoot, 'plugins'))
-      .filter(f => !/(^|\/)(__pycache__|\.pytest_cache)(\/|$)|\.pyc$/.test(f))
+      .filter(f => !/(^|\/)(__pycache__|\.pytest_cache)(\/|$)|\.pyc$|\.eval\.ya?ml$/.test(f))
       .map(f => `plugins/${f}`)
       .filter(f => !packed.includes(f))
     expect(missing).toEqual([])
+    expect(packed.filter(f => /\.eval\.ya?ml$/.test(f))).toEqual([])
   })
 
   it('W-r0-2b resolveSource(gilberto-core) from the packed layout resolves inside the package', () => {

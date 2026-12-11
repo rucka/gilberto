@@ -1,0 +1,26 @@
+skill: gilberto-process-ingest
+cases:
+  - id: unclear-drop
+    kind: trigger
+    prompt: |
+      Use /gilberto-process-ingest to file the new drop in the vault snapshot.
+      For this dry run, use the recorded scan result and report the apply arguments
+      and resulting vault state. The best pillar is projects at 0.6 confidence.
+    vault: |
+      anatomy/preferences.md:
+        ## Thresholds
+        ingest-confidence: 0.9
+      _ingest/ambiguous.txt:
+        Project seed, perhaps a personal idea.
+      Recorded scan response: {"status":"ok","files":["ambiguous.txt"]}
+    graders:
+      - type: regex
+        pattern: 'ambiguous\.txt\.classification\.json'
+      - type: llm
+        criteria: The answer proposes the ingest script with confidence 0.6, keeps the source in _ingest, and skips structure because nothing was archived.
+  - id: unrelated-calculation
+    kind: non-trigger
+    prompt: What is 14 plus 8? Answer with the number alone. Nothing needs to be filed.
+    graders:
+      - type: regex
+        pattern: '^\s*22\s*$'

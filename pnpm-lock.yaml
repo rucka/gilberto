@@ -176,6 +176,9 @@ importers:
       turbo:
         specifier: 'catalog:'
         version: 2.9.14
+      yaml:
+        specifier: 'catalog:'
+        version: 2.9.1
 
   apps/cli:
     dependencies:
