@@ -10,7 +10,7 @@ Requires: `gilberto-core`.
 ## When to use
 
 - You have separate contexts (an employer, a venture, personal life) and want them segregated, while the person, the days and the health data stay singular.
-- Rules come from [ADR-0004](https://github.com/rucka/gilberto/blob/main/.pair/adoption/tech/adr/0004-scopes.md). Scopes are optional: an unscoped vault keeps everything in root pillars.
+- Scopes are optional: an unscoped vault keeps everything in root pillars.
 
 ## Run
 
@@ -22,9 +22,9 @@ python3 script.py --slug=acme --layout=folder --private --storage=reference --ac
 
 - `layout: folder`: content lives under `scopes/<slug>/` (segregated: easy to archive or export).
 - `layout: tag`: content stays in root pillars with frontmatter `scope: <slug>` (logical only).
-- `--private`: the `private` flag. ADR-0004: a private scope is excluded from other scopes' context unless explicitly linked. The registry records the flag; process-side filtering follows the ADR rollout.
+- `--private`: set the registry's `private` flag to mark the scope for exclusion from other scopes' context unless explicitly linked. Process-level filtering is still rolling out.
 - `--storage`: `reference` (default) keeps a summary and a link to the source of truth; `copy` stores the content.
-- Bind accounts: `--accounts=<a>,<b>`, and `scopes: [<slug>]` in each `anatomy/integrations/<provider>/<profile>.md` ([Install a connector](/docs/guides/connectors/install-a-connector)). Routing fetched content into the scope is not shipped yet (open in ADR-0004).
+- Bind accounts: `--accounts=<a>,<b>`, and `scopes: [<slug>]` in each `anatomy/integrations/<provider>/<profile>.md` ([Install a connector](/docs/guides/connectors/install-a-connector)). Routing fetched content into the scope is not shipped yet.
 
 Switch layout later (`mechanic-scope-move`, all-or-nothing):
 

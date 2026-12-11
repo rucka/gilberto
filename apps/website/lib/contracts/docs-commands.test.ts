@@ -76,7 +76,7 @@ describe('getting-started docs pages (AC-1..5)', () => {
     expect(t).toContain('/gilberto-process-vault-bootstrap')
     expect(t).toContain('npx gilberto')
     expect(t).toMatch(/gilberto install <vault>|gilberto install ~\/vault/)
-    expect(t).toContain('0002-distribution-and-dual-entry-bootstrap')
+    expect(t).toContain('Both paths converge on `gilberto install`')
   })
 
   it('install flags and exit codes equal the CLI install metadata (AC-1, ADR-0002)', () => {

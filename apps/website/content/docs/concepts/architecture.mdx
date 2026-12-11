@@ -19,9 +19,6 @@ description: Repo versus vault, pillars and network, anatomy, skill taxonomy, cy
 
 The CLI is install/update tooling only (`install`, `update`, `status`, `plugin`). Distribution is split between marketplace plugins and an npm package, with two entry points that converge on `gilberto install`.
 
-- [ADR-0001](https://github.com/rucka/gilberto/blob/main/.pair/adoption/tech/adr/0001-vault-self-sufficiency.md) — vault self-sufficiency
-- [ADR-0002](https://github.com/rucka/gilberto/blob/main/.pair/adoption/tech/adr/0002-distribution-and-dual-entry-bootstrap.md) — distribution surface and dual-entry bootstrap
-
 ## Pillars and network
 
 <figure>
@@ -29,7 +26,7 @@ The CLI is install/update tooling only (`install`, `update`, `status`, `plugin`)
   <figcaption>Vault layout. Pillars hold content, anatomy holds the rules, skills sit under .claude.</figcaption>
 </figure>
 
-Pillars are `me/`, `pulse/`, `projects/`, `intelligence/` and `journey/`, plus the transversal `network/` (people, companies). Scopes are optional vertical contexts ([ADR-0004](https://github.com/rucka/gilberto/blob/main/.pair/adoption/tech/adr/0004-scopes.md)). Details: [Vault](/docs/concepts/vault), [Scopes & topics](/docs/concepts/scopes-and-topics).
+Pillars are `me/`, `pulse/`, `projects/`, `intelligence/` and `journey/`, plus the transversal `network/` (people, companies). Scopes are optional vertical contexts. Details: [Vault](/docs/concepts/vault), [Scopes & topics](/docs/concepts/scopes-and-topics).
 
 ## Anatomy
 
@@ -57,4 +54,4 @@ Claude Code hooks fire on SessionStart (`next`), PreCompact (capture) and Sessio
 
 ## Plugins and connectors
 
-Skills ship as plugins; connectors are plugins per provider family with a uniform utility contract ([ADR-0003](https://github.com/rucka/gilberto/blob/main/.pair/adoption/tech/adr/0003-connector-plugins.md)). See [Plugins](/docs/concepts/plugins) and [Connectors](/docs/concepts/connectors).
+Skills ship as plugins; connectors are plugins per provider family with a uniform utility contract. See [Plugins](/docs/concepts/plugins) and [Connectors](/docs/concepts/connectors).

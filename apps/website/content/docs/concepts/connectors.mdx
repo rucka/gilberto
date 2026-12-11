@@ -1,15 +1,15 @@
 ---
 title: Connectors
-description: Opt-in plugins per provider family with a uniform utility contract (ADR-0003).
+description: Opt-in plugins per provider family with a uniform utility contract.
 ---
 
-From [ADR-0003](https://github.com/rucka/gilberto/blob/main/.pair/adoption/tech/adr/0003-connector-plugins.md). The connector framework is available ([#59](https://github.com/rucka/gilberto/issues/59) closed).
+Connectors let Gilberto work with external services through opt-in plugins. Install a provider plugin and configure an account to give the vault access to that service.
 
 - **Plugins per provider family** (shared auth). Shipped: `connector-media` (YouTube read and transcript) and `connector-browser`. **Planned**: `connector-google` ([#27](https://github.com/rucka/gilberto/issues/27)) and `connector-slack` ([#64](https://github.com/rucka/gilberto/issues/64)); Notion, GitHub, messaging and social after v1.
 - **Uniform contract**: `utility-<provider>-<op>` skills.
 - **API-first**: deterministic scripts on official APIs; MCP connectors of the assistant only as fallback.
 - **Config** in `anatomy/integrations/<provider>.md` (each account declares its scope).
-- **Secrets** in the OS keychain with a config fallback, never in the vault ([#61](https://github.com/rucka/gilberto/issues/61) closed).
+- **Secrets** in the OS keychain with a config fallback, never in the vault.
 - **Unattended runs never write externally.** External effects go through [ACT](/docs/concepts/cycles) and an explicit confirmation.
 
 You can also *register* sources with [`mechanic-forge-source`](/docs/guides/capture/capture-a-source).
