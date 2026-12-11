@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { DOCS, mdxFiles } from './docs-tree'
@@ -29,7 +29,7 @@ describe('docs claims', () => {
   })
 
   it('philosophy states all seven principles (AC-1)', () => {
-    const t = readFileSync(join(DOCS, 'concepts', 'philosophy.mdx'), 'utf8')
+    const t = readFileSync(join(DOCS, 'concepts', 'index.mdx'), 'utf8')
     for (const p of [
       'Own your data',
       'No lock-in',
@@ -56,13 +56,25 @@ describe('docs claims', () => {
       expect(t, h).toMatch(new RegExp(`^## ${h}$`, 'm'))
   })
 
-  it('architecture links ADR-0001..0004 and they resolve', () => {
-    const t = readFileSync(join(DOCS, 'concepts', 'architecture.mdx'), 'utf8')
-    const adr = join(DOCS, '..', '..', '..', '..', '.pair', 'adoption', 'tech', 'adr')
-    for (const n of ['0001', '0002', '0003', '0004']) {
-      const m = new RegExp(`adr/(${n}-[\\w-]+\\.md)`).exec(t)
-      expect(m, `ADR-${n} link`).not.toBeNull()
-      expect(existsSync(join(adr, m?.[1] ?? 'missing')), `ADR-${n} file`).toBe(true)
-    }
+  it('public docs and README omit internal ADR references (#255)', () => {
+    const files = [...mdxFiles(), join(DOCS, '../../../..', 'README.md')]
+    const internal = files.filter(f =>
+      /\bADR[- ]\d+\b|\/adoption\/tech\/adr(?:\/|\))/i.test(readFileSync(f, 'utf8')),
+    )
+    expect(internal).toEqual([])
+  })
+
+  it('shows the install skeleton as a directory tree with topic history (#255)', () => {
+    const t = readFileSync(join(DOCS, 'getting-started', 'what-install-writes.mdx'), 'utf8')
+    const skeleton = t.split('## Step 4 — skeleton')[1]?.split('## Step 5')[0]
+    expect(skeleton).toContain(
+      [
+        '├── pulse/',
+        '│   ├── pulse.md',
+        '│   └── <topic>/',
+        '│       ├── <topic>.md',
+        '│       └── history/',
+      ].join('\n'),
+    )
   })
 })

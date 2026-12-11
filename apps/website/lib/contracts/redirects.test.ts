@@ -14,6 +14,7 @@ describe('legacy URL redirects', () => {
       '/docs/use-cases/add-a-topic': '/docs/guides/vault/add-a-topic',
       '/docs/use-cases/capture-a-source': '/docs/guides/capture/capture-a-source',
       '/docs/a-day-with-gilberto': '/docs/tutorials/a-day-with-gilberto',
+      '/docs/concepts/philosophy': '/docs/concepts',
     })
     expect(redirects.every(r => r.permanent === true)).toBe(true)
   })
