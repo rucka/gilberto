@@ -1,10 +1,4 @@
 {
   "title": "Daily",
-  "pages": [
-    "morning-briefing",
-    "pre-meeting",
-    "weekly-and-on-demand",
-    "reflect-day",
-    "next-step"
-  ]
+  "pages": ["morning-briefing", "pre-meeting", "weekly-and-on-demand", "reflect-day", "next-step"]
 }
