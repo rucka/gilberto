@@ -59,7 +59,7 @@ describe('capture and intelligence guides: pages (AC-1, AC-2)', () => {
     ['intelligence', INTELLIGENCE],
     ['vault', VAULT],
   ] as const)('%s meta lists index then its pages, and the index links each', (g, pages) => {
-    expect(meta(g)).toEqual(['index', ...pages])
+    expect(meta(g)).toEqual([...pages])
     const index = read(join(GUIDES, g, 'index.mdx'))
     for (const p of pages) expect(index, p).toContain(`/docs/guides/${g}/${p}`)
   })

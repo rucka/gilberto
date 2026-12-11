@@ -39,16 +39,14 @@ const SECTIONS = [
 
 describe('docs information architecture', () => {
   it('root order follows the target IA', () => {
-    const pages = readPages(DOCS)
-    expect(pages.map(p => (p.startsWith('---') ? '---' : p))).toEqual([
+    expect(readPages(DOCS)).toEqual([
       'index',
       'getting-started',
       'concepts',
       'tutorials',
       'guides',
-      '---',
       'reference',
-      'support',
+      'support/index',
       'contributing',
       'releases',
     ])
@@ -74,7 +72,7 @@ describe('docs information architecture', () => {
   })
 
   it('guides lists the seven groups in order', () => {
-    expect(readPages(join(DOCS, 'guides'))).toEqual(['index', ...GUIDES])
+    expect(readPages(join(DOCS, 'guides'))).toEqual([...GUIDES])
   })
 
   it.each(GUIDES)('guide group %s has meta.json and an index page', g => {

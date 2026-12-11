@@ -1,7 +1,6 @@
 {
   "title": "Capture",
   "pages": [
-    "index",
     "drop-a-file",
     "capture-a-session",
     "rss-feed",

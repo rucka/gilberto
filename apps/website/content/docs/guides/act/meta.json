@@ -1,7 +1,6 @@
 {
   "title": "Act",
   "pages": [
-    "index",
     "confirmation-and-thresholds",
     "send-a-slack-message",
     "draft-a-gmail",
