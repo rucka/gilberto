@@ -7,14 +7,14 @@ gilberto is a **second brain you own**: a folder of markdown + JSON files (the *
 
 > **Status: alpha.** The installer, the vault mechanics, scopes, the connector framework and the operational cycle (capture, structure, surface, act, reflect, next) are available. Lifecycle processes beyond bootstrap are **Planned** ([#25](https://github.com/rucka/gilberto/issues/25)). Every page marks planned parts with the issue that tracks them.
 
-Start with the [philosophy](/docs/concepts/philosophy) for the why and the [architecture](/docs/concepts/architecture) for the how.
+Start with the [philosophy](/docs/concepts) for the why and the [architecture](/docs/concepts/architecture) for the how.
 
 ## Two worlds: repo vs vault
 
 | | What | Runs |
 | --- | --- | --- |
 | **Repo** `rucka/gilberto` | source only: CLI, vault content package, plugins | never as an instance |
-| **Vault** `$GILBERTO_ROOT` | your data + anatomy + `.claude/skills/` | self-sufficient at runtime ([ADR-0001](https://github.com/rucka/gilberto/blob/main/.pair/adoption/tech/adr/0001-vault-self-sufficiency.md)) |
+| **Vault** `$GILBERTO_ROOT` | your data + anatomy + `.claude/skills/` | self-sufficient at runtime |
 
 The `gilberto` CLI is install/update tooling only. After install, everything runs from the vault.
 

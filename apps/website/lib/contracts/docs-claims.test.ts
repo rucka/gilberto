@@ -59,7 +59,7 @@ describe('docs claims', () => {
   it('public docs and README omit internal ADR references (#255)', () => {
     const files = [...mdxFiles(), join(DOCS, '../../../..', 'README.md')]
     const internal = files.filter(f =>
-      /\bADR[- ]\d+\b|\/adoption\/tech\/adr\//i.test(readFileSync(f, 'utf8')),
+      /\bADR[- ]\d+\b|\/adoption\/tech\/adr(?:\/|\))/i.test(readFileSync(f, 'utf8')),
     )
     expect(internal).toEqual([])
   })

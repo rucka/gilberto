@@ -35,12 +35,12 @@ rucka/gilberto (source only)            $GILBERTO_ROOT (user instance)
 ```
 
 - Repo is never an instance: it cannot be run as Gilberto.
-- Vault is self-sufficient at runtime: no CLI, no repo access ([ADR-0001](.pair/adoption/tech/adr/0001-vault-self-sufficiency.md)).
+- Vault is self-sufficient at runtime: no CLI, no repo access.
 - CLI is install/update tooling only — the single filesystem-mutation engine for install.
 
 ### Entry points
 
-Both converge on `gilberto install` ([ADR-0002](.pair/adoption/tech/adr/0002-distribution-and-dual-entry-bootstrap.md)):
+Both converge on `gilberto install`:
 
 - **Path A — skill-led**: install `gilberto-core` plugin → `/gilberto-process-vault-bootstrap` → ensures CLI → `gilberto install`.
 - **Path B — CLI-direct**: `npm i -g gilberto && gilberto install <vault>`.
@@ -71,7 +71,7 @@ $GILBERTO_ROOT/
 
 ### Scopes and topics
 
-One person, two dimensions ([ADR-0004](.pair/adoption/tech/adr/0004-scopes.md)):
+One person, two dimensions:
 
 - **Scope (vertical, optional)** — a context (employer, venture, …); per scope choose `layout: folder` (segregated under `scopes/<scope>/`) or `tag` (stays in root pillars, frontmatter `scope`); unscoped content is fine; connectors bound per scope; storage `reference` (link to Notion/Slack/Google source of truth) or `copy`; `private` scopes stay out of other scopes' context; export/archive per scope.
 - **Topic (horizontal)** — global `anatomy/topics.md`; a topic spans scopes, views aggregate with `topic=`.
@@ -111,7 +111,7 @@ Composition: process → capability → utility; mechanic orthogonal. Target v1.
 ### Plugins
 
 - First-party: `pulse-health-tracking`, `pulse-ratko`, `projects-venture`, `projects-editorial`.
-- Connectors ([ADR-0003](.pair/adoption/tech/adr/0003-connector-plugins.md)): `connector-{google,media,slack}` (v1), more post-v1. API-first deterministic scripts, MCP fallback; secrets in OS keychain, never in the vault; unattended runs never write externally.
+- Connectors are opt-in. Media and browser plugins ship today. Google and Slack plugins are planned. API-first deterministic scripts, MCP fallback; secrets in OS keychain, never in the vault; unattended runs never write externally.
 - External: `gilberto plugin install <repo-url>`.
 - Install `gilberto-core` in Claude Code:
 
@@ -136,7 +136,7 @@ apps/{cli,website}/         CLI (npm gilberto) · docs site (Fumadocs)
 packages/vault-bootstrap/   npm @foomakers/gilberto-vault-bootstrap
 plugins/                    marketplace plugin sources (not pnpm workspaces)
 tools/                      shared eslint/prettier/markdownlint/ts/commitlint configs
-.pair/                      product + tech adoption, ADRs, decision log
+.pair/                      product and engineering decisions
 ```
 
 Stack: Node ≥ 22.12, pnpm, Turbo, TypeScript, Vitest, Changesets.
@@ -150,5 +150,4 @@ pnpm quality-gate
 
 - Product: [PRD](.pair/adoption/product/PRD.md)
 - Architecture: [architecture.md](.pair/adoption/tech/architecture.md) · [tech-stack.md](.pair/adoption/tech/tech-stack.md)
-- Decisions: [ADR](.pair/adoption/tech/adr) · [decision log](.pair/adoption/decision-log)
 - Workflow: [CONTRIBUTING.md](CONTRIBUTING.md) · [way-of-working.md](.pair/adoption/tech/way-of-working.md)
