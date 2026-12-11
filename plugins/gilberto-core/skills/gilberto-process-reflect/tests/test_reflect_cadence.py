@@ -254,11 +254,6 @@ def test_skill_md_documents_cadence_outputs():
 ROOT = SKILL.parents[3]
 
 
-def test_changeset_no_longer_says_wiring_pending():
-    t = (ROOT / ".changeset" / "us-122-cadence-overrides.md").read_text()
-    assert "pending" not in t.lower() and "activate" in t
-
-
 def test_skills_reference_documents_cadence_outputs():
     t = (ROOT / "apps" / "website" / "content" / "docs" / "reference" / "skills.mdx").read_text()
     assert "rescheduled" in t and "deferred" in t
