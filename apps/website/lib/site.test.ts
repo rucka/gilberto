@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { afterEach, describe, it, expect, vi } from 'vitest'
 
 const load = async (env: string | undefined) => {
@@ -11,13 +9,8 @@ const load = async (env: string | undefined) => {
 describe('SITE_URL', () => {
   afterEach(() => vi.unstubAllEnvs())
 
-  it('default matches the deploy script placeholder host', async () => {
-    const sh = readFileSync(
-      join(process.cwd(), '../../scripts/workflows/deploy-website.sh'),
-      'utf8',
-    )
-    const host = /Production URL: (https:\/\/[^\s]+)/.exec(sh)?.[1]
-    expect(await load(undefined)).toBe(host)
+  it('defaults to the public custom domain', async () => {
+    expect(await load(undefined)).toBe('https://gilberto.foomakers.com')
   })
 
   it('empty NEXT_PUBLIC_SITE_URL falls back to default', async () => {

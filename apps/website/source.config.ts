@@ -5,3 +5,5 @@ export const docs = defineDocs({
 })
 
 export default defineConfig()
+
+export const translations = defineDocs({ dir: 'content/translations' })

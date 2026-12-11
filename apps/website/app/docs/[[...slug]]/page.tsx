@@ -4,6 +4,8 @@ import { DocsBody, DocsDescription, DocsPage, DocsTitle } from 'fumadocs-ui/page
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import type { HTMLAttributes } from 'react'
+import { localeAlternates } from '@/lib/locale-metadata'
+import { getTranslatedLanguages } from '@/lib/localized-source'
 import { source } from '@/lib/source'
 import { Releases } from '../releases-list'
 
@@ -43,5 +45,9 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
   const { slug } = await props.params
   const page = source.getPage(slug)
   if (!page) notFound()
-  return { title: page.data.title, description: page.data.description }
+  return {
+    title: page.data.title,
+    description: page.data.description,
+    alternates: localeAlternates(page.url, 'en', getTranslatedLanguages(slug)),
+  }
 }

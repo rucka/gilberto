@@ -65,6 +65,9 @@ jobs:
       - name: Website docs staleness
         run: pnpm --filter @gilberto/website docs:staleness
 
+      - name: Website translation coverage
+        run: pnpm --filter @gilberto/website docs:translations
+
       - name: Website e2e (smoke + a11y)
         run: pnpm --filter @gilberto/website e2e
 
