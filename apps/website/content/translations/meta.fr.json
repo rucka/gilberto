@@ -1,16 +1,3 @@
 {
-  "root": true,
-  "title": "Documentation",
-  "pages": [
-    "index",
-    "getting-started",
-    "concepts",
-    "tutorials",
-    "guides",
-    "---Référence---",
-    "reference",
-    "support",
-    "contributing",
-    "releases"
-  ]
+  "title": "Documentation"
 }
