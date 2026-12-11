@@ -19,7 +19,6 @@ const readPages = (dir: string): string[] =>
 
 const GUIDES = ['daily', 'capture', 'intelligence', 'act', 'vault', 'connectors', 'operations']
 const CONCEPTS = [
-  'philosophy',
   'architecture',
   'vault',
   'scopes-and-topics',
@@ -98,12 +97,14 @@ describe('docs information architecture', () => {
     const pages = readPages(join(DOCS, 'concepts'))
     const index = readFileSync(join(DOCS, 'concepts', 'index.mdx'), 'utf8')
     const home = readFileSync(join(DOCS, 'index.mdx'), 'utf8')
+    expect(pages).toEqual(CONCEPTS)
     for (const s of CONCEPTS) {
       expect(pages, s).toContain(s)
       expect(existsSync(join(DOCS, 'concepts', `${s}.mdx`)), s).toBe(true)
       expect(index, s).toContain(`/docs/concepts/${s}`)
     }
-    for (const s of ['philosophy', 'architecture']) expect(home, s).toContain(`/docs/concepts/${s}`)
+    expect(home).toContain('(/docs/concepts)')
+    expect(home).toContain('(/docs/concepts/architecture)')
   })
 
   it('every **Planned** mention carries its issue link', () => {

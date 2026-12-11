@@ -3,6 +3,17 @@ import { describe, expect, it } from 'vitest'
 import { source } from './source'
 
 describe('docs source (real lib/source.ts)', () => {
+  it('opens the Concepts index without repeating it in the sidebar (#255)', () => {
+    const concepts = source.pageTree.children.find(node => node.type === 'folder' && node.name === 'Concepts')
+    expect(concepts).toMatchObject({
+      type: 'folder',
+      index: { url: '/docs/concepts' },
+    })
+    expect(concepts?.type === 'folder' ? concepts.children : []).not.toContainEqual(
+      expect.objectContaining({ url: '/docs/concepts' }),
+    )
+  })
+
   it('serves a moved page at its new URL only', () => {
     const urls = source.getPages().map(p => p.url)
     expect(urls).toContain('/docs/guides/capture/capture-a-source')
