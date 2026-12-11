@@ -1,5 +1,5 @@
 const { execFileSync } = require('node:child_process')
-const { mkdtempSync, readdirSync, rmSync } = require('node:fs')
+const { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const { join } = require('node:path')
 const { checkEngines } = require('./release-check.js')
@@ -13,7 +13,12 @@ const targets = [
   },
 ]
 
-const tmp = mkdtempSync(join(tmpdir(), 'pack-check-'))
+const destination = process.argv[2]
+const tmp = destination || mkdtempSync(join(tmpdir(), 'pack-check-'))
+if (destination) {
+  mkdirSync(destination, { recursive: true })
+  if (readdirSync(destination).length) throw new Error('Artifact directory must be empty')
+}
 const errors = []
 try {
   for (const t of targets) {
@@ -30,6 +35,9 @@ try {
     const manifest = JSON.parse(
       execFileSync('tar', ['-xzOf', join(tmp, tgz), 'package/package.json'], { encoding: 'utf8' }),
     )
+    const expected = JSON.parse(readFileSync(join(t.dir, 'package.json'), 'utf8')).version
+    if (manifest.version !== expected)
+      errors.push(`${t.name}: packed version is ${manifest.version}, expected ${expected}`)
     if (manifest.name !== t.name) errors.push(`${t.name}: packed name is ${manifest.name}`)
     errors.push(...checkEngines(manifest))
     if (/workspace:/.test(JSON.stringify(manifest)))
@@ -41,7 +49,7 @@ try {
         errors.push(`${t.name}: ${f} missing from tarball`)
   }
 } finally {
-  rmSync(tmp, { recursive: true, force: true })
+  if (!destination) rmSync(tmp, { recursive: true, force: true })
 }
 
 if (errors.length) {

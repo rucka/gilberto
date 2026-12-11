@@ -72,32 +72,37 @@ describe('engines (r0-3)', () => {
   )
 })
 
-// npm/pnpm stubs: registry state in a JSON file; pnpm publish sets next (and latest per STUB_SET_LATEST)
+// The npm stub records the exact tarballs sent to the registry and their assigned dist-tags.
 function runPublish(
   state: Record<string, Record<string, string>>,
   setLatest = '',
   version = '0.1.0-pre.0',
+  missingArtifact = false,
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'publish-'))
   const stateFile = join(dir, 'state.json')
   writeFileSync(stateFile, JSON.stringify(state))
+  const artifacts = [`gilberto-${version}.tgz`, `foomakers-gilberto-vault-bootstrap-${version}.tgz`]
+  for (const name of missingArtifact ? artifacts.slice(0, 1) : artifacts) {
+    writeFileSync(join(dir, name), '')
+  }
   const npm = `#!/usr/bin/env node
-const fs=require('fs');const s=JSON.parse(fs.readFileSync(process.env.STUB_STATE));
-const [,spec,field]=process.argv.slice(2);const at=spec.lastIndexOf('@');
+const fs=require('fs');const path=require('path');const f=process.env.STUB_STATE;
+const s=JSON.parse(fs.readFileSync(f));const [command,spec,field]=process.argv.slice(2);
+if(command==='publish'){
+  const name=path.basename(spec).startsWith('foomakers-')?'@foomakers/gilberto-vault-bootstrap':'gilberto';
+  fs.appendFileSync(f+'.log',process.argv.slice(2).join(' ')+'\\n');
+  const tag=process.argv[process.argv.indexOf('--tag')+1];
+  s[name]=s[name]||{};s[name][tag]=process.env.STUB_VERSION;s[name]['v:'+process.env.STUB_VERSION]='1';
+  if(process.env.STUB_SET_LATEST)s[name].latest=process.env.STUB_SET_LATEST;
+  fs.writeFileSync(f,JSON.stringify(s));process.exit(0);
+}
+const at=spec.lastIndexOf('@');
 if(field==='version'){const [n,v]=[spec.slice(0,at),spec.slice(at+1)];if(s[n]&&s[n]['v:'+v])console.log(v);process.exit(0)}
 const t=(s[spec]||{})[field.replace('dist-tags.','')];if(t)console.log(t)`
-  const pnpm = `#!/usr/bin/env node
-const fs=require('fs');const f=process.env.STUB_STATE;const s=JSON.parse(fs.readFileSync(f));
-fs.appendFileSync(f+'.log',process.argv.slice(2).join(' ')+'\\n');
-const a=process.argv.slice(2);const tag=a[a.indexOf('--tag')+1];
-for(const n of ${JSON.stringify(PKGS)}){s[n]=s[n]||{};s[n][tag]=process.env.STUB_VERSION;s[n]['v:'+process.env.STUB_VERSION]='1';
-if(process.env.STUB_SET_LATEST)s[n].latest=process.env.STUB_SET_LATEST}
-fs.writeFileSync(f,JSON.stringify(s))`
   writeFileSync(join(dir, 'npm'), npm)
-  writeFileSync(join(dir, 'pnpm'), pnpm)
   chmodSync(join(dir, 'npm'), 0o755)
-  chmodSync(join(dir, 'pnpm'), 0o755)
-  const r = spawnSync('node', [join(root, 'scripts/publish.js'), version], {
+  const r = spawnSync('node', [join(root, 'scripts/publish.js'), version, dir], {
     cwd: root,
     encoding: 'utf8',
     env: {
@@ -121,7 +126,10 @@ describe('publish (r0-1/r0-2)', () => {
   it('final publishes both on latest', () => {
     const { status, log } = runPublish({}, '', '0.1.0')
     expect(status).toBe(0)
-    expect(log).toMatch(/--tag latest/)
+    expect(log.trim().split('\n')).toEqual([
+      expect.stringMatching(/foomakers-gilberto-vault-bootstrap-0\.1\.0\.tgz --tag latest/),
+      expect.stringMatching(/gilberto-0\.1\.0\.tgz --tag latest/),
+    ])
   })
   it('prerelease publishes both with --tag next --access public, exit 0', () => {
     const { status, log } = runPublish({})
@@ -130,6 +138,11 @@ describe('publish (r0-1/r0-2)', () => {
     expect(log).toMatch(/--tag next/)
     expect(log).toMatch(/--access public/)
     expect(log).not.toMatch(/changeset/)
+  })
+  it('fails before publishing if either release artifact is missing', () => {
+    const { status, log } = runPublish({}, '', '0.1.0-pre.0', true)
+    expect(status).not.toBe(0)
+    expect(log).toBe('')
   })
   it('fails when latest is moved', () => {
     const state = Object.fromEntries(PKGS.map(n => [n, { latest: '0.0.9' }]))
@@ -201,6 +214,23 @@ describe('release notes extractor (AC1/AC2)', () => {
   })
 })
 
+it('pre-push isolates Git fixtures from the repository being pushed', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'release-hook-'))
+  const pnpm = join(dir, 'pnpm')
+  writeFileSync(pnpm, '#!/bin/sh\n[ -z "$GIT_DIR" ] && [ -z "$GIT_WORK_TREE" ]\n')
+  chmodSync(pnpm, 0o755)
+  const result = spawnSync('sh', [join(root, '.husky/pre-push')], {
+    cwd: root,
+    env: {
+      ...process.env,
+      PATH: dir + delimiter + process.env['PATH'],
+      GIT_DIR: '.git',
+      GIT_WORK_TREE: root,
+    },
+  })
+  expect(result.status).toBe(0)
+})
+
 describe('release workflows (AC1-AC5)', () => {
   const wf = (n: string) => readFileSync(join(root, '.github/workflows', n), 'utf8')
   const release = wf('release.yml')
@@ -216,6 +246,13 @@ describe('release workflows (AC1-AC5)', () => {
     expect(beforeGate).toContain('uses: actions/setup-python@')
     expect(beforeGate).toContain('uses: astral-sh/setup-uv@')
     expect(beforeGate).toContain('playwright install --with-deps chromium')
+  })
+  it('smokes the release artifacts before passing them to npm publication', () => {
+    const releaseJob = jobBlock(release, 'release')
+    expect(releaseJob).toMatch(/node scripts\/pack-check\.js[^\n]*release-packages/)
+    expect(releaseJob).toMatch(
+      /smoke-release-artifacts\.sh[\s\S]*node scripts\/publish\.js[^\n]*release-packages/,
+    )
   })
   it('release uses the changelog notes file, falling back to generate-notes with a warning', () => {
     expect(release).toMatch(/node scripts\/release-notes\.js/)
