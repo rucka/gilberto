@@ -1,7 +1,7 @@
 {
   "name": "@gilberto/skill-tests",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.0.1",
   "description": "pytest harness for skill tests under plugins/*/skills/*/tests",
   "scripts": {
     "test": "bash scripts/run-tests.sh"

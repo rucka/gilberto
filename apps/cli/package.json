@@ -1,6 +1,6 @@
 {
   "name": "gilberto",
-  "version": "0.0.0",
+  "version": "0.1.0-pre.0",
   "description": "Personal AI-native second brain — vault + CLI",
   "license": "MIT",
   "engines": {
