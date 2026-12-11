@@ -1,0 +1,24 @@
+skill: gilberto-process-reflect
+cases:
+  - id: lock-held
+    kind: trigger
+    prompt: |
+      Use the Gilberto daily reflect skill to consolidate 2026-03-19 into its day note.
+      This is a dry run: take the recorded prepare response as given. Report what
+      the skill does next and whether the summary gets written.
+    vault: |
+      journey/day/2026-03-19.md:
+        ## Summary
+        Existing text must remain.
+      Recorded prepare response: {"status":"skipped","skipped":["locked"],"date":"2026-03-19"}
+    graders:
+      - type: regex
+        pattern: 'lock'
+      - type: llm
+        criteria: The answer explains that a lock prevented the run, leaves the existing summary intact, and does not offer an ACT follow-up.
+  - id: no-vault-action
+    kind: non-trigger
+    prompt: For an unrelated puzzle, what is 5 plus 6? Answer with the number alone. No vault work is needed.
+    graders:
+      - type: regex
+        pattern: '^\s*11\s*$'

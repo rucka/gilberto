@@ -7,7 +7,7 @@ const dest = fileURLToPath(new URL('../plugins', import.meta.url))
 const tmp = `${dest}.${process.pid}.tmp`
 cpSync(fileURLToPath(new URL('../../../plugins', import.meta.url)), tmp, {
   recursive: true,
-  filter: src => !src.endsWith('.DS_Store'),
+  filter: src => !src.endsWith('.DS_Store') && !/\.eval\.ya?ml$/.test(src),
 })
 rmSync(dest, { recursive: true, force: true })
 try {

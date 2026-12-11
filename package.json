@@ -35,8 +35,8 @@
     "dev": "turbo run dev",
     "deps:outdated": "pnpm -r outdated",
     "prepare": "husky",
-    "quality-gate": "turbo run ts:check test lint && pnpm prettier:fix && pnpm mdlint:fix && pnpm hygiene:check",
-    "quality-gate:ci": "turbo run ts:check test lint && pnpm prettier:check && pnpm mdlint:check && pnpm hygiene:check",
+    "quality-gate": "pnpm evals --validate-only && pnpm evals:test && turbo run ts:check test lint && pnpm prettier:fix && pnpm mdlint:fix && pnpm hygiene:check",
+    "quality-gate:ci": "pnpm evals --validate-only && pnpm evals:test && turbo run ts:check test lint && pnpm prettier:check && pnpm mdlint:check && pnpm hygiene:check",
     "hygiene:check": "node scripts/code-hygiene-check.js",
     "release": "node scripts/release.js",
     "sync-deps": "echo 'sync-deps placeholder'",
@@ -49,7 +49,9 @@
     "pair-run:full:claude": "pair-cli run --engine claude --autonomous --until merged --prepare hold-never --profile economico-claude",
     "pair-run:full:codex": "pair-cli run --engine codex --autonomous --until merged --prepare hold-never --profile economico-codex",
     "pair-run:watch:claude": "pair-cli run --engine claude --autonomous --until merged --prepare hold-never --watch --interval 10m --profile economico-claude",
-    "pair-run:watch:codex": "pair-cli run --engine codex --autonomous --until merged --prepare hold-never --watch --interval 10m --profile economico-codex"
+    "pair-run:watch:codex": "pair-cli run --engine codex --autonomous --until merged --prepare hold-never --watch --interval 10m --profile economico-codex",
+    "evals": "node scripts/skill-evals.js",
+    "evals:test": "node --test scripts/tests/skill-evals.test.js"
   },
   "devDependencies": {
     "@changesets/changelog-github": "catalog:",
@@ -58,6 +60,7 @@
     "@foomakers/pair-cli": "catalog:",
     "@gilberto/commitlint-config": "workspace:*",
     "husky": "catalog:",
-    "turbo": "catalog:"
+    "turbo": "catalog:",
+    "yaml": "catalog:"
   }
 }
