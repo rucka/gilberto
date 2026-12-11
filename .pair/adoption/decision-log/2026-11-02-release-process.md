@@ -25,6 +25,8 @@ The alpha pipeline used Changesets pre mode (`next`) and a push-triggered `versi
 - No TS release state module: one ~40-line pure planner, tested in `release-contract.test.ts`. Amended (US-242): a thin CJS dispatch helper `pnpm release` (`scripts/release.js`) reuses `plan()` to print the plan and dispatch `version.yml`; `version.yml` stays the authority. Operator guide: root `RELEASE.md`.
 - No manual ZIP / KB artifacts. Amended (US-243): website deploy exists (#227) and runs on `final` only, via `release.yml` job `deploy-website` (reusable `workflow_call`, gated by `WEBSITE_DEPLOY_ENABLED`); the website now deploys to Cloudflare Pages ([ADL](2026-12-10-website-cloudflare-pages.md)); GitHub Release notes come from the `apps/cli/CHANGELOG.md` section (`scripts/release-notes.js`).
 
+- Amended (#256): CI installs and smoke-tests the two versioned npm tarballs before publishing those same files. Post-publish checks cover both dist-tags and the registry-installed CLI.
+
 ## Alternatives Considered
 
 - **Keep pre mode `next`**: rejected — suffix `next.N` has no rc stage, version PR noise on every changeset.

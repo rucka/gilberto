@@ -7,7 +7,7 @@ Source of truth: [ADL 2026-11-02-release-process](.pair/adoption/decision-log/20
 - Releases are dispatched by hand, never merge-triggered.
 - `pnpm release <pre|rc|final> [--version X.Y.Z] [--dry-run]` prints the plan, then runs `gh workflow run version.yml`.
 - `version.yml`: `changeset version`, `scripts/release-plan.js`, commit/tag, then dispatches `release.yml`.
-- `release.yml`: quality gate, pack check, `scripts/publish.js`, GitHub Release, smoke.
+- `release.yml`: quality gate, pack check, tarball install smoke, `scripts/publish.js`, GitHub Release, registry smoke.
 - CI is authoritative: the local plan uses the same `plan()` but a refused plan never reaches CI.
 
 ```bash
@@ -30,11 +30,11 @@ pnpm release final --version 1.0.0
 
 ## Channels
 
-| Channel | Version        | npm dist-tag | Commit                          |
-| ------- | -------------- | ------------ | ------------------------------- |
-| `pre`   | `X.Y.Z-pre.N`  | `next`       | ephemeral, tag only             |
-| `rc`    | `X.Y.Z-rc.N`   | `next`       | ephemeral, tag only             |
-| `final` | `X.Y.Z`        | `latest`     | version commit + CHANGELOG on `main` |
+| Channel | Version       | npm dist-tag | Commit                               |
+| ------- | ------------- | ------------ | ------------------------------------ |
+| `pre`   | `X.Y.Z-pre.N` | `next`       | ephemeral, tag only                  |
+| `rc`    | `X.Y.Z-rc.N`  | `next`       | ephemeral, tag only                  |
+| `final` | `X.Y.Z`       | `latest`     | version commit + CHANGELOG on `main` |
 
 - Forward-only `pre` → `rc` → `final`, skippable.
 - A prerelease never moves `latest`.
@@ -58,6 +58,14 @@ pnpm release final --version 1.0.0
 
 - `NPM_TOKEN`: npm publish. Missing token: GitHub Release is still created, npm publish skipped with a warning.
 - `GITHUB_TOKEN`: workflow default; no other secrets.
+
+## Release verification
+
+CI builds from the versioned tag. It packs the CLI and vault bootstrap once, checks their contents, and installs both tarballs into a temporary prefix. Before publish, it checks the installed CLI version and runs the bootstrap smoke against a temporary vault. The publish step uses those same tarballs.
+
+After publication, the smoke matrix checks the npm dist-tag for both packages and runs the CLI from the registry on Linux and macOS with Node.js 22 and 24.
+
+If a run failed before either package was published, dispatch `release.yml` from `main` with the same tag. If npm accepted one package, inspect both versions in the registry before retrying.
 
 ## Rollback
 
