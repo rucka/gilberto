@@ -1,1 +1,4 @@
+# The quality gate creates temporary Git repositories. Keep them independent of this worktree.
+git_local_env=$(git rev-parse --local-env-vars) || exit 1
+unset $git_local_env
 pnpm quality-gate
