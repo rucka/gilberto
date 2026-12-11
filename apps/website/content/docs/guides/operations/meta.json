@@ -1,4 +1,4 @@
 {
   "title": "Operations",
-  "pages": ["index", "cadences-and-hooks", "scopes", "secrets-migration"]
+  "pages": ["cadences-and-hooks", "scopes", "secrets-migration"]
 }

@@ -1,7 +1,6 @@
 {
   "title": "Vault",
   "pages": [
-    "index",
     "bootstrap-a-vault",
     "add-a-topic",
     "create-an-entity",

@@ -10,7 +10,7 @@ const pages = (...p: string[]): string[] =>
 describe('reference, contributing, support, releases (AC-3..6)', () => {
   it('reference lists its pages and the index links each', () => {
     const want = ['cli', 'skills', 'connectors', 'glossary', 'faq']
-    expect(pages('reference')).toEqual(['index', ...want])
+    expect(pages('reference')).toEqual([...want])
     const index = read('reference', 'index.mdx')
     for (const s of want) {
       expect(existsSync(join(DOCS, 'reference', `${s}.mdx`)), s).toBe(true)
@@ -45,7 +45,7 @@ describe('reference, contributing, support, releases (AC-3..6)', () => {
   })
 
   it('contributing lists its pages and covers the required topics', () => {
-    expect(pages('contributing')).toEqual(['index', 'development', 'plugin-authoring', 'docs'])
+    expect(pages('contributing')).toEqual(['development', 'plugin-authoring', 'docs'])
     const dev = read('contributing', 'development.mdx')
     for (const k of ['Setup', 'Quality gate', 'Changesets', 'pnpm quality-gate'])
       expect(dev, k).toContain(k)

@@ -3,16 +3,50 @@ import { describe, expect, it } from 'vitest'
 import { source } from './source'
 
 describe('docs source (real lib/source.ts)', () => {
-  it('opens the Concepts index without repeating it in the sidebar (#255)', () => {
-    const concepts = source.pageTree.children.find(
-      node => node.type === 'folder' && node.name === 'Concepts',
-    )
-    expect(concepts).toMatchObject({
-      type: 'folder',
-      index: { url: '/docs/concepts' },
-    })
-    expect(concepts?.type === 'folder' ? concepts.children : []).not.toContainEqual(
-      expect.objectContaining({ url: '/docs/concepts' }),
+  it('shows each section index once across all sidebar levels (#255)', () => {
+    type SidebarNode = (typeof source.pageTree.children)[number]
+    const duplicates: string[] = []
+
+    function inspect(nodes: SidebarNode[]) {
+      for (const [position, node] of nodes.entries()) {
+        const previous = nodes[position - 1]
+        if (previous?.type === 'separator' && previous.name === node.name) {
+          duplicates.push(`Duplicate heading: ${node.name}`)
+        }
+        if (node.type !== 'folder') continue
+
+        for (const child of node.children) {
+          if (child.type === 'page' && child.url === node.index?.url) {
+            duplicates.push(child.url)
+          }
+        }
+        inspect(node.children)
+      }
+    }
+
+    inspect(source.pageTree.children)
+    expect(duplicates).toEqual([])
+  })
+
+  it('keeps section links, including nested sections and standalone Support', () => {
+    expect(source.pageTree.children).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: 'folder',
+          index: expect.objectContaining({ url: '/docs/concepts' }),
+        }),
+        expect.objectContaining({
+          type: 'folder',
+          index: expect.objectContaining({ url: '/docs/guides' }),
+          children: expect.arrayContaining([
+            expect.objectContaining({
+              type: 'folder',
+              index: expect.objectContaining({ url: '/docs/guides/capture' }),
+            }),
+          ]),
+        }),
+        expect.objectContaining({ type: 'page', url: '/docs/support' }),
+      ]),
     )
   })
 

@@ -69,7 +69,7 @@ describe('act, connectors and operations guides: pages (AC-1, AC-2, AC-3, AC-4)'
     ['connectors', CONNECTORS],
     ['operations', OPERATIONS],
   ] as const)('%s meta lists index then its pages, and the index links each', (g, pages) => {
-    expect(meta(g)).toEqual(['index', ...pages])
+    expect(meta(g)).toEqual([...pages])
     for (const p of pages) expect(index(g), p).toContain(`/docs/guides/${g}/${p}`)
   })
 

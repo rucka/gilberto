@@ -20,6 +20,20 @@ test('sidebar navigates between pages', async ({ page }) => {
   await expect(page.locator('h1')).toHaveText('Quickstart')
 })
 
+test('the sidebar shows section overviews once at every level', async ({ page }) => {
+  await page.goto('/docs/reference')
+  const sidebar = page.getByRole('complementary')
+  await expect(sidebar.getByText('Reference', { exact: true })).toHaveCount(1)
+  await expect(sidebar.getByRole('link', { name: 'CLI', exact: true })).toBeVisible()
+
+  await page.goto('/docs/guides/capture/drop-a-file')
+  const capture = sidebar.getByRole('link', { name: 'Capture', exact: true })
+  await expect(capture).toHaveCount(1)
+  await capture.click()
+  await expect(page).toHaveURL('/docs/guides/capture')
+  await expect(page.getByRole('heading', { name: 'Capture', level: 1 })).toBeVisible()
+})
+
 test('search returns a result', async ({ page }) => {
   await page.goto('/docs')
   const dialog = page.getByRole('dialog')

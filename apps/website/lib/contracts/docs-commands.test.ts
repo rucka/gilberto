@@ -52,13 +52,7 @@ describe('getting-started docs pages (AC-1..5)', () => {
 
   it('getting-started lists its pages in reading order', () => {
     const meta = JSON.parse(read(join(GS, 'meta.json'))) as { pages: string[] }
-    expect(meta.pages).toEqual([
-      'index',
-      'install',
-      'quickstart',
-      'what-install-writes',
-      'next-steps',
-    ])
+    expect(meta.pages).toEqual(['install', 'quickstart', 'what-install-writes', 'next-steps'])
   })
 
   it('tutorials lists a-day-with-gilberto', () => {

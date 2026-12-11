@@ -31,7 +31,7 @@ describe('daily loop guides: pages (AC-1)', () => {
   })
 
   it('daily meta lists index then the five pages', () => {
-    expect(meta(DAILY)).toEqual(['index', ...PAGES])
+    expect(meta(DAILY)).toEqual([...PAGES])
   })
 
   it('daily index links every page', () => {
@@ -40,7 +40,7 @@ describe('daily loop guides: pages (AC-1)', () => {
   })
 
   it('operations lists cadences-and-hooks and the index links it', () => {
-    expect(meta(OPS)).toEqual(['index', 'cadences-and-hooks', 'scopes', 'secrets-migration'])
+    expect(meta(OPS)).toEqual(['cadences-and-hooks', 'scopes', 'secrets-migration'])
     expect(read(join(OPS, 'index.mdx'))).toContain('/docs/guides/operations/cadences-and-hooks')
   })
 
