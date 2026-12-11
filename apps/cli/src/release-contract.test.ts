@@ -207,7 +207,7 @@ describe('release workflows (AC1-AC5)', () => {
   const deploy = wf('deploy-website.yml')
   const jobBlock = (y: string, job: string) => {
     const m = new RegExp(`^  ${job}:\\n([\\s\\S]*?)(?=^  \\S|(?![\\s\\S]))`, 'm').exec(y)
-    return m ? m[1] : ''
+    return m?.[1] ?? ''
   }
   it('provisions Python, uv and Chromium before running the release quality gate', () => {
     const releaseJob = jobBlock(release, 'release')
