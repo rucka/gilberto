@@ -6,16 +6,17 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
-    "build": "next build && node scripts/redirects-file.mjs",
+    "build": "next build && node scripts/redirects-file.mjs && tsx scripts/localize-export.ts",
     "serve:out": "node scripts/serve-out.mjs",
     "postinstall": "fumadocs-mdx",
     "ct": "playwright test -c playwright-ct.config.ts",
     "e2e": "playwright test -c playwright.e2e.config.ts",
-    "docs:staleness": "tsx lib/docs-staleness-check.ts",
+    "docs:staleness": "tsx lib/docs-staleness-check.ts && pnpm docs:translations",
     "test": "vitest run && pnpm ct",
     "ts:check": "fumadocs-mdx && tsc --noEmit",
     "lint": "eslint . --config eslint.config.cjs",
-    "lint:fix": "eslint . --config eslint.config.cjs --fix"
+    "lint:fix": "eslint . --config eslint.config.cjs --fix",
+    "docs:translations": "tsx lib/translation-coverage.ts"
   },
   "dependencies": {
     "@gilberto/brand": "workspace:*",

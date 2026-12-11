@@ -1,0 +1,41 @@
+---
+title: Démarrage rapide
+description: Créez un vault, capturez un fichier et générez votre premier briefing.
+sourceRevision: 19f82c7bb9d2
+---
+
+Vérifiez les [prérequis](/docs/getting-started/install). Sous Linux, lancez les compétences manuellement.
+
+## 1. Créez le vault
+
+```bash
+npx gilberto install ~/vault --seed-topics "intelligence=ai;pulse=health"
+```
+
+Le programme d’installation affiche un résumé du chemin, des piliers, des hooks et de launchd. Consultez les [fichiers créés](/docs/getting-started/what-install-writes).
+
+## 2. Ouvrez le vault dans Claude Code
+
+```bash
+cd ~/vault && claude
+```
+
+L’assistant découvre les compétences à la racine du vault. Le hook SessionStart suggère la prochaine action.
+
+## 3. Capturez un fichier
+
+```bash
+cp ~/Downloads/some-article.pdf ~/vault/_ingest/
+```
+
+Lancez `/gilberto-process-ingest`. Gilberto déplace le fichier vers le pilier proposé si la confiance est suffisante. Sinon, le fichier reste dans `_ingest/` en attendant votre confirmation.
+
+## 4. Générez un briefing
+
+```text
+/gilberto-process-surface morning-briefing
+```
+
+Ouvrez `journey/YYYY/MM/YYYY-MM-DD.md` et cherchez la section `Briefing`. Sous macOS, le premier lancement manuel charge aussi la tâche de 07 h 00.
+
+En cas de problème, consultez la section [dépannage](/docs/getting-started/install#dépannage).

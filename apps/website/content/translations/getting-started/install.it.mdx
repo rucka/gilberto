@@ -1,0 +1,71 @@
+---
+title: Installazione
+description: Crea un vault con Claude Code oppure con la CLI.
+sourceRevision: ea884968afac
+---
+
+Serve Node.js 22.12 o successivo. macOS è la piattaforma principale. Linux è supportato senza i job di launchd.
+
+## Con Claude Code
+
+```text
+/plugin marketplace add rucka/gilberto
+/plugin install gilberto-core@gilberto
+/gilberto-process-vault-bootstrap
+```
+
+Rispondi alle domande sul percorso del vault e sui temi da inizializzare. La skill cerca una CLI compatibile e avvia `gilberto install`.
+
+## Dal terminale
+
+```bash
+npx gilberto install ~/vault
+```
+
+Per provare una prerelease, usa `npx gilberto@next install ~/vault`. Per gli script, specifica il percorso e aggiungi `--non-interactive`. Usa `--no-hooks` o `--no-launchd` per saltare quei passaggi.
+
+Puoi anche installare la CLI globalmente con `npm i -g gilberto`, poi eseguire `gilberto install ~/vault`. L’installazione è interattiva per impostazione predefinita.
+
+### Opzioni della CLI
+
+| Opzione                | Effetto                                                                 |
+| ---------------------- | ----------------------------------------------------------------------- |
+| `[target]`             | Directory del vault. Predefinita: `~/Dropbox/Gilberto/`.                |
+| `--seed-topics <list>` | Temi per pilastro, ad esempio `"intelligence=ai,product;pulse=health"`. |
+| `--non-interactive`    | Usa argomenti e valori predefiniti. Richiede il percorso del vault.     |
+| `--no-hooks`           | Salta l’installazione degli hook di Claude Code.                        |
+| `--no-launchd`         | Salta la configurazione dei job macOS.                                  |
+| `--launchd-in-ci`      | Scrive i plist anche con `CI=true`, solo su macOS.                      |
+| `-v`, `--verbose`      | Mostra una riga per ogni decisione.                                     |
+
+Per tutti i comandi: `--log-level <debug|info|warn|error>`, `--no-banner`, `--json` e `-V/--version`.
+
+## Cosa succede durante l’installazione
+
+1. L’installazione determina il percorso, verifica che non contenga già un vault e raccoglie i temi iniziali.
+2. Crea la struttura e l’anatomia in una directory temporanea, poi la sposta nella destinazione.
+3. Elenca i plugin inclusi, configura gli hook in `.claude/` e scrive i plist in `~/Library/LaunchAgents/` su macOS. Quest’ultimo passaggio viene saltato in CI a meno che tu non usi `--launchd-in-ci`.
+
+La skill di Claude Code delega tutte le scritture alla CLI e restituisce un riepilogo. Puoi passarle `target_path`, `seed_topics`, `disable_hooks`, `disable_launchd` e `verbose`. Aggiungi altri plugin con `gilberto plugin install` dopo l’installazione.
+
+### Codici di uscita
+
+| Codice | Significato                                                              |
+| ------ | ------------------------------------------------------------------------ |
+| 0      | Successo oppure annullamento confermato.                                 |
+| 1      | La destinazione è un file o esiste già un plist non gestito da Gilberto. |
+| 2      | Il vault esiste già.                                                     |
+| 13     | La destinazione non è scrivibile.                                        |
+| 28     | Il disco è pieno.                                                        |
+| 64     | Input mancante o non valido.                                             |
+| 65     | Errore in `settings.json` o nella preparazione dei plist.                |
+| 70     | Il pacchetto di bootstrap del vault non è disponibile.                   |
+| 130    | Operazione interrotta.                                                   |
+
+## Risoluzione dei problemi
+
+- Controlla la versione di Node con `node -v`.
+- Se il percorso contiene già un vault, scegli un’altra destinazione. L’installazione non lo sovrascrive.
+- Su macOS, i job vengono caricati al primo avvio manuale della skill corrispondente. Su Linux, avvia le skill a mano.
+
+Continua con l’[avvio rapido](/docs/getting-started/quickstart). L’[edizione inglese](https://gilberto.foomakers.com/docs/getting-started/install) contiene il riferimento completo delle opzioni.

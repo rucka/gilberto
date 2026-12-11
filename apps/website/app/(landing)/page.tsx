@@ -1,5 +1,7 @@
 import { ThemeToggle } from '@gilberto/brand'
 import type { Metadata } from 'next'
+import { LanguageLinks } from '@/lib/language-links'
+import { localeAlternates } from '@/lib/locale-metadata'
 import { Architecture } from './architecture'
 import { META } from './constants'
 import { Cta } from './cta'
@@ -13,6 +15,7 @@ import { WhatWhy } from './what-why'
 export const metadata: Metadata = {
   title: { absolute: `gilberto | ${META.title}` },
   description: META.description,
+  alternates: localeAlternates('/', 'en'),
   openGraph: {
     title: META.title,
     description: META.description,
@@ -25,6 +28,7 @@ export default function Landing() {
   return (
     <main>
       <ThemeToggle />
+      <LanguageLinks />
       <Hero />
       <WhatWhy />
       <Philosophy />

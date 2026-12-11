@@ -1,0 +1,71 @@
+---
+title: Installation
+description: Créez un espace de travail avec Claude Code ou la CLI.
+sourceRevision: ea884968afac
+---
+
+Node.js 22.12 ou une version ultérieure est requis. macOS est la plateforme principale. Linux est pris en charge sans les tâches launchd.
+
+## Avec Claude Code
+
+```text
+/plugin marketplace add rucka/gilberto
+/plugin install gilberto-core@gilberto
+/gilberto-process-vault-bootstrap
+```
+
+Répondez aux questions sur le chemin du vault et les thèmes de départ. La compétence cherche une CLI compatible et lance `gilberto install`.
+
+## Depuis le terminal
+
+```bash
+npx gilberto install ~/vault
+```
+
+Pour tester une préversion, utilisez `npx gilberto@next install ~/vault`. Dans un script, indiquez le chemin et ajoutez `--non-interactive`. Utilisez `--no-hooks` ou `--no-launchd` pour ignorer ces étapes.
+
+Vous pouvez aussi installer la CLI globalement avec `npm i -g gilberto`, puis exécuter `gilberto install ~/vault`. L’installation est interactive par défaut.
+
+### Options de la CLI
+
+| Option                 | Effet                                                                                |
+| ---------------------- | ------------------------------------------------------------------------------------ |
+| `[target]`             | Répertoire du vault. Valeur par défaut : `~/Dropbox/Gilberto/`.                      |
+| `--seed-topics <list>` | Thèmes par pilier, par exemple `"intelligence=ai,product;pulse=health"`.             |
+| `--non-interactive`    | Utilise les arguments et les valeurs par défaut. Le chemin du vault est obligatoire. |
+| `--no-hooks`           | Ignore la configuration des hooks de Claude Code.                                    |
+| `--no-launchd`         | Ignore la configuration des tâches macOS.                                            |
+| `--launchd-in-ci`      | Écrit les fichiers plist même avec `CI=true`, uniquement sous macOS.                 |
+| `-v`, `--verbose`      | Affiche une ligne pour chaque décision.                                              |
+
+Pour toutes les commandes : `--log-level <debug|info|warn|error>`, `--no-banner`, `--json` et `-V/--version`.
+
+## Déroulement de l’installation
+
+1. Le programme détermine le chemin, vérifie qu’il ne contient pas déjà de vault et recueille les premiers thèmes.
+2. Il crée la structure et l’anatomie dans un répertoire temporaire, puis le déplace vers la destination.
+3. Il répertorie les extensions incluses, ajoute les hooks dans `.claude/` et écrit les fichiers plist dans `~/Library/LaunchAgents/` sous macOS. En CI, la dernière étape est ignorée sans `--launchd-in-ci`.
+
+La compétence Claude Code délègue toutes les écritures à la CLI et affiche un résumé. Elle accepte `target_path`, `seed_topics`, `disable_hooks`, `disable_launchd` et `verbose`. Vous pouvez ajouter des extensions après l’installation avec `gilberto plugin install`.
+
+### Codes de sortie
+
+| Code | Signification                                                             |
+| ---- | ------------------------------------------------------------------------- |
+| 0    | Réussite ou annulation confirmée.                                         |
+| 1    | La destination est un fichier ou un fichier plist externe existe déjà.    |
+| 2    | Le vault existe déjà.                                                     |
+| 13   | La destination ne permet pas l’écriture.                                  |
+| 28   | Le disque est plein.                                                      |
+| 64   | Données manquantes ou incorrectes.                                        |
+| 65   | Erreur dans `settings.json` ou lors de la préparation des fichiers plist. |
+| 70   | Le paquet d’initialisation du vault est indisponible.                     |
+| 130  | Opération interrompue.                                                    |
+
+## Dépannage
+
+- Vérifiez la version de Node avec `node -v`.
+- Si un vault existe déjà à cet emplacement, choisissez un autre chemin. Le programme d’installation ne l’écrase pas.
+- Sous macOS, chaque tâche est chargée lors du premier lancement manuel de la compétence correspondante. Sous Linux, lancez les compétences manuellement.
+
+Continuez avec le [démarrage rapide](/docs/getting-started/quickstart). La [version anglaise](https://gilberto.foomakers.com/docs/getting-started/install) contient la référence complète des options.

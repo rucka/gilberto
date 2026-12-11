@@ -1,7 +1,7 @@
-import { RootProvider } from 'fumadocs-ui/provider'
 import type { Metadata } from 'next'
 import { JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google'
 import type { ReactNode } from 'react'
+import { LocaleProvider } from '@/lib/locale-provider'
 import { SITE_URL } from '@/lib/site'
 import './global.css'
 
@@ -25,11 +25,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang='en' className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
       <body>
-        <RootProvider
+        <LocaleProvider
           theme={{ attribute: 'class', defaultTheme: 'system', enableSystem: true }}
           search={{ options: { type: 'static', api: '/search.json' } }}>
           {children}
-        </RootProvider>
+        </LocaleProvider>
       </body>
     </html>
   )

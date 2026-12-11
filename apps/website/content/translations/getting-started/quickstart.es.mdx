@@ -1,0 +1,41 @@
+---
+title: Inicio rápido
+description: Crea un vault, captura un archivo y genera tu primer informe.
+sourceRevision: 19f82c7bb9d2
+---
+
+Revisa los [requisitos](/docs/getting-started/install). En Linux, ejecuta las habilidades manualmente.
+
+## 1. Crea el vault
+
+```bash
+npx gilberto install ~/vault --seed-topics "intelligence=ai;pulse=health"
+```
+
+El instalador resume la ruta, los pilares, los hooks y la configuración de launchd. Consulta los [archivos que crea](/docs/getting-started/what-install-writes).
+
+## 2. Abre el vault en Claude Code
+
+```bash
+cd ~/vault && claude
+```
+
+El asistente descubre las habilidades desde la raíz del vault. El hook SessionStart sugiere la siguiente tarea.
+
+## 3. Captura un archivo
+
+```bash
+cp ~/Downloads/some-article.pdf ~/vault/_ingest/
+```
+
+Ejecuta `/gilberto-process-ingest`. Gilberto mueve el archivo al pilar propuesto si hay suficiente confianza. De lo contrario, el archivo queda en `_ingest/` para que confirmes la propuesta.
+
+## 4. Genera un informe
+
+```text
+/gilberto-process-surface morning-briefing
+```
+
+Abre `journey/YYYY/MM/YYYY-MM-DD.md` y busca la sección `Briefing`. En macOS, la primera ejecución manual también carga la tarea de las 07:00.
+
+Si tienes problemas, consulta la [solución de problemas](/docs/getting-started/install#solución-de-problemas).

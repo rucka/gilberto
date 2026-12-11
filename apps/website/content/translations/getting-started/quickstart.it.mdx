@@ -1,0 +1,41 @@
+---
+title: Avvio rapido
+description: Crea un vault, acquisisci un file e ottieni il primo briefing.
+sourceRevision: 19f82c7bb9d2
+---
+
+Verifica i [prerequisiti](/docs/getting-started/install). Su Linux, esegui le skill manualmente.
+
+## 1. Crea il vault
+
+```bash
+npx gilberto install ~/vault --seed-topics "intelligence=ai;pulse=health"
+```
+
+Il programma riepiloga percorso, pilastri, hook e configurazione di launchd. Consulta i [file creati](/docs/getting-started/what-install-writes).
+
+## 2. Apri il vault in Claude Code
+
+```bash
+cd ~/vault && claude
+```
+
+L’assistente trova le skill a partire dalla radice del vault. L’hook SessionStart suggerisce la prossima attività.
+
+## 3. Acquisisci un file
+
+```bash
+cp ~/Downloads/some-article.pdf ~/vault/_ingest/
+```
+
+Avvia `/gilberto-process-ingest`. Gilberto sposta il file nel pilastro proposto quando la confidenza è sufficiente. In caso contrario, il file resta in `_ingest/` per la tua conferma.
+
+## 4. Genera un briefing
+
+```text
+/gilberto-process-surface morning-briefing
+```
+
+Apri `journey/YYYY/MM/YYYY-MM-DD.md` e cerca la sezione `Briefing`. Su macOS, il primo avvio manuale carica anche il job delle 07:00.
+
+Se hai problemi, vedi la [risoluzione dei problemi](/docs/getting-started/install#risoluzione-dei-problemi).
