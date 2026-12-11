@@ -63,7 +63,7 @@ pnpm release final --version 1.0.0
 
 CI builds from the versioned tag. It packs the CLI and vault bootstrap once, checks their contents, and installs both tarballs into a temporary prefix. Before publish, it checks the installed CLI version and runs the bootstrap smoke against a temporary vault. The publish step uses those same tarballs.
 
-After publication, the smoke matrix checks the npm dist-tag for both packages and runs the CLI from the registry on Linux and macOS with Node.js 22 and 24.
+After publication, the smoke matrix checks the npm dist-tag for both packages and runs the CLI from the registry on Linux and macOS with Node.js 22 and 24. It retries while npm makes a newly published version available.
 
 If a run failed before either package was published, dispatch `release.yml` from `main` with the same tag. If npm accepted one package, inspect both versions in the registry before retrying.
 

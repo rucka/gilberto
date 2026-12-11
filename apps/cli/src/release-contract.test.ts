@@ -214,6 +214,23 @@ describe('release notes extractor (AC1/AC2)', () => {
   })
 })
 
+it('pre-push isolates Git fixtures from the repository being pushed', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'release-hook-'))
+  const pnpm = join(dir, 'pnpm')
+  writeFileSync(pnpm, '#!/bin/sh\n[ -z "$GIT_DIR" ] && [ -z "$GIT_WORK_TREE" ]\n')
+  chmodSync(pnpm, 0o755)
+  const result = spawnSync('sh', [join(root, '.husky/pre-push')], {
+    cwd: root,
+    env: {
+      ...process.env,
+      PATH: dir + delimiter + process.env['PATH'],
+      GIT_DIR: '.git',
+      GIT_WORK_TREE: root,
+    },
+  })
+  expect(result.status).toBe(0)
+})
+
 describe('release workflows (AC1-AC5)', () => {
   const wf = (n: string) => readFileSync(join(root, '.github/workflows', n), 'utf8')
   const release = wf('release.yml')

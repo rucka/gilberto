@@ -147,6 +147,7 @@ jobs:
     needs: release
     if: needs.release.outputs.published == 'true'
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -165,13 +166,13 @@ jobs:
         run: |
           TAG=latest
           [ "$PRERELEASE" = true ] && TAG=next
-          for i in 1 2 3 4 5 6; do
+          for i in {1..20}; do
             if [ "$(npm view "gilberto@$TAG" version)" = "$EXPECTED" ] &&
                [ "$(npm view "@foomakers/gilberto-vault-bootstrap@$TAG" version)" = "$EXPECTED" ] &&
                out="$(npx --yes "gilberto@$EXPECTED" --version)" && [ "$out" = "$EXPECTED" ]; then
               exit 0
             fi
             echo "attempt $i: got '${out:-}', expected '$EXPECTED'"
-            sleep 20
+            sleep 30
           done
           exit 1
