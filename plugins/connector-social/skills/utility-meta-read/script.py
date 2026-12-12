@@ -31,22 +31,24 @@ def _request(path, token, deadline):
     try:
         conn.request("GET", path, headers={"Authorization": f"Bearer {token}"})
         response = conn.getresponse()
-        if response.status in (401, 403):
-            raise ConnectorError("auth", reason=AUTH)
         if response.status == 429:
             raise ConnectorError("rate-limit", reason="Graph rate limit reached, retry later")
-        payload = json.loads(response.read())
+        raw = response.read()
     finally:
         conn.close()
+    try:
+        payload = json.loads(raw)
+    except ValueError:
+        payload = None
+    error = payload.get("error") if isinstance(payload, dict) else None
+    code = error.get("code") if isinstance(error, dict) else None
+    if code in (4, 17, 32, 613, 80001):
+        raise ConnectorError("rate-limit", reason="Graph rate limit reached, retry later")
+    if response.status in (401, 403) or code in (10, 102, 190, 200, 283):
+        raise ConnectorError("auth", reason=AUTH)
     if not isinstance(payload, dict):
         raise ConnectorError("provider", reason=INVALID)
     if response.status != 200 or "error" in payload:
-        error = payload.get("error")
-        code = error.get("code") if isinstance(error, dict) else None
-        if code in (10, 102, 190, 200, 283):
-            raise ConnectorError("auth", reason=AUTH)
-        if code in (4, 17, 32, 613, 80001):
-            raise ConnectorError("rate-limit", reason="Graph rate limit reached, retry later")
         raise ConnectorError("provider", reason="Graph request failed, check the Page and retry")
     return payload
 
@@ -124,11 +126,13 @@ def _item(post, profile):
         url.scheme != "https"
         or url.netloc not in ("facebook.com", "www.facebook.com", "m.facebook.com")
         or not url.path.strip("/")
-        or any(k.lower() == "access_token" for k, _ in parse_qsl(url.query, keep_blank_values=True))
+        or any(k.lower() == "access_token" for part in (url.query, url.fragment)
+               for k, _ in parse_qsl(part, keep_blank_values=True))
     ):
         raise ConnectorError("provider", reason=INVALID)
-    # Keep untrusted messages away from the frontmatter boundary.
-    body = f"<{link}>\n\n{message}\n"
+    # Render untrusted post text as an indented code block.
+    literal = message.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "\n    ")
+    body = f"<{link}>\n\n    {literal}\n"
     markdown = connector.normalize_item(body, link, profile, created=created.isoformat())
     return {"id": key, "markdown": markdown}
 

@@ -139,7 +139,7 @@ def test_repeated_cursor_rejected_before_another_request(graph):
     assert len(calls) == 3
 
 
-@pytest.mark.parametrize("status,code", [(429, 4), (400, 80001)])
+@pytest.mark.parametrize("status,code", [(429, 4), (400, 80001), (403, 80001)])
 def test_throttling_stops_after_bounded_backoff(graph, status, code):
     read, calls, _, responses, delays = graph
     responses.extend([(status, failure(code))] * 3)
@@ -222,6 +222,7 @@ def test_empty_page_emits_no_notes(capture):
     dict(TEXTLESS, permalink_url="https://facebook.com.invalid/private-value"),
     dict(TEXTLESS, permalink_url="https://private-value@www.facebook.com/posts/2"),
     dict(TEXTLESS, permalink_url="https://facebook.com/posts/2?access_token=private-value"),
+    dict(TEXTLESS, permalink_url="https://facebook.com/posts/2#access_token=private-value"),
 ])
 def test_malformed_later_post_rejects_entire_capture(capture, bad):
     result = capture({"data": [POST], "paging": FIRST["paging"]}, {"data": [bad]}, status=1)
