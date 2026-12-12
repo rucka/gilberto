@@ -19,8 +19,12 @@ except ImportError:
     sys.exit(1)
 
 
-AUTH = "Check the selected Page and permissions, then renew the Page access token."
 INVALID = "Incomplete Graph response, retry the Page read."
+
+
+def _auth_error():
+    guidance = "Check the Page ID and Page grant, then renew the Page access token and store it for this profile."
+    return ConnectorError("auth", reason=guidance, fix=guidance)
 
 
 def _request(path, token, deadline):
@@ -45,7 +49,7 @@ def _request(path, token, deadline):
     if code in (4, 17, 32, 613, 80001):
         raise ConnectorError("rate-limit", reason="Graph rate limit reached, retry later")
     if response.status in (401, 403) or code in (10, 102, 190, 200, 283):
-        raise ConnectorError("auth", reason=AUTH)
+        raise _auth_error()
     if not isinstance(payload, dict):
         raise ConnectorError("provider", reason=INVALID)
     if response.status != 200 or "error" in payload:
@@ -83,11 +87,11 @@ def _posts(args):
     try:
         token = secrets.get("meta", args.profile)
     except (ConnectorError, OSError, ValueError):
-        raise ConnectorError("auth", reason=AUTH) from None
+        raise _auth_error() from None
     if not isinstance(token, str) or not re.fullmatch(r"[!-~]+", token):
-        raise ConnectorError("auth", reason=AUTH)
+        raise _auth_error()
     if _get("me", {"fields": "id"}, token, deadline).get("id") != args.url:
-        raise ConnectorError("auth", reason=AUTH)
+        raise _auth_error()
 
     params = {"fields": "id,message,created_time,permalink_url"}
     posts, seen = [], set()

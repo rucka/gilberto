@@ -158,8 +158,11 @@ def _run_utility(name, path, root, entry, env, profile):
         raise bad(exit=p.returncode, stderr=p.stderr.strip()[:500], reason="stdout is not JSON")
     if p.returncode:
         errs = out.get("errors") if isinstance(out, dict) else None
-        code = errs[0].get("code") if isinstance(errs, list) and errs and isinstance(errs[0], dict) else None
-        raise bad(exit=p.returncode, utility_code=code)
+        error = errs[0] if isinstance(errs, list) and errs and isinstance(errs[0], dict) else {}
+        failure = bad(exit=p.returncode, utility_code=error.get("code"))
+        if error.get("code") == "auth" and isinstance(error.get("fix"), str):
+            failure.extra["fix"] = error["fix"]
+        raise failure
     items = out.get("items") if isinstance(out, dict) else None
     ok = isinstance(items, list) and all(isinstance(i, dict) and isinstance(i.get("id"), str) and (isinstance(i.get("markdown"), str) or isinstance(i.get("path"), str)) for i in items)
     if not ok:
