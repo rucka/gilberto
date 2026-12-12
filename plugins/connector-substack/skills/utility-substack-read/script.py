@@ -97,7 +97,11 @@ class _Text(HTMLParser):
             self.parts.append("\n")
 
     def handle_endtag(self, tag):
-        if tag in ("p", "div", "li", "h1", "h2", "h3", "h4", "h5", "h6"):
+        if tag in ("td", "th"):
+            self.parts.append("\t")
+        elif tag in ("p", "div", "li", "h1", "h2", "h3", "h4", "h5", "h6", "tr"):
+            if tag == "tr" and self.parts and self.parts[-1] == "\t":
+                self.parts.pop()
             self.parts.append("\n")
 
 
