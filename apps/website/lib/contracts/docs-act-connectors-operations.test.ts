@@ -18,6 +18,7 @@ const CONNECTORS = [
   'internxt',
   'substack',
   'slack',
+  'linear',
   'google-calendar',
 ]
 const OPERATIONS = ['cadences-and-hooks', 'scopes', 'secrets-migration']
@@ -171,6 +172,18 @@ describe('act, connectors and operations guides: content (AC-3, AC-4, AC-5, AC-6
       expect(t).toContain('keychain:gilberto/telegram/')
       expect(t).toContain('channels:')
       expect(t).toMatch(/["']telegram:\/\/chat\/-?\d+["']/)
+    }
+  })
+
+  it('documents the registered Linear reader and its profile bindings', () => {
+    expect(pluginOf('utility-linear-read')).toBe('connector-linear')
+    for (const text of [page('connectors', 'linear'), skillDoc('utility-linear-read')]) {
+      expect(text).toContain('/plugin install connector-linear@gilberto')
+      expect(text).toContain('gilberto plugin install connector-linear')
+      expect(text).toContain('keychain:gilberto/linear/work')
+      expect(text).toContain('accounts: ["workspace:')
+      expect(text).toContain('channels: ["project:')
+      expect(text).toContain('gilberto-capability-fetch --pillar=projects --source=linear')
     }
   })
 
