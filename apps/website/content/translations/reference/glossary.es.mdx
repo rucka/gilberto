@@ -1,0 +1,56 @@
+---
+title: "Glosario"
+description: "Todos los términos que usa gilberto."
+sourceRevision: ed7e60588478
+---
+
+**Vault**
+: La carpeta (`$GILBERTO_ROOT`) que contiene todos tus datos y el manual operativo. Consulta [Vault](/docs/concepts/vault).
+
+**Pilar**
+: Área principal del vault (`me`, `network`, `pulse`, `journey`, `projects`, `intelligence`, `journal`).
+
+**Entidad**
+: Nota sobre un solo elemento, como una persona, empresa, día o artículo. Puede ser un archivo o una nota de carpeta.
+
+**Nota de carpeta**
+: Entidad guardada como `<pillar>/<name>/<name>.md` con espacio para más contenido. Consulta [Promover y reducir](/docs/guides/vault/promote-and-collapse) para cambiar entre archivo y nota de carpeta.
+
+**Anatomía**
+: La carpeta `anatomy/` es el manual operativo del vault con tipos, registros, preferencias, playbooks y plantillas. Consulta [Skills y anatomía](/docs/concepts/skills-and-anatomy).
+
+**Tema**
+: Etiqueta horizontal (`ai`, `health`) registrada en `anatomy/topics.md` que puede abarcar varios pilares y ámbitos.
+
+**Ámbito**
+: Contexto vertical opcional (trabajo, negocio, vida personal) registrado en `anatomy/scopes.md`. Consulta [Ámbitos y temas](/docs/concepts/scopes-and-topics).
+
+**Playbook**
+: Archivo por evento en `anatomy/playbooks/<domain>/<event>/` que indica al proceso qué skills ejecutar. El núcleo y cada plugin aportan un archivo.
+
+**Proceso**
+: Skill que lee los playbooks combinados y ejecuta una fase del ciclo entre ingest, structure, surface, act, reflect y next.
+
+**Capability**
+: Skill que opera sobre un pilar, por ejemplo para archivar o resumir entidades de intelligence.
+
+**Utilidad**
+: Skill auxiliar de bajo nivel, incluidas operaciones de conectores como `utility-youtube-read`.
+
+**Mechanic**
+: Skill que amplía directamente el vault o su anatomía al crear entidades, registrar temas o definir tipos.
+
+**Plugin**
+: Paquete de skills y extensiones de la anatomía. El propio `gilberto-core` es un plugin. Consulta [Plugins](/docs/concepts/plugins).
+
+**Conector**
+: Plugin por familia de proveedores con un contrato uniforme para las utilidades. Consulta [Conectores](/docs/concepts/connectors).
+
+**Ciclo**
+: Ciclo de vida (A, inicialización, actualización, exportación) o ciclo operativo (B, de capture a next). Consulta [Ciclos](/docs/concepts/cycles).
+
+**Fork-on-write**
+: Regla de actualización que conserva los archivos modificados y escribe la copia de origen a su lado.
+
+**Ingest**
+: Bandeja de entrada `_ingest/` a la que llegan las fuentes capturadas antes de estructurarlas.
