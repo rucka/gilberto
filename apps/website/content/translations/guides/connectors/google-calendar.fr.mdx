@@ -1,0 +1,33 @@
+---
+title: Actualiser son planning depuis Google Agenda
+description: Consultez une journée dans votre fuseau horaire sans modifier Google Agenda.
+sourceRevision: 0415dc1d7141
+---
+
+> **Sécurité.** La confirmation est requise par défaut. Les exécutions sans surveillance n’écrivent jamais à l’extérieur du vault. Les secrets restent toujours hors du vault.
+
+## Quand l’utiliser
+
+Consultez une journée dans votre fuseau horaire sans modifier Google Agenda.
+
+## Exécution
+
+Installez `gilberto-core` et `connector-google` dans votre assistant. Dans le vault, lancez `gilberto plugin install connector-google`.
+
+Suivez le [guide](https://github.com/rucka/gilberto/blob/main/plugins/connector-google/skills/utility-google-read/SKILL.md) pour installer gcalcli, associer un calendrier dans `anatomy/integrations/google/work.md` et autoriser `calendar.events.readonly` hors du vault. Lancez `utility-google-read` dans cet environnement.
+
+```bash
+python "$GOOGLE_READ/script.py" --refresh --profile work --timezone Europe/Rome --date 2026-12-12
+```
+
+## Écritures
+
+Consultez `journey/2026/12/2026-12-12.md` → **Agenda → Events**. `gilberto-capability-journey-agenda` actualise les événements gérés de la note du jour et conserve les saisies manuelles.
+
+## Exemple
+
+Le 12 décembre 2026, un événement de 08 h 00 UTC apparaît à 09 h 00 à Rome. Sans changement, la commande renvoie ensuite `skipped`.
+
+## Dépannage
+
+En cas d’erreur `auth`, renouvelez l’accès du même profil. Pour `rate-limit`, attendez le renouvellement du quota.

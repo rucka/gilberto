@@ -1,10 +1,10 @@
 ---
 title: "Catálogo de skills"
 description: "Todas las skills de los plugins disponibles, por categoría."
-sourceRevision: ae166c6a0e9e
+sourceRevision: 4747b855fe3d
 ---
 
-Las skills se distribuyen en los plugins `gilberto-core`, `connector-media`, `connector-browser`, `connector-internxt` y `projects-editorial`. Instala el plugin (consulta [Instalación](/docs/getting-started/install)) e invoca la skill en Claude Code con `/<skill-name>` o en lenguaje natural («añade un tema llamado ai»). Cada mechanic ejecuta un script determinista `script.py` en `$GILBERTO_ROOT` y devuelve `{status, written, skipped, errors}` en JSON. Las mechanics son idempotentes, atómicas (tmp + fsync + rename, reversión en caso de fallo), sin conexión y limitadas al vault. Los slugs cumplen `^[a-z0-9][a-z0-9-]{0,63}$`.
+Las skills se distribuyen en los plugins `gilberto-core`, `connector-media`, `connector-browser`, `connector-google`, `connector-internxt` y `projects-editorial`. Instala el plugin (consulta [Instalación](/docs/getting-started/install)) e invoca la skill en Claude Code con `/<skill-name>` o en lenguaje natural («añade un tema llamado ai»). Cada mechanic ejecuta un script determinista `script.py` en `$GILBERTO_ROOT` y devuelve `{status, written, skipped, errors}` en JSON. Las mechanics son idempotentes, atómicas (tmp + fsync + rename, reversión en caso de fallo), sin conexión y limitadas al vault. Los slugs cumplen `^[a-z0-9][a-z0-9-]{0,63}$`.
 
 ## Procesos
 
@@ -40,6 +40,7 @@ Las skills se distribuyen en los plugins `gilberto-core`, `connector-media`, `co
 | Skill | Finalidad | Parámetros |
 | --- | --- | --- |
 | `gilberto-capability-anatomy-evolution-check` | EVOLVE para reflect propone temas (al menos `evolve-min-pattern-frequency` entidades sin categoría con una etiqueta común), fuentes (host HTTP sin registrar entre entidades `ingest`) y playbooks (elementos `.ingest.json` sin `structure/<pillar>-ingested`). Las propuestas para aceptar o rechazar aparecen en `## Summary` de la nota diaria entre marcadores `<!-- gilberto:evolve -->`. La aceptación ejecuta `mechanic-forge-<kind>` y el rechazo silencia en `anatomy/preferences.md > ## Silence`. Idempotente, stdout añade `proposals` y `applied` | `[--date=YYYY-MM-DD]` |
+| `gilberto-capability-journey-agenda` | actualiza los eventos gestionados de la nota diaria y conserva las entradas manuales | `root, profile, calendar, day, zone, items` |
 | `gilberto-capability-intelligence-archive` | crea desde una plantilla una entidad en `intelligence/<topic>/<source>/<entity>.md` usando `mechanic-vault-new`. Idempotente (ignora `original` al comparar), no sobrescribe (`CONFLICT`). Tema desconocido → `_uncategorized/`, fuente desconocida → `SOURCE_UNCONFIRMED`. Para ingest `--source --pillar --name` copia el archivo en `intelligence/<name>` | `--topic` `--source` `--entity` `--template` `[--frontmatter]` `[--confirm-topic]` `[--confirm-source]` |
 | `gilberto-capability-intelligence-archive-source` | conserva el original copiando un archivo del vault a `intelligence/<topic>/<source>/_sources/<entity>.<ext>` o registrando una referencia (URL o ruta multimedia sin copia) enlazada desde el campo `original` del frontmatter. Idempotente, copia sin mover. `_sources/` nunca se indexa | `--topic` `--source` `--entity` `--file` \| `--ref` |
 | `gilberto-capability-pulse-archive` | crea desde una plantilla una entidad en `pulse/<sub>/<entity>.md`. Elige la subcategoría desde `--classification` mediante los datos de `anatomy/playbooks/pulse/sources/`. Idempotente, no sobrescribe (`CONFLICT`). Subcategoría desconocida o baja confianza → propuesta en archivo auxiliar (`--interactive`) o `pulse/_uncategorized/`. Para ingest `--source --pillar=pulse --name` copia el archivo en `pulse/<name>` | `--entity` `--template` `[--sub]` `[--classification]` `[--confidence]` `[--threshold]` `[--frontmatter]` `[--confirm-sub]` `[--interactive]` |
@@ -76,6 +77,7 @@ Las skills se distribuyen en los plugins `gilberto-core`, `connector-media`, `co
 | `gilberto-capability-fetch` | `gilberto-core` | envía una fuente (`type`/`provider`) a su utilidad y escribe en `_ingest/` | consulta la skill |
 | `utility-youtube-read` | `connector-media` | guarda los subtítulos de YouTube en Markdown limpio en `_ingest/`. Alternativa local con Whisper. Idempotente y atómica | `--url` `[--profile]` `[--lang]` `[--model]` `[--no-whisper]` `[--max]` `[--force]` |
 | `utility-video-transcript` | `connector-media` | transcribe vídeo o audio local con Whisper local en `_ingest/`. Solo bajo demanda, idempotente por SHA-256 | `--file` `[--profile]` `[--lang]` `[--model]` `[--force]` |
+| `utility-google-read` | `connector-google` | lee un día de [Google Calendar](/docs/guides/connectors/google-calendar) | `--refresh` `--timezone` `[--date]` `[--profile]` `[--target]` |
 | `utility-internxt-read` | `connector-internxt` | lee un [documento de Internxt Drive](/docs/guides/connectors/internxt) para la captura | `--url` `--profile=default` |
 | `utility-browse` | `connector-browser` | obtiene una página JavaScript o de acceso restringido en Markdown en `_ingest/` mediante `download-html`, `agent-browser` o `browseros` | `--url` `[--backend]` `[--needs-login]` `[--force]` `--check` `--setup` |
 

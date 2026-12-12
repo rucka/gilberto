@@ -1,10 +1,10 @@
 ---
 title: "Catalogo delle skill"
 description: "Tutte le skill dei plugin disponibili, per categoria."
-sourceRevision: ae166c6a0e9e
+sourceRevision: 4747b855fe3d
 ---
 
-Le skill sono distribuite nei plugin `gilberto-core`, `connector-media`, `connector-browser`, `connector-internxt` e `projects-editorial`. Installa il plugin (vedi [Installazione](/docs/getting-started/install)), poi in Claude Code invoca la skill con `/<skill-name>` o a parole («aggiungi un tema chiamato ai»). Ogni mechanic esegue uno script deterministico `script.py` in `$GILBERTO_ROOT` e restituisce `{status, written, skipped, errors}` in JSON. Le mechanic sono idempotenti, atomiche (tmp + fsync + rename, ripristino in caso di errore), offline e limitate al vault. Gli slug rispettano `^[a-z0-9][a-z0-9-]{0,63}$`.
+Le skill sono distribuite nei plugin `gilberto-core`, `connector-media`, `connector-browser`, `connector-google`, `connector-internxt` e `projects-editorial`. Installa il plugin (vedi [Installazione](/docs/getting-started/install)), poi in Claude Code invoca la skill con `/<skill-name>` o a parole («aggiungi un tema chiamato ai»). Ogni mechanic esegue uno script deterministico `script.py` in `$GILBERTO_ROOT` e restituisce `{status, written, skipped, errors}` in JSON. Le mechanic sono idempotenti, atomiche (tmp + fsync + rename, ripristino in caso di errore), offline e limitate al vault. Gli slug rispettano `^[a-z0-9][a-z0-9-]{0,63}$`.
 
 ## Processi
 
@@ -40,6 +40,7 @@ Le skill sono distribuite nei plugin `gilberto-core`, `connector-media`, `connec
 | Skill | Scopo | Parametri |
 | --- | --- | --- |
 | `gilberto-capability-anatomy-evolution-check` | EVOLVE per reflect propone temi (almeno `evolve-min-pattern-frequency` entità senza categoria con un tag comune), fonti (host HTTP non registrato tra entità `ingest`) e playbook (elementi `.ingest.json` senza `structure/<pillar>-ingested`). Le proposte da accettare o rifiutare appaiono in `## Summary` della nota giornaliera tra marcatori `<!-- gilberto:evolve -->`. L’accettazione esegue `mechanic-forge-<kind>`, il rifiuto silenzia in `anatomy/preferences.md > ## Silence`. Idempotente, stdout aggiunge `proposals` e `applied` | `[--date=YYYY-MM-DD]` |
+| `gilberto-capability-journey-agenda` | aggiorna gli eventi gestiti nella nota del giorno e conserva le voci manuali | `root, profile, calendar, day, zone, items` |
 | `gilberto-capability-intelligence-archive` | crea da modello un’entità in `intelligence/<topic>/<source>/<entity>.md` usando `mechanic-vault-new`. Idempotente (ignora `original` nel confronto), non sovrascrive (`CONFLICT`). Tema sconosciuto → `_uncategorized/`, fonte sconosciuta → `SOURCE_UNCONFIRMED`. Per ingest `--source --pillar --name` copia il file in `intelligence/<name>` | `--topic` `--source` `--entity` `--template` `[--frontmatter]` `[--confirm-topic]` `[--confirm-source]` |
 | `gilberto-capability-intelligence-archive-source` | conserva l’originale copiando un file del vault in `intelligence/<topic>/<source>/_sources/<entity>.<ext>` o registrando un riferimento (URL o percorso multimediale senza copia) collegato dal campo `original` del frontmatter. Idempotente, copia senza spostare. `_sources/` non viene mai indicizzato | `--topic` `--source` `--entity` `--file` \| `--ref` |
 | `gilberto-capability-pulse-archive` | crea da modello un’entità in `pulse/<sub>/<entity>.md`. Sceglie la sottocategoria da `--classification` tramite i dati di `anatomy/playbooks/pulse/sources/`. Idempotente, non sovrascrive (`CONFLICT`). Sottocategoria sconosciuta o bassa confidenza → proposta in file ausiliario (`--interactive`) o `pulse/_uncategorized/`. Per ingest `--source --pillar=pulse --name` copia il file in `pulse/<name>` | `--entity` `--template` `[--sub]` `[--classification]` `[--confidence]` `[--threshold]` `[--frontmatter]` `[--confirm-sub]` `[--interactive]` |
@@ -76,6 +77,7 @@ Le skill sono distribuite nei plugin `gilberto-core`, `connector-media`, `connec
 | `gilberto-capability-fetch` | `gilberto-core` | inoltra una fonte (`type`/`provider`) alla relativa utility e scrive in `_ingest/` | vedi la skill |
 | `utility-youtube-read` | `connector-media` | salva i sottotitoli di YouTube in Markdown pulito in `_ingest/`. Alternativa locale con Whisper. Idempotente e atomica | `--url` `[--profile]` `[--lang]` `[--model]` `[--no-whisper]` `[--max]` `[--force]` |
 | `utility-video-transcript` | `connector-media` | trascrive video o audio locali con Whisper locale in `_ingest/`. Solo su richiesta, idempotente tramite SHA-256 | `--file` `[--profile]` `[--lang]` `[--model]` `[--force]` |
+| `utility-google-read` | `connector-google` | legge un giorno da [Google Calendar](/docs/guides/connectors/google-calendar) | `--refresh` `--timezone` `[--date]` `[--profile]` `[--target]` |
 | `utility-internxt-read` | `connector-internxt` | legge un [documento di Internxt Drive](/docs/guides/connectors/internxt) per l’acquisizione | `--url` `--profile=default` |
 | `utility-browse` | `connector-browser` | recupera una pagina JavaScript o con accesso riservato in Markdown in `_ingest/` tramite `download-html`, `agent-browser` o `browseros` | `--url` `[--backend]` `[--needs-login]` `[--force]` `--check` `--setup` |
 

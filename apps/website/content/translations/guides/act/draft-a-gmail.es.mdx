@@ -1,7 +1,7 @@
 ---
 title: "Crear un borrador en Gmail"
 description: "Crea un borrador en Gmail mediante ACT. El borrador nunca se envía."
-sourceRevision: bb9c5027a828
+sourceRevision: f2943ea6ff6b
 ---
 
 Se requiere `gilberto-core`.
@@ -12,7 +12,7 @@ Se requiere `gilberto-core`.
 
 - Quieres preparar en Gmail una respuesta o un primer mensaje mediante `gilberto-process-act` para revisarlo y enviarlo tú mismo.
 
-La utilidad de escritura `utility-gmail-write` está **prevista** con `connector-google` ([#27](https://github.com/rucka/gilberto/issues/27)). El flujo ACT descrito a continuación está disponible y probado. Hasta que se publique el plugin, el resultado esperado es `UTILITY_NOT_FOUND`.
+**Previsto** — `utility-gmail-write` ([#5](https://github.com/rucka/gilberto/issues/5)). ACT devuelve `UTILITY_NOT_FOUND` porque `connector-google` solo lee eventos del calendario.
 
 ## Ejecución
 

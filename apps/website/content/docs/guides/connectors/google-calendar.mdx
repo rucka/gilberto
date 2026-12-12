@@ -1,0 +1,32 @@
+---
+title: Refresh your agenda from Google Calendar
+description: Read one calendar for a local day. Google Calendar stays unchanged.
+---
+
+> **Safety.** Confirmation is the default. Unattended runs never write externally. Secrets never live in the vault.
+
+## When to use
+
+Read one calendar for a local day. Google Calendar stays unchanged.
+
+## Run
+
+Install `gilberto-core` and `connector-google` in your assistant. From the vault, run `gilberto plugin install connector-google`.
+
+Follow the [setup instructions](https://github.com/rucka/gilberto/blob/main/plugins/connector-google/skills/utility-google-read/SKILL.md) to install gcalcli, bind one calendar in `anatomy/integrations/google/work.md` and grant `calendar.events.readonly` outside the vault. Then run `utility-google-read` in that environment.
+
+```bash
+python "$GOOGLE_READ/script.py" --refresh --profile work --timezone Europe/Rome --date 2026-12-12
+```
+
+## What it writes
+
+Look under `journey/2026/12/2026-12-12.md` → **Agenda → Events**. `gilberto-capability-journey-agenda` updates managed events in the daily note and preserves manual entries.
+
+## Example
+
+On December 12, 2026, an event at 08:00 UTC appears at 09:00 in Rome. Repeat the command with unchanged events to get `skipped`.
+
+## Troubleshooting
+
+For `auth`, renew access for the same profile. For `rate-limit`, wait for the quota to reset before retrying.

@@ -1,7 +1,7 @@
 ---
 title: "Préparer un brouillon Gmail"
 description: "Créez un brouillon Gmail avec ACT. Aucun envoi automatique."
-sourceRevision: bb9c5027a828
+sourceRevision: f2943ea6ff6b
 ---
 
 Prérequis — `gilberto-core`.
@@ -12,7 +12,7 @@ Prérequis — `gilberto-core`.
 
 - Vous souhaitez préparer une réponse ou un premier message dans Gmail via `gilberto-process-act`, puis le relire et l’envoyer vous-même.
 
-**Prévu** — l’utilitaire d’écriture `utility-gmail-write` arrivera avec `connector-google` ([#27](https://github.com/rucka/gilberto/issues/27)). Le processus ACT est disponible et testé. Sans le plugin, le résultat attendu est `UTILITY_NOT_FOUND`.
+**Prévu** — `utility-gmail-write` ([#5](https://github.com/rucka/gilberto/issues/5)). ACT renvoie `UTILITY_NOT_FOUND` car `connector-google` lit uniquement les événements de l’agenda.
 
 ## Exécution
 

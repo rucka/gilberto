@@ -1,0 +1,33 @@
+---
+title: Aggiornare l’agenda da Google Calendar
+description: Leggi un giorno di un calendario nel tuo fuso orario. Google Calendar rimane invariato.
+sourceRevision: 0415dc1d7141
+---
+
+> **Sicurezza.** La conferma è predefinita. Le esecuzioni senza supervisione non scrivono mai all’esterno. I segreti restano fuori dal vault.
+
+## Quando usarlo
+
+Leggi un giorno di un calendario nel tuo fuso orario. Google Calendar rimane invariato.
+
+## Esecuzione
+
+Installa `gilberto-core` e `connector-google` nell’assistente. Dal vault esegui `gilberto plugin install connector-google`.
+
+Segui le [istruzioni](https://github.com/rucka/gilberto/blob/main/plugins/connector-google/skills/utility-google-read/SKILL.md) per installare gcalcli, collegare un calendario in `anatomy/integrations/google/work.md` e concedere `calendar.events.readonly` fuori dal vault. Esegui `utility-google-read` in quell’ambiente.
+
+```bash
+python "$GOOGLE_READ/script.py" --refresh --profile work --timezone Europe/Rome --date 2026-12-12
+```
+
+## Cosa scrive
+
+Controlla `journey/2026/12/2026-12-12.md` → **Agenda → Events**. `gilberto-capability-journey-agenda` aggiorna gli eventi gestiti nella nota del giorno e conserva le voci manuali.
+
+## Esempio
+
+Il 12 dicembre 2026 un evento delle 08:00 UTC appare alle 09:00 a Roma. Ripetendo il comando senza modifiche ottieni `skipped`.
+
+## Risoluzione dei problemi
+
+Per `auth`, rinnova l’accesso per lo stesso profilo. Per `rate-limit`, attendi il ripristino della quota.

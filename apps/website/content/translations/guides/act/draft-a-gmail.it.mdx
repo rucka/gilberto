@@ -1,7 +1,7 @@
 ---
 title: "Creare una bozza in Gmail"
 description: "Crea una bozza in Gmail tramite ACT. La bozza non viene mai inviata."
-sourceRevision: bb9c5027a828
+sourceRevision: f2943ea6ff6b
 ---
 
 È richiesto `gilberto-core`.
@@ -12,7 +12,7 @@ sourceRevision: bb9c5027a828
 
 - Vuoi preparare in Gmail una risposta o un primo messaggio tramite `gilberto-process-act`, per poi rivederlo e inviarlo personalmente.
 
-**Prevista** l’utility di scrittura `utility-gmail-write` con `connector-google` ([#27](https://github.com/rucka/gilberto/issues/27)). Il flusso ACT descritto sotto è disponibile e testato. Fino al rilascio del plugin, il risultato previsto è `UTILITY_NOT_FOUND`.
+**Previsto** — `utility-gmail-write` ([#5](https://github.com/rucka/gilberto/issues/5)). ACT restituisce `UTILITY_NOT_FOUND` perché `connector-google` legge solo gli eventi del calendario.
 
 ## Esecuzione
 
