@@ -1,0 +1,60 @@
+---
+title: Import a document from Internxt Drive
+description: Capture one Markdown or plain text document through the local Internxt WebDAV server.
+---
+
+Requires `connector-internxt`, `gilberto-core` and an Internxt Ultimate account. The [Internxt WebDAV guide](https://github.com/internxt/cli/blob/main/WEBDAV.md) lists Node.js 22.13 or newer and the latest Internxt CLI.
+
+> **Safety.** Confirmation is the default. Unattended runs never write externally. Secrets never live in the vault.
+
+## When to use
+
+Import a project brief or a note from the active Drive account without copying it by hand.
+
+## Run
+
+Install the plugin in your assistant.
+
+```text
+/plugin install connector-internxt@gilberto
+```
+
+Register it from the vault and sign in interactively in your terminal.
+
+```bash
+gilberto plugin install connector-internxt
+npm install -g @internxt/cli
+internxt login
+internxt webdav enable
+```
+
+Use the default local HTTPS server at `127.0.0.1:3005` on a trusted machine. The CLI keeps your session and recovery material in `~/.internxt-cli/`. Keep that directory outside the vault. The reader verifies the server against `~/.internxt-cli/certs/cert.crt`. It supports only the active CLI account and no extra WebDAV password.
+
+### Capture one file
+
+Save this fenced block in `anatomy/playbooks/projects/sources/brief.md`. Replace the example with the exact path from the Drive root, including spaces. Use UTF-8 `.md` or `.txt` up to 1 MiB.
+
+````markdown
+```yaml
+"internxt:///Projects/Launch brief.md":
+  provider: internxt
+  profile: default
+```
+````
+
+Run `gilberto-capability-fetch` with `--pillar=projects --source=brief`. It calls `utility-internxt-read` for this file. For a one-time import, remove the source block afterward so future fetches skip it. Stop WebDAV with `internxt webdav disable`. Use `internxt logout` to clear the CLI session.
+
+## What it writes
+
+The fetcher creates a note in `_ingest/` with the Drive path and `source_profile: internxt:default`. It records the content hash in `anatomy/playbooks/projects/sources/brief/_state.json` so unchanged content is skipped. It never syncs folders or changes Drive.
+
+## Example
+
+To import a text file instead, change the quoted key to `"internxt:///Projects/Meeting notes.txt"` and run the same fetch.
+
+## Troubleshooting
+
+- `auth` — check your CLI login, plan and WebDAV certificate.
+- `not-found` — check the full file path and extension.
+- `provider` — check that WebDAV is running, then check the path, format and file size. Use literal spaces and omit query strings, percent escapes and fragments.
+- `profile-unresolved` — use `profile: default` for the active account.
