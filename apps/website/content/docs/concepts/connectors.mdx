@@ -5,7 +5,7 @@ description: Opt-in plugins per provider family with a uniform utility contract.
 
 Connectors let Gilberto work with external services through opt-in plugins. Install a provider plugin and configure an account to give the vault access to that service.
 
-- **Plugins per provider family** (shared auth). Shipped: `connector-media` (YouTube read and transcript), `connector-browser`, `connector-internxt`, `connector-caldav`, `connector-substack`, `connector-github` and `connector-slack` ([thread capture](/docs/guides/connectors/slack)). **Planned**: `connector-google` ([#27](https://github.com/rucka/gilberto/issues/27)). Notion, messaging and social follow after v1.
+- **Plugins per provider family** (shared auth). Shipped: `connector-media` (YouTube read and transcript), `connector-browser`, `connector-internxt`, `connector-caldav`, `connector-substack`, `connector-github`, `connector-google` ([Google Calendar](/docs/guides/connectors/google-calendar)) and `connector-slack` ([thread capture](/docs/guides/connectors/slack)). Notion, messaging and social follow after v1.
 - **Uniform contract**: `utility-<provider>-<op>` skills.
 - **API-first**: deterministic scripts on official APIs; MCP connectors of the assistant only as fallback.
 - **Config** in `anatomy/integrations/<provider>.md` (each account declares its scope).
