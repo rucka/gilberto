@@ -4,20 +4,27 @@ import os
 import re
 import sys
 import time
-from datetime import UTC, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlencode
 
 CORE = Path(__file__).resolve().parents[3] / "gilberto-core/skills"
 sys.path.insert(0, os.environ.get("GILBERTO_CORE_SKILLS") or str(CORE))
 try:
-    from _lib import integrations, result, secrets, vault_io
+    from _lib import connector, integrations, result, secrets, vault_io
     from _lib.connector import ConnectorError
 except ImportError:
     print(json.dumps({"errors": [{"code": "provider", "reason": "set GILBERTO_CORE_SKILLS"}]}))
     sys.exit(1)
 
 ENDPOINT = "/v1/balance_transactions"
+SOURCE = f"https://api.stripe.com{ENDPOINT}"
+PROCEEDS = {
+    "charge", "charge_failure", "refund", "refund_failure", "partial_capture_reversal",
+    "dispute", "dispute_reversal",
+}
+ZERO_DECIMAL = {"bif", "clp", "djf", "gnf", "jpy", "kmf", "krw", "mga", "pyg", "rwf", "vnd", "vuv", "xaf", "xof", "xpf"}
+THREE_DECIMAL = {"bhd", "jod", "kwd", "omr", "tnd"}
 
 
 def _key(env, profile):
@@ -120,3 +127,48 @@ def read_week(env, profile, now):
             raise ConnectorError("provider", reason="Stripe pagination stalled")
         params["starting_after"] = data[-1]["id"]
         cursors.add(params["starting_after"])
+
+
+def _amount(currency, net):
+    if currency in ZERO_DECIMAL:
+        return f"{net:+d}"
+    digits = 3 if currency in THREE_DECIMAL else 2
+    whole, fraction = divmod(abs(net), 10**digits)
+    sign = "-" if net < 0 else "+"
+    amount = f"{sign}{whole}.{fraction:0{digits}d}"
+    # Stripe still encodes ISK and UGX in hundredths for compatibility.
+    return amount.removesuffix(".00") if currency in {"isk", "ugx"} else amount
+
+
+def digest(profile, start, end, rows):
+    totals, seen = {}, set()
+    for row in rows:
+        if row["reporting_category"] not in PROCEEDS or row["id"] in seen:
+            continue
+        seen.add(row["id"])
+        currency = row["currency"]
+        totals[currency] = totals.get(currency, 0) + row["net"]
+
+    first, last = (datetime.fromtimestamp(t, UTC).strftime("%Y-%m-%dT%H:%M:%SZ") for t in (start, end))
+    lines = [f"- {code.upper()} {_amount(code, net)}" for code, net in sorted(totals.items())]
+    body = f"# Stripe — Net payment proceeds\n\nUTC week from {first} (inclusive) to {last} (exclusive)\n\n"
+    body += "\n".join(lines or ["No matching transactions"]) + "\n"
+    account = f"stripe:{profile}"
+    return {"id": f"{account}:{start}", "markdown": connector.normalize_item(body, SOURCE, account)}
+
+
+def _run(argv, env):
+    parser = result.ArgParser(prog="utility-stripe-read", allow_abbrev=False)
+    parser.add_argument("--url", required=True)
+    parser.add_argument("--profile")
+    try:
+        args = parser.parse_args(argv)
+    except result.MechanicError:
+        raise ConnectorError("provider", reason="expected --url and --profile") from None
+    if args.url != SOURCE:
+        raise ConnectorError("provider", reason=f"use {SOURCE}")
+    return [digest(args.profile, *read_week(env, args.profile, datetime.now(UTC)))]
+
+
+if __name__ == "__main__":
+    sys.exit(connector.run_utility(_run, sys.argv[1:], os.environ))
