@@ -1,0 +1,47 @@
+---
+title: "Envoyer un message Slack"
+description: "Planifiez, confirmez et consignez un message Slack via ACT."
+sourceRevision: 228ab1936109
+---
+
+Prérequis — `gilberto-core`.
+
+> **Sécurité.** La confirmation est requise par défaut. Les exécutions sans surveillance n’écrivent jamais à l’extérieur du vault. Les secrets restent toujours hors du vault.
+
+## Quand l’utiliser
+
+- Vous voulez que gilberto publie un message dans un canal ou un fil de discussion via `gilberto-process-act` après validation du texte exact.
+
+**Prévu** — l’utilitaire d’envoi `utility-slack-send` arrivera avec `connector-slack` ([#64](https://github.com/rucka/gilberto/issues/64)). Le processus ACT est disponible et testé. En attendant le plugin, le résultat attendu est `UTILITY_NOT_FOUND`.
+
+## Exécution
+
+```bash
+python3 script.py plan --intention='{"id":"digest-1","action":"send","utility":"utility-slack-send","params":{"channel":"<channel>","text":"Weekly digest"}}'
+python3 script.py run  --intention='<same json>' --confirmed=yes
+```
+
+- `channel` et `text` doivent être des chaînes non vides. `text` est limité à 40 000 caractères. `thread` est facultatif.
+- Le plan indique `posts to Slack` avec un aperçu limité à 200 caractères.
+- Pour `rate-limit`, trois tentatives sont prévues avec un délai croissant. Aucun nouvel essai après `auth`, `not-found`, `provider` ou expiration du délai.
+
+Sans surveillance (`GILBERTO_UNATTENDED=1`, par exemple les tâches launchd), aucun appel n’a lieu. Une tâche en attente apparaît dans `journey/tasks.md` avec l’état `pending`.
+
+## Fichiers modifiés
+
+- Après exécution, une ligne sous `## Actions` dans la note du jour contient ` — ref: <permalink|ts>`. Le jeton reste secret.
+- Sans surveillance, une ligne en attente apparaît dans `journey/tasks.md` sans trace dans la note du jour.
+- En cas de refus ou d’échec, le journal indique l’état et `failed` contient le code d’erreur.
+
+## Exemple
+
+```text
+- 09:40 send — executed — utility-slack-send — ref: <permalink>
+```
+
+## Dépannage
+
+- **`INVALID_INTENTION`** — `channel` ou `text` vide ou texte trop long.
+- **`UTILITY_FAILED` avec `auth`** — jeton absent ou rejeté. Reprenez la configuration du connecteur.
+- **Aucun envoi, tâche dans `journey/tasks.md`** — l’exécution était automatique. Approuvez la tâche dans une session interactive.
+- **Refus** — réponse différente de `yes`. Rien n’a été exécuté.

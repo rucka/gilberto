@@ -1,0 +1,68 @@
+---
+title: "Rétrospective du jour"
+description: "Résumez la journée dans sa note et examinez les propositions d’évolution du vault."
+sourceRevision: 04213ecf8ff8
+---
+
+## Quand l’utiliser
+
+- En fin de journée, transformez les éléments recueillis en un court récit.
+- Examinez les propositions EVOLVE que gilberto a tirées des tendances de votre vault.
+
+## Exécution
+
+Le hook SessionEnd lance `/gilberto-process-reflect day` une fois par jour à la première fin de session. Sous macOS, la tâche `com.foomakers.gilberto.reflect-day` de 22 h se charge uniquement à l’exécution de `activate.py` de la compétence de rétrospective. Pour un lancement manuel, utilisez la commande suivante.
+
+```text
+/gilberto-process-reflect day
+```
+
+L’option `--date=YYYY-MM-DD` utilise la date du jour par défaut. Voir [Fréquences et hooks](/docs/guides/operations/cadences-and-hooks).
+
+## Fichiers modifiés
+
+- Le fichier modifié est la note du jour `journey/YYYY/MM/YYYY-MM-DD.md`.
+- Dans la section `## Summary`, le récit se place entre les marqueurs `<!-- gilberto:day-summary -->` et cite chaque entité par un lien wiki. Sans entité, il indique `_no activity_`.
+- Contrôle EVOLVE — après le résumé, `gilberto-capability-anatomy-evolution-check` écrit un bloc entre les marqueurs `<!-- gilberto:evolve -->` sous `### Evolution proposals`. Il propose un thème, une source ou une procédure lorsqu’un motif apparaît au moins trois fois en sept jours. Les seuils figurent dans `anatomy/preferences.md` sous `## Thresholds`.
+- Si les données sont inchangées, le résultat est `skipped (idempotent)`. Si une autre exécution est en cours, il est `skipped (locked)`.
+
+## Accepter ou refuser une proposition
+
+Chaque proposition possède deux cases à cocher dans la note du jour.
+
+```markdown
+- topic `vector-search` — 4 <!-- gilberto:evolve-item {...} -->
+  - [ ] accept
+  - [ ] reject
+```
+
+- Cochez `- [x] accept` pour que la prochaine rétrospective crée le thème, la source ou la procédure et remplace la ligne par `accepted <date>`.
+- Cochez `- [x] reject` pour que la prochaine exécution ajoute une ligne `evolve-reject` sous `## Silence` dans `anatomy/preferences.md`. La proposition ne reviendra plus.
+- Si vous l’ignorez, elle reste en attente et apparaît dans [Prochaine étape](/docs/guides/daily/next-step). Les cases sont consultées pendant sept jours.
+- Si les deux cases sont cochées, rien ne change.
+
+## Exemple
+
+```markdown
+## Summary
+
+<!-- gilberto:day-summary -->
+Filed two articles under [[intelligence/ai/example-feed/agents-in-the-loop|Agents in the loop]] and drafted notes for [[projects/website/website|Website]].
+<!-- /gilberto:day-summary -->
+
+<!-- gilberto:evolve -->
+### Evolution proposals
+
+- topic `vector-search` — 4
+  - [ ] accept
+  - [ ] reject
+<!-- /gilberto:evolve -->
+```
+
+## Dépannage
+
+- **Aucun résumé après 22 h** — la tâche n’est pas chargée ou le Mac était en veille. Lancez la commande ci-dessus.
+- **`skipped (locked)`** — le hook et la tâche ont démarré ensemble. L’autre exécution prend le relais.
+- **`INVALID_NARRATIVE`** — une entité n’a pas été citée par un lien wiki. Relancez la commande.
+- **`INVALID_INDEX`** — des marqueurs de la note du jour ne vont pas par paire. Corrigez-les à la main.
+- **L’acceptation affiche `error: <CODE>`** — la ligne est conservée pour un nouvel essai à la prochaine exécution.

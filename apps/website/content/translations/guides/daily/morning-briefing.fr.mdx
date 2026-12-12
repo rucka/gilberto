@@ -1,0 +1,53 @@
+---
+title: "Briefing du matin"
+description: "Les nouveautés par thème sont consignées à 7 h dans la note du jour."
+sourceRevision: 653b9d5d7fd6
+---
+
+Seul `morning-briefing` écrit dans le vault. `weekly`, `pre-meeting` et `on-demand` répondent dans la conversation ([Synthèse hebdomadaire et demandes ponctuelles](/docs/guides/daily/weekly-and-on-demand), [Avant une réunion](/docs/guides/daily/pre-meeting)).
+
+## Quand l’utiliser
+
+- Commencez la journée en découvrant les changements survenus depuis hier dans votre vault.
+- Régénérez le briefing après une ingestion ou après avoir vidé le bloc.
+
+## Exécution
+
+Sous macOS, la tâche `com.foomakers.gilberto.morning-briefing` s’exécute automatiquement à 7 h après le premier lancement manuel de la compétence. Sinon, ou pour actualiser le briefing, lancez la commande suivante.
+
+```text
+/gilberto-process-surface morning-briefing
+```
+
+Les options `--date=YYYY-MM-DD` (aujourd’hui par défaut) et `--force` (réécriture d’un briefing déjà rempli) sont facultatives. Le processus automatique ne pose aucune question. Modifiez l’horaire dans [Fréquences et hooks](/docs/guides/operations/cadences-and-hooks).
+
+## Fichiers modifiés
+
+- La note du jour `journey/YYYY/MM/YYYY-MM-DD.md` est créée si elle manque.
+- Seuls le bloc de la section `## Briefing` entre les marqueurs `<!-- gilberto:briefing -->` et `<!-- /gilberto:briefing -->` et le champ d’en-tête `updated` changent.
+- La période va d’hier à aujourd’hui. Tous les faits proviennent des étapes de vos procédures et des routes des plugins.
+- Si le bloc est rempli, le résultat est `skipped (idempotent)` sans écriture. `--force` permet de le remplacer.
+- Sans nouveauté, le bloc indique `_nothing new_`.
+
+## Exemple
+
+```markdown
+## Briefing
+
+<!-- gilberto:briefing -->
+### Intelligence
+
+- 2 new notes in [[intelligence/ai/example-feed/agents-in-the-loop|Agents in the loop]] and [[intelligence/ai/example-feed/small-models|Small models]].
+
+### Projects
+
+- [[projects/website/website|Website]]: one open todo carried over from yesterday.
+<!-- /gilberto:briefing -->
+```
+
+## Dépannage
+
+- **Rien à 7 h** — le Mac était en veille ou la tâche n’est pas chargée. Lancez la commande ci-dessus et consultez [Fréquences et hooks](/docs/guides/operations/cadences-and-hooks) pour vérifier la tâche.
+- **`skipped (idempotent)`** — bloc déjà rempli. Relancez avec `--force`.
+- **`_<skill> unavailable_` dans une rubrique** — une étape de la procédure manque ou a échoué. Les autres rubriques sont tout de même rédigées.
+- **`INVALID_BRIEFING`** — des marqueurs de la note du jour manquent ou sont en double. Corrigez-les à la main puis relancez.

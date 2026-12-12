@@ -1,0 +1,58 @@
+---
+title: "Architecture"
+description: "Dépôt et vault, piliers et réseau, anatomie, catégories de compétences, cycles, planification et plugins."
+sourceRevision: 531e196194fc
+---
+
+> **État actuel — alpha.** Les fonctionnalités décrites sont disponibles, sauf celles marquées « Prévu » avec un lien vers leur ticket.
+
+## Dépôt et vault
+
+<figure>
+  <img src="/diagrams/repo-vs-vault.svg" alt="Deux cadres représentent le dépôt des sources rucka/gilberto et le vault dans GILBERTO_ROOT. Une flèche relie les deux pour illustrer l’installation et la mise à jour par gilberto." />
+  <figcaption>Le dépôt contient uniquement les sources. La CLI les installe dans le vault, qui devient autonome.</figcaption>
+</figure>
+
+| | Contenu | Exécution |
+| --- | --- | --- |
+| **Dépôt** `rucka/gilberto` | CLI, paquet de contenu du vault et sources des plugins | aucune instance en cours d’exécution |
+| **Vault** `$GILBERTO_ROOT` | vos données, l’anatomie et `.claude/skills/` | fonctionnement autonome |
+
+La CLI sert uniquement à installer et à mettre à jour le vault (`install`, `update`, `status`, `plugin`). Les plugins sont distribués sur la place de marché et le paquet via npm. Les deux méthodes lancent `gilberto install`.
+
+## Piliers et réseau
+
+<figure>
+  <img src="/diagrams/vault-layout.svg" alt="Arborescence du vault avec les piliers me, pulse, projects, intelligence et journey, le réseau network, les périmètres facultatifs, anatomy, la boîte de réception et les compétences Claude." />
+  <figcaption>Structure du vault. Les piliers contiennent les données, anatomy les règles et .claude les compétences.</figcaption>
+</figure>
+
+Les piliers `me/`, `pulse/`, `projects/`, `intelligence/` et `journey/` partagent le réseau transversal `network/` (personnes et entreprises). Les périmètres définissent des contextes verticaux facultatifs. Voir [Vault](/docs/concepts/vault) et [Périmètres et thèmes](/docs/concepts/scopes-and-topics).
+
+## Anatomie
+
+`anatomy/` sert de manuel d’utilisation. Il contient les règles de structure, les registres de thèmes et de plugins, les préférences, les modèles et les procédures par événement. Les compétences le lisent à l’exécution. Modifier les données suffit donc à changer leur comportement. Voir [Compétences et anatomie](/docs/concepts/skills-and-anatomy).
+
+## Catégories de compétences
+
+<figure>
+  <img src="/diagrams/skill-composition.svg" alt="Les processus lisent les procédures de l’anatomie et délèguent les tâches aux capacités, qui appellent les utilitaires. Les mécanismes modifient séparément le vault et son anatomie." />
+  <figcaption>Un processus sollicite une capacité qui appelle un utilitaire. Les mécanismes interviennent séparément.</figcaption>
+</figure>
+
+Quatre catégories de compétences. **process** coordonne une étape du cycle, **capability** effectue une opération sur un pilier, **utility** fournit une fonction de base ou appelle un connecteur et **mechanic** étend le vault ou l’anatomie. L’ordre des appels est process → capability → utility. Les mécanismes fonctionnent à part. Catalogue des [Compétences](/docs/reference/skills).
+
+## Cycles A et B
+
+- **A — cycle de vie**. Initialisation disponible. Mise à niveau, migration, export et archivage **prévus** ([#25](https://github.com/rucka/gilberto/issues/25)).
+- **B — opérations**. CAPTURE, STRUCTURE, SURFACE, ACT, REFLECT, NEXT.
+
+Voir [Cycles](/docs/concepts/cycles).
+
+## Planification et hooks
+
+Les hooks de Claude Code réagissent à SessionStart (`next`), PreCompact (capture) et SessionEnd (`reflect day`). Les tâches planifiées (launchd) surveillent les fichiers entrants, préparent le briefing du matin et exécutent `reflect day`. L’installation crée les fichiers des tâches sans les charger. L’ingestion et la présentation activent leur tâche au premier lancement. La rétrospective repose sur le hook SessionEnd, sauf si vous exécutez son `activate.py`. Les hooks s’exécutent en arrière-plan depuis la racine du vault et renvoient le code 0 même si Claude ou une compétence échoue. Modifiez la fréquence dans `anatomy/preferences.md`.
+
+## Plugins et connecteurs
+
+Les compétences sont distribuées sous forme de plugins. Chaque famille de services a son propre plugin de connexion et tous les utilitaires suivent le même contrat. Voir [Plugins](/docs/concepts/plugins) et [Connecteurs](/docs/concepts/connectors).

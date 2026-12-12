@@ -1,0 +1,46 @@
+---
+title: "Préparer un brouillon Gmail"
+description: "Créez un brouillon Gmail avec ACT. Aucun envoi automatique."
+sourceRevision: bb9c5027a828
+---
+
+Prérequis — `gilberto-core`.
+
+> **Sécurité.** La confirmation est requise par défaut. Les exécutions sans surveillance n’écrivent jamais à l’extérieur du vault. Les secrets restent toujours hors du vault.
+
+## Quand l’utiliser
+
+- Vous souhaitez préparer une réponse ou un premier message dans Gmail via `gilberto-process-act`, puis le relire et l’envoyer vous-même.
+
+**Prévu** — l’utilitaire d’écriture `utility-gmail-write` arrivera avec `connector-google` ([#27](https://github.com/rucka/gilberto/issues/27)). Le processus ACT est disponible et testé. Sans le plugin, le résultat attendu est `UTILITY_NOT_FOUND`.
+
+## Exécution
+
+```bash
+python3 script.py plan --intention='{"id":"mail-1","action":"draft","utility":"utility-gmail-write","params":{"to":"bob@example.com","subject":"Hi","body":"Hello"}}'
+python3 script.py run  --intention='<same json>' --confirmed=yes
+```
+
+- Seule l’action `action: draft` est acceptée. Toute autre action donne `INVALID_INTENTION`. Le brouillon n’est jamais envoyé.
+- `to`, `cc` et `bcc` doivent contenir `@` et aucun caractère de contrôle. `body` doit compter entre 1 et 100 000 caractères.
+- Le plan indique `creates Gmail draft (not sent)` avec un aperçu du corps limité à 200 caractères.
+- Pour retravailler ou traduire le texte avant de créer le brouillon, consultez [Traduire et rendre le texte naturel](/docs/guides/act/translate-and-humanize).
+
+Sans surveillance, aucun appel n’a lieu. Une tâche en attente `gmail:<profile> draft — <to> <subject>` sans le corps du message apparaît dans `journey/tasks.md`.
+
+## Fichiers modifiés
+
+- Après exécution, une ligne sous `## Actions` contient ` — ref: <draft id>`. Les destinataires, l’objet, le texte et le jeton ne figurent jamais dans le journal.
+- Sans surveillance, une ligne en attente apparaît dans `journey/tasks.md`.
+
+## Exemple
+
+```text
+- 11:20 draft — executed — utility-gmail-write — ref: <draft id>
+```
+
+## Dépannage
+
+- **`INVALID_INTENTION`** — action incorrecte, destinataire sans `@` ou corps vide.
+- **`UTILITY_FAILED`** — le journal indique `failed` et le code (`auth`, `rate-limit`, `provider`).
+- **Brouillon absent de Gmail après `yes`** — cherchez `failed` dans la note du jour. Une entrée `pending` indique une exécution sans surveillance.

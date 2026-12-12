@@ -1,0 +1,56 @@
+---
+title: "Glossaire"
+description: "Tous les termes employés par gilberto."
+sourceRevision: ed7e60588478
+---
+
+**Vault**
+: Dossier ordinaire (`$GILBERTO_ROOT`) contenant vos données et votre manuel d’utilisation. Voir [Vault](/docs/concepts/vault).
+
+**Pilier**
+: Espace de premier niveau du vault (`me`, `network`, `pulse`, `journey`, `projects`, `intelligence`, `journal`).
+
+**Entité**
+: Note consacrée à un seul sujet (personne, entreprise, journée, article), sous forme de fichier ou de note de dossier.
+
+**Note de dossier**
+: Entité stockée dans `<pillar>/<name>/<name>.md` avec de la place pour les sous-éléments. Le guide [Développer et réduire](/docs/guides/vault/promote-and-collapse) explique le passage du fichier à la note de dossier et inversement.
+
+**Anatomie**
+: Le dossier `anatomy/` sert de manuel du vault. Il réunit types, registres, préférences, procédures et modèles. Voir [Compétences et anatomie](/docs/concepts/skills-and-anatomy).
+
+**Thème**
+: Étiquette horizontale (`ai`, `health`) inscrite dans `anatomy/topics.md` et pouvant couvrir plusieurs piliers et périmètres.
+
+**Périmètre**
+: Contexte vertical facultatif (employeur, activité, vie personnelle) enregistré dans `anatomy/scopes.md`. Voir [Périmètres et thèmes](/docs/concepts/scopes-and-topics).
+
+**Procédure**
+: Fichier par événement dans `anatomy/playbooks/<domain>/<event>/` indiquant au processus les compétences à lancer. Le cœur et chaque plugin apportent un fichier.
+
+**Processus**
+: Compétence qui lit les procédures fusionnées pour exécuter une étape du cycle (ingestion, organisation, présentation, action, rétrospective, suite).
+
+**Capacité**
+: Compétence propre à un pilier, par exemple pour archiver ou résumer les entités du pilier intelligence.
+
+**Utilitaire**
+: Compétence de base, y compris les opérations de connecteur comme `utility-youtube-read`.
+
+**Mécanisme**
+: Compétence qui étend le vault ou son anatomie sur place en créant une entité, en enregistrant un thème ou en définissant un type.
+
+**Plugin**
+: Ensemble de compétences et de contributions à l’anatomie. `gilberto-core` est lui-même un plugin. Voir [Plugins](/docs/concepts/plugins).
+
+**Connecteur**
+: Plugin par famille de services avec un contrat commun pour les utilitaires. Voir [Connecteurs](/docs/concepts/connectors).
+
+**Cycle**
+: Le cycle de vie (A) couvre l’initialisation, la mise à niveau et l’export. Le cycle opérationnel (B) va de la capture à la prochaine étape. Voir [Cycles](/docs/concepts/cycles).
+
+**Copie à la modification (fork-on-write)**
+: Règle de mise à jour qui préserve les fichiers modifiés et écrit la version source à côté.
+
+**Ingestion**
+: Zone de dépôt `_ingest/` où les sources arrivent avant leur organisation.

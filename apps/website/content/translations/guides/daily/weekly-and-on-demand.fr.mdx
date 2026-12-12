@@ -1,0 +1,44 @@
+---
+title: "Synthèse hebdomadaire et demandes ponctuelles"
+description: "Une synthèse hebdomadaire et des réponses à vos questions à partir du vault."
+sourceRevision: f6a2ec172884
+---
+
+Seul `morning-briefing` écrit dans le vault. `weekly` et `on-demand` répondent sans rien enregistrer, sauf si vous demandez une action.
+
+## Quand l’utiliser
+
+- **weekly** — synthèse des sept derniers jours le vendredi ou le lundi.
+- **on-demand** — « Que sais-je de X ? » sur les 30 derniers jours.
+
+## Exécution
+
+```text
+/gilberto-process-surface weekly
+/gilberto-process-surface on-demand --query="vector databases"
+```
+
+`--query` est obligatoire et non vide pour `on-demand`, interdit dans les autres cas. `--date=YYYY-MM-DD` est facultatif. Lancez ces deux modes vous-même, aucune tâche n’est planifiée.
+
+## Fichiers modifiés
+
+Aucun fichier. La note du jour reste intacte et la réponse apparaît dans la conversation. `weekly` sans nouveauté renvoie `_nothing new_` et `on-demand` sans correspondance renvoie `_nothing on <query>_`.
+
+## Exemple
+
+```text
+/gilberto-process-surface on-demand --query="vector databases"
+
+### Intelligence
+
+- [[intelligence/ai/example-feed/vector-search-primer|Vector search primer]] compares three index types.
+- Your earlier note [[projects/website/search-options|Search options]] lists the trade-offs you wrote down.
+```
+
+Les exécutions interactives se terminent par une ligne — « Voulez-vous agir ? Décrivez l’action et je la transmettrai à `/gilberto-process-act`. » (voir [Guides d’action](/docs/guides/act)). Cette proposition n’apparaît jamais lors des exécutions automatiques.
+
+## Dépannage
+
+- **`INVALID_ARGS`** — `--query` manque pour `on-demand` ou le mode ou l’option est inconnu.
+- **Réponse trop succincte** — la période est fixe (7 jours pour `weekly`, 30 pour `on-demand`). Capturez davantage de contenu avec [Guides de capture](/docs/guides/capture).
+- **`INVALID_REGISTRY`** — corrigez le format du registre des plugins (`anatomy/plugins.md`) avant de poursuivre.

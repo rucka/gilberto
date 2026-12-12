@@ -1,0 +1,62 @@
+---
+title: "Créer une entité"
+description: "Ajoutez un modèle puis créez des entités à partir de celui-ci."
+sourceRevision: 88ae1c6580a5
+---
+
+Prérequis — `gilberto-core`.
+
+## Quand l’utiliser
+
+- Vous créez souvent le même type de note (livre, personne, recette) et souhaitez retrouver les mêmes champs à chaque fois.
+- Pour classer des informations par thème et par source, utilisez [Développer, archiver et actualiser](/docs/guides/intelligence/promote-archive-refresh).
+
+## Exécution
+
+Modèle à créer une seule fois
+
+```text
+/mechanic-forge-template
+> template "book" for intelligence
+```
+
+```bash
+python3 script.py --name=book --pillar=intelligence --description="A book I read"
+```
+
+Nouvelle entité à chaque utilisation
+
+```text
+/mechanic-vault-new
+> new book "thinking-in-systems" in intelligence, topics ai
+```
+
+```bash
+python3 script.py --pillar=intelligence --template=book --slug=thinking-in-systems \
+  --frontmatter='{"topics":["ai"]}'
+```
+
+`--force` réécrit uniquement l’en-tête et conserve le corps et `created`.
+
+## Fichiers modifiés
+
+- Le modèle comprend `anatomy/templates/intelligence/book/book.md` (champs `type: intelligence-book`, `topics: []`, `scope`, `description`) et `files/note.md` avec les variables `{{SLUG}}`, `{{TITLE}}` et `{{DATE}}`.
+- L’entité comprend `intelligence/thinking-in-systems/thinking-in-systems.md` et le fichier associé `.thinking-in-systems.json`. Les champs `created` et `updated` prennent la date du jour. `scope` et `description` ne sont pas copiés.
+
+## Exemple
+
+```markdown
+---
+type: intelligence-book
+topics: [ai]
+created: 2026-03-02
+updated: 2026-03-02
+---
+```
+
+## Dépannage
+
+- **`INVALID_FRONTMATTER`** (avec les différences) — le type possède un schéma ([Définir un type](/docs/guides/vault/define-a-type)) et une clé obligatoire manque.
+- **`TEMPLATE_NOT_FOUND`** — créez d’abord le modèle.
+- **`skipped (idempotent)`** — l’entité existe avec les mêmes données.
+- **`INVALID_PILLAR`** / **`PILLAR_NOT_FOUND`** — choisissez une valeur parmi `me pulse projects intelligence journey network`.

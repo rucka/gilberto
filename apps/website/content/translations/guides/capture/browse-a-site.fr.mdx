@@ -1,0 +1,72 @@
+---
+title: "Consulter un site"
+description: "Enregistrez une page générée par JavaScript ou protégée par une connexion à l’aide d’un navigateur réel."
+sourceRevision: d2ea200c5e6e
+---
+
+Prérequis — `connector-browser` (avec `gilberto-core`) et `agent-browser` pour les pages générées ou BrowserOS pour les pages protégées.
+
+## Quand l’utiliser
+
+- [Page web](/docs/guides/capture/web-page) a renvoyé `NO_CONTENT`. La page est générée par JavaScript.
+- La page exige une connexion (lettre payante, intranet). Votre propre session de navigation y accède.
+
+## Exécution
+
+Effectuez une fois cette configuration interactive. Chaque installation demande votre accord.
+
+```text
+/plugin install connector-browser@gilberto
+```
+
+```bash
+gilberto plugin install connector-browser
+```
+
+La deuxième commande enregistre le plugin dans `anatomy/plugins.md`. `gilberto-capability-fetch` cherche uniquement parmi les plugins enregistrés.
+
+```bash
+python3 script.py --setup
+python3 script.py --check
+```
+
+Puis lancez la commande suivante.
+
+```text
+/utility-browse
+> save https://example.com/app/report
+```
+
+```bash
+python3 script.py --url=https://example.com/app/report
+python3 script.py --url=https://example.com/members/post --needs-login
+```
+
+`auto` (par défaut) essaie d’abord la lecture statique `download-html`, puis `agent-browser` si la page est vide, puis `browseros` en cas de réponse HTTP 401 ou 403. `--needs-login` passe directement à `browseros`. `--backend=<b>` impose un moteur sans solution de secours.
+
+## Fichiers modifiés
+
+- `_ingest/<slug>.md` contient les champs `type: intelligence-source`, `topics: []`, `source`, `title`, `created`, `updated` et `fetched-by` (moteur utilisé), puis la page au format Markdown.
+- `--setup` enregistre aussi le moteur sous `## Integrations` dans `anatomy/preferences.md`.
+- Aucun identifiant n’est lu ni enregistré. La connexion utilise votre propre session de navigation. L’ingestion classe ensuite la note ([Déposer un fichier](/docs/guides/capture/drop-a-file)).
+
+## Exemple
+
+```markdown
+---
+type: intelligence-source
+topics: []
+source: https://example.com/app/report
+title: Quarterly report
+fetched-by: agent-browser
+---
+```
+
+## Dépannage
+
+- **Page protégée, rien d’enregistré** — ouvrez BrowserOS, connectez-vous et relancez avec `--needs-login`. Si MCP est inaccessible, vous obtenez `provider` (`browseros-unavailable`).
+- **`provider` (`agent-browser-not-configured`)** — une exécution automatique n’installe rien. Lancez `--setup` une fois dans un terminal.
+- **`provider` (`blocked`)** — un captcha ou une protection antibot bloque la page. Aucun fichier créé ni autre moteur sollicité.
+- **`NO_CONTENT`** — tous les moteurs ont renvoyé un contenu vide.
+- **`skipped (idempotent)`** — page déjà enregistrée. Ajoutez `--force` pour l’actualiser.
+- **`--check` affiche `version:<pin>`** — la version installée de `agent-browser` diffère de la version prévue. Relancez `--setup`.

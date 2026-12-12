@@ -1,0 +1,34 @@
+---
+title: "Une journée avec gilberto"
+description: "Une journée heure par heure avec les seules compétences disponibles."
+sourceRevision: d7324a4f175e
+---
+
+Commencez par le [Démarrage rapide](/docs/getting-started/quickstart). Les horaires par défaut se modifient dans `anatomy/preferences.md` sous `## Cadences` (`morning-briefing: 07:00`, `reflect-day: 22:00`, format 24 h `HH:MM`).
+
+## 7 h — briefing
+
+Sous macOS, la tâche `com.foomakers.gilberto.morning-briefing`, chargée au premier lancement manuel de la compétence (`/gilberto-process-surface morning-briefing`), exécute `claude -p "/gilberto-process-surface morning-briefing"`. Elle consigne les nouveautés par thème dans `## Briefing` de la note du jour `journey/YYYY/MM/YYYY-MM-DD.md`. Sous Linux, sans planificateur, ou pour actualiser le briefing, lancez `/gilberto-process-surface morning-briefing` vous-même.
+
+## 9 h — ouvrir une session
+
+Lancez votre assistant dans le vault. Le hook SessionStart appelle `/gilberto-process-next` qui classe les prochaines actions (tâches, rappels récents et propositions d’évolution du vault). Désactivez-le avec `- session-start: off` dans `anatomy/preferences.md`.
+
+## Dans la journée — capture
+
+- Déposez un PDF ou un lien dans `_ingest/`. La tâche `ingest`, active après le premier lancement manuel de `/gilberto-process-ingest`, choisit un pilier et ajoute un fichier associé.
+- Une rencontre, un projet parallèle ou un nouveau centre d’intérêt ? Adaptez votre vault avec `mechanic-vault-new`, `mechanic-forge-topic` ou `mechanic-vault-promote`.
+- Lors de la compression d’une longue session, le hook PreCompact appelle `/gilberto-process-capture` pour en conserver un instantané.
+- `/gilberto-process-structure` organise les faits et les thèmes.
+
+## L’après-midi — agir
+
+Demandez une action concrète, comme un brouillon Gmail. `/gilberto-process-act` présente le plan et l’utilitaire puis attend un `yes` explicite. Toute autre réponse vaut refus et rien ne se passe. Le résultat (exécution, refus ou échec) est consigné sous `## Actions` dans la note du jour.
+
+## 22 h — rétrospective
+
+Le premier hook SessionEnd de la journée déclenche systématiquement `/gilberto-process-reflect day`. La tâche `com.foomakers.gilberto.reflect-day` ne se charge qu’avec `activate.py` de la compétence de rétrospective, que `/gilberto-process-reflect day` ne lance pas. Le processus remplit `## Summary` dans la note du jour avec un récit qui cite les entités par des liens wiki. Il vous propose aussi d’approuver des évolutions du vault (nouveaux thèmes, règles de silence).
+
+## Le lendemain
+
+Le briefing de 7 h s’appuie sur les captures et la rétrospective de la veille. Voir [Fréquences et hooks](/docs/guides/operations/cadences-and-hooks) pour les horaires et les hooks. Poursuivez avec les [guides du quotidien](/docs/guides/daily) et les guides de [capture](/docs/guides/capture) et d’[action](/docs/guides/act).

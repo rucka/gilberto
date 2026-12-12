@@ -1,0 +1,65 @@
+---
+title: "Définir un type"
+description: "Définissez le schéma d’un type d’entité et ajoutez des niveaux de proximité pour les personnes."
+sourceRevision: 693782f165fe
+---
+
+Prérequis — `gilberto-core`.
+
+## Quand l’utiliser
+
+- Si les entités doivent contenir certaines clés (par exemple l’auteur d’un livre), le schéma permet à `mechanic-vault-new` de les vérifier.
+- Vous souhaitez que les processus tiennent compte de votre proximité avec les personnes.
+
+## Exécution
+
+Schéma de type
+
+```text
+/mechanic-forge-type
+> type "book" in intelligence: required author, optional isbn
+```
+
+```bash
+python3 script.py --name=book --scope=intelligence --schema='{"required":["author"],"optional":["isbn"]}'
+```
+
+`--merge` étend un schéma existant. `person` et `company` n’acceptent pas `--scope`.
+
+Niveau de proximité
+
+```text
+/mechanic-forge-relationship-level
+> level "inner-circle": talk weekly, trusted with personal matters
+```
+
+```bash
+python3 script.py --name=inner-circle --criteria="talk weekly, trusted with personal matters"
+```
+
+## Fichiers modifiés
+
+- Un type crée `### intelligence-book` et ajoute un bloc YAML sous `anatomy/anatomy.md > ## Types`.
+- Un niveau ajoute `inner-circle` sous `anatomy/anatomy.md > ## Relationship levels` dans une liste ou un tableau selon la section.
+- Le contenu existant reste identique octet par octet.
+
+## Exemple
+
+````markdown
+### intelligence-book
+
+```yaml
+required:
+  - author
+optional:
+  - isbn
+```
+````
+
+## Dépannage
+
+- **`skipped (idempotent)`** — le même schéma ou un niveau de ce nom existe déjà. Les critères restent inchangés.
+- **`TYPE_CONFLICT`** — un autre schéma existe. Relancez avec `--merge` pour réunir les clés. Une clé devenue obligatoire quitte `optional`.
+- **`INVALID_SCOPE`**, **`INVALID_SCHEMA`** — périmètre hors liste ou clés du schéma autres que `required` et `optional`.
+- **`INVALID_CRITERIA`** — critères vides.
+- **`REGISTRY_NOT_FOUND`** — `anatomy/anatomy.md` ou sa section manque.

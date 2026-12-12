@@ -1,0 +1,65 @@
+---
+title: "Confirmation et seuils"
+description: "Comment ACT transforme une intention en plan, attend un accord explicite et peut éviter la question avec une règle facultative."
+sourceRevision: 3ec7d67e06c6
+---
+
+Prérequis — `gilberto-core`.
+
+> **Sécurité.** La confirmation est requise par défaut. Les exécutions sans surveillance n’écrivent jamais à l’extérieur du vault. Les secrets restent toujours hors du vault.
+
+## Quand l’utiliser
+
+- Avant toute action importante, comme un message, un brouillon ou une opération externe au vault.
+- Pour autoriser une action précise sans confirmation systématique grâce à une règle désactivée par défaut.
+
+## Exécution
+
+`gilberto-process-act` dialogue avec vous. Son `script.py` prépare le plan, lance l’action et consigne le résultat en trois étapes.
+
+1. Définissez l’intention avec `{"id", "action", "utility", "params"}`.
+2. `plan` affiche les effets prévus sans rien écrire. Les paramètres dont le nom évoque secret, token, key, pass ou auth sont masqués par `***`.
+3. `run` exige la réponse exacte `yes` pour lancer l’action.
+
+```bash
+python3 script.py plan --intention='{"id":"note-1","action":"draft","utility":"utility-gmail-write","params":{"to":"bob@example.com","subject":"Hi","body":"Hello"}}'
+python3 script.py run  --intention='<same json>' --confirmed=yes
+```
+
+Toute réponse différente de `yes`, y compris « ok », une réponse vide ou l’absence de canal de confirmation, vaut `declined`. Rien ne s’exécute, même si une règle correspond. Une réponse explicite reste prioritaire.
+
+### Règles de confirmation automatique
+
+La liste des autorisations dans `anatomy/preferences.md` est facultative. Chaque action demande confirmation par défaut. Ajoutez une règle uniquement à votre demande expresse.
+
+```markdown
+## Thresholds
+
+- act-auto-confirm: utility-slack-send/send
+```
+
+`## Silence` fonctionne aussi sous la forme `- act:<utility>[/<action>]`. L’utilitaire et l’action doivent correspondre exactement, sans joker. Si le fichier manque, que la règle figure dans une autre section ou que le sélecteur est invalide, la confirmation reste obligatoire.
+
+## Fichiers modifiés
+
+- Une ligne apparaît sous `## Actions` dans la note du jour `journey/YYYY/MM/<date>.md` avec `- HH:MM <action> — <status> — <utility>`, ainsi que ` — error: <code>` en cas d’échec et ` — auto: thresholds` si une règle s’applique. Les paramètres ne sont jamais consignés.
+- Si le même `id` revient, `skipped` empêche une nouvelle exécution de l’utilitaire.
+- `plan` n’écrit rien.
+
+## Exemple
+
+```text
+- 09:12 draft — executed — utility-gmail-write — ref: <draft id>
+- 09:40 send — declined — utility-slack-send
+- 10:05 send — failed — utility-slack-send — error: auth
+```
+
+Les refus et les échecs sont aussi consignés pour que vous puissiez voir la demande et son résultat.
+
+## Dépannage
+
+- **`CONFIRMATION_REQUIRED`** — `run` sans `--confirmed` ni règle applicable. Rien n’a été exécuté.
+- **`UTILITY_FAILED`** — l’utilitaire a renvoyé un code non nul. Le journal indique `failed` et le code d’erreur.
+- **`UTILITY_NOT_FOUND`** — l’utilitaire manque. Voir [Installer un connecteur](/docs/guides/connectors/install-a-connector).
+- **`TRACE_WRITE_FAILED`** — l’action a déjà eu lieu. L’erreur contient son résultat. Ne la relancez pas.
+- **Règle ignorée** — vérifiez le nom de la section et le nom exact de l’utilitaire dans la liste.

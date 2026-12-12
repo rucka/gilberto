@@ -1,0 +1,63 @@
+---
+title: "Capturer une source"
+description: "Enregistrez un flux, une chaîne ou un appareil comme source d’ingestion puis récupérez son contenu."
+sourceRevision: 6257beefb37a
+---
+
+Prérequis — `gilberto-core` et, pour les sources `youtube`, `connector-media`.
+
+## Quand l’utiliser
+
+- Vous suivez un flux, une chaîne ou un appareil dont vous voulez récupérer les nouveautés sans dépôt manuel.
+- Enregistrez chaque URL une seule fois. La récupération est une opération distincte que vous pouvez répéter.
+
+## Exécution
+
+Enregistrez la source.
+
+```text
+/mechanic-forge-source
+> follow https://example.com/feed.xml daily into intelligence/ai
+```
+
+```bash
+python3 script.py --type=rss --url=https://example.com/feed.xml \
+  --cadence=daily --target-pillar=intelligence --target-topic=ai
+```
+
+Types admis — `rss atom youtube medical oura withings google-calendar outlook-calendar icloud-calendar caldav gmail outlook-mail imap-mail apple-mail http`. Fréquences — `realtime hourly daily weekly monthly`. Piliers cibles — `pulse intelligence journey`. Un plugin passe `--contributor=<plugin>` pour écrire son propre fichier.
+
+Récupérez toutes les sources enregistrées ou une seule avec `--pillar` ou `--source`.
+
+```text
+/gilberto-capability-fetch
+```
+
+`gilberto-capability-fetch` choisit un utilitaire selon `provider:` ou, à défaut, `type`. `rss` et `atom` utilisent `utility-fetch-rss`, `http` utilise `utility-download-html` et `youtube` utilise `utility-youtube-read`. Sans utilitaire, `fallback: mcp` demande à l’assistant de lire la source via son connecteur MCP. Par défaut, `none` vous invite à déposer le contenu dans `_ingest/`.
+
+## Fichiers modifiés
+
+- L’enregistrement ajoute à `anatomy/playbooks/<pillar>/sources/core.md` (ou `<contributor>.md`) un bloc YAML dont l’URL sert de clé.
+- La récupération crée uniquement un fichier par nouvel élément dans `_ingest/` (`_ingest/intelligence/` pour les flux) et un fichier d’état `anatomy/playbooks/<pillar>/sources/<contributor>/_state.json`.
+- [Déposer un fichier](/docs/guides/capture/drop-a-file) prend ensuite le relais pour classer et ranger chaque élément.
+
+## Exemple
+
+````markdown
+```yaml
+"https://example.com/feed.xml":
+  type: rss
+  cadence: daily
+  target_topic: ai
+```
+````
+
+Si rien n’a changé, une nouvelle récupération renvoie `skipped` (`already-fetched` par élément).
+
+## Dépannage
+
+- **`skipped (idempotent)`** à l’enregistrement — l’URL normalisée existe déjà.
+- **`INVALID_TYPE`**, **`INVALID_CADENCE`**, **`INVALID_URL`** — valeur absente des listes ci-dessus ou URL contenant des identifiants.
+- **`PILLAR_DOES_NOT_HOLD_SOURCES`** — seuls pulse, intelligence et journey acceptent les sources.
+- **`UNKNOWN_TYPE`** à la récupération — aucun utilitaire disponible pour ce type. Installez le connecteur ou définissez `fallback`.
+- **`PROFILE_UNRESOLVED`** — une entrée `provider:` n’a aucun profil défini. Voir le [contrat des connecteurs](/docs/reference/connectors).

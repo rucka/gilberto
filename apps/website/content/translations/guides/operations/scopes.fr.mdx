@@ -1,0 +1,59 @@
+---
+title: "Périmètres"
+description: "Créez un périmètre, choisissez des dossiers ou des étiquettes, protégez sa confidentialité, associez des comptes et optez pour une référence ou une copie."
+sourceRevision: 34a0dfbee78f
+---
+
+Prérequis — `gilberto-core`.
+
+> **Sécurité.** La confirmation est requise par défaut. Les exécutions sans surveillance n’écrivent jamais à l’extérieur du vault. Les secrets restent toujours hors du vault.
+
+## Quand l’utiliser
+
+- Vous voulez séparer plusieurs contextes (employeur, activité, vie personnelle) tout en conservant un profil, un journal et un suivi de santé uniques.
+- Les périmètres sont facultatifs. Sans eux, le vault conserve tout dans les piliers racine.
+
+## Exécution
+
+Création (`mechanic-forge-scope`)
+
+```bash
+python3 script.py --slug=acme --layout=folder --private --storage=reference --accounts=work
+```
+
+- `layout: folder` place le contenu dans `scopes/<slug>/` pour isoler les données et faciliter leur archivage ou leur export.
+- `layout: tag` conserve le contenu dans les piliers racine avec le champ `scope: <slug>` pour une séparation logique.
+- `--private` marque le périmètre à l’aide du champ `private` du registre pour l’exclure des autres contextes sauf lien explicite. Le filtrage par processus se déploie progressivement.
+- Pour `--storage`, `reference` (par défaut) conserve un résumé et un lien vers la source de référence, tandis que `copy` stocke le contenu.
+- Associez les comptes avec `--accounts=<a>,<b>` et `scopes: [<slug>]` dans chaque `anatomy/integrations/<provider>/<profile>.md` ([Installer un connecteur](/docs/guides/connectors/install-a-connector)). Le classement automatique du contenu récupéré dans ce périmètre n’est pas encore disponible.
+
+Changement de disposition ultérieur (`mechanic-scope-move`, opération atomique)
+
+```bash
+python3 script.py --slug=acme --to=tag
+```
+
+Les liens wiki fonctionnent entre périmètres. Les liens contenant un chemin vers un fichier déplacé sont réécrits.
+
+## Fichiers modifiés
+
+- Une ligne est ajoutée en dernier au tableau `anatomy/scopes.md` (`Scope | Layout | Private | Storage mode | Accounts`).
+- `folder` crée `scopes/<slug>/<slug>.md` ainsi que `projects/`, `intelligence/`, `journal/` et `_ingest/`.
+- `scope-move` déplace les fichiers entre les piliers racine et `scopes/<slug>/`, puis réécrit le champ `scope` et les liens wiki comportant un chemin.
+- Les données individuelles (`me`, `network`, `pulse`, `journey`) restent toujours en place.
+
+## Exemple
+
+```text
+anatomy/scopes.md   | acme | folder | yes | reference | work |
+scopes/acme/acme.md
+scopes/acme/_ingest/
+```
+
+## Dépannage
+
+- **`SCOPE_EXISTS`** — identifiant déjà enregistré.
+- **`INVALID_SLUG`**, **`RESERVED_NAME`** — utilisez des minuscules, des chiffres et des tirets. Les noms de piliers, `anatomy` et `scopes` sont réservés.
+- **`REGISTRY_NOT_FOUND`** — `anatomy/scopes.md` manque. Initialisez d’abord le vault.
+- **`MOVE_CONFLICT`** — un chemin cible existe déjà. Aucun déplacement. Résolvez le conflit puis relancez.
+- **`SCOPE_NOT_FOUND`** — enregistrez le périmètre avant de le déplacer.

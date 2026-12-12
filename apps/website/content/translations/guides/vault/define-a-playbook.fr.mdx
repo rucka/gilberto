@@ -1,0 +1,51 @@
+---
+title: "Définir une procédure"
+description: "Spécifiez les déclencheurs et les compétences à lancer pour un événement."
+sourceRevision: 300e3452cf44
+---
+
+Prérequis — `gilberto-core`.
+
+## Quand l’utiliser
+
+- Un processus doit lancer des compétences supplémentaires lors d’un événement, par exemple ajouter une étape au briefing du matin.
+- Un plugin ajoute ses propres étapes sans modifier la procédure de base.
+
+## Exécution
+
+```text
+/mechanic-forge-playbook
+> on surface "morning-briefing" at 07:00, dispatch to gilberto-capability-intelligence-summarize
+```
+
+```bash
+python3 script.py --event=morning-briefing --domain=surface --mode=core \
+  --frontmatter='{"triggers":[{"cron":"0 7 * * *"}],"dispatch_to":["gilberto-capability-intelligence-summarize"],"silence_learned":[]}'
+```
+
+Un plugin utilise `--mode=contributor --contributor=<plugin>`. `gilberto plugin install` écrit le même fichier depuis son manifeste. Les déclencheurs sont des objets à clé unique (`cron`, `keyword`, `file`, `event`). Les domaines possibles figurent dans `ingest structure surface act reflect next`.
+
+## Fichiers modifiés
+
+- Le fichier de base `anatomy/playbooks/surface/morning-briefing/core.md` est ignoré si `core.md` ou un ancien fichier `morning-briefing.md` à la racine existe.
+- La contribution va dans `anatomy/playbooks/surface/morning-briefing/<plugin>.md` sans modifier les autres fichiers de l’événement.
+- La procédure finale associe `core.md` et les contributions par ordre de nom de fichier. Les listes sont concaténées et la première occurrence de chaque élément est conservée.
+
+## Exemple
+
+```markdown
+---
+event: "morning-briefing"
+triggers: [{"cron": "0 7 * * *"}]
+dispatch_to: ["gilberto-capability-intelligence-summarize"]
+silence_learned: []
+---
+```
+
+## Dépannage
+
+- **`skipped (idempotent)`** — le fichier cible existe déjà. Modifiez-le à la main.
+- **`INVALID_DOMAIN`** — domaine absent de la liste ci-dessus. Aucune écriture.
+- **`INVALID_FRONTMATTER`** — clé manquante ou inconnue, ou déclencheur autre qu’un objet à clé unique.
+- **`INVALID_MODE`** — `--contributor` fourni en mode de base ou absent en mode contribution.
+- **Une compétence appelée ne fait rien** — le mécanisme ne vérifie pas l’existence des compétences. Le processus signale celle qui manque à l’exécution.

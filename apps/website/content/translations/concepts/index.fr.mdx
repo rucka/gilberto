@@ -1,0 +1,36 @@
+---
+title: "Concepts"
+description: "Les principes de gilberto et leurs effets au quotidien."
+sourceRevision: 5e326f8cc05f
+---
+
+Les concepts expliquent les choix de conception. Les [guides](/docs/guides) détaillent les étapes.
+
+## Principes
+
+| Principe | Conséquence |
+| --- | --- |
+| **Vos données vous appartiennent** | Tout tient dans un dossier de fichiers Markdown et JSON que vous contrôlez. Aucun serveur ni compte requis. Les données ne quittent le système de fichiers qu’à votre demande. |
+| **Liberté de changer d’outil** | Tout assistant (Claude Code, Codex…) peut exécuter les compétences avec le modèle de votre choix. Si vous cessez d’utiliser gilberto, vos notes restent lisibles dans Obsidian ou tout autre éditeur. |
+| **Vault autonome** | Après `gilberto install`, le vault fonctionne sans le dépôt ni la CLI. Vous pouvez l’étendre en modifiant directement `anatomy/`. |
+| **Dialoguer en langage naturel** | Dites « ajoute un thème nommé ai ». L’assistant s’occupe des chemins, piliers, types et métadonnées et vous répond avec vos propres termes. |
+| **Confirmer avant d’agir** | Toute action externe fait l’objet d’un plan puis d’un accord explicite. Les exécutions sans surveillance n’écrivent jamais à l’extérieur du vault. Vos demandes de silence sont enregistrées dans `anatomy/preferences.md`. |
+| **Comportement défini par les données** | Les processus consultent `anatomy/playbooks/` pour traiter chaque événement. Vous et les plugins pouvez modifier ces procédures sans toucher au code des compétences. Voir [Compétences et anatomie](/docs/concepts/skills-and-anatomy). |
+| **Compétences portables** | Les compétences sont de simples dossiers `SKILL.md` contenant des scripts déterministes. Elles se chargent depuis la place de marché Claude, dans Codex ou par copie directe. Voir [Plugins](/docs/concepts/plugins). |
+
+## Ce que ces principes excluent
+
+- Un service hébergé qui conserve vos notes.
+- Des compétences réservées à un modèle ou à un fournisseur.
+- Un état caché. On peut retrouver dans un fichier du vault l’origine de chaque décision d’une compétence.
+- Des écritures inattendues. Les mécanismes sont idempotents, créent un instantané avant toute opération destructive et préservent les modifications locales lors des mises à niveau.
+
+## Pour aller plus loin
+
+- [Architecture](/docs/concepts/architecture) — dépôt et vault, piliers, anatomie, compétences et planification en schémas
+- [Vault](/docs/concepts/vault) — piliers et entités
+- [Périmètres et thèmes](/docs/concepts/scopes-and-topics) — contexte horizontal et vertical
+- [Compétences et anatomie](/docs/concepts/skills-and-anatomy) — fonctionnement du vault
+- [Cycles](/docs/concepts/cycles) — cycle de vie et cycle opérationnel
+- [Plugins](/docs/concepts/plugins) — distribution et fusion
+- [Connecteurs](/docs/concepts/connectors) — plugins facultatifs par service

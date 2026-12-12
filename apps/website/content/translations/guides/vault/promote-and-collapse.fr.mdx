@@ -1,0 +1,58 @@
+---
+title: "Développer ou réduire des notes"
+description: "Passez d’un fichier à une note de dossier et inversement sans rompre les liens."
+sourceRevision: 815c03ceb247
+---
+
+Prérequis — `gilberto-core`.
+
+## Quand l’utiliser
+
+- Développez une note pour y rattacher des pièces jointes ou des sous-notes.
+- Réduisez un dossier qui ne contient plus qu’une note pour revenir à un fichier simple.
+
+## Exécution
+
+Développement
+
+```text
+/mechanic-vault-promote
+> promote projects/garden.md
+```
+
+```bash
+python3 script.py --path=projects/garden.md
+```
+
+Réduction
+
+```text
+/mechanic-vault-collapse
+> collapse projects/garden
+```
+
+```bash
+python3 script.py --path=projects/garden
+```
+
+Les chemins des périmètres (`scopes/<scope>/projects/<name>`) fonctionnent de la même façon.
+
+## Fichiers modifiés
+
+- Développement — `projects/garden.md` → `projects/garden/garden.md`. Seul `updated` change. Les liens wiki restent valides grâce au nom inchangé et ne sont pas réécrits.
+- Réduction — `projects/garden/garden.md` → `projects/garden.md` (mise à jour de `updated`). Le fichier associé `.garden.json` et le dossier sont supprimés.
+
+## Exemple
+
+```text
+projects/garden.md          → promote →  projects/garden/garden.md
+projects/garden/garden.md   → collapse → projects/garden.md
+```
+
+## Dépannage
+
+- **`already promoted`** / **`already collapsed`** — aucune opération nécessaire, code de sortie 0.
+- **`HAS_CHILDREN`** (réduction) — le dossier contient d’autres fichiers, y compris cachés. La liste est renvoyée sans écriture. Déplacez-les d’abord.
+- **`CONFLICT`** — `garden.md` et `garden/garden.md` existent tous deux. Fusionnez-les à la main.
+- **`ENTITY_NOT_FOUND`** — aucune des deux formes n’existe à ce chemin.
+- **`SCOPE_NOT_FOUND`** — le périmètre ne figure pas dans `anatomy/scopes.md`.

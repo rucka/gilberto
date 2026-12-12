@@ -1,0 +1,67 @@
+---
+title: "Déposer un fichier"
+description: "Déposez un fichier dans _ingest/ pour que gilberto le range dans le bon pilier."
+sourceRevision: 24bb7fe811f9
+---
+
+Prérequis — `gilberto-core`.
+
+## Quand l’utiliser
+
+- Vous souhaitez conserver un PDF, une note, une page ou une image sans choisir tout de suite où les classer.
+- Un connecteur ou un utilitaire a déposé dans `_ingest/` des éléments à ranger.
+
+## Exécution
+
+Déposez le fichier dans `_ingest/` (ou `_ingest/intelligence/`). Sous macOS, la tâche `com.foomakers.gilberto.ingest` surveille le dossier et lance `gilberto-process-ingest` après la première exécution manuelle de la compétence. Sinon, ou pour réessayer, utilisez la commande suivante.
+
+```text
+/gilberto-process-ingest
+```
+
+La compétence lit chaque fichier, lui attribue un pilier parmi me, pulse, projects, intelligence et journey et estime sa confiance de 0 à 1. Elle effectue cet appel déterministe.
+
+```bash
+python3 script.py apply --file=report.pdf --pillar=intelligence --confidence=0.86
+```
+
+Le seuil vient de `--threshold`, à défaut de la ligne `ingest-confidence: <0..1>` sous `## Thresholds` dans `anatomy/preferences.md`, sinon il vaut 0,7.
+
+### Sous le seuil
+
+Le fichier reste dans `_ingest/` avec un fichier associé `<name>.classification.json` qui indique le pilier proposé, la confiance, le seuil et les autres possibilités. Demandez les fichiers en attente puis confirmez ou refusez.
+
+```text
+/gilberto-process-ingest
+> what is pending? file report.pdf into intelligence
+```
+
+```bash
+python3 script.py status
+python3 script.py confirm --file=report.pdf --pillar=intelligence
+python3 script.py reject --file=report.pdf
+```
+
+`confirm` archive le fichier, éventuellement dans un autre pilier. `reject` supprime le fichier associé et écrit `report.pdf.error.md` pour empêcher une nouvelle proposition.
+
+## Fichiers modifiés
+
+- Après archivage, `<pillar>/<name>` et `<pillar>/<name>.ingest.json` (`source`, `pillar`, `confidence`, `ingested_at`) remplacent le fichier de `_ingest/`. Un nom déjà pris reçoit un suffixe (`a.pdf` → `a-1.pdf`) sans écraser l’ancien fichier.
+- Sous le seuil, `_ingest/<name>.classification.json` apparaît et le fichier reste en place.
+- En cas d’erreur, `_ingest/<name>.error.md` apparaît et le fichier reste en place.
+- Dès qu’un élément est archivé, `gilberto-process-structure` le transforme en entité. Voir [Organiser les éléments reçus](/docs/guides/intelligence/structure-ingested).
+
+## Exemple
+
+```json
+{ "status": "kept", "reason": "below-threshold", "file": "report.pdf", "confidence": 0.55, "threshold": 0.7 }
+```
+
+`_ingest/report.pdf.classification.json` attend votre réponse. Après `confirm`, le fichier se trouve dans `intelligence/report.pdf` avec son `.ingest.json`.
+
+## Dépannage
+
+- **Type de fichier non pris en charge** — seuls pdf, md, txt, html, docx, png, jpg et jpeg sont acceptés. En cas de `UNSUPPORTED`, le fichier reste avec un `.error.md`. Convertissez-le, supprimez le `.error.md` et déposez-le à nouveau.
+- **Aucun pilier adapté** — `UNCLASSIFIABLE` reçoit le même traitement. Déplacez le fichier manuellement ou confirmez en précisant le pilier.
+- **`ARCHIVE_MISSING`** — le pilier ne dispose pas de `gilberto-capability-<pillar>-archive`. Les piliers intelligence, pulse et projects le fournissent.
+- **Rien ne se passe** — les fichiers copiés il y a moins de 5 s attendent le prochain événement. Une autre exécution peut détenir le verrou (`skipped`, `locked`). Si un fichier possède un `.error.md`, supprimez ce dernier pour le voir réapparaître.

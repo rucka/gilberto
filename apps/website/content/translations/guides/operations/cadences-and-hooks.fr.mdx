@@ -1,0 +1,82 @@
+---
+title: "Fréquences et hooks"
+description: "Tâches planifiées et hooks Claude Code du cycle quotidien et modification de leur configuration."
+sourceRevision: 290945b1f8fe
+---
+
+## Quand l’utiliser
+
+- Modifiez l’heure du briefing ou de la rétrospective.
+- Vérifiez la configuration d’une tâche ou d’un hook.
+- Chargez, déchargez ou dépannez une tâche launchd.
+
+## Exécution
+
+### Tâches launchd (macOS)
+
+`gilberto install` écrit ces tâches dans `~/Library/LaunchAgents/` sans les charger.
+
+| Libellé | Déclenchement | Exécution |
+| --- | --- | --- |
+| `com.foomakers.gilberto.morning-briefing` | 07:00 | `/gilberto-process-surface morning-briefing` |
+| `com.foomakers.gilberto.reflect-day` | 22:00 | `/gilberto-process-reflect day` |
+| `com.foomakers.gilberto.ingest` | modification dans `_ingest/` | `/gilberto-process-ingest` |
+
+Le briefing et l’ingestion chargent leur tâche au premier lancement manuel. La rétrospective ne charge la sienne qu’à l’exécution de `activate.py`. Le hook SessionEnd s’en charge entre-temps.
+
+### Hooks Claude Code
+
+| Événement | Exécution | Remarques |
+| --- | --- | --- |
+| SessionStart | `/gilberto-process-next` | désactivation avec `- session-start: off` dans `anatomy/preferences.md` |
+| PreCompact | `/gilberto-process-capture` | enregistre un instantané de la session dans `## Journal` |
+| SessionEnd | `/gilberto-process-reflect day` | une fois par jour à la première fin de session |
+
+### Modifier un horaire
+
+Modifiez `anatomy/preferences.md` sous `## Cadences` au format 24 h `HH:MM`.
+
+```markdown
+- morning-briefing: 07:30
+- reflect-day: 21:30
+```
+
+Le nouvel horaire s’applique au fichier plist à la prochaine activation de la compétence. Seule une tâche déjà chargée est rechargée. Une valeur absente ou invalide rétablit l’horaire par défaut.
+
+### Charger, décharger et inspecter
+
+```bash
+LABEL=com.foomakers.gilberto.morning-briefing
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/$LABEL.plist   # load
+launchctl bootout gui/$(id -u)/$LABEL                                  # unload
+launchctl print gui/$(id -u)/$LABEL                                    # inspect
+launchctl kickstart gui/$(id -u)/$LABEL                                # run now
+launchctl list | grep gilberto                                         # which are loaded
+```
+
+> Seule la fréquence `day` est disponible. Les rétrospectives hebdomadaires et mensuelles ne sont pas encore planifiables.
+
+## Fichiers modifiés
+
+- Les tâches et hooks exécutent `claude -p` et laissent les compétences écrire leurs résultats. [Briefing du matin](/docs/guides/daily/morning-briefing) remplit `## Briefing` et [Rétrospective du jour](/docs/guides/daily/reflect-day) remplit `## Summary`.
+- L’installation des hooks écrit `.claude/settings.json` et `.claude/hooks/`. Voir [Fichiers créés à l’installation](/docs/getting-started/what-install-writes).
+- Seule la modification de `## Cadences` change les horaires. Aucun autre fichier n’est touché ici.
+
+## Exemple
+
+```text
+$ launchctl print gui/501/com.foomakers.gilberto.morning-briefing
+...
+        state = not running
+        runs = 1
+        last exit code = 0
+```
+
+## Dépannage
+
+- **Mac en veille à l’heure prévue** — launchd ne rattrape pas systématiquement une tâche au réveil. Lancez la compétence manuellement.
+- **Pas de seconde rétrospective** — SessionEnd est limité à une fois par jour. Pour forcer l’exécution, lancez `/gilberto-process-reflect day`.
+- **Hook silencieux** — les scripts masquent la sortie et renvoient le code 0. Lancez la compétence manuellement pour voir les erreurs.
+- **Tâche introuvable** — elle n’a jamais été chargée. Lancez sa compétence une fois ou utilisez `launchctl bootstrap`.
+- **Une tâche ne trouve pas `claude`** — son chemin provient de `PATH` lors de l’installation. Relancez l’installation après tout déplacement.
+- **Linux** — launchd n’est pas disponible. Utilisez cron ou un minuteur systemd pour lancer `claude -p "/gilberto-process-surface morning-briefing"` à la racine du vault. Les hooks fonctionnent sans changement.

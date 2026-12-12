@@ -1,0 +1,55 @@
+---
+title: "Page web"
+description: "Enregistrez un article web en Markdown épuré dans la boîte de réception."
+sourceRevision: ba5d5c7004e1
+---
+
+Prérequis — `gilberto-core` et le paquet Python `trafilatura` (`pip install -r plugins/gilberto-core/requirements.txt`).
+
+## Quand l’utiliser
+
+- Vous souhaitez garder un article sans les menus, les publicités ni le pied de page.
+- Pour les pages statiques uniquement. Pour une page générée par JavaScript ou protégée, utilisez [Consulter un site](/docs/guides/capture/browse-a-site).
+
+## Exécution
+
+```text
+/utility-download-html
+> save https://example.com/blog/agents-in-the-loop
+```
+
+```bash
+python3 script.py --url=https://example.com/blog/agents-in-the-loop
+```
+
+`--force` actualise une page déjà enregistrée en conservant `created`. `/gilberto-capability-fetch` utilise le même utilitaire pour les sources `http` enregistrées.
+
+## Fichiers modifiés
+
+- `_ingest/<slug>.md` contient les champs `type: intelligence-source`, `topics: []`, `source` (URL), `title`, `created`, `updated` puis l’article au format Markdown.
+- L’identifiant provient du titre ou, à défaut, de l’hôte et du chemin. Si une autre page a le même identifiant, elle reçoit le suffixe `-2`, `-3`.
+- Aucune écriture hors de `_ingest/`. L’ingestion classe ensuite la note ([Déposer un fichier](/docs/guides/capture/drop-a-file)).
+
+## Exemple
+
+```markdown
+---
+type: intelligence-source
+topics: []
+source: https://example.com/blog/agents-in-the-loop
+title: Agents in the loop
+created: 2026-03-02
+updated: 2026-03-02
+---
+
+Agents work best when a person confirms each step that changes the world...
+```
+
+## Dépannage
+
+- **`skipped (idempotent)`** — URL déjà enregistrée. Ajoutez `--force` pour actualiser la page.
+- **`NO_CONTENT`** — aucun article lisible, souvent à cause de JavaScript. Utilisez [Consulter un site](/docs/guides/capture/browse-a-site).
+- **`FETCH_FAILED`** — problème DNS, délai de 15 s dépassé ou réponse hors plage 2xx.
+- **`UNSUPPORTED_CONTENT`** — contenu autre que HTML. Pour un PDF, téléchargez-le puis [déposez le fichier](/docs/guides/capture/drop-a-file).
+- **`INVALID_URL`** — protocole autre que HTTP ou HTTPS ou hôte associé à une adresse privée.
+- **`PATH_NOT_FOUND`** — `_ingest/` manque. Le vault n’a pas été initialisé.

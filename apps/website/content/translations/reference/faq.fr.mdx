@@ -1,0 +1,57 @@
+---
+title: "Questions fréquentes"
+description: "Réponses courtes aux questions courantes."
+sourceRevision: 6a35ca6c339d
+---
+
+### Faut-il la CLI pour utiliser le vault ?
+
+Non. La CLI sert uniquement à installer et à mettre à jour le vault. Le vault contient de simples fichiers Markdown et fonctionne seul. Voir [CLI](/docs/reference/cli).
+
+### Quelle version de Node faut-il pour la CLI ?
+
+Node 22.12 ou version ultérieure. Voir [Installation](/docs/getting-started/install).
+
+### Quel assistant IA utiliser ?
+
+Tout assistant capable d’exécuter des compétences. L’installation guidée par compétence et les tâches planifiées utilisent Claude Code.
+
+### Où mes données sont-elles stockées ?
+
+Sur votre système de fichiers, dans le dossier du vault choisi à l’installation. Elles ne le quittent qu’à votre demande.
+
+### Puis-je utiliser Obsidian ?
+
+Oui. Le vault utilise des notes de dossier, des liens wiki et des en-têtes cohérents. Ouvrez-le avec Obsidian ou tout éditeur Markdown.
+
+### gilberto peut-il envoyer des messages ou écrire à l’extérieur de sa propre initiative ?
+
+Non. Les exécutions sans surveillance n’écrivent jamais à l’extérieur du vault. Les actions externes passent par ACT et nécessitent votre confirmation explicite. Voir [Confirmation et seuils](/docs/guides/act/confirmation-and-thresholds).
+
+### Où sont conservés les secrets des connecteurs ?
+
+Dans le trousseau du système ou, à défaut, dans un fichier de configuration hors du vault. Voir [Migration des secrets](/docs/guides/operations/secrets-migration).
+
+### Comment ajouter un plugin ?
+
+Installez ses compétences dans votre assistant puis lancez `gilberto plugin install` avec son nom ou l’URL de son dépôt. Voir [Installer un connecteur](/docs/guides/connectors/install-a-connector).
+
+### Une mise à jour écrasera-t-elle mes modifications ?
+
+Non. Vos fichiers modifiés sont conservés et la version source est copiée dans `anatomy/.plugins/`. Utilisez `--dry-run` pour prévisualiser le résultat.
+
+### Les commandes `gilberto update` et `gilberto status` fonctionnent-elles déjà ?
+
+Pas encore. Les deux commandes sont réservées. Vous pouvez déjà actualiser vos plugins avec `gilberto plugin update`. Suivi dans [#25](https://github.com/rucka/gilberto/issues/25).
+
+### Comment planifier une exécution ?
+
+La planification utilise les tâches launchd et les hooks de l’assistant. Voir [Fréquences et hooks](/docs/guides/operations/cadences-and-hooks).
+
+### Comment ajouter un thème, un type ou une procédure ?
+
+Demandez à l’assistant d’utiliser les mécanismes. Voir [Ajouter un thème](/docs/guides/vault/add-a-topic), [Définir un type](/docs/guides/vault/define-a-type) et [Définir une procédure](/docs/guides/vault/define-a-playbook).
+
+### Où signaler un problème ?
+
+Voir [Assistance](/docs/support).

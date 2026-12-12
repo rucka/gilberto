@@ -1,0 +1,16 @@
+---
+title: "Connecteurs"
+description: "Plugins facultatifs par famille de services avec un contrat commun pour les utilitaires."
+sourceRevision: 30a29cacca60
+---
+
+Les connecteurs permettent à Gilberto d’accéder à des services externes. Installez le plugin du service choisi et configurez un compte pour autoriser le vault à y accéder.
+
+- **Plugins par famille de services** avec authentification commune. Vous pouvez déjà utiliser `connector-media` (lecture et transcription YouTube), `connector-browser` et `connector-internxt`. **Prévus** — `connector-google` ([#27](https://github.com/rucka/gilberto/issues/27)) et `connector-slack` ([#64](https://github.com/rucka/gilberto/issues/64)), puis Notion, GitHub, la messagerie et les réseaux sociaux après la v1.
+- **Contrat commun** pour les compétences `utility-<provider>-<op>`.
+- **Priorité aux API**. Les scripts déterministes utilisent les API officielles. Les connecteurs MCP de l’assistant servent de solution de secours.
+- **Configuration** dans `anatomy/integrations/<provider>.md` avec un périmètre par compte.
+- **Secrets** dans le trousseau du système ou, à défaut, dans un fichier de configuration hors du vault.
+- **Les exécutions sans surveillance n’écrivent jamais à l’extérieur du vault.** Toute action externe passe par [ACT](/docs/concepts/cycles) et nécessite une confirmation explicite.
+
+Vous pouvez aussi *enregistrer* des sources avec [`mechanic-forge-source`](/docs/guides/capture/capture-a-source).

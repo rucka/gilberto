@@ -1,12 +1,19 @@
 ---
-title: Installation
-description: Créez un espace de travail avec Claude Code ou la CLI.
+title: "Installation"
+description: "Les deux méthodes d’installation exécutent `gilberto install`."
 sourceRevision: c518a966b1e5
 ---
 
-Node.js 22.12 ou une version ultérieure est requis. macOS est la plateforme principale. Linux est pris en charge sans les tâches launchd.
+Les deux méthodes lancent `gilberto install`, la seule commande qui modifie le système de fichiers. macOS est la plateforme principale. Linux est pris en charge sans les tâches launchd. Windows reste hors du périmètre de la v1.
 
-## Avec Claude Code
+## Prérequis
+
+- Node ≥ 22.12 (`node -v`).
+- Un assistant IA capable d’exécuter des compétences. La méthode A et les tâches planifiées utilisent Claude Code.
+
+Suivez ensuite le guide [Démarrage rapide](/docs/getting-started/quickstart) pour votre première capture et votre premier briefing.
+
+## Méthode A — avec une compétence (Claude Code)
 
 ```text
 /plugin marketplace add rucka/gilberto
@@ -14,58 +21,81 @@ Node.js 22.12 ou une version ultérieure est requis. macOS est la plateforme pri
 /gilberto-process-vault-bootstrap
 ```
 
-Répondez aux questions sur le chemin du vault et les thèmes de départ. La compétence cherche une CLI compatible et lance `gilberto install`.
+Répondez aux questions dans la conversation (chemin cible, thèmes initiaux). La compétence ignore les questions déjà renseignées et applique les valeurs par défaut de la CLI aux arguments omis.
 
-## Depuis le terminal
+La compétence coordonne l’installation sans jamais écrire elle-même dans le vault, `.claude/` ou `~/Library/LaunchAgents/`. Voici les étapes.
+
+- Elle cherche la CLI avec `which gilberto` puis `npm ls -g gilberto --depth=0` et utilise `npx 'gilberto@>=0.1.0-0 <2'` en dernier recours. npm choisit `latest` si la version convient, sinon la préversion compatible la plus récente. Le dossier local `node_modules/.bin` du projet est ignoré.
+- Elle vérifie la compatibilité avec `>=0.1.0-0 <2` (versions finales et préversions de `0.1.0`). En cas d’écart, elle vous demande de choisir entre `upgrade` et `npx` avant de poursuivre.
+- Elle lance toujours `gilberto install <target> --non-interactive` et ajoute `--no-launchd` hors de macOS.
+- Elle résume la destination, les piliers, l’anatomie initiale, les hooks et launchd. Avec `verbose`, elle ajoute la sortie de la CLI.
+
+Les arguments acceptés sont `target_path`, `seed_topics`, `enable_plugins` (pas encore transmis, utilisez `gilberto plugin install` après l’installation), `disable_hooks`, `disable_launchd` et `verbose`.
+
+Si npx ne peut pas joindre le registre npm, la compétence renvoie un code non nul. Installez la CLI par la méthode B puis relancez la compétence.
+
+## Méthode B — directement avec la CLI
 
 ```bash
 npx gilberto install ~/vault
+# or
+npm i -g gilberto && gilberto install ~/vault
 ```
 
-Pour tester une préversion, utilisez `npx gilberto@next install ~/vault`. Dans un script, indiquez le chemin et ajoutez `--non-interactive`. Utilisez `--no-hooks` ou `--no-launchd` pour ignorer ces étapes.
+La commande est identique à `gilberto install <vault>` et interactive par défaut. Pour les scripts, passez `--non-interactive`. Les versions finales sont publiées sur npm sous `latest`, les préversions (`X.Y.Z-pre.N` et `-rc.N`) sous `next`. Utilisez `gilberto@next` pour en essayer une.
 
-Vous pouvez aussi installer la CLI globalement avec `npm i -g gilberto`, puis exécuter `gilberto install ~/vault`. L’installation est interactive par défaut.
+### Options
 
-### Options de la CLI
+| Option | Effet |
+| --- | --- |
+| `[target]` | dossier du vault (`~/Dropbox/Gilberto/` par défaut) |
+| `--seed-topics <list>` | thèmes initiaux par pilier, par exemple `"intelligence=ai,product;pulse=health"` |
+| `--non-interactive` | utiliser les arguments et les valeurs par défaut sans question (`target` obligatoire) |
+| `--no-hooks` | ignorer l’étape 7 |
+| `--no-launchd` | ignorer l’étape 8 |
+| `--launchd-in-ci` | écrire les fichiers plist launchd même lorsque `CI=true` (macOS) |
+| `-v`, `--verbose` | une ligne par décision de l’assistant d’installation |
 
-| Option                 | Effet                                                                                |
-| ---------------------- | ------------------------------------------------------------------------------------ |
-| `[target]`             | Répertoire du vault. Valeur par défaut : `~/Dropbox/Gilberto/`.                      |
-| `--seed-topics <list>` | Thèmes par pilier, par exemple `"intelligence=ai,product;pulse=health"`.             |
-| `--non-interactive`    | Utilise les arguments et les valeurs par défaut. Le chemin du vault est obligatoire. |
-| `--no-hooks`           | Ignore la configuration des hooks de Claude Code.                                    |
-| `--no-launchd`         | Ignore la configuration des tâches macOS.                                            |
-| `--launchd-in-ci`      | Écrit les fichiers plist même avec `CI=true`, uniquement sous macOS.                 |
-| `-v`, `--verbose`      | Affiche une ligne pour chaque décision.                                              |
+## Options globales
 
-Pour toutes les commandes : `--log-level <debug|info|warn|error>`, `--no-banner`, `--json` et `-V/--version`.
+Toutes les commandes acceptent `--log-level <debug|info|warn|error>`, `--no-banner`, `--json` et `-V/--version`.
 
-## Déroulement de l’installation
+## Étapes de l’assistant d’installation
 
-1. Le programme détermine le chemin, vérifie qu’il ne contient pas déjà de vault et recueille les premiers thèmes.
-2. Il crée la structure et l’anatomie dans un répertoire temporaire, puis le déplace vers la destination.
-3. Il répertorie les extensions incluses, ajoute les hooks dans `.claude/` et écrit les fichiers plist dans `~/Library/LaunchAgents/` sous macOS. En CI, la dernière étape est ignorée sans `--launchd-in-ci`.
+| Étape | Contenu | Fichiers modifiés |
+| --- | --- | --- |
+| 1 | chemin cible | aucun |
+| 2 | vérification avant remplacement | aucun (arrêt si le vault existe déjà, confirmation pour tout autre chemin existant avec refus par défaut) |
+| 3 | thèmes initiaux | aucun (piliers pulse, intelligence, projects) |
+| 4 | arborescence du vault | piliers et `CLAUDE.md` dans un dossier temporaire |
+| 5 | plugins | aucun (liste des plugins fournis) |
+| 6 | données initiales de l’anatomie | données initiales de `anatomy/` dans le dossier temporaire, puis déplacement atomique vers la destination |
+| 7 | Hooks `.claude` | `.claude/hooks/*.sh` et fusion dans `.claude/settings.json` |
+| 8 | fichiers plist de launchd | `~/Library/LaunchAgents/com.foomakers.gilberto.{ingest,morning-briefing,reflect-day}.plist` |
 
-La compétence Claude Code délègue toutes les écritures à la CLI et affiche un résumé. Elle accepte `target_path`, `seed_topics`, `disable_hooks`, `disable_launchd` et `verbose`. Vous pouvez ajouter des extensions après l’installation avec `gilberto plugin install`.
+L’étape 8 ne s’exécute que sous macOS (aucune opération sous Linux, prise en charge de cron et systemd **prévue** dans [#5](https://github.com/rucka/gilberto/issues/5)). Elle est ignorée si `CI=true` sauf avec `--launchd-in-ci`. Les fichiers plist sont créés sans être chargés (aucun `launchctl`). Voir [Fichiers créés à l’installation](/docs/getting-started/what-install-writes).
 
-### Codes de sortie
+## Codes de sortie
 
-| Code | Signification                                                             |
-| ---- | ------------------------------------------------------------------------- |
-| 0    | Réussite ou annulation confirmée.                                         |
-| 1    | La destination est un fichier ou un fichier plist externe existe déjà.    |
-| 2    | Le vault existe déjà.                                                     |
-| 13   | La destination ne permet pas l’écriture.                                  |
-| 28   | Le disque est plein.                                                      |
-| 64   | Données manquantes ou incorrectes.                                        |
-| 65   | Erreur dans `settings.json` ou lors de la préparation des fichiers plist. |
-| 70   | Le paquet d’initialisation du vault est indisponible.                     |
-| 130  | Opération interrompue.                                                    |
+| Code | Signification |
+| --- | --- |
+| 0 | réussite ou refus de l’utilisateur |
+| 1 | la destination est un fichier ou un fichier plist tiers existe déjà |
+| 2 | le vault existe déjà |
+| 13 | impossible d’écrire dans la destination |
+| 28 | disque plein |
+| 64 | entrée incorrecte ou manquante |
+| 65 | `settings.json` invalide ou erreur plist/plutil |
+| 70 | paquet de contenu vault-bootstrap absent |
+| 130 | opération interrompue |
+
+La méthode A traduit ces codes en messages explicites. Le code 2 affiche la sortie d’erreur de la CLI telle quelle. Tout autre code entraîne `unexpected CLI failure (exit N)`.
 
 ## Dépannage
 
-- Vérifiez la version de Node avec `node -v`.
-- Si un vault existe déjà à cet emplacement, choisissez un autre chemin. Le programme d’installation ne l’écrase pas.
-- Sous macOS, chaque tâche est chargée lors du premier lancement manuel de la compétence correspondante. Sous Linux, lancez les compétences manuellement.
-
-Continuez avec le [démarrage rapide](/docs/getting-started/quickstart). La [version anglaise](https://gilberto.foomakers.com/docs/getting-started/install) contient la référence complète des options.
+| Symptôme | Solution |
+| --- | --- |
+| Node trop ancien (erreur `engine` ou erreur de syntaxe) | Installez Node ≥ 22.12, vérifiez `node -v` et relancez. |
+| CLI introuvable avec la méthode A (`which gilberto` vide et npx inaccessible) | Utilisez la méthode B (`npx gilberto install <vault>`) puis relancez la compétence. |
+| Vault existant (code 2) | La CLI n’écrase jamais un vault. Choisissez une autre destination. Pour un autre chemin existant, elle demande `overwrite?` (No par défaut). Répondez No pour le conserver. |
+| Tâche launchd non chargée | Les fichiers plist sont créés sans être chargés. L’ingestion et la présentation chargent leur tâche au premier lancement (`activate.py`). La rétrospective attend l’exécution de `activate.py` et utilise le hook SessionEnd entre-temps. L’organisation et l’action n’ont aucune tâche. Lancez une fois `/gilberto-process-surface morning-briefing` puis cherchez `com.foomakers.gilberto.morning-briefing` dans `launchctl list`. Si vous déplacez `claude`, relancez l’installation. |
