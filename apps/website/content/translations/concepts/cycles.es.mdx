@@ -1,0 +1,34 @@
+---
+title: "Ciclos"
+description: "El ciclo de vida (A), el ciclo operativo (B) y las fases disponibles."
+sourceRevision: 99c3d7b7b91c
+---
+
+## Ciclo B — operativo
+
+<figure>
+  <img src="/diagrams/operational-cycle.svg" alt="Seis fases consecutivas, capture, structure, surface, act, reflect y next, con una flecha de retorno de next a capture." />
+  <figcaption>Ciclo B. REFLECT también ejecuta la comprobación EVOLVE de la anatomía.</figcaption>
+</figure>
+
+| Fase | Proceso | Estado |
+| --- | --- | --- |
+| CAPTURE | `gilberto-process-ingest` (bandeja de entrada), `gilberto-process-capture` (instantánea de la sesión en PreCompact) | disponible |
+| STRUCTURE | `gilberto-process-structure` aplica el playbook del pilar a los elementos recibidos | disponible |
+| SURFACE | `gilberto-process-surface` genera informes matinales, semanales, previos a reuniones o bajo demanda | disponible |
+| ACT | `gilberto-process-act` planifica y solo ejecuta tras una confirmación explícita | disponible |
+| REFLECT | `gilberto-process-reflect` resume el día y ejecuta la comprobación EVOLVE | disponible |
+| NEXT | `gilberto-process-next` ordena los pasos siguientes por prioridad, en modo de solo lectura | disponible |
+
+Cada fase es un proceso sencillo que delega las operaciones mediante los playbooks de `anatomy/playbooks/`. Así los plugins añaden funciones sin modificar el proceso.
+
+## Ciclo A — ciclo de vida
+
+Inicialización, actualización y migración al evolucionar el framework, luego exportación o archivado.
+
+- Inicialización disponible con `gilberto-process-vault-bootstrap` o `gilberto install`.
+- Actualización, migración, exportación y archivado **previstos** ([#25](https://github.com/rucka/gilberto/issues/25)).
+
+## Activación
+
+Cada proceso puede iniciarse según un horario, por un evento (hook) o bajo demanda con un comando o en lenguaje natural. Consulta [Arquitectura](/docs/concepts/architecture) para ver los hooks y tareas disponibles y [Un día con gilberto](/docs/tutorials/a-day-with-gilberto) para ver el ciclo en acción.
