@@ -1,7 +1,7 @@
 ---
 title: "Konnektor installieren"
 description: "Installiere ein Konnektor-Plugin, verknüpfe ein Konto mit einem Scope und speichere die Zugangsdaten außerhalb des Vaults."
-sourceRevision: edc8bbf0f9c6
+sourceRevision: a1edf8d287ff
 ---
 
 Voraussetzung ist `gilberto-core`.
@@ -61,7 +61,39 @@ secret: keychain:gilberto/slack/work
 ---
 ```
 
-Verfügbare Konnektoren sind [Medien](/docs/guides/connectors/media), [Browser](/docs/guides/connectors/browser), [CalDAV](https://github.com/rucka/gilberto/blob/main/plugins/connector-caldav/skills/utility-caldav-read/SKILL.md) und [Internxt](/docs/guides/connectors/internxt). Die vollständige Statustabelle findest du auf der Seite [Konnektorübersicht](/docs/guides/connectors).
+Verfügbare Konnektoren sind [Medien](/docs/guides/connectors/media), [Browser](/docs/guides/connectors/browser), [Substack](/docs/guides/connectors/substack), [Telegram](https://github.com/rucka/gilberto/blob/main/plugins/connector-messaging/skills/utility-telegram-read/SKILL.md), [CalDAV](https://github.com/rucka/gilberto/blob/main/plugins/connector-caldav/skills/utility-caldav-read/SKILL.md) und [Internxt](/docs/guides/connectors/internxt). Die vollständige Statustabelle findest du auf der Seite [Konnektorübersicht](/docs/guides/connectors).
+
+## Text aus einem Telegram-Chat erfassen
+
+Führe `/plugin install connector-messaging@gilberto` aus, dann im Vault `gilberto plugin install connector-messaging`. Speichere das Bot-Token gemäß der [Telegram-Anleitung](https://github.com/rucka/gilberto/blob/main/plugins/connector-messaging/skills/utility-telegram-read/SKILL.md) außerhalb des Vaults. Ersetze `-123` in beiden Dateien durch die genaue Chat-ID samt Vorzeichen.
+
+`anatomy/integrations/telegram/work.md`
+
+```yaml
+---
+type: integration
+provider: telegram
+profile: work
+channels: [-123]
+secret: keychain:gilberto/telegram/work
+---
+```
+
+`anatomy/playbooks/intelligence/sources/telegram.md`
+
+````markdown
+```yaml
+"telegram://chat/-123":
+  provider: telegram
+  profile: work
+```
+````
+
+Führe `gilberto-capability-fetch --pillar=intelligence --source=telegram` für eine Testnachricht zweimal aus. Zuerst entsteht eine Notiz in `_ingest/`, dann meldet der Abruf `already-fetched`. Die Notiz und `_state.json` bleiben unverändert.
+
+Die Datenschutzeinstellungen des Bots begrenzen die Sichtbarkeit. Telegram speichert Updates höchstens 24 Stunden. Der Abruf liest die 100 ältesten ausstehenden Updates aller Chats ohne Bestätigung. Bei 100 Einträgen können neuere Nachrichten fehlen.
+
+Prüfe bei `PROFILE_UNRESOLVED` die Profilwahl. Prüfe bei `UTILITY_ERROR` den erlaubten Chat und das Token (`auth`), warte ab (`rate-limit`) oder prüfe die Verbindung und mögliche Webhook-Konflikte (`provider`).
 
 ## Fehlerbehebung
 

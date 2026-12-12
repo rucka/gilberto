@@ -12,6 +12,7 @@ const CONNECTORS = [
   'connector-internxt',
   'connector-caldav',
   'connector-substack',
+  'connector-messaging',
 ]
 
 describe.each(CONNECTORS)('install shipped %s', plugin => {

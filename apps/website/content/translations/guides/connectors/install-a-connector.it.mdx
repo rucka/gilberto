@@ -1,7 +1,7 @@
 ---
 title: "Installare un connettore"
 description: "Aggiungi un plugin connettore, lega un account a un ambito e conserva il segreto fuori dal vault."
-sourceRevision: edc8bbf0f9c6
+sourceRevision: a1edf8d287ff
 ---
 
 È richiesto `gilberto-core`.
@@ -61,7 +61,39 @@ secret: keychain:gilberto/slack/work
 ---
 ```
 
-Sono disponibili [multimedia](/docs/guides/connectors/media), [browser](/docs/guides/connectors/browser), [CalDAV](https://github.com/rucka/gilberto/blob/main/plugins/connector-caldav/skills/utility-caldav-read/SKILL.md) e [Internxt](/docs/guides/connectors/internxt). Consulta la tabella completa nell’[indice dei connettori](/docs/guides/connectors).
+Sono disponibili [multimedia](/docs/guides/connectors/media), [browser](/docs/guides/connectors/browser), [Substack](/docs/guides/connectors/substack), [Telegram](https://github.com/rucka/gilberto/blob/main/plugins/connector-messaging/skills/utility-telegram-read/SKILL.md), [CalDAV](https://github.com/rucka/gilberto/blob/main/plugins/connector-caldav/skills/utility-caldav-read/SKILL.md) e [Internxt](/docs/guides/connectors/internxt). Consulta la tabella completa nell’[indice dei connettori](/docs/guides/connectors).
+
+## Acquisire il testo di una chat Telegram
+
+Esegui `/plugin install connector-messaging@gilberto`, poi `gilberto plugin install connector-messaging` nel vault. Segui la [guida a Telegram](https://github.com/rucka/gilberto/blob/main/plugins/connector-messaging/skills/utility-telegram-read/SKILL.md) per salvare il token del bot fuori dal vault. Sostituisci `-123` in entrambi i file con l’ID esatto della chat, segno incluso.
+
+`anatomy/integrations/telegram/work.md`
+
+```yaml
+---
+type: integration
+provider: telegram
+profile: work
+channels: [-123]
+secret: keychain:gilberto/telegram/work
+---
+```
+
+`anatomy/playbooks/intelligence/sources/telegram.md`
+
+````markdown
+```yaml
+"telegram://chat/-123":
+  provider: telegram
+  profile: work
+```
+````
+
+Esegui due volte `gilberto-capability-fetch --pillar=intelligence --source=telegram` con un messaggio di prova. Il primo recupero crea una nota in `_ingest/`. Il secondo segnala `already-fetched` senza modificare la nota né `_state.json`.
+
+Le impostazioni di privacy del bot limitano i messaggi visibili. Telegram conserva gli aggiornamenti per un massimo di 24 ore. Il recupero legge i 100 aggiornamenti in attesa più vecchi tra tutte le chat senza confermarne la ricezione. Un lotto pieno può nascondere nuovi messaggi.
+
+Per `PROFILE_UNRESOLVED` verifica il profilo selezionato. Per `UTILITY_ERROR` controlla la chat autorizzata e il token (`auth`), attendi (`rate-limit`) o verifica la connessione e i conflitti con webhook (`provider`).
 
 ## Risoluzione dei problemi
 
