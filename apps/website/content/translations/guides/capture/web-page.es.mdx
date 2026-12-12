@@ -1,0 +1,55 @@
+---
+title: "Página web"
+description: "Guarda un artículo web en Markdown limpio en la bandeja de entrada."
+sourceRevision: ba5d5c7004e1
+---
+
+Se necesitan `gilberto-core` y el paquete de Python `trafilatura` (`pip install -r plugins/gilberto-core/requirements.txt`).
+
+## Cuándo usarlo
+
+- Quieres guardar un artículo sin navegación, anuncios ni pie de página.
+- Solo páginas estáticas. Para páginas JavaScript o de acceso restringido usa [Explorar un sitio](/docs/guides/capture/browse-a-site).
+
+## Ejecución
+
+```text
+/utility-download-html
+> save https://example.com/blog/agents-in-the-loop
+```
+
+```bash
+python3 script.py --url=https://example.com/blog/agents-in-the-loop
+```
+
+`--force` reescribe una página guardada conservando `created`. `/gilberto-capability-fetch` obtiene las fuentes `http` registradas mediante la misma utilidad.
+
+## Datos escritos
+
+- `_ingest/<slug>.md` incluye en el frontmatter `type: intelligence-source`, `topics: []`, `source` (URL), `title`, `created` y `updated`. El cuerpo contiene el artículo en Markdown.
+- El slug procede del título o, en su defecto, del host y la ruta. Para páginas distintas con el mismo slug se añade `-2`, `-3`.
+- No se escribe fuera de `_ingest/`. Después ingest archiva el archivo ([Añadir un archivo](/docs/guides/capture/drop-a-file)).
+
+## Ejemplo
+
+```markdown
+---
+type: intelligence-source
+topics: []
+source: https://example.com/blog/agents-in-the-loop
+title: Agents in the loop
+created: 2026-03-02
+updated: 2026-03-02
+---
+
+Agents work best when a person confirms each step that changes the world...
+```
+
+## Solución de problemas
+
+- **`skipped (idempotent)`**. URL ya guardada. Añade `--force` para actualizarla.
+- **`NO_CONTENT`**. No hay un artículo legible, a menudo por JavaScript. Usa [Explorar un sitio](/docs/guides/capture/browse-a-site).
+- **`FETCH_FAILED`**. DNS, tiempo agotado (15 s) o respuesta distinta de 2xx.
+- **`UNSUPPORTED_CONTENT`**. El contenido no es HTML. Si es un PDF, descárgalo y [añade el archivo](/docs/guides/capture/drop-a-file).
+- **`INVALID_URL`**. Protocolo distinto de http(s) o servidor que resuelve a una dirección privada.
+- **`PATH_NOT_FOUND`**. Falta `_ingest/`. El vault no está inicializado.

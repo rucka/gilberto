@@ -1,0 +1,65 @@
+---
+title: "Confirmación y umbrales"
+description: "Cómo ACT convierte una intención en un plan, espera un sí explícito y cuándo una regla opcional permite omitir la pregunta."
+sourceRevision: 3ec7d67e06c6
+---
+
+Se requiere `gilberto-core`.
+
+> **Seguridad.** Se pide confirmación por defecto. Las ejecuciones sin supervisión nunca escriben fuera. Los secretos quedan fuera del vault.
+
+## Cuándo usarlo
+
+- Antes de cualquier acción con efectos externos, como un mensaje, un borrador u otro contenido que salga del vault.
+- Para autorizar una acción específica sin confirmarla cada vez, mediante una regla desactivada por defecto.
+
+## Ejecución
+
+`gilberto-process-act` dialoga contigo. Su `script.py` planifica, ejecuta y registra las acciones en tres pasos.
+
+1. Define la intención `{"id", "action", "utility", "params"}`.
+2. `plan` muestra lo que ocurriría sin escribir nada. Los parámetros con nombres como secret, token, key, pass o auth aparecen como `***`.
+3. `run` ejecuta la acción solo si respondes exactamente `yes`.
+
+```bash
+python3 script.py plan --intention='{"id":"note-1","action":"draft","utility":"utility-gmail-write","params":{"to":"bob@example.com","subject":"Hi","body":"Hello"}}'
+python3 script.py run  --intention='<same json>' --confirmed=yes
+```
+
+Cualquier respuesta distinta de `yes` (vacía, «ok», sin canal de confirmación) produce `declined`. No se ejecuta nada aunque coincida una regla. Una respuesta explícita siempre tiene prioridad.
+
+### Reglas de confirmación automática
+
+La lista de permisos en `anatomy/preferences.md` es opcional. Por defecto siempre se pide confirmación. Añade una regla solo por petición expresa.
+
+```markdown
+## Thresholds
+
+- act-auto-confirm: utility-slack-send/send
+```
+
+También puedes usar `## Silence` con `- act:<utility>[/<action>]`. La utilidad y la acción deben coincidir exactamente, sin comodines. Si falta el archivo, la sección es incorrecta o el selector no es válido, se ignora la regla y se exige confirmación.
+
+## Datos escritos
+
+- Una línea en `## Actions` de la nota diaria `journey/YYYY/MM/<date>.md` con `- HH:MM <action> — <status> — <utility>`, más ` — error: <code>` en caso de error y ` — auto: thresholds` si se aplicó una regla. Los parámetros nunca se registran.
+- Repetir el mismo `id` devuelve `skipped` sin volver a ejecutar la utilidad.
+- `plan` no escribe nada.
+
+## Ejemplo
+
+```text
+- 09:12 draft — executed — utility-gmail-write — ref: <draft id>
+- 09:40 send — declined — utility-slack-send
+- 10:05 send — failed — utility-slack-send — error: auth
+```
+
+También se registran las acciones rechazadas y fallidas para que puedas ver la petición y su resultado.
+
+## Solución de problemas
+
+- **`CONFIRMATION_REQUIRED`**. `run` sin `--confirmed` ni una regla coincidente. No se ejecutó nada.
+- **`UTILITY_FAILED`**. La utilidad devolvió un código distinto de cero. Se registró `failed` con el código de error.
+- **`UTILITY_NOT_FOUND`**. La utilidad no está instalada. Consulta [Instalar un conector](/docs/guides/connectors/install-a-connector).
+- **`TRACE_WRITE_FAILED`**. La acción ya se ejecutó. El error contiene el resultado. No la repitas.
+- **Regla ignorada**. Comprueba el nombre de la sección y el nombre exacto de la utilidad en la lista.

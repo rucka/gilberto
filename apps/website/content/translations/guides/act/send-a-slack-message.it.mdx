@@ -1,0 +1,47 @@
+---
+title: "Inviare un messaggio su Slack"
+description: "Pianifica, conferma e registra un messaggio Slack tramite ACT."
+sourceRevision: 228ab1936109
+---
+
+È richiesto `gilberto-core`.
+
+> **Sicurezza.** La conferma è predefinita. Le esecuzioni senza supervisione non scrivono mai all’esterno. I segreti restano fuori dal vault.
+
+## Quando usarlo
+
+- Vuoi che gilberto pubblichi un messaggio in un canale o in una discussione dopo la tua approvazione del testo esatto, tramite `gilberto-process-act`.
+
+**Prevista** l’utility di invio `utility-slack-send` con `connector-slack` ([#64](https://github.com/rucka/gilberto/issues/64)). Il flusso ACT è già disponibile e testato. Fino al rilascio del plugin, il risultato previsto è `UTILITY_NOT_FOUND`.
+
+## Esecuzione
+
+```bash
+python3 script.py plan --intention='{"id":"digest-1","action":"send","utility":"utility-slack-send","params":{"channel":"<channel>","text":"Weekly digest"}}'
+python3 script.py run  --intention='<same json>' --confirmed=yes
+```
+
+- `channel` e `text` sono stringhe non vuote. `text` ammette fino a 40000 caratteri. `thread` è facoltativo.
+- Il piano mostra `posts to Slack` e un’anteprima del testo limitata a 200 caratteri.
+- Per `rate-limit` si eseguono fino a tre tentativi con attese crescenti. Nessun nuovo tentativo per `auth`, `not-found`, `provider` o timeout.
+
+Senza supervisione (`GILBERTO_UNATTENDED=1`, ad esempio job launchd) non parte alcuna chiamata. In `journey/tasks.md` compare un’attività con stato `pending`.
+
+## Dati scritti
+
+- Dopo l’esecuzione, una riga in `## Actions` della nota giornaliera con ` — ref: <permalink|ts>`. Il token non viene mai registrato.
+- Senza supervisione, una riga in sospeso in `journey/tasks.md` e nessuna traccia nella nota giornaliera.
+- In caso di rifiuto o errore si registra lo stato. `failed` contiene il codice di errore.
+
+## Esempio
+
+```text
+- 09:40 send — executed — utility-slack-send — ref: <permalink>
+```
+
+## Risoluzione dei problemi
+
+- **`INVALID_INTENTION`**. `channel` o `text` vuoti oppure testo troppo lungo.
+- **`UTILITY_FAILED` con `auth`**. Token assente o rifiutato. Ripeti la configurazione del connettore.
+- **Nessun invio, attività in `journey/tasks.md`**. Esecuzione senza supervisione. Approva in una sessione interattiva.
+- **Rifiuto**. Qualsiasi risposta diversa da `yes`. Nessuna esecuzione.

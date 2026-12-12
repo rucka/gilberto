@@ -1,0 +1,46 @@
+---
+title: "Creare una bozza in Gmail"
+description: "Crea una bozza in Gmail tramite ACT. La bozza non viene mai inviata."
+sourceRevision: bb9c5027a828
+---
+
+È richiesto `gilberto-core`.
+
+> **Sicurezza.** La conferma è predefinita. Le esecuzioni senza supervisione non scrivono mai all’esterno. I segreti restano fuori dal vault.
+
+## Quando usarlo
+
+- Vuoi preparare in Gmail una risposta o un primo messaggio tramite `gilberto-process-act`, per poi rivederlo e inviarlo personalmente.
+
+**Prevista** l’utility di scrittura `utility-gmail-write` con `connector-google` ([#27](https://github.com/rucka/gilberto/issues/27)). Il flusso ACT descritto sotto è disponibile e testato. Fino al rilascio del plugin, il risultato previsto è `UTILITY_NOT_FOUND`.
+
+## Esecuzione
+
+```bash
+python3 script.py plan --intention='{"id":"mail-1","action":"draft","utility":"utility-gmail-write","params":{"to":"bob@example.com","subject":"Hi","body":"Hello"}}'
+python3 script.py run  --intention='<same json>' --confirmed=yes
+```
+
+- È ammesso solo `action: draft`. Ogni altra azione restituisce `INVALID_INTENTION`. La bozza non viene mai inviata.
+- `to`, `cc` e `bcc` devono contenere `@` e nessun carattere di controllo. `body` deve avere da 1 a 100000 caratteri.
+- Il piano mostra `creates Gmail draft (not sent)` e un’anteprima del corpo limitata a 200 caratteri.
+- Per rifinire o tradurre prima il corpo vedi [Tradurre e rendere naturale il testo](/docs/guides/act/translate-and-humanize).
+
+Senza supervisione non parte alcuna chiamata. In `journey/tasks.md` compare l’attività in sospeso `gmail:<profile> draft — <to> <subject>` senza corpo.
+
+## Dati scritti
+
+- Dopo l’esecuzione, una riga in `## Actions` con ` — ref: <draft id>`. Destinatari, oggetto, corpo e token non vengono mai registrati.
+- Senza supervisione, una riga in sospeso in `journey/tasks.md`.
+
+## Esempio
+
+```text
+- 11:20 draft — executed — utility-gmail-write — ref: <draft id>
+```
+
+## Risoluzione dei problemi
+
+- **`INVALID_INTENTION`**. Azione sbagliata, destinatario senza `@` o corpo vuoto.
+- **`UTILITY_FAILED`**. Registrato `failed` con il codice `auth`, `rate-limit` o `provider`.
+- **Bozza assente in Gmail dopo `yes`**. Cerca `failed` nella nota giornaliera. Una voce `pending` indica un’esecuzione senza supervisione.

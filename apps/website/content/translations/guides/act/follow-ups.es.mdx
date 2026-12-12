@@ -1,0 +1,49 @@
+---
+title: "Acciones de seguimiento"
+description: "La propuesta de actuar al terminar un informe o una reflexión interactiva y los casos en que no aparece."
+sourceRevision: c79a7546c37a
+---
+
+Se requiere `gilberto-core`.
+
+> **Seguridad.** Se pide confirmación por defecto. Las ejecuciones sin supervisión nunca escriben fuera. Los secretos quedan fuera del vault.
+
+## Cuándo usarlo
+
+- Quieres actuar sobre lo que acabas de leer tras un informe bajo demanda, semanal o previo a una reunión, o tras ejecutar `/gilberto-process-reflect day` manualmente.
+
+## Ejecución
+
+Al final de una ejecución interactiva `gilberto-process-surface` y `gilberto-process-reflect` añaden una sola línea.
+
+```text
+Want to act on this? Tell me the action and I'll hand it to /gilberto-process-act.
+```
+
+Describe la acción con tus palabras. El asistente crea la intención y la pasa a [ACT](/docs/guides/act/confirmation-and-thresholds) para planificar, confirmar explícitamente con `yes` y ejecutar. Nunca propone intenciones por su cuenta ni omite la confirmación.
+
+La propuesta no aparece en los siguientes casos.
+
+- Ejecución sin supervisión con `GILBERTO_HOOK=1` (hook SessionEnd) o `GILBERTO_UNATTENDED=1` (tareas de launchd), incluido el informe de las 07:00.
+- Resultado `_nothing new_`, `_nothing on <query>_`, `_no activity_`, operación omitida o error.
+- `gilberto-process-act` no está instalado.
+
+## Datos escritos
+
+- La propuesta en sí no escribe nada. Si la ignoras o rechazas, no se ejecuta ni se escribe nada.
+- Al actuar, ACT registra el resultado en `## Actions` de la nota diaria.
+
+## Ejemplo
+
+```text
+/gilberto-process-surface on-demand
+> what's open with Acme?
+… narrative …
+Want to act on this? Tell me the action and I'll hand it to /gilberto-process-act.
+> draft a reply to bob@example.com
+```
+
+## Solución de problemas
+
+- **Sin propuesta tras el informe**. Ejecución sin supervisión, resultado vacío o falta ACT.
+- **Propuesta dentro de una nota**. No debería ocurrir. Solo se muestra tras el texto, sin guardarse.
