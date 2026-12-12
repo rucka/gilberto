@@ -1,0 +1,57 @@
+---
+title: "Domande frequenti"
+description: "Risposte brevi alle domande più comuni."
+sourceRevision: 6a35ca6c339d
+---
+
+### Serve la CLI per usare il vault?
+
+No. La CLI installa e aggiorna soltanto. Il vault usa semplice Markdown e funziona senza. Vedi [CLI](/docs/reference/cli).
+
+### Quale versione di Node richiede la CLI?
+
+Node 22.12 o successivo. Vedi [Installazione](/docs/getting-started/install).
+
+### Quale assistente IA serve?
+
+Qualsiasi assistente che esegua skill. L’installazione guidata da skill e i job pianificati usano Claude Code.
+
+### Dove sono salvati i miei dati?
+
+Nella cartella del vault che scegli all’installazione, sul tuo filesystem. I dati ne escono solo su tua richiesta.
+
+### Posso usare Obsidian?
+
+Sì. Il vault usa note di cartella, wikilink e frontmatter coerente. Puoi aprirlo con Obsidian o qualsiasi editor Markdown.
+
+### gilberto può inviare messaggi o scrivere all’esterno in autonomia?
+
+No. Le esecuzioni senza supervisione non scrivono mai all’esterno. Le azioni esterne passano da ACT e richiedono la tua conferma esplicita. Vedi [Conferma e soglie](/docs/guides/act/confirmation-and-thresholds).
+
+### Dove si conservano i segreti dei connettori?
+
+Nel portachiavi di sistema o, in alternativa, nella configurazione. Mai nel vault. Vedi [Migrazione dei segreti](/docs/guides/operations/secrets-migration).
+
+### Come aggiungo un plugin?
+
+Installa le skill del plugin nell’assistente, poi esegui `gilberto plugin install` con il nome del plugin o l’URL del repository. Vedi [Installare un connettore](/docs/guides/connectors/install-a-connector).
+
+### Un aggiornamento sovrascriverà le mie modifiche?
+
+No. Gli aggiornamenti usano fork-on-write. I file modificati restano al loro posto e la copia di origine va in `anatomy/.plugins/`. Usa `--dry-run` per l’anteprima.
+
+### `gilberto update` e `gilberto status` funzionano già?
+
+Non ancora. Sono entrambi segnaposto. Per aggiornare i plugin puoi già usare `gilberto plugin update`. Vedi [#25](https://github.com/rucka/gilberto/issues/25).
+
+### Come pianifico un’esecuzione?
+
+Le pianificazioni usano job launchd e hook dell’assistente. Vedi [Frequenze e hook](/docs/guides/operations/cadences-and-hooks).
+
+### Come aggiungo un tema, un tipo o un playbook?
+
+Usa le mechanic dalla chat. Vedi [Aggiungere un tema](/docs/guides/vault/add-a-topic), [Definire un tipo](/docs/guides/vault/define-a-type) e [Definire un playbook](/docs/guides/vault/define-a-playbook).
+
+### Dove segnalo un problema?
+
+Vedi [Assistenza](/docs/support).

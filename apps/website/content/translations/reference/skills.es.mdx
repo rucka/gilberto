@@ -1,0 +1,116 @@
+---
+title: "Catálogo de skills"
+description: "Todas las skills de los plugins disponibles, por categoría."
+sourceRevision: 53fd06911aec
+---
+
+Las skills se distribuyen en los plugins `gilberto-core`, `connector-media`, `connector-browser` y `projects-editorial`. Instala el plugin (consulta [Instalación](/docs/getting-started/install)) e invoca la skill en Claude Code con `/<skill-name>` o en lenguaje natural («añade un tema llamado ai»). Cada mechanic ejecuta un script determinista `script.py` en `$GILBERTO_ROOT` y devuelve `{status, written, skipped, errors}` en JSON. Las mechanics son idempotentes, atómicas (tmp + fsync + rename, reversión en caso de fallo), sin conexión y limitadas al vault. Los slugs cumplen `^[a-z0-9][a-z0-9-]{0,63}$`.
+
+## Procesos
+
+| Skill | Finalidad | Parámetros |
+| --- | --- | --- |
+| `gilberto-process-vault-bootstrap` | crea un vault desde el chat (vía A), detecta la CLI y ejecuta `gilberto install --non-interactive` | `target_path?` `seed_topics?` `enable_plugins?` `disable_hooks?` `disable_launchd?` `verbose?` |
+| `gilberto-process-capture` | CAPTURE guarda la sesión en PreCompact en la sección `## Journal` de la nota de hoy (bloque gestionado por sesión, entrada `### HH:MM` por compactación, cursor `journey/.capture.json`) | `read [<transcript_path>]` · `write --transcript --to [--observations-file]` |
+| `gilberto-process-ingest` | CAPTURE asigna los archivos de `_ingest/` a un pilar, invoca `gilberto-capability-<pillar>-archive` y escribe `.ingest.json`. La primera ejecución carga la tarea de `_ingest/` en launchd (`activate.py`, idempotente) | `scan [--min-age]` · `apply --file --pillar --confidence [--threshold=0.7]` |
+| `gilberto-process-structure` | STRUCTURE para cada archivo suelto archivado por ingest (`<pillar>/<name>` + `.ingest.json`) ejecuta el playbook `anatomy/playbooks/structure/<pillar>-ingested` del pilar (núcleo y después contribuciones por nombre de archivo), archiva la entidad, conserva el original en `_sources/` y elimina el archivo suelto. `refresh-index` se inicia una vez por ejecución | `scan` · `apply --file=<pillar>/<name> --topic --entity [--source] [--template]` · `finish` |
+| `gilberto-process-surface` | SURFACE usa `morning-briefing` (escribe `## Briefing`), `weekly`, `pre-meeting --meeting=<subject>` y `on-demand --query=<text>` (texto en el chat sin escribir en el vault), sobre 1 / 7 / 30 / 30 días respectivamente. Las rutas `surface` de los plugins activos siguen a los pasos principales (`INVALID_REGISTRY` si `plugins.md` está mal formado) | `<archetype> [flags]` |
+| `gilberto-process-reflect` | REFLECT con `day` completa `## Summary` de la nota diaria con un bloque gestionado (`<!-- gilberto:day-summary -->`, entidades como `[[wikilinks]]`) y ejecuta la comprobación EVOLVE. Lo inician la tarea `reflect-day` de launchd (22:00) y el hook SessionEnd. `activate.py` (ejecutado por separado de `day`) carga la tarea y aplica la frecuencia `reflect-day` de `preferences.md` (idempotente, `rescheduled`, `reload: deferred` si lo ejecuta la propia tarea) | `day prepare [--date]` · `day write [--date] [--narrative-file]` |
+| `gilberto-process-act` | ACT con `plan` muestra el efecto de la intención `{id, action, utility, params}` sin ejecutar ni escribir, ocultando posibles secretos con `***`. `run` llama a la utilidad solo tras confirmación explícita y registra executed/declined/failed en `## Actions` de la nota diaria | `plan --intention` · `run --intention --confirmed` |
+| `gilberto-process-next` | NEXT ordena los pasos siguientes entre tareas abiertas, pendientes de notas recientes y propuestas de EVOLVE pendientes. Elige el usuario, sin escrituras en el vault | `rank [--date] [--limit=5]` |
+
+`gilberto-process-ingest` deja el archivo en su sitio si la confianza está bajo el umbral. Si el formato no se admite, falla la clasificación o falta o falla la capability de archivado, añade `<name>.error.md`. Si el nombre existe añade `-1`, `-2` sin sobrescribir. Aplaza los archivos modificados hace menos de 5 s hasta la siguiente llegada. Una ejecución a la vez. Disponibles `gilberto-capability-intelligence-archive`, `gilberto-capability-pulse-archive` y `gilberto-capability-projects-archive`. Las demás capabilities de archivado de pilares están **previstas**.
+
+`gilberto-process-capture` sin `transcript_path` devuelve `skipped (no transcript)`. Sin líneas tras el cursor devuelve `skipped (idempotent)`. Si no hay nada que conservar solo avanza el cursor. Otra captura activa devuelve `skipped (locked)`. `gilberto-capability-journey-daily-link-day` garantiza la nota diaria (`STEP_MISSING` si falta). Los marcadores sin pareja o duplicados producen `INVALID_INDEX` sin escrituras. Solo lee texto del usuario y del asistente sin herramientas. Las observaciones nunca copian la transcripción.
+
+`gilberto-process-structure` deja intactos los elementos de pilares sin playbook, como pulse (`NO_PLAYBOOK`). Si falla un paso (`STEP_MISSING`, `UNSUPPORTED_STEP`, error de la capability), quedan el archivo y `<name>.error.md`. Los argumentos de `<name>.structure.json` se reutilizan al reintentar (pasos completados `skipped (idempotent)`). Tema desconocido → `intelligence/_uncategorized/<source>/`. Sin supervisión usa la fuente conocida o `ingest`. `gilberto-process-ingest` lo invoca tras archivar al menos un archivo. Sin pendientes no escribe nada. Un vault nuevo incluye el playbook, la plantilla `intelligence/note` y la fuente `ingest`.
+
+`gilberto-process-act` exige confirmación. Solo `yes` exacto autoriza la ejecución. Cualquier otro caso (vacío, sin canal) devuelve `declined`. Omitir `--confirmed` devuelve `CONFIRMATION_REQUIRED`. Es idempotente por `id` de la intención y registra el resultado en `## Actions` de la nota diaria. La confirmación automática opcional con `anatomy/preferences.md > ## Thresholds` `act-auto-confirm: <utility>[/<action>]` o `## Silence` `act:<utility>[/<action>]` (coincidencia exacta, sin comodines) permite `run` sin `--confirmed` y registra ` — auto: <section>`. `plan` muestra `confirmation: required|auto` y `rule`. Una respuesta explícita distinta de `yes` sigue siendo un rechazo. Las reglas no válidas o ilegibles se ignoran con un aviso.
+
+`gilberto-process-next` es de solo lectura. Considera `- [ ]` abiertos en `journey/tasks.md` (50, `pending confirmation:` 70), propuestas de EVOLVE pendientes (60 más bonificación por fecha reciente) y `- [ ]` abiertos en las últimas 7 notas diarias (40 más bonificación por fecha reciente). Desempata por fuente e ID. Sin resultados devuelve `_nothing pending_`. El usuario elige y la ejecución corresponde a ACT.
+
+### Procesos previstos
+
+| Skill | Fase del ciclo | Incidencia |
+| --- | --- | --- |
+| upgrade · migrate · export · archive | ciclo de vida | [#25](https://github.com/rucka/gilberto/issues/25) |
+
+## Capabilities
+
+| Skill | Finalidad | Parámetros |
+| --- | --- | --- |
+| `gilberto-capability-anatomy-evolution-check` | EVOLVE para reflect propone temas (al menos `evolve-min-pattern-frequency` entidades sin categoría con una etiqueta común), fuentes (host HTTP sin registrar entre entidades `ingest`) y playbooks (elementos `.ingest.json` sin `structure/<pillar>-ingested`). Las propuestas para aceptar o rechazar aparecen en `## Summary` de la nota diaria entre marcadores `<!-- gilberto:evolve -->`. La aceptación ejecuta `mechanic-forge-<kind>` y el rechazo silencia en `anatomy/preferences.md > ## Silence`. Idempotente, stdout añade `proposals` y `applied` | `[--date=YYYY-MM-DD]` |
+| `gilberto-capability-intelligence-archive` | crea desde una plantilla una entidad en `intelligence/<topic>/<source>/<entity>.md` usando `mechanic-vault-new`. Idempotente (ignora `original` al comparar), no sobrescribe (`CONFLICT`). Tema desconocido → `_uncategorized/`, fuente desconocida → `SOURCE_UNCONFIRMED`. Para ingest `--source --pillar --name` copia el archivo en `intelligence/<name>` | `--topic` `--source` `--entity` `--template` `[--frontmatter]` `[--confirm-topic]` `[--confirm-source]` |
+| `gilberto-capability-intelligence-archive-source` | conserva el original copiando un archivo del vault a `intelligence/<topic>/<source>/_sources/<entity>.<ext>` o registrando una referencia (URL o ruta multimedia sin copia) enlazada desde el campo `original` del frontmatter. Idempotente, copia sin mover. `_sources/` nunca se indexa | `--topic` `--source` `--entity` `--file` \| `--ref` |
+| `gilberto-capability-pulse-archive` | crea desde una plantilla una entidad en `pulse/<sub>/<entity>.md`. Elige la subcategoría desde `--classification` mediante los datos de `anatomy/playbooks/pulse/sources/`. Idempotente, no sobrescribe (`CONFLICT`). Subcategoría desconocida o baja confianza → propuesta en archivo auxiliar (`--interactive`) o `pulse/_uncategorized/`. Para ingest `--source --pillar=pulse --name` copia el archivo en `pulse/<name>` | `--entity` `--template` `[--sub]` `[--classification]` `[--confidence]` `[--threshold]` `[--frontmatter]` `[--confirm-sub]` `[--interactive]` |
+| `gilberto-capability-projects-archive` | crea desde una plantilla una entidad en `projects/<sub>/<entity>.md`. Elige la subcategoría desde `--classification` mediante los datos de `anatomy/playbooks/projects/sources/`. Idempotente, no sobrescribe (`CONFLICT`). Subcategoría desconocida o baja confianza → propuesta en archivo auxiliar (`--interactive`) o `projects/_uncategorized/`. Para ingest `--source --pillar=projects --name` copia el archivo en `projects/<name>` | `--entity` `--template` `[--sub]` `[--classification]` `[--confidence]` `[--threshold]` `[--frontmatter]` `[--confirm-sub]` `[--interactive]` |
+| `gilberto-capability-pulse-refresh-index` | regenera `pulse/pulse.md` (subcategorías y recuentos de entidades, `Uncategorized`) y `pulse/<sub>/<sub>.md` (entidades) en el bloque entre marcadores `<!-- gilberto:index -->`. Idempotente (SHA-256, sin escritura si no hay cambios), texto externo intacto. Marcadores erróneos → `INVALID_INDEX`. Una vez en `finish` mediante `gilberto-process-structure` | ninguno (reconstrucción completa) |
+| `gilberto-capability-projects-refresh-index` | regenera `projects/projects.md` (subcategorías y recuentos de entidades, `Uncategorized`) y `projects/<sub>/<sub>.md` (entidades) en el bloque entre marcadores `<!-- gilberto:index -->`. Idempotente (SHA-256, sin escritura si no hay cambios), texto externo intacto. Marcadores erróneos → `INVALID_INDEX`. Una vez en `finish` mediante `gilberto-process-structure` | ninguno (reconstrucción completa) |
+| `gilberto-capability-intelligence-distill` | extrae datos de las entidades diarias de intelligence. `scan` equivale a la selección de summarize para `d..d`. El agente crea `{date, claims, contradictions, todos}` enlazando cada elemento a una entidad examinada. `apply` valida y añade las tareas `- [ ] <todo> — [[<link>\|<entity>]]` a `journey/tasks.md`. Idempotente. `INVALID_ARGS` `INVALID_RESULT` `INVALID_LINK` | `scan` \| `apply` `[--date]` |
+| `gilberto-capability-intelligence-promote` | promueve la entidad `intelligence/<topic>/<source>/<entity>.md` a carpeta `<entity>/<entity>.md` mediante `mechanic-vault-promote` y actualiza el índice (enlaces como `<entity>/<entity>`). Idempotente, sin reescribir los enlaces entrantes | `--topic` `--source` `--entity` |
+| `gilberto-capability-intelligence-refresh-index` | regenera `intelligence/intelligence.md` (temas y recuentos de entidades, `Uncategorized`) y `intelligence/<topic>/<topic>.md` (entidades por fuente, subíndices al superar `index-max-entries`) en el bloque entre marcadores `<!-- gilberto:index -->`. Idempotente (SHA-256, sin escritura si no hay cambios), texto externo intacto. Marcadores erróneos → `INVALID_INDEX` | ninguno (reconstrucción completa) |
+| `gilberto-capability-intelligence-refresh-state` | actualiza el bloque entre marcadores `<!-- gilberto:state -->` de `intelligence/intelligence.md` con recuentos de temas, fuentes, entidades y entradas sin categoría, `Last ingest` (máximo `created` de las entidades) y temas inactivos durante `topic-stale-days` (`anatomy/preferences.md > ## Thresholds`, por defecto 30). Idempotente, índice y contenido del usuario intactos. Marcadores erróneos → `INVALID_STATE`. stdout añade `state` | `[--date=YYYY-MM-DD]` |
+| `gilberto-capability-intelligence-split-index` | misma actualización completa que refresh-index (un escritor, una transacción). Al superar `index-max-entries` (`anatomy/preferences.md > ## Thresholds`, por defecto 200), el bloque del tema enumera fuentes y las notas de fuente `<topic>/<source>/<source>.md` enumeran entidades o grupos `_index/<key>` (división recursiva por slug). Subíndices obsoletos registrados, nunca eliminados. Mismo contrato JSON | ninguno (reconstrucción completa) |
+| `gilberto-capability-intelligence-summarize` | resume entidades de intelligence creadas o actualizadas en el intervalo. `script.py` selecciona de forma determinista (JSON por tema → fuente, `_uncategorized` como `Uncategorized`, entidades ilegibles en `skipped`). El agente escribe un párrafo por tema citando cada entidad como `[[intelligence/<t>/<s>/<e>\|<e>]]` con hechos solo de las notas. Si está vacío → `_no new intelligence_`. Solo lectura | `[--since=YYYY-MM-DD] [--until=YYYY-MM-DD]` (hoy por defecto) |
+| `gilberto-capability-pulse-summarize` | resume entidades de pulse creadas o actualizadas en el intervalo. `script.py` selecciona de forma determinista (JSON por subcategoría → entidades, `_uncategorized` como `Uncategorized`, entidades ilegibles en `skipped`). El agente escribe una sección por subcategoría citando cada entidad como `[[pulse/<s>/<e>\|<e>]]`. Para la subcategoría `medical` y la etiqueta `sensitive` el script aplica `redacted` (solo título, tipo, fechas y enlace, sin cuerpo ni consejos). Si está vacío → `_no new pulse_`. Solo lectura | `[--since=YYYY-MM-DD] [--until=YYYY-MM-DD]` (hoy por defecto) |
+| `gilberto-capability-projects-summarize` | resume entidades de projects creadas o actualizadas en el intervalo. `script.py` selecciona de forma determinista (JSON por subcategoría → entidades con `status`, `_uncategorized` como `Uncategorized`, entidades ilegibles en `skipped`). El agente escribe una sección por subcategoría citando cada entidad como `[[projects/<s>/<e>\|<e>]]` con su estado. Sin ocultar datos. Si está vacío → `_no new projects_`. Solo lectura | `[--since=YYYY-MM-DD] [--until=YYYY-MM-DD]` (hoy por defecto) |
+
+`gilberto-capability-fetch` (descarga por proveedor en `_ingest/` usada por capture) aparece entre las utilidades de conectores siguientes. Hay más capabilities **previstas** ([#26](https://github.com/rucka/gilberto/issues/26)).
+
+## Utilidades
+
+| Skill | Finalidad | Parámetros |
+| --- | --- | --- |
+| `utility-classify-medical` | clasifica PDF médicos (análisis de sangre, diagnóstico por imagen, receta, informe de laboratorio, otros) con palabras clave IT/EN. JSON y archivo auxiliar `.classification.json` con baja confianza. Idempotente, no mueve el PDF | `classify <pdf>` `[--threshold]` |
+| `utility-download-html` | descarga un artículo en Markdown limpio en `_ingest/<slug>.md` con frontmatter estándar. Idempotente y atómica | `--url` `[--force]` |
+| `utility-fetch-rss` | obtiene un feed RSS/Atom con un archivo Markdown por entrada nueva en `_ingest/intelligence/`. Incremental (`_state.json`), idempotente y atómica | `--url` `[--profile]` |
+| `utility-humanize` | da naturalidad al texto estructurado. `extract` extrae fragmentos protegidos (URL, wikienlaces, menciones, código, fechas, números) y tono de `anatomy/preferences.md ## Tone`. El agente pule el texto. `verify` bloquea en caso de error (`PROTECTED_SPAN_LOST`). Solo lectura | `extract\|verify` `[--text]` `[--polished]` |
+| `utility-secrets-export` | exporta todos los secretos de conectores en un paquete age cifrado con frase de contraseña (`{version:1, entries}`), permisos `600`. Rechaza `--out` dentro del vault (realpath), archivo existente sin `--force` o almacén vacío. Frase desde `GILBERTO_BUNDLE_PASSPHRASE` o TTY, nunca argv. No imprime valores | `--out` `[--force]` |
+| `utility-secrets-import` | restaura los secretos con `_lib/secrets.set`. Omite los idénticos. Un secreto diferente provoca `CONFLICT` sin escrituras salvo `--force`. Sin escrituras con frase incorrecta, datos dañados o versión desconocida | `--in` `[--profile=<provider>:<profile>]` `[--force]` |
+| `utility-translate` | traduce al idioma solicitado conservando URL, correos, wikienlaces, menciones y código. `extract` extrae los fragmentos, el agente traduce y `verify` bloquea en caso de error (`PROTECTED_SPAN_LOST`). Solo lectura | `extract\|verify` `--to` `[--from]` `[--text]` `[--translated]` |
+
+### Utilidades de conectores
+
+| Skill | Plugin | Finalidad | Parámetros |
+| --- | --- | --- | --- |
+| `gilberto-capability-fetch` | `gilberto-core` | envía una fuente (`type`/`provider`) a su utilidad y escribe en `_ingest/` | consulta la skill |
+| `utility-youtube-read` | `connector-media` | guarda los subtítulos de YouTube en Markdown limpio en `_ingest/`. Alternativa local con Whisper. Idempotente y atómica | `--url` `[--profile]` `[--lang]` `[--model]` `[--no-whisper]` `[--max]` `[--force]` |
+| `utility-video-transcript` | `connector-media` | transcribe vídeo o audio local con Whisper local en `_ingest/`. Solo bajo demanda, idempotente por SHA-256 | `--file` `[--profile]` `[--lang]` `[--model]` `[--force]` |
+| `utility-browse` | `connector-browser` | obtiene una página JavaScript o de acceso restringido en Markdown en `_ingest/` mediante `download-html`, `agent-browser` o `browseros` | `--url` `[--backend]` `[--needs-login]` `[--force]` `--check` `--setup` |
+
+## Proyectos editoriales
+
+| Skill | Finalidad | Parámetros |
+| --- | --- | --- |
+| `projects-editorial-capability-linkedin-ingest` | reúne los datos de interacción de LinkedIn (API del conector o exportación manual en `_ingest/`) en un solo archivo. Idempotente y atómica, sin scraping | `[--api]` `[--export]` (al menos uno) |
+
+## Mechanics — entidades del vault
+
+| Skill | Finalidad | Parámetros |
+| --- | --- | --- |
+| `mechanic-vault-new` | crea una nota de carpeta desde una plantilla | `--pillar` `--template` `--slug` `--frontmatter=<json>` `[--force]` |
+| `mechanic-vault-promote` | archivo → nota de carpeta (`<pillar>/<name>.md` → `<pillar>/<name>/<name>.md`) | `--path=<pillar>/<name>.md` |
+| `mechanic-vault-collapse` | nota de carpeta → archivo. Rechaza si la carpeta tiene más elementos (`HAS_CHILDREN`) | `--path=<pillar>/<name>` |
+
+## Mechanics — anatomía (forge)
+
+| Skill | Finalidad | Parámetros |
+| --- | --- | --- |
+| `mechanic-forge-scope` | registra un ámbito en `anatomy/scopes.md`. `folder` también crea `scopes/<scope>/` | `--slug` `--layout=folder\|tag` `[--private]` `[--storage=reference\|copy]` `[--accounts=a,b]` |
+| `mechanic-scope-move` | cambia el ámbito `tag` ↔ `folder` moviendo archivos y reescribiendo wikienlaces con ruta y `scope` de forma atómica | `--slug` `--to=folder\|tag` |
+| `mechanic-forge-topic` | registra un tema en `anatomy/topics.md` y, opcionalmente, inicializa notas de carpeta | `--slug` `[--seed=<pillar>,…]` `[--description]` |
+| `mechanic-forge-template` | crea `anatomy/templates/<pillar>/<name>/` | `--name` `--pillar` `[--description]` |
+| `mechanic-forge-type` | define el esquema de un tipo de entidad bajo `## Types` | `--name` `[--scope]` `--schema='{"required":[…],"optional":[…]}'` `[--merge]` |
+| `mechanic-forge-source` | registra una fuente de entrada sin descargar su contenido | `--type` `--url` `--cadence` `--target-pillar` `--target-topic` `[--contributor]` |
+| `mechanic-forge-relationship-level` | añade un nivel de relación entre personas bajo `## Relationship levels` | `--name` `--criteria` |
+| `mechanic-forge-playbook` | crea un playbook per evento | `--event` `--domain` `--mode=core\|contributor` `[--contributor]` `--frontmatter=<json>` |
+
+Valores admitidos
+
+- pilares: `me pulse projects intelligence journey network`
+- fuente `type`: `rss atom youtube medical oura withings google-calendar outlook-calendar icloud-calendar caldav gmail outlook-mail imap-mail apple-mail http`, `cadence`: `realtime hourly daily weekly monthly`, `target-pillar`: `pulse intelligence journey`
+- playbook `domain`: `ingest structure surface act reflect next`
+
+Están disponibles las mechanics de ámbitos `mechanic-forge-scope` y `mechanic-scope-move`.
+
+`gilberto-process-reflect` usa el playbook `anatomy/playbooks/reflect/day` (núcleo y después contribuciones por nombre de archivo, sin duplicados). Con `NO_PLAYBOOK`/`INVALID_PLAYBOOK` no escribe nada. Primero garantiza la nota diaria mediante `gilberto-capability-journey-daily-link-day`. Entradas sin cambios → `skipped (idempotent)` sin escrituras. Ejecución ya activa (hook y launchd) → `skipped (locked)`. El texto de `## Summary` fuera del bloque queda idéntico byte por byte. Día vacío → `_no activity_`. Entidad no citada como `[[wikilink]]` → `INVALID_NARRATIVE`. Marcadores sin pareja → `INVALID_INDEX`. Si falta una capability registra `STEP_MISSING` y continúa. Tras el resumen ejecuta `gilberto-capability-anatomy-evolution-check`.

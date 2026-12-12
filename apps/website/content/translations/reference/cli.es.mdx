@@ -1,0 +1,86 @@
+---
+title: "CLI"
+description: "gilberto install / update / status / plugin."
+sourceRevision: cd7532961295
+---
+
+La CLI (`npm: gilberto`) solo sirve para instalar y actualizar. El vault funciona sin ella.
+
+## Opciones globales
+
+| Opción | Efecto |
+| --- | --- |
+| `-V`, `--version` | muestra la versión |
+| `--log-level <level>` | `debug` · `info` · `warn` · `error` |
+| `-v`, `--verbose` | alias de `--log-level debug` (obsoleto) |
+| `--no-banner` | oculta el encabezado |
+| `--json` | salida estructurada sin encabezado |
+
+## `gilberto install [target]` — disponible
+
+Inicializa un vault. Para los pasos consulta [Instalación](/docs/getting-started/install).
+
+| Opción | Efecto |
+| --- | --- |
+| `--seed-topics <list>` | temas iniciales por pilar, por ejemplo `"intelligence=ai,product;pulse=health"` |
+| `--non-interactive` | usa argumentos y valores predeterminados sin preguntar |
+| `--no-hooks` | omite los hooks de `.claude` (paso 7) |
+| `--no-launchd` | omite la escritura de los plist de launchd (paso 8) |
+| `--launchd-in-ci` | escribe los plist de launchd incluso con `CI=true` (macOS) |
+| `-v`, `--verbose` | una línea por decisión del asistente |
+
+### Códigos de salida
+
+| Código | Significado |
+| --- | --- |
+| 0 | rechazo o éxito |
+| 1 | el destino es un archivo |
+| 2 | el vault ya existe |
+| 13 | no se puede escribir en el destino |
+| 28 | disco lleno |
+| 64 | entrada incorrecta o ausente |
+| 65 | `settings.json` no válido o error de plist/plutil |
+| 70 | falta `vault-bootstrap` |
+| 130 | operación interrumpida |
+
+```bash
+gilberto install ~/vault --seed-topics "intelligence=ai,product;pulse=health"
+gilberto install ~/vault --non-interactive --no-launchd
+```
+
+## `gilberto update` — Previsto
+
+Propagará las actualizaciones del framework al vault con fork-on-write. Opción `--dry-run`. Por ahora es un marcador. Consulta [#25](https://github.com/rucka/gilberto/issues/25).
+
+## `gilberto status` — Previsto
+
+Mostrará el estado del vault y las diferencias respecto a la versión publicada (tareas de launchd inactivas, enlaces rotos, entidades sin ámbito). Salida estructurada con la opción global `--json`. Por ahora es un marcador. Consulta [#25](https://github.com/rucka/gilberto/issues/25).
+
+## `gilberto plugin <action>`
+
+`gilberto plugin` sin argumentos muestra la ayuda.
+
+| Acción | Uso | Opciones |
+| --- | --- | --- |
+| `list` | `gilberto plugin list` | |
+| `enable` | `gilberto plugin enable <name>` | `--dry-run` |
+| `disable` | `gilberto plugin disable <name>` | `--dry-run` |
+| `install` | `gilberto plugin install <name\|repo-url>` | `--force` sobrescribe los archivos existentes, `--dry-run` |
+| `update` | `gilberto plugin update [name]` | `--dry-run` |
+| `remove` | `gilberto plugin remove <name>` | `--purge` elimina también las contribuciones modificadas por el usuario, `--dry-run` |
+
+`--dry-run` muestra los cambios previstos sin escribir. La CLI no copia las skills. Instálalas con `/plugin install <name>`.
+
+### `plugin update` — fork-on-write
+
+`gilberto plugin update [name] [--dry-run]` relee la fuente registrada al instalar (nombre incluido o URL del repositorio, tratando los registros antiguos sin fuente como incluidos) y actualiza contribuciones y plantillas conservando tus cambios. Sin `name` actualiza todos los plugins activos. Si uno falla, registra el error, continúa con los demás y devuelve un código distinto de cero. Nombre desconocido: `not installed`. Desactivado: `disabled, enable first`. Un manifiesto de origen no válido o un cambio de nombre impide la escritura. Una actualización fallida deja intacto el vault.
+
+Cada archivo se compara con el SHA-256 registrado al instalar.
+
+| Archivo local | Origen | Resultado |
+| --- | --- | --- |
+| sin cambios | modificado / nuevo / eliminado | `updated` / `added` / `removed` |
+| modificado | cambiado | se conserva el archivo local, copia de origen en `anatomy/.plugins/<name>.upstream/<path>`, `forked` |
+| modificado | eliminado | se conserva sin seguimiento, `kept` |
+
+La misma regla se aplica al bloque del plugin en `anatomy/preferences.md`. Se sustituyen los bloques sin cambios, se conservan los modificados y las secciones de origen van a `.upstream/preferences.md`. `.upstream/` se vacía en cada actualización y con `remove`. Sin cambios se obtiene `<name> up to date`. `--dry-run` muestra el mismo informe con el prefijo `would` sin escribir. Las skills quedan intactas.
