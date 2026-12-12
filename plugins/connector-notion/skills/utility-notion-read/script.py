@@ -132,6 +132,25 @@ def _excerpt(text, width):
     return text[:width - 1] + "…" if point == "…" else point
 
 
+def _partial_point(text):
+    words = text.split()
+    if len(words) == 1:
+        return text[:len(text) * 2 // 3] + "…" if len(text) > 1 else "Single character"
+
+    # Abbreviate context without dropping short modifiers or the conclusion.
+    context = [
+        i for i, word in enumerate(words[:-1])
+        if len(word) > 3 and not re.fullmatch(r"never|cannot|\w+n['’]t", word, re.IGNORECASE)
+    ]
+    conclusion = words[-1].rstrip(".!?")
+    if context or len(conclusion) < 2:
+        i = max(context or range(len(words) - 1), key=lambda i: len(words[i]))
+        words[i] = words[i][:len(words[i]) * 2 // 3] + "…"
+    else:
+        words[-1] = conclusion[:-1] + "…"
+    return " ".join(words)
+
+
 def _summary(blocks):
     points = []
     complete = True
@@ -151,23 +170,7 @@ def _summary(blocks):
     if not points:
         raise ConnectorError("provider", reason="check the page contains readable text and retry")
     if complete:
-        # Keep the conclusion. Omit part of the preceding context instead.
-        first = points[0]
-        if len(points) > 1:
-            if " " in first:
-                points[0] = first.rsplit(" ", 1)[0] + "…"
-            else:
-                points.pop(0)
-        elif first.count(" ") == 1:
-            lead, action = first.split()
-            if re.fullmatch(r"no|not|never|cannot|\w+n['’]t", lead, re.IGNORECASE):
-                points[0] = lead + " " + action.rstrip(".!?")[:-1] + "…"
-            else:
-                points[0] = "… " + action
-        elif " " not in first:
-            points[0] = first[:len(first) * 2 // 3] + "…" if len(first) > 1 else "Single character"
-        else:
-            points[0] = _excerpt(first, max(2, len(first) * 2 // 3))
+        points[0] = _partial_point(points[0])
     # Keep page excerpts literal, even if they contain Markdown or HTML.
     return "\n".join(f"    • {point}" for point in points)
 
