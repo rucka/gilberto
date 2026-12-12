@@ -1,4 +1,4 @@
 {
   "title": "Connectors",
-  "pages": ["install-a-connector", "media", "browser", "internxt", "substack"]
+  "pages": ["install-a-connector", "media", "browser", "internxt", "substack", "slack"]
 }

@@ -1,0 +1,7 @@
+{
+  "name": "connector-slack",
+  "description": "Read one Slack channel thread from its permalink for capture through Fetch.",
+  "author": { "name": "rucka" },
+  "skills": ["./skills/utility-slack-read"],
+  "gilberto": { "kind": "connector" }
+}

@@ -1,7 +1,7 @@
 ---
 title: "Enviar un mensaje en Slack"
 description: "Planifica, confirma y registra un mensaje de Slack mediante ACT."
-sourceRevision: 228ab1936109
+sourceRevision: 1dacb61488c8
 ---
 
 Se requiere `gilberto-core`.
@@ -12,7 +12,7 @@ Se requiere `gilberto-core`.
 
 - Quieres que gilberto publique un mensaje en un canal o hilo tras aprobar el texto exacto mediante `gilberto-process-act`.
 
-La utilidad de envío `utility-slack-send` está **prevista** con `connector-slack` ([#64](https://github.com/rucka/gilberto/issues/64)). El flujo ACT ya está disponible y probado. Hasta que se publique el plugin, el resultado esperado es `UTILITY_NOT_FOUND`.
+**Prevista** — `utility-slack-send` aún no está disponible. `connector-slack` solo permite [capturar hilos](/docs/guides/connectors/slack) ([#64](https://github.com/rucka/gilberto/issues/64)). ACT puede planificar un envío, pero al confirmarlo devuelve `UTILITY_NOT_FOUND`.
 
 ## Ejecución
 
