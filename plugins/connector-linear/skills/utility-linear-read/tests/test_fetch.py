@@ -156,6 +156,26 @@ def test_paginated_capture_replay_and_return_to_original_state(vault):
         assert json.loads((vault / STATE).read_text()) == {URL: {"fetched": ids}}
 
 
+@pytest.mark.parametrize("newest_first", [True, False])
+def test_overlapping_pages_capture_newest_revision_once(vault, newest_first):
+    old = dict(issue(1), updatedAt="2026-12-01T10:00:00Z")
+    new = dict(issue(1, "Done"), updatedAt="2026-12-01T10:00:00.001Z")
+    original, = fetch(vault, ACCESS, page([old]))["written"]
+
+    first, last = (new, old) if newest_first else (old, new)
+    pages = page([first], "next"), page([last])
+    capture = fetch(vault, ACCESS, *pages)
+    path, = capture["written"]
+    assert not capture["skipped"] and path != original
+    assert "State: Done" in (vault / path).read_text()
+
+    before = snapshot(vault)
+    replay = fetch(vault, ACCESS, *pages)
+    assert not replay["written"]
+    assert replay["skipped"] == [{"path": path, "reason": "already-fetched"}]
+    assert snapshot(vault) == before
+
+
 def test_empty_project_then_missing_key_without_account_fallback(vault):
     before = snapshot(vault)
     out = fetch(vault, ACCESS, page([]))
