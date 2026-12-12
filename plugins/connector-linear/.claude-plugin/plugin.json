@@ -1,0 +1,7 @@
+{
+  "name": "connector-linear",
+  "description": "Read issue status for a configured Linear project through Fetch.",
+  "author": { "name": "rucka" },
+  "skills": ["./skills/utility-linear-read"],
+  "gilberto": { "kind": "connector" }
+}

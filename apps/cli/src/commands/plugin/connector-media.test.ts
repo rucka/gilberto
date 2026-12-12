@@ -15,6 +15,7 @@ const CONNECTORS = [
   'connector-substack',
   'connector-slack',
   'connector-messaging',
+  'connector-linear',
   'connector-notion',
 ]
 
