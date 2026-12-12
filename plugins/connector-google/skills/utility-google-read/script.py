@@ -4,7 +4,7 @@ import json
 import os
 import runpy
 import sys
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -95,8 +95,11 @@ def read_day(profile, calendar, day, zone):
     """Return normalized occurrences only after every page has been validated."""
     lower = datetime.combine(day, time.min, tzinfo=zone)
     upper = lower + timedelta(days=1)
-    params = dict(calendarId=calendar, singleEvents=True, timeMin=lower.isoformat(),
-                  timeMax=upper.isoformat(), timeZone=zone.key,
+    # The UTC day overlaps this date in every calendar zone. Include it for
+    # all-day events, then filter the response against the original local day.
+    params = dict(calendarId=calendar, singleEvents=True, timeZone=zone.key,
+                  timeMin=min(lower, lower.replace(tzinfo=UTC)).isoformat(),
+                  timeMax=max(upper, upper.replace(tzinfo=UTC)).isoformat(),
                   fields="nextPageToken,items(id,status,summary,start,end)")
     tokens = set()
     items = {}
