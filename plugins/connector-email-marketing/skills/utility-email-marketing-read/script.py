@@ -90,7 +90,10 @@ def read_campaign(root, url, profile):
             or str(campaign.get("status")) != "5"):
         raise ConnectorError("provider")
     name = campaign.get("name")
-    if not isinstance(name, str) or not name.strip() or not name.isprintable() or key in name:
+    if not isinstance(name, str) or not name.strip() or key in name:
+        raise ConnectorError("provider")
+    # Keep headings single-line and free of C0/C1 controls, bidi formatting and lone surrogates.
+    if re.search(r"[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069\ud800-\udfff]", name):
         raise ConnectorError("provider")
     totals = connector.retry(lambda: _get(host, key, path + "/reportTotals"))
     return alias, campaign, totals
