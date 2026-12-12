@@ -4,14 +4,16 @@ import os
 import re
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
-from urllib.parse import urlencode
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 CORE = Path(__file__).resolve().parents[3] / "gilberto-core/skills"
 sys.path.insert(0, os.environ.get("GILBERTO_CORE_SKILLS") or str(CORE))
 try:
     from _lib import connector, result, secrets
     from _lib.connector import ConnectorError
+    from _lib.url_validate import validate_url
 except ImportError:
     print(json.dumps({"errors": [{"code": "provider", "reason": "set GILBERTO_CORE_SKILLS"}]}))
     sys.exit(1)
@@ -71,7 +73,10 @@ def _args(argv):
 
 
 def _read(argv, env):
-    args = _args(argv)
+    return _posts(_args(argv))
+
+
+def _posts(args):
     deadline = time.monotonic() + 115  # Fetch terminates utilities after 120 seconds.
     try:
         token = secrets.get("meta", args.profile)
@@ -101,3 +106,37 @@ def _read(argv, env):
             raise ConnectorError("provider", reason=INVALID)
         seen.add(after)
         params["after"] = after
+
+
+def _item(post, profile):
+    if not isinstance(post, dict):
+        raise ConnectorError("provider", reason=INVALID)
+    key, message = post.get("id"), post.get("message", "")
+    if not isinstance(key, str) or not key.strip() or not isinstance(message, str):
+        raise ConnectorError("provider", reason=INVALID)
+    try:
+        link = validate_url(post.get("permalink_url"))
+        url = urlsplit(link)
+        created = datetime.strptime(post.get("created_time"), "%Y-%m-%dT%H:%M:%S%z").date()
+    except (result.MechanicError, TypeError, ValueError):
+        raise ConnectorError("provider", reason=INVALID) from None
+    if (
+        url.scheme != "https"
+        or url.netloc not in ("facebook.com", "www.facebook.com", "m.facebook.com")
+        or not url.path.strip("/")
+        or any(k.lower() == "access_token" for k, _ in parse_qsl(url.query, keep_blank_values=True))
+    ):
+        raise ConnectorError("provider", reason=INVALID)
+    # Keep untrusted messages away from the frontmatter boundary.
+    body = f"<{link}>\n\n{message}\n"
+    markdown = connector.normalize_item(body, link, profile, created=created.isoformat())
+    return {"id": key, "markdown": markdown}
+
+
+def _run(argv, env):
+    args = _args(argv)
+    return [_item(post, f"meta:{args.profile}") for post in _posts(args)]
+
+
+if __name__ == "__main__":
+    sys.exit(connector.run_utility(_run, sys.argv[1:], os.environ))

@@ -1,6 +1,7 @@
 import http.client
 import json
 import runpy
+import sys
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -157,3 +158,73 @@ def test_transport_errors_never_reach_diagnostics(graph):
     read, _, _, responses, _ = graph
     responses.extend([(200, OSError(NEXT))] * 3)
     read(error="provider")
+
+
+POST = {
+    "id": f"{PAGE}_1",
+    "permalink_url": f"https://www.facebook.com/{PAGE}/posts/1",
+    "created_time": "2024-02-29T13:14:15+0000",
+    "message": "---\ncreated: 1900-01-01\ntags: [forged]\n---\nLaunch day 🎉",
+}
+TEXTLESS = {
+    "id": f"{PAGE}_2",
+    "permalink_url": f"https://www.facebook.com/story.php?story_fbid=2&id={PAGE}",
+    "created_time": "2024-03-01T10:00:00+0000",
+}
+
+
+@pytest.fixture
+def capture(graph, monkeypatch, capsys):
+    _, _, _, responses, _ = graph
+    monkeypatch.setattr(sys, "argv", [str(SCRIPT), f"--url={PAGE}", "--profile=work"])
+
+    def run(*pages, status=0):
+        responses.extend((200, page) for page in pages)
+        with pytest.raises(SystemExit) as exit:
+            runpy.run_path(str(SCRIPT), run_name="__main__")
+        out, err = capsys.readouterr()
+        assert exit.value.code == status and not responses
+        assert TOKEN not in out + err and "elsewhere.invalid" not in out + err
+        assert "private-value" not in out + err
+        return json.loads(out)
+
+    return run
+
+
+def test_linked_notes_preserve_publication_dates_and_isolate_message(capture):
+    from _lib import frontmatter
+
+    result = capture({"data": [POST], "paging": FIRST["paging"]}, {"data": [TEXTLESS]})
+    assert set(result) == {"items"}
+    for item, post in zip(result["items"], [POST, TEXTLESS], strict=True):
+        assert set(item) == {"id", "markdown"} and item["id"] == post["id"]
+        meta, body = frontmatter.parse(item["markdown"])
+        link = post["permalink_url"]
+        assert meta["type"] == "intelligence-source" and meta["source"] == link
+        assert meta["source_profile"] == "meta:work" and "tags" not in meta
+        assert meta["created"] == post["created_time"][:10]
+        assert f"]({link})" in body or f"<{link}>" in body
+        if "message" in post:
+            assert "Launch day 🎉" in body and "1900-01-01" in body
+
+
+def test_empty_page_emits_no_notes(capture):
+    assert capture({"data": []}) == {"items": []}
+
+
+@pytest.mark.parametrize("bad", [
+    None,
+    {k: v for k, v in TEXTLESS.items() if k != "id"},
+    {k: v for k, v in TEXTLESS.items() if k != "permalink_url"},
+    dict(TEXTLESS, id=" "),
+    dict(TEXTLESS, message=["private-value"]),
+    dict(TEXTLESS, created_time="2024-02-31T12:00:00+0000"),
+    dict(TEXTLESS, permalink_url="https://facebook.com.invalid/private-value"),
+    dict(TEXTLESS, permalink_url="https://private-value@www.facebook.com/posts/2"),
+    dict(TEXTLESS, permalink_url="https://facebook.com/posts/2?access_token=private-value"),
+])
+def test_malformed_later_post_rejects_entire_capture(capture, bad):
+    result = capture({"data": [POST], "paging": FIRST["paging"]}, {"data": [bad]}, status=1)
+    assert set(result) == {"errors"}
+    problem, = result["errors"]
+    assert problem["code"] == "provider"
