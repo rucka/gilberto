@@ -139,19 +139,31 @@ def _summary(blocks):
         text = block["text"].strip()
         if not text:
             continue
-        if len(points) == 4:
-            complete = False
-            break
         lead = re.split(r"(?<=[.!?])\s+|[\r\n]", text, maxsplit=1)[0]
         point = _excerpt(lead, 160)
         if point != " ".join(text.split()):
             complete = False
         if point not in points:
+            if len(points) == 4:
+                complete = False
+                break
             points.append(point)
     if not points:
         raise ConnectorError("provider", reason="check the page contains readable text and retry")
     if complete:
-        points[-1] = _excerpt(points[-1], max(2, len(points[-1]) * 2 // 3))
+        # Keep the conclusion. Omit part of the preceding context instead.
+        first = points[0]
+        if len(points) > 1:
+            if " " in first:
+                points[0] = first.rsplit(" ", 1)[0] + "…"
+            else:
+                points.pop(0)
+        elif first.count(" ") == 1:
+            points[0] = "… " + first.split()[1]
+        elif " " not in first:
+            points[0] = first[:len(first) * 2 // 3] + "…" if len(first) > 1 else "Single character"
+        else:
+            points[0] = _excerpt(first, max(2, len(first) * 2 // 3))
     # Keep page excerpts literal, even if they contain Markdown or HTML.
     return "\n".join(f"    • {point}" for point in points)
 
