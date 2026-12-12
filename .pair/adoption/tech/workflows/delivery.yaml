@@ -44,13 +44,7 @@ steps:
     escalate: { failed: stop, blocked: stop, needs-decision: stop }
   approve:
     kind: approval
-    when: { has: [risk:red] }
     escalate: { failed: stop, needs-decision: stop }
     with: { question: Merge this PR? }
-  approve-unclassified:
-    kind: approval
-    when: { lacks: [risk:red, risk:yellow, risk:green] }
-    escalate: { failed: stop, needs-decision: stop }
-    with: { question: Merge this unclassified PR? }
   merge:
     kind: merge
