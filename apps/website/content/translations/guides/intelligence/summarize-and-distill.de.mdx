@@ -1,0 +1,62 @@
+---
+title: "Zusammenfassen und Kernaussagen herausarbeiten"
+description: "Lies die neuen Inhalte eines Zeitraums und arbeite Aussagen, Widersprüche und Aufgaben heraus."
+sourceRevision: f008ed09836a
+---
+
+Voraussetzung ist `gilberto-core`.
+
+## Wann du das brauchst
+
+- Summarize zeigt, was heute, diese Woche oder seit einem Datum in intelligence neu ist. Briefing und Rückblick rufen die Funktion für dich auf.
+- Distill ermittelt Aussagen und Widersprüche aus den Notizen eines Tages und übernimmt ausdrücklich genannte Aufgaben in deine Aufgabenliste.
+
+## Ausführen
+
+```text
+/gilberto-capability-intelligence-summarize
+> what did I collect since Monday?
+```
+
+```bash
+python3 script.py --since=2026-03-02 --until=2026-03-06
+```
+
+Ohne Datumsangabe gilt der heutige Tag. Das Skript wählt alle im Zeitraum erstellten oder aktualisierten Entitäten aus. Der Skill liest sie, schreibt pro Thema einen Absatz und zitiert jede Entität als Wikilink.
+
+```text
+/gilberto-capability-intelligence-distill
+```
+
+```bash
+python3 script.py scan --date=2026-03-06
+python3 script.py apply --date=2026-03-06 < result.json
+```
+
+`scan` liefert die Entitäten des Tages. Der Skill leitet daraus Aussagen, Widersprüche und Aufgaben ab. `apply` prüft die Aufgaben und speichert sie.
+
+## Was geschrieben wird
+
+- Summarize schreibt nichts und gibt Text zurück. `gilberto-process-surface` und `gilberto-process-reflect` verwalten `## Briefing` und `## Summary`.
+- Distill schreibt nur in `journey/tasks.md`, pro Aufgabe eine Zeile im Format `- [ ] <todo> — [[<link>|<entity>]]`. Fehlt die Datei, wird sie mit `type: tasks` angelegt. Aussagen und Widersprüche gehen zurück an den Aufrufer.
+
+## Beispiel
+
+```markdown
+### ai
+
+Two notes on small models: [[intelligence/ai/example-feed/small-models|small-models]] argues they win on cost,
+[[intelligence/ai/example-feed/agents-in-the-loop|agents-in-the-loop]] adds a person to confirm each step.
+```
+
+```markdown
+- [ ] Try the evaluation checklist on one agent — [[intelligence/ai/example-feed/agents-in-the-loop|agents-in-the-loop]]
+```
+
+## Fehlerbehebung
+
+- **`_no new intelligence_`**. Im Zeitraum wurde nichts angelegt oder geändert. Erweitere den Zeitraum.
+- **Entität fehlt in der Zusammenfassung**. `created` oder `updated` fehlt oder ist ungültig. Die Entität steht unter `skipped` (`INVALID_DATES`).
+- **`INVALID_ARGS`**. Ein Datum entspricht nicht dem Format `YYYY-MM-DD` oder `since` liegt nach `until`.
+- **`INVALID_RESULT`** / **`INVALID_LINK`**. Das Ergebnis von distill enthält einen unbekannten Schlüssel, eine mehrzeilige oder über 200 Zeichen lange Aufgabe oder einen Link auf eine nicht erfasste Entität. Nichts wird geschrieben.
+- **Aufgabe erscheint nur einmal**. Eine identische Zeile erhält den Status `skipped (idempotent)`.

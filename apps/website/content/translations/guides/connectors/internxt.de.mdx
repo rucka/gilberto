@@ -1,0 +1,61 @@
+---
+title: "Dokument aus Internxt Drive importieren"
+description: "Erfasse ein einzelnes Dokument im Format Markdown oder als reinen Text über den lokalen WebDAV-Server von Internxt."
+sourceRevision: 3fe92b315345
+---
+
+Du benötigst `connector-internxt`, `gilberto-core` und ein Internxt-Ultimate-Konto. Die [WebDAV-Anleitung von Internxt](https://github.com/internxt/cli/blob/main/WEBDAV.md) nennt Node.js ab Version 22.13 und die aktuelle Internxt-CLI.
+
+> **Sicherheit.** Standardmäßig ist eine Bestätigung erforderlich. Unbeaufsichtigte Läufe schreiben nie in externe Dienste. Zugangsdaten gehören nie in den Vault.
+
+## Wann du das brauchst
+
+Importiere eine Projektbeschreibung oder Notiz aus dem aktiven Drive-Konto ohne manuelles Kopieren.
+
+## Ausführen
+
+Installiere das Plugin in deinem Assistenten.
+
+```text
+/plugin install connector-internxt@gilberto
+```
+
+Registriere es im Vault und melde dich interaktiv im Terminal an.
+
+```bash
+gilberto plugin install connector-internxt
+npm install -g @internxt/cli
+internxt login
+internxt webdav enable
+```
+
+Nutze den lokalen HTTPS-Server mit der Standardadresse `127.0.0.1:3005` auf einem vertrauenswürdigen Rechner. Die CLI speichert deine Sitzung und die Daten zur Wiederherstellung in `~/.internxt-cli/`. Bewahre dieses Verzeichnis außerhalb des Vaults auf. Der Lesezugriff prüft den Server anhand von `~/.internxt-cli/certs/cert.crt`. Unterstützt wird nur das aktive CLI-Konto ohne zusätzliches WebDAV-Passwort.
+
+### Einzelne Datei erfassen
+
+Speichere den folgenden Codeblock in `anatomy/playbooks/projects/sources/brief.md`. Ersetze den Beispielpfad durch den genauen Pfad ab dem Stammverzeichnis von Drive, einschließlich Leerzeichen. Verwende UTF-8-Dateien mit der Endung `.md` oder `.txt` bis zu einer Größe von 1 MiB.
+
+````markdown
+```yaml
+"internxt:///Projects/Launch brief.md":
+  provider: internxt
+  profile: default
+```
+````
+
+Starte `gilberto-capability-fetch` mit `--pillar=projects --source=brief`. Der Prozess ruft für diese Datei `utility-internxt-read` auf. Für einen einmaligen Import entferne den Quellenblock anschließend, damit spätere Abrufe ihn überspringen. Beende WebDAV mit `internxt webdav disable`. Mit `internxt logout` beendest du die Sitzung der CLI.
+
+## Was geschrieben wird
+
+Der Abruf legt in `_ingest/` eine Notiz mit dem Drive-Pfad und `source_profile: internxt:default` an. Der Hash des Inhalts wird in `anatomy/playbooks/projects/sources/brief/_state.json` gespeichert, damit unveränderte Inhalte übersprungen werden. Es werden weder Ordner synchronisiert noch Daten auf Drive geändert.
+
+## Beispiel
+
+Für eine Textdatei ersetze den Schlüssel in Anführungszeichen durch `"internxt:///Projects/Meeting notes.txt"` und wiederhole denselben Abruf.
+
+## Fehlerbehebung
+
+- `auth` – prüfe die Anmeldung in der CLI, deinen Tarif und das WebDAV-Zertifikat.
+- `not-found` – prüfe den vollständigen Dateipfad und die Endung.
+- `provider` – prüfe zuerst, ob WebDAV läuft, dann Pfad, Format und Dateigröße. Verwende echte Leerzeichen und lass Abfrageparameter, Prozentkodierungen und Fragmente weg.
+- `profile-unresolved` – verwende `profile: default` für das aktive Konto.

@@ -1,0 +1,36 @@
+---
+title: "Konzepte"
+description: "Die Grundsätze von gilberto und ihre Bedeutung für die Praxis."
+sourceRevision: 5e326f8cc05f
+---
+
+Die Konzepte erklären das Was und Warum. Die einzelnen Schritte stehen in den [Anleitungen](/docs/guides).
+
+## Grundsätze
+
+| Grundsatz | Konsequenz |
+| --- | --- |
+| **Deine Daten gehören dir** | Alles liegt als Markdown und JSON in einem Ordner unter deiner Kontrolle. Kein Backend, kein Konto. Daten verlassen das Dateisystem nur auf deinen Wunsch. |
+| **Keine Anbieterbindung** | Jeder Assistent (Claude Code, Codex usw.) kann die Skills mit jedem Modell ausführen. Auch wenn du gilberto nicht mehr nutzt, kannst du deine Notizen in Obsidian oder jedem anderen Editor öffnen. |
+| **Eigenständiger Vault** | Nach `gilberto install` läuft der Vault ohne Repository und ohne CLI. Erweiterungen ändern `anatomy/` direkt vor Ort. |
+| **Im Gespräch zum Ziel** | Du sagst „Füge ein Thema namens KI hinzu“. Pfade, Säulen, Typen und Frontmatter bleiben im Hintergrund. Antworten verwenden deine Begriffe statt Dateipfaden. |
+| **Erst bestätigen, dann handeln** | Alles mit Auswirkungen außerhalb des Vaults wird zuerst geplant und erst nach einem ausdrücklichen Ja ausgeführt. Unbeaufsichtigte Läufe schreiben nie extern. Wenn du auf Rückfragen verzichtest, merkt sich das System deine Wahl in `anatomy/preferences.md`. |
+| **Verhalten als Daten** | Prozess-Skills verteilen Aufgaben. Was bei welchem Ereignis geschieht, steht in `anatomy/playbooks/`. Du kannst diese Daten bearbeiten und Plugins können sie erweitern, ohne den Skill-Code zu ändern. Siehe [Skills und Anatomie](/docs/concepts/skills-and-anatomy). |
+| **Portable Skills** | Skills sind einfache Ordner mit `SKILL.md` und deterministischen Skripten. Du kannst sie über den Claude Marketplace, in Codex oder als eigenständige Erweiterung laden. Siehe [Plugins](/docs/concepts/plugins). |
+
+## Was damit ausgeschlossen ist
+
+- Ein gehosteter Dienst, der deine Notizen speichert.
+- Skills, die nur mit einem Modell oder Anbieter funktionieren.
+- Verborgener Zustand. Jede Entscheidung eines Skills lässt sich auf eine Datei im Vault zurückführen.
+- Unerwartete Schreibvorgänge. Mechanik-Skills sind idempotent, sichern den Zustand vor destruktiven Aktionen und verwenden bei Upgrades Fork-on-Write.
+
+## Nächste Schritte
+
+- [Architektur](/docs/concepts/architecture) – Repository und Vault, Säulen, Anatomie, Skills und Zeitplanung mit Diagrammen
+- [Vault](/docs/concepts/vault) – Säulen und Entitäten
+- [Scopes und Themen](/docs/concepts/scopes-and-topics) – horizontaler und vertikaler Kontext
+- [Skills und Anatomie](/docs/concepts/skills-and-anatomy) – so funktioniert der Vault
+- [Zyklen](/docs/concepts/cycles) – Lebenszyklus und Betriebszyklus
+- [Plugins](/docs/concepts/plugins) – Paketierung und Zusammenführung
+- [Konnektoren](/docs/concepts/connectors) – optionale Anbieter-Plugins

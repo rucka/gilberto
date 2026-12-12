@@ -1,0 +1,65 @@
+---
+title: "Bestätigung und Schwellenwerte"
+description: "Wie ACT eine Absicht in einen Plan umsetzt, auf ein ausdrückliches Ja wartet und wann eine von dir aktivierte Regel die Rückfrage überspringen darf."
+sourceRevision: 3ec7d67e06c6
+---
+
+Voraussetzung ist `gilberto-core`.
+
+> **Sicherheit.** Standardmäßig ist eine Bestätigung erforderlich. Unbeaufsichtigte Läufe schreiben nie in externe Dienste. Zugangsdaten gehören nie in den Vault.
+
+## Wann du das brauchst
+
+- Vor jeder folgenreichen Aktion, etwa einer Nachricht, einem Entwurf oder allem, was den Vault verlässt.
+- Wenn du eine bestimmte Aktion ohne wiederholte Rückfragen erlauben möchtest. Solche Regeln sind standardmäßig deaktiviert.
+
+## Ausführen
+
+`gilberto-process-act` führt das Gespräch. Das zugehörige `script.py` plant, verteilt und protokolliert die Aufgaben in drei Schritten.
+
+1. Formuliere die Absicht als `{"id", "action", "utility", "params"}`.
+2. `plan` zeigt die geplante Wirkung und schreibt nichts. Parameter mit Namen wie secret, token, key, pass oder auth erscheinen als `***`.
+3. `run` führt die Aktion nur bei der wörtlichen Antwort `yes` aus.
+
+```bash
+python3 script.py plan --intention='{"id":"note-1","action":"draft","utility":"utility-gmail-write","params":{"to":"bob@example.com","subject":"Hi","body":"Hello"}}'
+python3 script.py run  --intention='<same json>' --confirmed=yes
+```
+
+Alles außer exakt `yes` gilt als `declined`, auch eine leere Antwort, „ok“ oder ein fehlender Bestätigungskanal. Selbst bei passender Regel wird nichts ausgeführt. Eine ausdrückliche Antwort hat immer Vorrang.
+
+### Regeln für automatische Bestätigung
+
+In `anatomy/preferences.md` kannst du eine Liste erlaubter Aktionen anlegen. Standardmäßig ist jede Aktion zu bestätigen. Eine Regel wird nur auf deinen ausdrücklichen Wunsch eingetragen.
+
+```markdown
+## Thresholds
+
+- act-auto-confirm: utility-slack-send/send
+```
+
+Auch `## Silence` mit dem Eintrag `- act:<utility>[/<action>]` funktioniert. Hilfsfunktion und Aktion müssen exakt übereinstimmen. Platzhalter sind unzulässig. Fehlt die Datei, steht die Regel im falschen Abschnitt oder ist der Selektor ungültig, bleibt die Bestätigung erforderlich.
+
+## Was geschrieben wird
+
+- In der Tagesnotiz `journey/YYYY/MM/<date>.md` steht unter `## Actions` eine Zeile im Format `- HH:MM <action> — <status> — <utility>`. Bei Fehlern kommt ` — error: <code>` hinzu, bei einer passenden Regel ` — auto: thresholds`. Parameter werden nie protokolliert.
+- Wird dieselbe `id` zweimal übergeben, meldet der Prozess `skipped` und führt die Hilfsfunktion kein zweites Mal aus.
+- `plan` schreibt nichts.
+
+## Beispiel
+
+```text
+- 09:12 draft — executed — utility-gmail-write — ref: <draft id>
+- 09:40 send — declined — utility-slack-send
+- 10:05 send — failed — utility-slack-send — error: auth
+```
+
+Auch abgelehnte und fehlgeschlagene Aktionen werden protokolliert. Du kannst nachvollziehen, was angefragt wurde und was geschah.
+
+## Fehlerbehebung
+
+- **`CONFIRMATION_REQUIRED`** bedeutet, dass `run` ohne `--confirmed` und ohne passende Regel aufgerufen wurde. Nichts wurde ausgeführt.
+- **`UTILITY_FAILED`** bedeutet, dass die Hilfsfunktion einen Exit-Code ungleich null zurückgab. Der Eintrag `failed` enthält den Fehlercode.
+- **`UTILITY_NOT_FOUND`** bedeutet, dass die Hilfsfunktion fehlt. Siehe [Konnektor installieren](/docs/guides/connectors/install-a-connector).
+- **`TRACE_WRITE_FAILED`** bedeutet, dass die Aktion bereits ausgeführt wurde. Die Fehlermeldung enthält das Ergebnis. Wiederhole die Aktion nicht.
+- **Regel ignoriert**. Prüfe den Abschnittsnamen und ob der Listeneintrag die Hilfsfunktion exakt benennt.

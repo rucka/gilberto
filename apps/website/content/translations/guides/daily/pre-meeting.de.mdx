@@ -1,0 +1,46 @@
+---
+title: "Meeting-Vorbereitung"
+description: "Rufe den vorhandenen Kontext zu einem Gesprächsthema bei Bedarf ab."
+sourceRevision: 818eaad0e1b8
+---
+
+Nur `morning-briefing` schreibt in den Vault. `pre-meeting` liefert den Bericht direkt im Gespräch zurück.
+
+## Wann du das brauchst
+
+- Fünf Minuten vor einem Gespräch möchtest du nachsehen, was im Vault über die Person, das Unternehmen oder das Projekt steht.
+
+## Ausführen
+
+```text
+/gilberto-process-surface pre-meeting --meeting="Acme roadmap sync"
+```
+
+`--meeting` ist erforderlich und darf nicht leer sein. `--date=YYYY-MM-DD` ist optional (Standard ist heute). Das Zeitfenster umfasst die letzten 30 Tage.
+
+> **Geplant** ist eine Kalenderansicht, die das Meeting und die Teilnehmenden für dich findet ([#27](https://github.com/rucka/gilberto/issues/27), [#69](https://github.com/rucka/gilberto/issues/69)). Derzeit gibst du das Thema selbst an.
+
+## Was geschrieben wird
+
+Nichts. Weder die Tagesnotiz noch andere Dateien ändern sich. Der Bericht enthält nur relevante Informationen und Wikilinks zu deinen Notizen. Ohne Treffer erscheint `_nothing on <subject>_`.
+
+## Beispiel
+
+```text
+/gilberto-process-surface pre-meeting --meeting="Acme roadmap sync"
+
+### Acme
+
+- Last contact: [[network/companies/acme|Acme]] shared a draft roadmap, see [[intelligence/planning/acme-roadmap-draft|Acme roadmap draft]].
+- Open point from your notes: pricing tiers still undecided.
+
+Want to act on this? Tell me the action and I'll hand it to `/gilberto-process-act`.
+```
+
+Interaktive Läufe enden mit einer Zeile: „Möchtest du etwas unternehmen? Nenne mir die Aktion, dann übergebe ich sie an `/gilberto-process-act`.“ (siehe [Anleitungen für Aktionen](/docs/guides/act)). Bei unbeaufsichtigten Läufen entfällt dieses Angebot.
+
+## Fehlerbehebung
+
+- **`INVALID_ARGS`**. `--meeting` fehlt, ist leer oder wurde an einen anderen Archetyp übergeben.
+- **`_nothing on <subject>_`**. In den letzten 30 Tagen gibt es keine Treffer. Probiere eine andere Schreibweise oder den Namen einer Person.
+- **`_<skill> unavailable_` in einem Abschnitt**. Ein Playbook-Schritt fehlt oder ist fehlgeschlagen. Die restlichen Informationen werden trotzdem ausgegeben.

@@ -1,0 +1,68 @@
+---
+title: "Konnektor-Schnittstelle"
+description: "Utility-Schnittstelle, Profilermittlung und Integrationskonfiguration aller Konnektor-Plugins."
+sourceRevision: 607a0c951e9b
+---
+
+Gemeinsame Hilfsfunktionen liegen in `plugins/gilberto-core/skills/_lib/` (`connector.py`, `integrations.py`).
+
+## Hilfsfunktion
+
+- Der Name folgt `utility-<provider>-<op>`. Für `op` ist einer der folgenden Werte zulässig: `read search write send delete`.
+- Aufruf mit `script.py --url=<url> [--profile=<profile>]` bei gesetztem `GILBERTO_ROOT`.
+- Bei Erfolg (Exit-Code 0) erscheint `{"items":[{"id","markdown"}]}` auf stdout. Jedes Feld `markdown` enthält das kanonische Frontmatter `type, source, created` sowie `source_profile: <provider>:<profile>` (`connector.normalize_item`). Die Rohdaten des Anbieters verlassen die Hilfsfunktion nie.
+- Bei Fehlern (Exit-Code ≠ 0) erscheint `{"errors":[{"code"}]}` auf stdout. `code` hat einen der Werte `auth rate-limit not-found provider profile-unresolved` (`connector.run_utility`). Bei `rate-limit` und vorübergehenden Fehlern wird zuerst mit wachsenden Wartezeiten erneut versucht (`connector.retry` mit drei Versuchen und Pausen von 0,5 s und 1 s).
+- Duplikaterkennung über `_state.json` = `{url: {fetched: [ids]}}` (`load_state`, `new_items`, `save_state`). Ein fehlender oder beschädigter Zustand gilt als leer. Das Neuschreiben erfolgt atomar.
+
+## Auswahl der Ausführungsmethode
+
+1. Das Skript der Hilfsfunktion, sofern verfügbar.
+2. `fallback: mcp` → `skipped` mit Grund `mcp-fallback`. Der Assistent liest über seinen MCP-Konnektor.
+3. `fallback: none` (Standard) → `skipped` mit Grund `manual` und dem Hinweis, den Inhalt in `_ingest/` abzulegen.
+
+## Konfiguration der Integrationen
+
+`anatomy/integrations/<provider>/<profile>.md` (`default` für ein einzelnes Profil, eine direkt abgelegte Datei `<provider>.md` gilt als `default`). Nur die folgenden Frontmatter-Schlüssel sind zulässig.
+
+| Schlüssel | Wert |
+| --- | --- |
+| `type` `provider` `profile` `cadence` `created` `updated` | Skalar |
+| `accounts` `scopes` `channels` | Liste im Flow-Stil |
+| `fallback` | `mcp` oder `none` |
+| `auto_write` | Liste ausdrücklich erlaubter Aktionen, etwa `["calendar:create-event"]`. Eine Aktion mit dem Segment `send` wird abgelehnt |
+| `secret` | nur Verweis auf `keychain:gilberto/<provider>/<profile>` oder `file:<path>` |
+
+`validate_integration` lehnt unbekannte Schlüssel, mögliche Zugangsdaten (bekannte Token-Präfixe, lange undurchsichtige Werte), einen direkt eingetragenen Wert für `secret` und fehlerhaft formatiertes Frontmatter mit `INVALID_INTEGRATION` ab.
+
+## Zugangsdaten
+
+`_lib/secrets.py` bietet `get/set/delete(provider, profile)`. Beide Segmente müssen `^[a-z0-9][a-z0-9_-]*$` entsprechen (`default` bei einem einzelnen Profil), sonst tritt der Fehler `provider` auf.
+
+- Zuerst wird unter macOS das Tool `security` und unter Linux das Tool `secret-tool` verwendet (Dienst `gilberto/<provider>/<profile>`, Wert über stdin, nie argv). Bei einem Schlüsselbundfehler greift das System auf `~/.config/gilberto/secrets/<provider>/<profile>.env` zurück (Datei `0600`, Verzeichnis `0700`).
+- Beim Lesen wird zuerst der Schlüsselbund geprüft, dann die Datei. Bei weiter gefassten Rechten als `0600` meldet der Fehler `auth` den Pfad und die Korrektur `chmod 600`. Der Wert wird nicht zurückgegeben.
+- Fehlende Einträge ergeben `not-found`. `delete` ist idempotent. Leere Werte sind unzulässig.
+- Verweise im Vault verwenden `secret: keychain:gilberto/<provider>/<profile>` und werden mit `parse_ref` / `resolve(ref)` verarbeitet. Der Wert selbst steht nie in einer Vault-Datei.
+- `list(root)` listet gespeicherte Paare `(provider, profile)` ohne Werte auf. Berücksichtigt werden Ersatzdateien und Schlüsselbundtreffer für die in `anatomy/integrations/` eingerichteten Profile.
+- Für den Rechnerwechsel gibt es `utility-secrets-export` / `utility-secrets-import`. Das mit age und einer Passphrase verschlüsselte Paket darf nie im Vault liegen. Siehe [Skills](/docs/reference/skills).
+
+## Profilermittlung
+
+`integrations.resolve_profile(root, target, provider, explicit)`:
+
+1. Das Profil `explicit` aus dem Quelleintrag `profile:`.
+2. Die nächste Ordnernotiz `<dir>/<dir>.md`, die den Anbieter unter `connectors:` nennt. Die Suche beginnt bei `target` und geht bis zum Stammverzeichnis des Vaults. Fehlt der Schlüssel oder der Anbieter, läuft die Suche weiter.
+3. `anatomy/preferences.md`, Abschnitt `## Integrations`, Zeile `<provider>: <profile>`.
+4. `profile-unresolved`. Auch bei nur einem eingerichteten Profil wird nie geraten.
+
+`connectors:` akzeptiert `{google: learnn, slack: acme}` oder einen verschachtelten Block. `gilberto-capability-fetch` verwendet diese Suche für Einträge mit `provider:` ohne `profile:`. Startpfad ist `target`, andernfalls die Säule der Quelle.
+
+## Unbeaufsichtigte Schreibvorgänge
+
+`integrations.guard_write` prüft jede Operation, die über das Lesen hinausgeht.
+
+| Fall | Entscheidung |
+| --- | --- |
+| `read`, `search` | `allow` |
+| Aktion in `auto_write` (nie `send`) | `allow` |
+| andernfalls interaktiv | `confirm` (über `gilberto-process-act`) |
+| andernfalls unbeaufsichtigt (`GILBERTO_UNATTENDED=1`) | `pending` – kein externer Aufruf, eine Zeile `- [ ] pending confirmation: <provider>:<profile> <action> — <summary>` wird idempotent an `journey/tasks.md` angehängt |

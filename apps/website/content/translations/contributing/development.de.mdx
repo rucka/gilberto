@@ -1,0 +1,39 @@
+---
+title: "Entwicklung"
+description: "Repository einrichten, Qualitätsprüfung ausführen und ein Changeset hinzufügen."
+sourceRevision: 64e7433fc32d
+---
+
+## Einrichtung
+
+- Node ab Version 22.12 und pnpm.
+- [uv](https://docs.astral.sh/uv/getting-started/installation/) für die Skill-Tests. Das Tool stellt Python und die festgelegten Abhängigkeitsversionen bereit.
+- `pnpm install` installiert auch die Husky-Hooks.
+
+```bash
+pnpm install
+pnpm --filter @gilberto/website dev
+```
+
+## Qualitätsprüfung
+
+`pnpm quality-gate` führt Typprüfung, Tests und Linting aus, danach Formatierungs- und Hygieneprüfungen. Der Hook `pre-push` startet die Prüfung. In der CI laufen dieselben Prüfungen. Umgehe Hooks mit `--no-verify` nur im echten Notfall.
+
+## Commits und Branches
+
+- commitlint setzt Conventional Commits durch (`<type>(<scope>): <subject>`). Zulässige Scopes sind `cli`, `dataset`, `website`, `plugin`, `docs` und `infra`.
+- Erstelle einen kurzlebigen Branch von `main`. Die Änderungen werden per Squash-Merge übernommen. Füge `Closes #<issue>` in die PR-Beschreibung ein.
+
+## Changesets
+
+Jeder PR mit sichtbaren Änderungen für Nutzer enthält ein Changeset. Gib bei `.changeset/<story-id>.md` das Paket, den Versionssprung und eine einzeilige Erläuterung an. Vor Version 1.0 entspricht eine inkompatible Änderung `minor`.
+
+```md
+---
+'gilberto': minor
+---
+
+Add the thing, in one line.
+```
+
+Ein PR ohne release-relevante Änderung erhält stattdessen das Label `no-changeset`. Ein Merge löst kein Release aus. Releases startest du manuell mit `pnpm release <pre|rc|final> [--dry-run]`. Der Befehl zeigt den Plan und startet dann `version.yml` (siehe [RELEASE.md](https://github.com/rucka/gilberto/blob/main/RELEASE.md)). Die Liste findest du unter [Releases](/docs/releases). Weitere Einzelheiten unter [Entscheidung zum Release-Prozess](https://github.com/rucka/gilberto/blob/main/.pair/adoption/decision-log/2026-11-02-release-process.md).

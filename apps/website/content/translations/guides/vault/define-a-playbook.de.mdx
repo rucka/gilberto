@@ -1,0 +1,51 @@
+---
+title: "Playbook definieren"
+description: "Lege Auslöser und Skills fest, die bei einem Ereignis aufgerufen werden."
+sourceRevision: 300e3452cf44
+---
+
+Voraussetzung ist `gilberto-core`.
+
+## Wann du das brauchst
+
+- Ein Prozess soll bei einem Ereignis weitere Skills starten, etwa einen zusätzlichen Schritt im Morgenbriefing.
+- Ein Plugin ergänzt eigene Schritte, ohne das zentrale Playbook zu ändern.
+
+## Ausführen
+
+```text
+/mechanic-forge-playbook
+> on surface "morning-briefing" at 07:00, dispatch to gilberto-capability-intelligence-summarize
+```
+
+```bash
+python3 script.py --event=morning-briefing --domain=surface --mode=core \
+  --frontmatter='{"triggers":[{"cron":"0 7 * * *"}],"dispatch_to":["gilberto-capability-intelligence-summarize"],"silence_learned":[]}'
+```
+
+Ein Plugin verwendet `--mode=contributor --contributor=<plugin>`. `gilberto plugin install` schreibt dieselbe Datei anhand des Plugin-Manifests. Auslöser sind Objekte mit genau einem Schlüssel, entweder `cron`, `keyword`, `file` oder `event`. Zulässige Domänen sind `ingest structure surface act reflect next`.
+
+## Was geschrieben wird
+
+- Die zentrale Datei ist `anatomy/playbooks/surface/morning-briefing/core.md`. Existiert bereits `core.md` oder eine ältere Einzeldatei `morning-briefing.md`, wird sie übersprungen.
+- Der Beitrag steht in `anatomy/playbooks/surface/morning-briefing/<plugin>.md`. Andere Dateien für dieses Ereignis bleiben unverändert.
+- Das wirksame Playbook besteht aus `core.md` und den nach Dateinamen zusammengeführten Beiträgen. Listen werden aneinandergehängt. Bei Duplikaten bleibt der erste Eintrag erhalten.
+
+## Beispiel
+
+```markdown
+---
+event: "morning-briefing"
+triggers: [{"cron": "0 7 * * *"}]
+dispatch_to: ["gilberto-capability-intelligence-summarize"]
+silence_learned: []
+---
+```
+
+## Fehlerbehebung
+
+- **`skipped (idempotent)`**. Die Zieldatei existiert bereits. Bearbeite sie von Hand.
+- **`INVALID_DOMAIN`**. Die Domäne steht nicht in der obigen Liste. Nichts wurde geschrieben.
+- **`INVALID_FRONTMATTER`**. Ein Schlüssel fehlt oder ist unbekannt, oder ein Auslöser ist kein Objekt mit genau einem Schlüssel.
+- **`INVALID_MODE`**. `--contributor` wurde im Core-Modus angegeben oder fehlt im Contributor-Modus.
+- **Ein aufgerufener Skill tut nichts**. Der Mechanik-Skill prüft nicht, ob die Skills vorhanden sind. Erst der Prozess meldet beim Ausführen einen fehlenden Skill.

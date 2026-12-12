@@ -1,0 +1,34 @@
+---
+title: "Zyklen"
+description: "Der Lebenszyklus (A), der Betriebszyklus (B) und die heute verfügbaren Schritte."
+sourceRevision: 99c3d7b7b91c
+---
+
+## Zyklus B – Betrieb
+
+<figure>
+  <img src="/diagrams/operational-cycle.svg" alt="Sechs Schritte in Folge, capture, structure, surface, act, reflect und next. Ein Pfeil führt von next zurück zu capture." />
+  <figcaption>Zyklus B. REFLECT führt zusätzlich die EVOLVE-Prüfung der Anatomie aus.</figcaption>
+</figure>
+
+| Schritt | Prozess | Status |
+| --- | --- | --- |
+| CAPTURE | `gilberto-process-ingest` (Eingangsordner), `gilberto-process-capture` (Sitzungsstand bei PreCompact) | verfügbar |
+| STRUCTURE | `gilberto-process-structure` wendet das Playbook der Säule auf eingelesene Einträge an | verfügbar |
+| SURFACE | `gilberto-process-surface` für Morgenbriefing, Wochenüberblick, Meeting-Vorbereitung und Abruf auf Anfrage | verfügbar |
+| ACT | `gilberto-process-act` plant und führt erst nach ausdrücklicher Bestätigung aus | verfügbar |
+| REFLECT | `gilberto-process-reflect` erstellt den Tagesrückblick und startet dann die EVOLVE-Prüfung | verfügbar |
+| NEXT | `gilberto-process-next` schlägt nächste Schritte nach Priorität vor und liest dabei nur | verfügbar |
+
+Jeder Schritt ist ein schlanker Prozess, der Aufgaben anhand der Playbooks in `anatomy/playbooks/` verteilt. So können Plugins das Verhalten erweitern, ohne den Prozess zu ändern.
+
+## Zyklus A – Lebenszyklus
+
+Nach der Ersteinrichtung folgen mit der Weiterentwicklung des Frameworks Upgrades und Migrationen, danach Export oder Archivierung.
+
+- Ersteinrichtung (`gilberto-process-vault-bootstrap` oder `gilberto install`) verfügbar.
+- Upgrade, Migration, Export und Archivierung sind **Geplant** ([#25](https://github.com/rucka/gilberto/issues/25)).
+
+## Auslöser
+
+Jeder Prozess kann nach Zeitplan, bei einem Ereignis (Hook), per Befehl oder auf Zuruf in natürlicher Sprache starten. Unter [Architektur](/docs/concepts/architecture) findest du die mitgelieferten Hooks und Jobs. [Ein Tag mit gilberto](/docs/tutorials/a-day-with-gilberto) zeigt den Zyklus in der Praxis.

@@ -1,0 +1,31 @@
+---
+title: "Vault"
+description: "Das Dateisystem als Datenbank mit Säulen, Netzwerk und Anatomie."
+sourceRevision: d6ab630beeb3
+---
+
+Der Vault ist ein einfacher Ordner. In Obsidian oder jedem Markdown-Editor findest du dich dank Ordnernotizen, Wikilinks und einheitlichem Frontmatter zurecht.
+
+```text
+$GILBERTO_ROOT/
+├── me/me.md                                 person (single)
+├── network/{people,companies}/              one entity per person/company
+├── pulse/<topic>/ + history/                health & life signals
+├── journey/YYYY/MM/YYYY-MM-DD.md + tasks.md one day; single task registry
+├── projects/ intelligence/ journal/         root pillars
+├── scopes/<scope>/                          optional (layout: folder)
+├── _ingest/                                 drop zone
+├── anatomy/                                 operating manual
+└── .claude/{settings.json,skills/}
+```
+
+## Entitäten
+
+Eine Entität ist eine **Datei** (`<pillar>/<name>.md`) oder eine **Ordnernotiz** (`<pillar>/<name>/<name>.md` mit Platz für weitere Inhalte). Mit [in Ordner umwandeln oder zusammenfassen](/docs/guides/vault/promote-and-collapse) wechselst du zwischen beiden Formen. Wikilinks funktionieren weiter, weil der Name erhalten bleibt.
+
+Zum Frontmatter gehören `type` (`<scope>-<role>` oder `person` / `company`), `topics`, `created`, `updated` und die Felder aus dem Typschema.
+
+## Rahmenbedingungen
+
+- Daten verlassen das Dateisystem nur auf deine Initiative.
+- Eine Person, ein Vault. Skills sind idempotent, sichern den Zustand vor destruktiven Aktionen und verwenden bei Upgrades Fork-on-Write.

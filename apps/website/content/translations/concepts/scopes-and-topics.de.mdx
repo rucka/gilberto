@@ -1,0 +1,20 @@
+---
+title: "Scopes und Themen"
+description: "Eine Person, vertikale Scopes und horizontale Themen."
+sourceRevision: 058ac11ee5a3
+---
+
+## Themen (horizontal) – verfügbar
+
+Ein Thema (`ai`, `health` usw.) gilt global, steht in `anatomy/topics.md` und kann mehrere Säulen und Scopes umfassen. Lege es mit [`mechanic-forge-topic`](/docs/guides/vault/add-a-topic) an oder richte es bei der Installation mit `--seed-topics` ein.
+
+## Scopes (vertikal) – verfügbar
+
+Ein Scope ist ein Kontext, etwa ein Arbeitgeber, ein Unternehmen oder das Privatleben. Scopes sind **optional**. Ein neuer Vault beginnt ohne Scopes, nur mit Säulen im Stammverzeichnis und einer leeren Datei `anatomy/scopes.md`.
+
+- In `anatomy/scopes.md` legst du pro Scope fest, ob er `layout: folder` (Inhalte unter `scopes/<scope>/`) oder `layout: tag` (Stammsäulen und Frontmatter `scope`) verwendet. Hinzu kommen `private`, die Speicherung als `reference` (Zusammenfassung mit Link zur maßgeblichen Quelle) oder `copy` sowie die verknüpften Konten.
+- Persönliche Daten (`me`, `network`, `pulse`, `journey`) bleiben immer auf der obersten Ebene. Personen, Unternehmen und Aufgaben tragen `scope: [...]`.
+- Wikilinks können Scopes frei verbinden. Ein Scope mit `private` bleibt aus dem Kontext anderer Scopes ausgeschlossen, sofern er nicht ausdrücklich verlinkt ist.
+- Prozesse unterstützen die Filter `scope=` und `topic=`. Export und Archivierung sind pro Scope vorgesehen.
+
+Die Scope-Mechaniken (`mechanic-forge-scope`, `mechanic-scope-move`) und der Pfadresolver sind verfügbar. Skills ermitteln Scope-Pfade immer über den Resolver.

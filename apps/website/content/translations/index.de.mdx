@@ -1,11 +1,35 @@
 ---
-title: Dokumentation
-description: Entdecke dein zweites Gehirn auf deinem Dateisystem.
+title: "Was ist gilberto?"
+description: "Dein persönliches zweites Gehirn mit KI. Ein Markdown-Vault auf deinem Dateisystem, den du mit portablen Skills verwaltest."
 sourceRevision: fcca9b14870c
 ---
 
-Gilberto ist ein persönlicher Vault aus Markdown- und JSON-Dateien. Skills in deinem KI-Assistenten arbeiten mit diesen Dateien.
+gilberto ist ein **zweites Gehirn, das dir gehört**. Es besteht aus einem Ordner mit Markdown- und JSON-Dateien (dem *Vault*) und Skills, die jeder KI-Assistent (Claude Code, Codex usw.) mit jedem Modell ausführen kann. So kannst du Informationen erfassen, ordnen, abrufen und auswerten. Kein Cloud-Backend, keine Anbieterbindung.
 
-- [Erste Schritte](/docs/getting-started)
+> **Status: Alpha.** Verfügbar sind die Installation, die Vault-Mechaniken, Scopes, das Konnektor-Framework und der Betriebszyklus (capture, structure, surface, act, reflect, next). Weitere Schritte des Lebenszyklus nach der Ersteinrichtung sind **Geplant** ([#25](https://github.com/rucka/gilberto/issues/25)). Jede Seite kennzeichnet geplante Funktionen mit dem zugehörigen Issue.
+
+Die [Philosophie](/docs/concepts) erklärt das Warum und die [Architektur](/docs/concepts/architecture) das Wie.
+
+## Repository und Vault
+
+| | Inhalt | Ausführung |
+| --- | --- | --- |
+| **Repository** `rucka/gilberto` | nur Quellcode für CLI, Inhaltspaket des Vaults und Plugins | nie als eigene Instanz |
+| **Vault** `$GILBERTO_ROOT` | deine Daten, Anatomie und `.claude/skills/` | eigenständig zur Laufzeit |
+
+Die CLI von `gilberto` dient nur der Installation und Aktualisierung. Anschließend läuft alles vom Vault aus.
+
+## Die Bausteine
+
+- **Säulen** sind `me/`, `pulse/` (Gesundheit und Lebensdaten), `projects/`, `intelligence/` (Wissen) und `journey/` (Tage und Aufgaben). Hinzu kommt das übergreifende Netzwerk `network/` für Personen und Unternehmen. Siehe [Vault](/docs/concepts/vault).
+- **Anatomie** bezeichnet `anatomy/`, das Betriebshandbuch des Vaults mit Strukturregeln, Themen, Typen, Vorlagen, Playbooks und Einstellungen. Siehe [Skills und Anatomie](/docs/concepts/skills-and-anatomy).
+- **Themen** sind horizontale Interessengebiete (`ai`, `health` usw.), die in `anatomy/topics.md` registriert sind.
+- **Scopes** sind optionale vertikale Kontexte wie ein Arbeitgeber oder ein eigenes Unternehmen. Siehe [Scopes und Themen](/docs/concepts/scopes-and-topics).
+- **Skills** gibt es in den Kategorien process, capability, utility und mechanic. Siehe [Skill-Katalog](/docs/reference/skills) und [Zyklen](/docs/concepts/cycles).
+- **Konnektoren** sind optionale Plugins pro Anbieterfamilie. Medien und Browser sind verfügbar, Google und Slack sind **Geplant** ([#27](https://github.com/rucka/gilberto/issues/27), [#64](https://github.com/rucka/gilberto/issues/64)). Siehe [Konnektoren](/docs/concepts/connectors).
+
+## Weiter
+
 - [Installation](/docs/getting-started/install)
-- [Schnellstart](/docs/getting-started/quickstart)
+- [Anleitungen](/docs/guides)
+- [Ein Tag mit gilberto](/docs/tutorials/a-day-with-gilberto)

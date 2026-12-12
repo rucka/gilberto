@@ -1,0 +1,72 @@
+---
+title: "Konnektor installieren"
+description: "Installiere ein Konnektor-Plugin, verknüpfe ein Konto mit einem Scope und speichere die Zugangsdaten außerhalb des Vaults."
+sourceRevision: 70ba048d9cf4
+---
+
+Voraussetzung ist `gilberto-core`.
+
+> **Sicherheit.** Standardmäßig ist eine Bestätigung erforderlich. Unbeaufsichtigte Läufe schreiben nie in externe Dienste. Zugangsdaten gehören nie in den Vault.
+
+## Wann du das brauchst
+
+- Du möchtest über einen Anbieter (YouTube, eine gerenderte Webseite, später Slack oder Google) Inhalte in den Vault übernehmen oder einen Dienst nutzen.
+- Du fügst ein zweites Konto desselben Anbieters hinzu.
+
+## Ausführen
+
+1. Installiere das Plugin über den Marketplace. Jede Anbieterfamilie hat ein eigenes Plugin.
+
+```text
+/plugin install connector-media@gilberto
+```
+
+```bash
+gilberto plugin install connector-media
+```
+
+Der zweite Befehl registriert das Plugin in `anatomy/plugins.md`. `gilberto-capability-fetch` durchsucht nur registrierte Plugins.
+
+2. Beschreibe das Konto in `anatomy/integrations/<provider>/<profile>.md`. Für ein einzelnes Konto verwende `default`. Auch eine direkt abgelegte Datei `<provider>.md` zählt als `default`. Im Frontmatter sind nur folgende Schlüssel zulässig: `type`, `provider`, `profile`, `cadence`, `accounts`, `scopes`, `channels`, `fallback` (`mcp` oder `none`), `auto_write`, `secret`, `created` und `updated`.
+3. Speichere die Zugangsdaten außerhalb des Vaults. Standard ist der Schlüsselbund des Betriebssystems (Dienst `gilberto/<provider>/<profile>`). Ist er nicht verfügbar, wird eine Datei mit den Rechten `0600` unter `~/.config/gilberto/secrets/<provider>/<profile>.env` verwendet. Die Notiz enthält nur einen Verweis.
+
+```yaml
+secret: keychain:gilberto/<provider>/<profile>
+```
+
+Ein unverschlüsseltes Token, ein bekanntes Token-Präfix oder ein langer undurchsichtiger Wert in der Notiz führt zu `INVALID_INTEGRATION`.
+
+4. Verknüpfe das Konto mit `scopes: [<slug>]` mit einem Scope ([Scopes](/docs/guides/operations/scopes)). Die automatische Zuordnung abgerufener Inhalte zu diesem Scope ist noch nicht verfügbar.
+
+`auto_write` erlaubt bestimmte Aktionen ohne Versand. Aktionen mit einem Segment `send` werden abgelehnt. Alles andere erfordert eine Bestätigung ([ACT](/docs/guides/act/confirmation-and-thresholds)). Unbeaufsichtigte Läufe schreiben nichts in externe Dienste und hängen eine offene Aufgabe an `journey/tasks.md` an.
+
+Für die Profilwahl gilt zuerst `profile:` im Quelleintrag, dann `connectors:` in der nächsten Ordnernotiz und schließlich `## Integrations` in `anatomy/preferences.md`. Ohne Treffer erscheint `profile-unresolved`. Das Profil wird nie geraten.
+
+## Was geschrieben wird
+
+- Bei der Installation kommen die Skills des Plugins und eine Zeile in `anatomy/plugins.md` hinzu. Die Plugin-Schlüssel beschreibt das [Plugin-Manifest](https://github.com/rucka/gilberto/blob/main/plugins/MANIFEST.md).
+- Die Integrationsnotiz `anatomy/integrations/<provider>/<profile>.md` enthält keine Zugangsdaten.
+- Zugangsdaten liegen im Schlüsselbund oder in `~/.config/gilberto/secrets/<provider>/<profile>.env`, nie unter einem Vault-Pfad.
+
+## Beispiel
+
+```markdown
+---
+type: integration
+provider: slack
+profile: work
+scopes: [acme]
+fallback: none
+secret: keychain:gilberto/slack/work
+---
+```
+
+Verfügbare Konnektoren sind [Medien](/docs/guides/connectors/media), [Browser](/docs/guides/connectors/browser) und [Internxt](/docs/guides/connectors/internxt). Die vollständige Statustabelle findest du auf der Seite [Konnektorübersicht](/docs/guides/connectors).
+
+## Fehlerbehebung
+
+- **`profile-unresolved`**. Ein explizites Profil fehlt, und weder Ordnernotiz noch `## Integrations`-Zeile nennen eines. Ergänze ein Profil.
+- **`auth`**. Die Ersatzdatei für Zugangsdaten hat zu weit gefasste Rechte im Vergleich zu `0600` (korrigiere sie mit `chmod 600`) oder die Zugangsdaten wurden abgelehnt.
+- **Schlüsselbund nicht verfügbar**. gilberto weicht automatisch auf die Datei unter `~/.config` außerhalb des Vaults aus.
+- **`INVALID_INTEGRATION`**. Die Notiz enthält einen Wert, der wie ein Zugangsschlüssel aussieht, oder einen unbekannten Schlüssel.
+- **Rechnerwechsel**. Siehe [Zugangsdaten übertragen](/docs/guides/operations/secrets-migration).

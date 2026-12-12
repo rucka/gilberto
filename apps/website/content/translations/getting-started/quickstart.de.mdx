@@ -1,41 +1,47 @@
 ---
-title: Schnellstart
-description: Lege einen Vault an, erfasse eine Datei und erstelle das erste Briefing.
+title: "Schnellstart"
+description: "Vom frisch eingerichteten Rechner zum Vault, zur ersten Erfassung und zum ersten Briefing."
 sourceRevision: 19f82c7bb9d2
 ---
 
-Prüfe die [Voraussetzungen](/docs/getting-started/install). Unter Linux führst du die Skills manuell aus.
+Plane etwa fünf Minuten ein. Die primäre Plattform ist macOS. Unter Linux überspringst du die Abschnitte zu launchd. Dort gibt es keine geplanten Jobs, starte jeden Skill von Hand. Du benötigst [Node und einen KI-Assistenten](/docs/getting-started/install).
 
-## 1. Vault anlegen
+## Schritt 1 – Vault installieren
 
 ```bash
 npx gilberto install ~/vault --seed-topics "intelligence=ai;pulse=health"
 ```
 
-Die Installation zeigt eine Zusammenfassung zu Pfad, Bereichen, Hooks und launchd an. Details stehen unter [Dateien der Installation](/docs/getting-started/what-install-writes).
+**Erwartetes Ergebnis**. Der Assistent gibt pro Schritt eine Zeile aus und endet mit einer Zusammenfassung (Ziel, Säulen, Hooks, launchd) und Exit-Code 0. Unter `~/vault` findest du jetzt `me/`, `pulse/`, `intelligence/`, `projects/`, `anatomy/`, `_ingest/` und `.claude/`. Siehe [Was die Installation schreibt](/docs/getting-started/what-install-writes).
 
-## 2. Vault in Claude Code öffnen
+## Schritt 2 – Vault im Assistenten öffnen
 
 ```bash
 cd ~/vault && claude
 ```
 
-Der Assistent erkennt die Skills im Stammverzeichnis des Vaults. Der SessionStart-Hook schlägt die nächste Aufgabe vor.
+**Erwartetes Ergebnis**. Die Sitzung beginnt im Stammverzeichnis des Vaults. Der Hook SessionStart startet im Hintergrund `/gilberto-process-next` und schlägt nächste Schritte vor. Marketplace-Skills werden vom Stammverzeichnis des Vaults aus gefunden.
 
-## 3. Datei erfassen
+## Schritt 3 – Erste Erfassung
 
 ```bash
 cp ~/Downloads/some-article.pdf ~/vault/_ingest/
 ```
 
-Starte `/gilberto-process-ingest`. Gilberto verschiebt die Datei bei ausreichender Sicherheit in den vorgeschlagenen Bereich. Andernfalls bleibt sie in `_ingest/`, bis du den Vorschlag bestätigst.
+Unter macOS reagiert der Job `ingest` auf die Änderung, aber erst nach dem ersten manuellen Start des Skills, der den Job lädt. Bitte bis dahin den Assistenten um Folgendes.
 
-## 4. Briefing erstellen
+```text
+/gilberto-process-ingest
+```
+
+**Erwartetes Ergebnis**. Die Datei verlässt `_ingest/` und landet mit einer Begleitdatei `.classification.json` in einer Säule, etwa `intelligence/`. Unterhalb des Konfidenzschwellenwerts (Standard 0,7) bleibt sie mit dem Vorschlag zur Bestätigung in `_ingest/`.
+
+## Schritt 4 – Erstes Briefing
 
 ```text
 /gilberto-process-surface morning-briefing
 ```
 
-Öffne `journey/YYYY/MM/YYYY-MM-DD.md` und suche den Abschnitt `Briefing`. Unter macOS lädt der erste manuelle Aufruf auch die Aufgabe für 07:00 Uhr.
+**Erwartetes Ergebnis**. Die heutige Tagesnotiz `journey/YYYY/MM/YYYY-MM-DD.md` existiert und enthält unter `## Briefing` einen kurzen Bericht mit Wikilinks zu den gerade erfassten Inhalten (oder `_nothing new_`). Dieser erste manuelle Aufruf lädt auch den Job von launchd für 07:00 Uhr. Morgen läuft er automatisch.
 
-Bei Problemen hilft die [Fehlerbehebung](/docs/getting-started/install#fehlerbehebung).
+Kommst du nicht weiter? Siehe [Fehlerbehebung](/docs/getting-started/install#fehlerbehebung). Weiter mit [Nächste Schritte](/docs/getting-started/next-steps).

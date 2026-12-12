@@ -1,0 +1,53 @@
+---
+title: "Morgenbriefing"
+description: "Was es pro Thema Neues gibt, steht um 07:00 Uhr in der heutigen Tagesnotiz."
+sourceRevision: 653b9d5d7fd6
+---
+
+Nur `morning-briefing` schreibt in den Vault. `weekly`, `pre-meeting` und `on-demand` liefern ausschließlich Antworten ([Wochenüberblick und Abruf auf Anfrage](/docs/guides/daily/weekly-and-on-demand), [Meeting-Vorbereitung](/docs/guides/daily/pre-meeting)).
+
+## Wann du das brauchst
+
+- Beginne den Tag mit einem Überblick über die Änderungen im Vault seit gestern.
+- Erstelle das Briefing nach einem Import oder nach dem Leeren des Blocks erneut.
+
+## Ausführen
+
+Unter macOS startet der Job von `com.foomakers.gilberto.morning-briefing` automatisch um 07:00 Uhr. Der erste manuelle Aufruf des Skills lädt ihn. In anderen Fällen oder zum Aktualisieren verwendest du folgenden Befehl.
+
+```text
+/gilberto-process-surface morning-briefing
+```
+
+Optionale Flags sind `--date=YYYY-MM-DD` (Standard ist heute) und `--force` (gefülltes Briefing neu schreiben). Der Prozess läuft unbeaufsichtigt und stellt keine Fragen. Die Uhrzeit änderst du in [Intervalle und Hooks](/docs/guides/operations/cadences-and-hooks).
+
+## Was geschrieben wird
+
+- Die heutige Tagesnotiz `journey/YYYY/MM/YYYY-MM-DD.md` wird bei Bedarf angelegt.
+- Im Abschnitt `## Briefing` liegt der Inhalt zwischen den Markierungen `<!-- gilberto:briefing -->` und `<!-- /gilberto:briefing -->`. Nur dieser Block und das Frontmatter-Feld `updated` ändern sich.
+- Das Zeitfenster reicht von gestern bis heute. Fakten stammen ausschließlich aus den Schritten deiner Playbooks und den Plugin-Routen. Nichts wird erfunden.
+- Ein bereits gefüllter Block wird mit `skipped (idempotent)` gemeldet. Nichts wird geschrieben, außer du verwendest `--force`.
+- Gibt es nichts Neues, steht im Block `_nothing new_`.
+
+## Beispiel
+
+```markdown
+## Briefing
+
+<!-- gilberto:briefing -->
+### Intelligence
+
+- 2 new notes in [[intelligence/ai/example-feed/agents-in-the-loop|Agents in the loop]] and [[intelligence/ai/example-feed/small-models|Small models]].
+
+### Projects
+
+- [[projects/website/website|Website]]: one open todo carried over from yesterday.
+<!-- /gilberto:briefing -->
+```
+
+## Fehlerbehebung
+
+- **Um 07:00 Uhr passiert nichts**. Der Mac war im Ruhezustand oder der Job ist nicht geladen. Führe den obigen Befehl aus. Wie du den Job prüfst, erklärt [Intervalle und Hooks](/docs/guides/operations/cadences-and-hooks).
+- **`skipped (idempotent)`**. Der Block ist bereits gefüllt. Wiederhole den Aufruf mit `--force`.
+- **`_<skill> unavailable_` in einem Abschnitt**. Der zugehörige Playbook-Schritt fehlt oder ist fehlgeschlagen. Die anderen Abschnitte werden trotzdem geschrieben.
+- **`INVALID_BRIEFING`**. Die beiden Markierungen in der Tagesnotiz sind unvollständig oder doppelt vorhanden. Korrigiere sie von Hand und wiederhole den Aufruf.

@@ -1,0 +1,56 @@
+---
+title: "Vault einrichten"
+description: "Vom leeren Verzeichnis zum einsatzbereiten Vault im Chat oder Terminal."
+sourceRevision: 33eea7cdfa56
+---
+
+Du benötigst `gilberto-core` (im Chat) oder Node.js ≥ 22.12 (im Terminal).
+
+## Wann du das brauchst
+
+- Erste Einrichtung auf einem Rechner, auf dem noch kein Vault vorhanden ist.
+- Für bestehende Vaults ist die Installation ungeeignet. Sie verweigert Änderungen daran.
+
+## Ausführen
+
+In Claude Code
+
+```text
+/plugin marketplace add rucka/gilberto
+/plugin install gilberto-core@gilberto
+/gilberto-process-vault-bootstrap
+> target ~/vault, seed intelligence with ai and product, pulse with health
+```
+
+Der Skill sucht die CLI (zuerst global, sonst über `npx`) und führt folgenden Befehl aus.
+
+```bash
+gilberto install ~/vault --non-interactive --seed-topics "intelligence=ai,product;pulse=health"
+```
+
+Im Terminal
+
+```bash
+npx gilberto install ~/vault --seed-topics "intelligence=ai,product;pulse=health"
+```
+
+## Was geschrieben wird
+
+- Die Säulen, eine Ordnernotiz pro anfänglich eingerichtetem Thema, die Ausgangsdaten in `anatomy/` und `_ingest/`.
+- Hooks für Claude Code in `.claude/settings.json`. Unter macOS werden außerdem drei plist-Dateien für launchd geschrieben, aber nicht geladen.
+- Die vollständige Liste findest du unter [Was die Installation schreibt](/docs/getting-started/what-install-writes).
+
+## Beispiel
+
+```text
+~/vault/
+  anatomy/  intelligence/ai/ai.md  intelligence/product/product.md
+  pulse/health/health.md  journey/  _ingest/  .claude/
+```
+
+## Fehlerbehebung
+
+- **Exit-Code `2`**. Das Ziel enthält bereits einen Vault. Nichts wurde geändert. Wähle einen anderen Pfad.
+- **Version der CLI außerhalb des unterstützten Bereichs**. Der Skill fragt, ob du `upgrade` oder `npx` verwenden möchtest. Er fährt nie ungefragt fort.
+- **Registry über `npx` nicht erreichbar**. Installiere die CLI zuerst global oder versuche es mit Internetverbindung erneut.
+- Mehr dazu unter [Installation](/docs/getting-started/install).

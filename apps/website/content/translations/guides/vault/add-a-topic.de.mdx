@@ -1,0 +1,49 @@
+---
+title: "Thema hinzufügen"
+description: "Registriere ein neues horizontales Thema und lege die ersten Ordnernotizen an."
+sourceRevision: e67d4d80d88e
+---
+
+Voraussetzung ist `gilberto-core`.
+
+## Wann du das brauchst
+
+- Ein neues Interessengebiet betrifft mehrere Säulen, etwa Gesundheitsdaten in pulse und passende Lektüre in intelligence.
+- Registriere ein Thema vor der Ablage von Notizen. Unregistrierte Themen landen in `_uncategorized`.
+
+## Ausführen
+
+```text
+/mechanic-forge-topic
+> add topic "climbing", seed it in pulse and intelligence
+```
+
+```bash
+python3 script.py --slug=climbing --seed=pulse,intelligence --description="Climbing training and gear"
+```
+
+Säulen für die Ersteinrichtung wählst du mit `me pulse projects intelligence journey network` (standardmäßig keine).
+
+## Was geschrieben wird
+
+- `pulse/climbing/climbing.md` + `pulse/climbing/history/`.
+- `intelligence/climbing/climbing.md`.
+- Zuletzt wird eine Zeile in die Tabelle in `anatomy/topics.md` geschrieben.
+- Die ersten Notizen stammen aus `anatomy/templates/<pillar>/topic/topic.md`, sofern vorhanden, sonst aus einer integrierten Standardvorlage. Vorhandene Notizen bleiben erhalten.
+
+## Beispiel
+
+```text
+pulse/climbing/climbing.md
+pulse/climbing/history/
+intelligence/climbing/climbing.md
+anatomy/topics.md   | climbing | Climbing training and gear |
+```
+
+## Fehlerbehebung
+
+- **`skipped (idempotent)`**. Dieselben Eingaben wurden erneut übergeben. Es gibt nichts zu tun.
+- **`RESERVED_NAME`**. Säulennamen und `anatomy` sind als Themen unzulässig.
+- **`INVALID_SLUG`**. Verwende höchstens 64 Zeichen aus Kleinbuchstaben, Ziffern und Bindestrichen.
+- **`PILLAR_NOT_FOUND`**. Der Ordner der gewählten Säule fehlt in diesem Vault.
+- **`REGISTRY_NOT_FOUND`**. `anatomy/topics.md` fehlt.

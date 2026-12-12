@@ -1,0 +1,62 @@
+---
+title: "Entität erstellen"
+description: "Lege eine Vorlage an und erstelle daraus Entitäten."
+sourceRevision: 88ae1c6580a5
+---
+
+Voraussetzung ist `gilberto-core`.
+
+## Wann du das brauchst
+
+- Du erstellst häufig dieselbe Art von Notiz (Buch, Person, Rezept) und möchtest jedes Mal dasselbe Frontmatter verwenden.
+- Bei der Ablage von Wissen unter einem Thema und einer Quelle übernimmt [In Ordner umwandeln, archivieren und aktualisieren](/docs/guides/intelligence/promote-archive-refresh) dies für dich.
+
+## Ausführen
+
+Vorlage einmalig anlegen
+
+```text
+/mechanic-forge-template
+> template "book" for intelligence
+```
+
+```bash
+python3 script.py --name=book --pillar=intelligence --description="A book I read"
+```
+
+Entität bei jeder Verwendung erstellen
+
+```text
+/mechanic-vault-new
+> new book "thinking-in-systems" in intelligence, topics ai
+```
+
+```bash
+python3 script.py --pillar=intelligence --template=book --slug=thinking-in-systems \
+  --frontmatter='{"topics":["ai"]}'
+```
+
+`--force` schreibt nur das Frontmatter neu. Text und `created` bleiben erhalten.
+
+## Was geschrieben wird
+
+- Die Vorlage besteht aus `anatomy/templates/intelligence/book/book.md` (Frontmatter `type: intelligence-book`, `topics: []`, `scope`, `description`) und `files/note.md` mit den Platzhaltern `{{SLUG}}`, `{{TITLE}}` und `{{DATE}}`.
+- Die Entität besteht aus `intelligence/thinking-in-systems/thinking-in-systems.md` und der Begleitdatei `.thinking-in-systems.json`. `created` und `updated` erhalten das heutige Datum. `scope` und `description` werden nicht kopiert.
+
+## Beispiel
+
+```markdown
+---
+type: intelligence-book
+topics: [ai]
+created: 2026-03-02
+updated: 2026-03-02
+---
+```
+
+## Fehlerbehebung
+
+- **`INVALID_FRONTMATTER`** (mit Diff). Der Typ hat ein Schema ([Typ definieren](/docs/guides/vault/define-a-type)) und ein Pflichtschlüssel fehlt.
+- **`TEMPLATE_NOT_FOUND`**. Erstelle zuerst die Vorlage.
+- **`skipped (idempotent)`**. Die Entität existiert bereits mit denselben Eingaben.
+- **`INVALID_PILLAR`** / **`PILLAR_NOT_FOUND`**. Verwende einen der folgenden Werte: `me pulse projects intelligence journey network`.

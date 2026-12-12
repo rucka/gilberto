@@ -1,0 +1,49 @@
+---
+title: "Folgeaktionen"
+description: "Wann dir am Ende eines interaktiven Briefings oder Rückblicks eine Aktion angeboten wird und wann diese Zeile ausbleibt."
+sourceRevision: c79a7546c37a
+---
+
+Voraussetzung ist `gilberto-core`.
+
+> **Sicherheit.** Standardmäßig ist eine Bestätigung erforderlich. Unbeaufsichtigte Läufe schreiben nie in externe Dienste. Zugangsdaten gehören nie in den Vault.
+
+## Wann du das brauchst
+
+- Du möchtest nach einem angeforderten Briefing, Wochenüberblick, einer Meeting-Vorbereitung oder einem manuellen Aufruf von `/gilberto-process-reflect day` auf das Gelesene reagieren.
+
+## Ausführen
+
+Am Ende eines interaktiven Laufs ergänzen `gilberto-process-surface` und `gilberto-process-reflect` genau eine Zeile.
+
+```text
+Want to act on this? Tell me the action and I'll hand it to /gilberto-process-act.
+```
+
+Beschreibe die Aktion in eigenen Worten. Der Assistent formuliert die Absicht und übergibt sie an [ACT](/docs/guides/act/confirmation-and-thresholds). Auf den Plan folgen dein ausdrückliches `yes` und die Ausführung. Der Assistent schlägt nie selbst eine Absicht vor und überspringt nie die Bestätigung.
+
+In folgenden Fällen entfällt das Angebot.
+
+- Der Lauf ist unbeaufsichtigt, etwa mit `GILBERTO_HOOK=1` (Hook SessionEnd) oder `GILBERTO_UNATTENDED=1` (Jobs von launchd). Das gilt auch für das Morgenbriefing um 07:00 Uhr.
+- Das Ergebnis lautet `_nothing new_`, `_nothing on <query>_` oder `_no activity_`, der Lauf wurde übersprungen oder ein Fehler ist aufgetreten.
+- `gilberto-process-act` ist nicht installiert.
+
+## Was geschrieben wird
+
+- Das Angebot selbst schreibt nichts. Ignorierst du es oder lehnst du ab, wird nichts ausgeführt oder gespeichert.
+- Sobald du handelst, protokolliert ACT das Ergebnis unter `## Actions` in der Tagesnotiz.
+
+## Beispiel
+
+```text
+/gilberto-process-surface on-demand
+> what's open with Acme?
+… narrative …
+Want to act on this? Tell me the action and I'll hand it to /gilberto-process-act.
+> draft a reply to bob@example.com
+```
+
+## Fehlerbehebung
+
+- **Kein Angebot nach einem Briefing**. Der Lauf war unbeaufsichtigt oder leer, oder ACT ist nicht installiert.
+- **Das Angebot steht in einer Notiz**. Das sollte nie passieren. Es wird nach dem Bericht angezeigt, aber nicht gespeichert.

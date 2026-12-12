@@ -1,0 +1,24 @@
+---
+title: "Dokumentation"
+description: "Konventionen für diese Dokumentation und die Kennzeichnung noch nicht verfügbarer Funktionen."
+sourceRevision: 45d3a49cefea
+---
+
+## Konventionen
+
+- Die Seiten liegen in `apps/website/content/docs`. Jeder Ordner enthält `meta.json` und `index.mdx`.
+- Das Frontmatter enthält `title` und `description`. Setze Werte mit Doppelpunkt in Anführungszeichen.
+- Verwende für interne Links absolute Pfade unter `/docs/...`. Vertragstests prüfen, ob alle Ziele erreichbar sind.
+- Übernimm Skill-Namen und Flags exakt. Vertragstests gleichen sie mit dem Code ab.
+- Anleitungen verwenden dieselben Überschriften wie das englische Original (When to use, Run, What it writes, Example, Troubleshooting).
+- Füge niemals echte Tokens oder persönliche Daten ein.
+
+## Kennzeichnung als geplant
+
+Kennzeichne im englischen Original jede noch nicht verfügbare Funktion mit **Planned** in Fettdruck und verlinke im selben Absatz das zugehörige Issue, etwa `**Planned**, [#25](https://github.com/rucka/gilberto/issues/25)`. Entferne die Kennzeichnung, wenn das Issue geschlossen wird. Ein Planned-Verweis muss auf ein offenes Issue zeigen, das in `OPEN_PLANNED` in `apps/website/lib/contracts/docs-claims.test.ts` registriert ist. Andernfalls schlägt ein Vertragstest fehl.
+
+## Änderung prüfen
+
+```bash
+pnpm --filter @gilberto/website test
+```

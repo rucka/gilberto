@@ -1,0 +1,72 @@
+---
+title: "Website im Browser öffnen"
+description: "Speichere eine per JavaScript erzeugte oder zugangsgeschützte Seite über einen echten Browser."
+sourceRevision: d2ea200c5e6e
+---
+
+Du benötigst `connector-browser` (mit `gilberto-core`) sowie `agent-browser` für gerenderte Seiten oder BrowserOS für Seiten mit Anmeldung.
+
+## Wann du das brauchst
+
+- [Webseite](/docs/guides/capture/web-page) hat `NO_CONTENT` zurückgegeben. JavaScript erzeugt den Seiteninhalt.
+- Die Seite erfordert eine Anmeldung, etwa bei einem kostenpflichtigen Newsletter oder im Intranet. Deine eigene Browsersitzung liest die Seite.
+
+## Ausführen
+
+Installiere und konfiguriere die Komponenten einmal interaktiv. Vor jeder Installation wirst du gefragt.
+
+```text
+/plugin install connector-browser@gilberto
+```
+
+```bash
+gilberto plugin install connector-browser
+```
+
+Der zweite Befehl registriert das Plugin in `anatomy/plugins.md`. `gilberto-capability-fetch` durchsucht nur registrierte Plugins.
+
+```bash
+python3 script.py --setup
+python3 script.py --check
+```
+
+Führe dann den folgenden Befehl aus.
+
+```text
+/utility-browse
+> save https://example.com/app/report
+```
+
+```bash
+python3 script.py --url=https://example.com/app/report
+python3 script.py --url=https://example.com/members/post --needs-login
+```
+
+`auto` (Standard) versucht zuerst den statischen Abruf mit `download-html`, bei fehlendem Inhalt dann `agent-browser` und bei HTTP 401/403 schließlich `browseros`. `--needs-login` verwendet sofort `browseros`. `--backend=<b>` erzwingt ein einziges Backend ohne Ausweichlösung.
+
+## Was geschrieben wird
+
+- `_ingest/<slug>.md` enthält im Frontmatter `type: intelligence-source`, `topics: []`, `source`, `title`, `created`, `updated` und `fetched-by` (das verwendete Backend). Der Haupttext enthält die Seite als Markdown.
+- `--setup` vermerkt das Backend außerdem unter `## Integrations` in `anatomy/preferences.md`.
+- Zugangsdaten werden weder gelesen noch gespeichert. Für die Anmeldung wird deine eigene Browsersitzung verwendet. Anschließend ordnet ingest die Notiz ein (siehe [Datei ablegen](/docs/guides/capture/drop-a-file)).
+
+## Beispiel
+
+```markdown
+---
+type: intelligence-source
+topics: []
+source: https://example.com/app/report
+title: Quarterly report
+fetched-by: agent-browser
+---
+```
+
+## Fehlerbehebung
+
+- **Anmeldung erforderlich, nichts gespeichert**. Öffne BrowserOS, melde dich dort an und wiederhole den Aufruf mit `--needs-login`. Wenn MCP nicht erreichbar ist, erscheint `provider` (`browseros-unavailable`).
+- **`provider` (`agent-browser-not-configured`)**. Ein unbeaufsichtigter Lauf installiert nichts. Führe `--setup` einmal im Terminal aus.
+- **`provider` (`blocked`)**. Ein Captcha oder Bot-Schutz blockiert den Zugriff. Es wird nichts geschrieben und keine weitere Stufe versucht.
+- **`NO_CONTENT`**. Alle ausprobierten Backends lieferten leere Ergebnisse.
+- **`skipped (idempotent)`**. Bereits gespeichert. Zum Aktualisieren füge `--force` hinzu.
+- **`--check` zeigt `version:<pin>`**. Die installierte Version von `agent-browser` weicht von der festgelegten ab. Führe `--setup` erneut aus.

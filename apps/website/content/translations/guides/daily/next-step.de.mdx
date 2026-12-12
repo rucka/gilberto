@@ -1,0 +1,49 @@
+---
+title: "Nächster Schritt"
+description: "Priorisierte nächste Schritte aus Aufgaben, offenen Punkten und Vorschlägen."
+sourceRevision: 143cce99cc70
+---
+
+## Wann du das brauchst
+
+- Du beginnst eine Sitzung und weißt noch nicht, wo du anfangen sollst.
+- Du möchtest aus allen Säulen den Eintrag mit der größten Wirkung auswählen.
+
+## Ausführen
+
+Der Hook SessionStart führt automatisch `/gilberto-process-next` aus. Mit `- session-start: off` in `anatomy/preferences.md` schaltest du ihn aus. So startest du den Prozess manuell.
+
+```text
+/gilberto-process-next
+```
+
+Standardmäßig werden die letzten sieben Tagesnotizen ausgewertet und fünf Optionen angezeigt.
+
+## Was geschrieben wird
+
+Nichts. Der Prozess schreibt weder in den Vault noch führt er den gewählten Schritt aus. Zum Ausführen verwende `/gilberto-process-act plan`. Dafür musst du ausdrücklich mit `yes` bestätigen.
+
+Reihenfolge von der höchsten zur niedrigsten Priorität
+
+| Quelle | Herkunft | Punkte |
+| --- | --- | --- |
+| `task` | offener Eintrag in `journey/tasks.md` | 50 (70 bei Kennzeichnung mit `pending confirmation:`) |
+| `review` | offener EVOLVE-Vorschlag in einer Tagesnotiz | 60 plus Aktualitätsbonus |
+| `journey` | offene Aufgabe in einer Tagesnotiz | 40 plus Aktualitätsbonus |
+
+## Beispiel
+
+```text
+1. Send the roadmap draft [task]
+2. vector-search topic — accept or reject [review]
+3. Follow up on [[network/people/example-person|Example Person]] [journey]
+
+Pick a number, or none.
+```
+
+## Fehlerbehebung
+
+- **`_nothing pending_`**. Es gibt keine offenen Einträge. Bei einem neuen Vault ist das normal.
+- **Beim Sitzungsstart passiert nichts**. Der Hook läuft im Hintergrund und blendet seine Ausgabe aus. Führe den Befehl manuell aus und prüfe den Hook in [Intervalle und Hooks](/docs/guides/operations/cadences-and-hooks).
+- **`INVALID_ENCODING`**. Eine Tagesnotiz ist nicht UTF-8-kodiert.
+- **`INVALID_PATH`**. `GILBERTO_ROOT` ist nicht gesetzt.

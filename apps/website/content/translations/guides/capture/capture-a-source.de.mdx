@@ -1,0 +1,63 @@
+---
+title: "Quelle erfassen"
+description: "Registriere einen Feed, Kanal oder ein Gerät als Eingangsquelle und rufe die Inhalte ab."
+sourceRevision: 6257beefb37a
+---
+
+Du benötigst `gilberto-core` und für `youtube`-Quellen zusätzlich `connector-media`.
+
+## Wann du das brauchst
+
+- Du verfolgst einen Feed, Kanal oder ein Gerät und möchtest neue Einträge automatisch in den Vault übernehmen.
+- Registriere jede URL einmal. Der Abruf ist ein separater, wiederholbarer Schritt.
+
+## Ausführen
+
+Registriere die Quelle.
+
+```text
+/mechanic-forge-source
+> follow https://example.com/feed.xml daily into intelligence/ai
+```
+
+```bash
+python3 script.py --type=rss --url=https://example.com/feed.xml \
+  --cadence=daily --target-pillar=intelligence --target-topic=ai
+```
+
+Verfügbare Typen sind `rss atom youtube medical oura withings google-calendar outlook-calendar icloud-calendar caldav gmail outlook-mail imap-mail apple-mail http`. Das Intervall bestimmt `realtime hourly daily weekly monthly`, die Zielsäule `pulse intelligence journey`. Mit `--contributor=<plugin>` schreibt ein Plugin seine eigene Datei.
+
+Rufe alle registrierten Quellen ab oder wähle mit `--pillar` / `--source` eine einzelne aus.
+
+```text
+/gilberto-capability-fetch
+```
+
+`gilberto-capability-fetch` ordnet jedem Eintrag anhand von `provider:`, ersatzweise `type`, eine Hilfsfunktion zu. Es gilt `rss`/`atom` → `utility-fetch-rss`, `http` → `utility-download-html`, `youtube` → `utility-youtube-read`. Fehlt die Funktion, bittet `fallback: mcp` den Assistenten um den Abruf über seinen MCP-Konnektor. Bei `none` (Standard) wirst du aufgefordert, den Inhalt in `_ingest/` abzulegen.
+
+## Was geschrieben wird
+
+- Beim Registrieren wird ein YAML-Block mit der URL als Schlüssel an `anatomy/playbooks/<pillar>/sources/core.md` oder `<contributor>.md` angehängt.
+- Beim Abruf entsteht pro neuem Eintrag eine Datei in `_ingest/` (bei Feeds in `_ingest/intelligence/`). Hinzu kommt nur der Status in `anatomy/playbooks/<pillar>/sources/<contributor>/_state.json`.
+- Anschließend übernimmt ingest die Klassifizierung und Ablage jedes Eintrags, wie unter [Datei ablegen](/docs/guides/capture/drop-a-file) beschrieben.
+
+## Beispiel
+
+````markdown
+```yaml
+"https://example.com/feed.xml":
+  type: rss
+  cadence: daily
+  target_topic: ai
+```
+````
+
+Ein zweiter Abruf ohne neue Einträge liefert `skipped` (`already-fetched` pro Eintrag).
+
+## Fehlerbehebung
+
+- **`skipped (idempotent)`** bei der Registrierung bedeutet, dass die normalisierte URL bereits vorhanden ist.
+- **`INVALID_TYPE`**, **`INVALID_CADENCE`**, **`INVALID_URL`**. Ein Wert steht nicht in den obigen Listen oder die URL enthält Zugangsdaten.
+- **`PILLAR_DOES_NOT_HOLD_SOURCES`**. Nur pulse, intelligence und journey nehmen Quellen auf.
+- **`UNKNOWN_TYPE`** beim Abruf. Für diesen Typ fehlt die Hilfsfunktion. Installiere das Konnektor-Plugin oder setze `fallback`.
+- **`PROFILE_UNRESOLVED`**. Für einen Eintrag mit `provider:` fehlt auf allen Ebenen ein Profil. Siehe [Konnektor-Schnittstelle](/docs/reference/connectors).

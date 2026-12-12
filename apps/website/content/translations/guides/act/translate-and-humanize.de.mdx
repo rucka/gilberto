@@ -1,0 +1,52 @@
+---
+title: "Übersetzen und natürlicher formulieren"
+description: "Bereite eine Nachricht in der Sprache des Empfängers und in deinem Ton vor, bevor ACT sie versendet."
+sourceRevision: acefebfe8d99
+---
+
+Voraussetzung ist `gilberto-core`.
+
+> **Sicherheit.** Standardmäßig ist eine Bestätigung erforderlich. Unbeaufsichtigte Läufe schreiben nie in externe Dienste. Zugangsdaten gehören nie in den Vault.
+
+## Wann du das brauchst
+
+- Der Empfänger liest in einer anderen Sprache. Verwende `utility-translate`.
+- Ein strukturierter oder unpersönlicher Text soll nach dir klingen. Verwende `utility-humanize`.
+
+Beide Funktionen lesen nur. Sie greifen weder aufs Netzwerk zu noch schreiben sie in den Vault. Das Skript schützt Textstellen, der Assistent übernimmt die Formulierung.
+
+## Ausführen
+
+```bash
+python3 script.py extract --to=it
+python3 script.py verify  --to=it --translated='<translated text>'
+```
+
+```bash
+python3 script.py extract
+python3 script.py verify --polished='<polished text>'
+```
+
+1. `extract` listet geschützte Textstellen auf, darunter Code, Wikilinks, URLs und @mentions. translate schützt auch E-Mail-Adressen, humanize zusätzlich Datumsangaben und Zahlen.
+2. Der Assistent formuliert den Text um und übernimmt alle geschützten Stellen unverändert.
+3. `verify` akzeptiert das Ergebnis oder meldet `PROTECTED_SPAN_LOST` und `missing`. Korrigiere den Text und prüfe ihn erneut. Ungeprüfte Texte werden nie verwendet.
+
+Der Ton stammt aus dem Abschnitt `## Tone` in `anatomy/preferences.md`. Fehlt er, gilt `neutral first-person`.
+
+## Was geschrieben wird
+
+- Nichts. Das Ergebnis erscheint im Gespräch. Übergib es als Parameter `text` oder `body` an ACT.
+
+## Beispiel
+
+```text
+Task done: see https://example.com/a, ping @bob.
+→ Fatto: vedi https://example.com/a, avvisa @bob.
+```
+
+## Fehlerbehebung
+
+- **`PROTECTED_SPAN_LOST`**. Ein Link oder eine Erwähnung wurde geändert oder fehlt. Die Fehlermeldung nennt die Stelle.
+- **`INVALID_LANG`**. `--to` ist kein Sprachcode wie `it` oder `pt-BR`.
+- **`INVALID_ARGS`**. Der Text ist leer, länger als 100000 Byte oder bei `verify` fehlt die Übersetzung bzw. die überarbeitete Fassung.
+- **`INVALID_ENCODING`**. Die Eingabe ist nicht UTF-8-kodiert.

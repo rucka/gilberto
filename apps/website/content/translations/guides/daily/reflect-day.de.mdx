@@ -1,0 +1,68 @@
+---
+title: "Tagesrückblick"
+description: "Fasse den Tag in deiner Tagesnotiz zusammen und prüfe Vorschläge zur Weiterentwicklung des Vaults."
+sourceRevision: 04213ecf8ff8
+---
+
+## Wann du das brauchst
+
+- Am Tagesende möchtest du die erfassten Inhalte zu einem kurzen Bericht zusammenfassen.
+- Prüfe die EVOLVE-Vorschläge, die gilberto aus Mustern in deinem Vault abgeleitet hat.
+
+## Ausführen
+
+Beim ersten Sitzungsende jedes Tages führt der Hook SessionEnd einmal täglich `/gilberto-process-reflect day` aus. Unter macOS gibt es zusätzlich den Job `com.foomakers.gilberto.reflect-day` um 22:00 Uhr. Er wird erst geladen, wenn du `activate.py` des reflect-Skills ausführst. So startest du den Rückblick manuell.
+
+```text
+/gilberto-process-reflect day
+```
+
+Optional ist `--date=YYYY-MM-DD` (Standard ist heute). Einzelheiten unter [Intervalle und Hooks](/docs/guides/operations/cadences-and-hooks).
+
+## Was geschrieben wird
+
+- Die Datei ist die heutige Tagesnotiz `journey/YYYY/MM/YYYY-MM-DD.md`.
+- Im Abschnitt `## Summary` steht der Bericht zwischen den Markierungen `<!-- gilberto:day-summary -->` und verweist auf jede Entität mit einem Wikilink. Ohne Entitäten erscheint `_no activity_`.
+- Bei der EVOLVE-Prüfung schreibt `gilberto-capability-anatomy-evolution-check` nach der Zusammenfassung unter `### Evolution proposals` einen Block zwischen die Markierungen `<!-- gilberto:evolve -->`. Tritt ein Muster in den letzten sieben Tagen mindestens dreimal auf, schlägt der Skill ein Thema, eine Quelle oder ein Playbook vor. Die Schwellenwerte stehen in `anatomy/preferences.md` unter `## Thresholds`.
+- Bei unveränderten Eingaben erscheint `skipped (idempotent)`, bei einem bereits aktiven Lauf `skipped (locked)`.
+
+## Vorschlag annehmen oder ablehnen
+
+Zu jedem Vorschlag gibt es in der Tagesnotiz zwei Kontrollkästchen.
+
+```markdown
+- topic `vector-search` — 4 <!-- gilberto:evolve-item {...} -->
+  - [ ] accept
+  - [ ] reject
+```
+
+- Markiere `- [x] accept`. Der nächste reflect-Lauf erstellt das Thema, die Quelle oder das Playbook und ersetzt die Zeile durch `accepted <date>`.
+- Markiere `- [x] reject`. Der nächste Lauf fügt in `anatomy/preferences.md` unter `## Silence` eine Zeile mit `evolve-reject` hinzu. Dieser Vorschlag erscheint nie wieder.
+- Ignorierst du den Vorschlag, bleibt er offen und erscheint unter [Nächster Schritt](/docs/guides/daily/next-step). Markierungen werden sieben Tage lang ausgewertet.
+- Sind beide Kästchen markiert, bleibt der Eintrag unverändert.
+
+## Beispiel
+
+```markdown
+## Summary
+
+<!-- gilberto:day-summary -->
+Filed two articles under [[intelligence/ai/example-feed/agents-in-the-loop|Agents in the loop]] and drafted notes for [[projects/website/website|Website]].
+<!-- /gilberto:day-summary -->
+
+<!-- gilberto:evolve -->
+### Evolution proposals
+
+- topic `vector-search` — 4
+  - [ ] accept
+  - [ ] reject
+<!-- /gilberto:evolve -->
+```
+
+## Fehlerbehebung
+
+- **Keine Zusammenfassung nach 22:00 Uhr**. Der Job ist nicht geladen oder der Mac war im Ruhezustand. Führe den obigen Befehl aus.
+- **`skipped (locked)`**. Hook und Job liefen gleichzeitig. Der andere Lauf übernimmt die Arbeit.
+- **`INVALID_NARRATIVE`**. Eine Entität wurde nicht als Wikilink zitiert. Wiederhole den Aufruf.
+- **`INVALID_INDEX`**. Die Markierungen in der Tagesnotiz sind unvollständig. Korrigiere sie von Hand.
+- **Beim Annehmen erscheint `error: <CODE>`**. Die Zeile bleibt erhalten. Der nächste Lauf versucht es erneut.

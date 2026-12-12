@@ -1,0 +1,82 @@
+---
+title: "Intervalle und Hooks"
+description: "Welche geplanten Jobs und Hooks von Claude Code den Tagesablauf steuern und wie du sie änderst."
+sourceRevision: 290945b1f8fe
+---
+
+## Wann du das brauchst
+
+- Du möchtest die Uhrzeit für Briefing oder Rückblick ändern.
+- Du möchtest prüfen, ob ein Job oder Hook eingerichtet ist.
+- Du möchtest einen Job von launchd laden, entladen oder auf Fehler prüfen.
+
+## Ausführen
+
+### Jobs von launchd (macOS)
+
+`gilberto install` schreibt diese Dateien nach `~/Library/LaunchAgents/`, ohne sie zu laden.
+
+| Bezeichnung | Zeitpunkt | Ausführung |
+| --- | --- | --- |
+| `com.foomakers.gilberto.morning-briefing` | 07:00 | `/gilberto-process-surface morning-briefing` |
+| `com.foomakers.gilberto.reflect-day` | 22:00 | `/gilberto-process-reflect day` |
+| `com.foomakers.gilberto.ingest` | bei Änderungen in `_ingest/` | `/gilberto-process-ingest` |
+
+Der erste manuelle Aufruf des jeweiligen Skills lädt die Jobs für Briefing und ingest. Der reflect-Job wird erst beim Ausführen von `activate.py` geladen. Bis dahin übernimmt der Hook SessionEnd die Aufgabe.
+
+### Hooks von Claude Code
+
+| Ereignis | Ausführung | Hinweise |
+| --- | --- | --- |
+| SessionStart | `/gilberto-process-next` | mit `- session-start: off` in `anatomy/preferences.md` deaktivierbar |
+| PreCompact | `/gilberto-process-capture` | sichert den Sitzungsstand in `## Journal` |
+| SessionEnd | `/gilberto-process-reflect day` | läuft einmal täglich beim ersten Sitzungsende |
+
+### Uhrzeit ändern
+
+Bearbeite `anatomy/preferences.md` unter `## Cadences`. Verwende das 24-Stunden-Format `HH:MM`.
+
+```markdown
+- morning-briefing: 07:30
+- reflect-day: 21:30
+```
+
+Bei der nächsten Aktivierung des Skills wird die neue Uhrzeit in die plist-Datei des Jobs übernommen. Nur ein bereits geladener Job wird neu geladen. Bei fehlenden oder ungültigen Werten gelten die Standardzeiten.
+
+### Laden, entladen und prüfen
+
+```bash
+LABEL=com.foomakers.gilberto.morning-briefing
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/$LABEL.plist   # load
+launchctl bootout gui/$(id -u)/$LABEL                                  # unload
+launchctl print gui/$(id -u)/$LABEL                                    # inspect
+launchctl kickstart gui/$(id -u)/$LABEL                                # run now
+launchctl list | grep gilberto                                         # which are loaded
+```
+
+> Derzeit ist nur das Intervall `day` verfügbar. Wöchentliche und monatliche reflect-Jobs gibt es noch nicht.
+
+## Was geschrieben wird
+
+- Jobs und Hooks führen `claude -p` aus und schreiben die Ergebnisse der jeweiligen Skills. [Morgenbriefing](/docs/guides/daily/morning-briefing) füllt `## Briefing`, [Tagesrückblick](/docs/guides/daily/reflect-day) füllt `## Summary`.
+- Die Installation schreibt für die Hooks `.claude/settings.json` und `.claude/hooks/`. Siehe [Was die Installation schreibt](/docs/getting-started/what-install-writes).
+- Nur eine Änderung an `## Cadences` ändert die Uhrzeiten. Alles andere bleibt unberührt.
+
+## Beispiel
+
+```text
+$ launchctl print gui/501/com.foomakers.gilberto.morning-briefing
+...
+        state = not running
+        runs = 1
+        last exit code = 0
+```
+
+## Fehlerbehebung
+
+- **Mac zum geplanten Zeitpunkt im Ruhezustand**. launchd holt verpasste Kalenderjobs beim Aufwachen nicht immer nach. Führe den Skill manuell aus.
+- **Rückblick lief kein zweites Mal**. SessionEnd erstellt absichtlich nur einen Rückblick pro Tag. Mit `/gilberto-process-reflect day` erzwingst du einen weiteren Lauf.
+- **Hook scheint stumm**. Dispatcher blenden die Ausgabe aus und geben den Exit-Code 0 zurück. Starte den Skill manuell, um Fehler zu sehen.
+- **Job nicht gefunden**. Er wurde nie geladen. Führe den zugehörigen Skill einmal aus oder verwende `launchctl bootstrap`.
+- **Job findet `claude` nicht**. Die Installation ermittelt den Pfad aus `PATH`. Wiederhole die Installation nach dem Verschieben.
+- **Linux**. Hier gibt es kein launchd. Führe `claude -p "/gilberto-process-surface morning-briefing"` über cron oder einen systemd-Timer im Stammverzeichnis des Vaults aus. Die Hooks funktionieren unverändert.

@@ -1,0 +1,61 @@
+---
+title: "connector-media einrichten"
+description: "Lies Videos von YouTube ein und transkribiere lokale Aufnahmen mit Untertiteln oder lokalem Whisper."
+sourceRevision: 3a5e07491723
+---
+
+Du benötigst `connector-media` (mit `gilberto-core`).
+
+> **Sicherheit.** Standardmäßig ist eine Bestätigung erforderlich. Unbeaufsichtigte Läufe schreiben nie in externe Dienste. Zugangsdaten gehören nie in den Vault.
+
+## Wann du das brauchst
+
+- Speichere ein Video oder einen Kanal von YouTube als Transkriptnotiz.
+- Transkribiere lokale Dateien der Formate mp4, mov, mkv, webm, m4a, mp3 oder wav offline.
+
+Du brauchst weder Konto noch Zugangsdaten. Alle Inhalte sind lokal oder öffentlich. Siehe [YouTube und Video](/docs/guides/capture/youtube-and-video).
+
+## Ausführen
+
+```text
+/plugin install connector-media@gilberto
+```
+
+```bash
+gilberto plugin install connector-media
+```
+
+Der zweite Befehl registriert das Plugin in `anatomy/plugins.md`. `gilberto-capability-fetch` durchsucht nur registrierte Plugins.
+
+```bash
+pip install -r plugins/connector-media/requirements.txt
+```
+
+Die Abhängigkeiten legen die Versionen von `yt-dlp` und `faster-whisper` fest. Beim ersten Lauf lädt Whisper das Modell in deinen Hugging-Face-Cache außerhalb des Vaults herunter.
+
+```bash
+python3 script.py --url=https://www.youtube.com/watch?v=<id>
+python3 script.py --file=<path> --model=base
+```
+
+Der erste Befehl startet `utility-youtube-read`. Untertitel haben Vorrang. Fehlen sie, kommt lokal Whisper zum Einsatz (`--no-whisper` deaktiviert dies). Der zweite Befehl führt `utility-video-transcript` für eine lokale Datei aus.
+
+## Was geschrieben wird
+
+- `_ingest/<slug>.md` mit Typ `intelligence-source` und dem Feld `transcript` (`captions:manual`, `captions:auto` oder `whisper:<model>`).
+- Der Status liegt in `_ingest/.youtube-read/_state.json` oder `_ingest/.video-transcript/_state.json`.
+- Außerhalb von `_ingest/` wird nichts geschrieben. Zugangsdaten werden weder gelesen noch gespeichert.
+
+## Beispiel
+
+```bash
+python3 script.py --url=https://youtu.be/<id> --lang=en --max=3
+```
+
+## Fehlerbehebung
+
+- **`provider` (`whisper-missing`)**. Die Abhängigkeiten fehlen. Führe den oben genannten Befehl `pip install` aus.
+- **`provider` (`model-unavailable`)**. Der erste Lauf von Whisper fand offline statt.
+- **`auth`**. Das Video ist altersbeschränkt oder erfordert eine Anmeldung. Verwende [Website im Browser öffnen](/docs/guides/connectors/browser).
+- **`not-found`**. Das Video ist privat oder entfernt oder es fehlen Untertitel bei aktivem `--no-whisper`.
+- **`rate-limit`**. Nach drei Wiederholungen mit wachsenden Wartezeiten wird der Fehler gemeldet.

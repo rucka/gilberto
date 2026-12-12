@@ -1,0 +1,44 @@
+---
+title: "Wochenüberblick und Abruf auf Anfrage"
+description: "Wochenüberblick und Antworten auf frei formulierte Fragen aus deinem Vault."
+sourceRevision: f6a2ec172884
+---
+
+Nur `morning-briefing` schreibt in den Vault. `weekly` und `on-demand` liefern Antworten. Gespeichert wird nur, wenn du eine Aktion anforderst.
+
+## Wann du das brauchst
+
+- **weekly** liefert am Freitag oder Montag einen Überblick über die letzten sieben Tage.
+- **on-demand** beantwortet Fragen wie „Was weiß ich über X?“ anhand der letzten 30 Tage.
+
+## Ausführen
+
+```text
+/gilberto-process-surface weekly
+/gilberto-process-surface on-demand --query="vector databases"
+```
+
+`--query` ist für `on-demand` erforderlich und darf nicht leer sein. Für andere Aufrufe ist es unzulässig. `--date=YYYY-MM-DD` ist optional. Beide Varianten startest du selbst, es gibt keine geplanten Jobs dafür.
+
+## Was geschrieben wird
+
+Nichts. Die Tagesnotiz wird weder erstellt noch bearbeitet. Die Antwort erscheint als Bericht im Gespräch. Bei `weekly` ohne Neuigkeiten erscheint `_nothing new_`, bei `on-demand` ohne Treffer `_nothing on <query>_`.
+
+## Beispiel
+
+```text
+/gilberto-process-surface on-demand --query="vector databases"
+
+### Intelligence
+
+- [[intelligence/ai/example-feed/vector-search-primer|Vector search primer]] compares three index types.
+- Your earlier note [[projects/website/search-options|Search options]] lists the trade-offs you wrote down.
+```
+
+Interaktive Läufe enden mit einer Zeile: „Möchtest du etwas unternehmen? Nenne mir die Aktion, dann übergebe ich sie an `/gilberto-process-act`.“ (siehe [Anleitungen für Aktionen](/docs/guides/act)). Bei unbeaufsichtigten Läufen entfällt dieses Angebot.
+
+## Fehlerbehebung
+
+- **`INVALID_ARGS`**. Bei `on-demand` fehlt `--query` oder der Archetyp bzw. das Flag ist unbekannt.
+- **Antwort zu knapp**. Das Zeitfenster ist fest (7 Tage für `weekly`, 30 für `on-demand`). Erfasse zuerst weitere Inhalte mit [Anleitungen zum Erfassen](/docs/guides/capture).
+- **`INVALID_REGISTRY`**. Das Plugin-Verzeichnis (`anatomy/plugins.md`) ist fehlerhaft formatiert. Erst nach der Korrektur kann der Prozess starten.

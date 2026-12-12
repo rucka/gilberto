@@ -1,0 +1,46 @@
+---
+title: "Gmail-Entwurf erstellen"
+description: "Erstelle über ACT einen Entwurf in Gmail. Er wird nie versendet."
+sourceRevision: bb9c5027a828
+---
+
+Voraussetzung ist `gilberto-core`.
+
+> **Sicherheit.** Standardmäßig ist eine Bestätigung erforderlich. Unbeaufsichtigte Läufe schreiben nie in externe Dienste. Zugangsdaten gehören nie in den Vault.
+
+## Wann du das brauchst
+
+- Du möchtest über `gilberto-process-act` eine Antwort oder eine erste Nachricht in Gmail vorbereiten lassen, selbst prüfen und abschicken.
+
+**Geplant** ist die Schreibfunktion `utility-gmail-write` im Paket `connector-google` ([#27](https://github.com/rucka/gilberto/issues/27)). Der folgende ACT-Ablauf ist verfügbar und getestet. Bis das Plugin vorliegt, ist `UTILITY_NOT_FOUND` das erwartete Ergebnis.
+
+## Ausführen
+
+```bash
+python3 script.py plan --intention='{"id":"mail-1","action":"draft","utility":"utility-gmail-write","params":{"to":"bob@example.com","subject":"Hi","body":"Hello"}}'
+python3 script.py run  --intention='<same json>' --confirmed=yes
+```
+
+- Nur `action: draft` ist zulässig. Jede andere Aktion führt zu `INVALID_INTENTION`. Ein Entwurf wird nie versendet.
+- `to`, `cc` und `bcc` enthalten `@` und keine Steuerzeichen. `body` darf nicht leer sein und höchstens 100000 Zeichen enthalten.
+- Als Wirkung zeigt der Plan `creates Gmail draft (not sent)`. Die Textvorschau ist auf 200 Zeichen begrenzt.
+- Überarbeite oder übersetze zuerst den Nachrichtentext. Siehe [Übersetzen und natürlicher formulieren](/docs/guides/act/translate-and-humanize).
+
+Unbeaufsichtigte Läufe rufen den Dienst nicht auf. Eine offene Aufgabe `gmail:<profile> draft — <to> <subject>` ohne Nachrichtentext landet in `journey/tasks.md`.
+
+## Was geschrieben wird
+
+- Nach der Ausführung steht unter `## Actions` eine Zeile mit ` — ref: <draft id>`. Empfänger, Betreff, Text und Token werden nie protokolliert.
+- Bei unbeaufsichtigten Läufen erscheint eine offene Aufgabe in `journey/tasks.md`.
+
+## Beispiel
+
+```text
+- 11:20 draft — executed — utility-gmail-write — ref: <draft id>
+```
+
+## Fehlerbehebung
+
+- **`INVALID_INTENTION`** meldet eine falsche Aktion, eine Empfängeradresse ohne `@` oder einen leeren Nachrichtentext.
+- **`UTILITY_FAILED`** wird als `failed` mit dem Fehlercode `auth`, `rate-limit` oder `provider` protokolliert.
+- **Entwurf fehlt in Gmail nach `yes`**. Suche in der Tagesnotiz nach `failed`. Der Eintrag `pending` weist auf einen unbeaufsichtigten Lauf hin.
