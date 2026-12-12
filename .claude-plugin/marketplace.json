@@ -31,6 +31,11 @@
       "description": "Refresh the Journey agenda from one Google Calendar"
     },
     {
+      "name": "connector-search-console",
+      "source": "./plugins/connector-search-console",
+      "description": "Read weekly Web search clicks and impressions from Google Search Console"
+    },
+    {
       "name": "connector-internxt",
       "source": "./plugins/connector-internxt",
       "description": "Read a Markdown or text document from Internxt Drive"
