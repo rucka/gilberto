@@ -27,8 +27,6 @@ describe.each(['connector-media', 'connector-internxt'])('install shipped %s', p
         .sort(),
     ).toEqual(before)
     expect(existsSync(join(vault, 'anatomy/playbooks'))).toBe(false)
-    expect(out.join('')).toContain(
-      `${plugin}: skills not copied, run: /plugin install ${plugin}`,
-    )
+    expect(out.join('')).toContain(`${plugin}: skills not copied, run: /plugin install ${plugin}`)
   })
 })
