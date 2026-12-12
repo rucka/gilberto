@@ -9,7 +9,7 @@ from pathlib import Path
 
 CORE = Path(__file__).resolve().parents[3] / "gilberto-core/skills"
 sys.path.insert(0, os.environ.get("GILBERTO_CORE_SKILLS") or str(CORE))
-from _lib import connector, integrations, result, secrets, vault_io
+from _lib import connector, integrations, plugins, result, secrets, vault_io
 from _lib.connector import ConnectorError
 
 
@@ -64,6 +64,9 @@ def _items(updates, chat, profile, token):
                 continue
         try:
             created = datetime.fromtimestamp(date, UTC).date().isoformat()
+            text.encode("utf-8")
+        except UnicodeEncodeError:
+            raise ConnectorError("provider") from None
         except (OverflowError, OSError, ValueError):
             continue
         source = f"telegram://chat/{chat}/{number}"
@@ -80,8 +83,11 @@ def _run(argv, env):
     try:
         args = parser.parse_args(argv)
         root = vault_io.vault_root(env)
-    except result.MechanicError:
+        registry = plugins.rows(root)
+    except (result.MechanicError, UnicodeError):
         raise ConnectorError("provider") from None
+    if any(row["plugin"] == "connector-messaging" and not row["enabled"] for row in registry):
+        raise ConnectorError("provider", fix="Enable connector-messaging before reading.")
     match = re.fullmatch(r"telegram://chat/(-?[1-9][0-9]*)", args.url)
     if not match:
         raise ConnectorError("auth")
