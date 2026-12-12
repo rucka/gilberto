@@ -1,7 +1,7 @@
 ---
 title: "Konnektor installieren"
 description: "Installiere ein Konnektor-Plugin, verknüpfe ein Konto mit einem Scope und speichere die Zugangsdaten außerhalb des Vaults."
-sourceRevision: 011d844887b6
+sourceRevision: 0cf1d8d8253c
 ---
 
 Voraussetzung ist `gilberto-core`.
@@ -18,16 +18,16 @@ Voraussetzung ist `gilberto-core`.
 1. Installiere das Plugin über den Marketplace. Jede Anbieterfamilie hat ein eigenes Plugin.
 
 ```text
-/plugin install connector-media@gilberto
+/plugin install connector-notion@gilberto
 ```
 
 ```bash
-gilberto plugin install connector-media
+gilberto plugin install connector-notion
 ```
 
 Der zweite Befehl registriert das Plugin in `anatomy/plugins.md`. `gilberto-capability-fetch` durchsucht nur registrierte Plugins.
 
-2. Beschreibe das Konto in `anatomy/integrations/<provider>/<profile>.md`. Für ein einzelnes Konto verwende `default`. Auch eine direkt abgelegte Datei `<provider>.md` zählt als `default`. Im Frontmatter sind nur folgende Schlüssel zulässig: `type`, `provider`, `profile`, `cadence`, `accounts`, `scopes`, `channels`, `fallback` (`mcp` oder `none`), `auto_write`, `secret`, `created` und `updated`.
+2. Beschreibe das Konto in `anatomy/integrations/<provider>/<profile>.md`. Für ein einzelnes Konto verwende `default`. Auch eine direkt abgelegte Datei `<provider>.md` zählt als `default`. Im Frontmatter sind nur folgende Schlüssel zulässig: `type`, `provider`, `profile`, `cadence`, `accounts`, `scope`, `scopes`, `channels`, `fallback` (`mcp` oder `none`), `auto_write`, `secret`, `created` und `updated`.
 3. Speichere die Zugangsdaten außerhalb des Vaults. Standard ist der Schlüsselbund des Betriebssystems (Dienst `gilberto/<provider>/<profile>`). Ist er nicht verfügbar, wird eine Datei mit den Rechten `0600` unter `~/.config/gilberto/secrets/<provider>/<profile>.env` verwendet. Die Notiz enthält nur einen Verweis.
 
 ```yaml
@@ -36,7 +36,7 @@ secret: keychain:gilberto/<provider>/<profile>
 
 Ein unverschlüsseltes Token, ein bekanntes Token-Präfix oder ein langer undurchsichtiger Wert in der Notiz führt zu `INVALID_INTEGRATION`.
 
-4. Verknüpfe das Konto mit `scopes: [<slug>]` mit einem Scope ([Scopes](/docs/guides/operations/scopes)). Die automatische Zuordnung abgerufener Inhalte zu diesem Scope ist noch nicht verfügbar.
+4. Binde `notion:work` an genau einen Scope im Modus `reference`. Setze `scope: acme` in `anatomy/integrations/notion/work.md` ([Scopes](/docs/guides/operations/scopes)). Berechtigungen stehen in `scopes`. Fetch speichert die Referenz in `scopes/acme/_ingest/` (folder) oder markiert sie in `_ingest/` (tag).
 
 `auto_write` erlaubt bestimmte Aktionen ohne Versand. Aktionen mit einem Segment `send` werden abgelehnt. Alles andere erfordert eine Bestätigung ([ACT](/docs/guides/act/confirmation-and-thresholds)). Unbeaufsichtigte Läufe schreiben nichts in externe Dienste und hängen eine offene Aufgabe an `journey/tasks.md` an.
 
@@ -53,15 +53,16 @@ Für die Profilwahl gilt zuerst `profile:` im Quelleintrag, dann `connectors:` i
 ```markdown
 ---
 type: integration
-provider: slack
+provider: notion
 profile: work
-scopes: [acme]
+scope: acme
+scopes: [read_content]
 fallback: none
-secret: keychain:gilberto/slack/work
+secret: keychain:gilberto/notion/work
 ---
 ```
 
-Verfügbare Konnektoren sind [Medien](/docs/guides/connectors/media), [Browser](/docs/guides/connectors/browser), [Google Kalender](/docs/guides/connectors/google-calendar), [Substack](/docs/guides/connectors/substack), [Slack](/docs/guides/connectors/slack), [GitHub](https://github.com/rucka/gilberto/blob/main/plugins/connector-github/skills/utility-github-read/SKILL.md), [CalDAV](https://github.com/rucka/gilberto/blob/main/plugins/connector-caldav/skills/utility-caldav-read/SKILL.md) und [Internxt](/docs/guides/connectors/internxt). Die vollständige Statustabelle findest du auf der Seite [Konnektorübersicht](/docs/guides/connectors).
+Verfügbare Konnektoren sind [Medien](/docs/guides/connectors/media), [Browser](/docs/guides/connectors/browser), [Google Kalender](/docs/guides/connectors/google-calendar), [Substack](/docs/guides/connectors/substack), [Slack](/docs/guides/connectors/slack), [Notion](https://github.com/rucka/gilberto/blob/main/plugins/connector-notion/skills/utility-notion-read/SKILL.md), [GitHub](https://github.com/rucka/gilberto/blob/main/plugins/connector-github/skills/utility-github-read/SKILL.md), [CalDAV](https://github.com/rucka/gilberto/blob/main/plugins/connector-caldav/skills/utility-caldav-read/SKILL.md) und [Internxt](/docs/guides/connectors/internxt). Die vollständige Statustabelle findest du auf der Seite [Konnektorübersicht](/docs/guides/connectors).
 
 ## Fehlerbehebung
 

@@ -1,7 +1,7 @@
 ---
 title: "Ámbitos"
 description: "Crea un ámbito, elige carpeta o etiqueta, márcalo como privado, vincula cuentas y elige entre referencia y copia."
-sourceRevision: 34a0dfbee78f
+sourceRevision: 02d319a16e85
 ---
 
 Se requiere `gilberto-core`.
@@ -18,14 +18,14 @@ Se requiere `gilberto-core`.
 Crea el ámbito con `mechanic-forge-scope`.
 
 ```bash
-python3 script.py --slug=acme --layout=folder --private --storage=reference --accounts=work
+python3 script.py --slug=acme --layout=folder --private --storage=reference --accounts=notion:work
 ```
 
 - Con `layout: folder` el contenido queda separado en `scopes/<slug>/` para facilitar el archivado y la exportación.
 - Con `layout: tag` el contenido permanece en los pilares de la raíz con `scope: <slug>` en el frontmatter (separación lógica).
 - `--private` activa la marca `private` del registro para excluir el ámbito del contexto de los demás salvo enlace explícito. El filtrado por proceso aún se está incorporando.
 - Para `--storage`, `reference` (por defecto) conserva un resumen y un enlace a la fuente original. `copy` guarda el contenido.
-- Vincula las cuentas con `--accounts=<a>,<b>` y `scopes: [<slug>]` en cada `anatomy/integrations/<provider>/<profile>.md` ([Instalar un conector](/docs/guides/connectors/install-a-connector)). Aún no se puede dirigir el contenido descargado al ámbito.
+- Vincula `notion:work` mediante `--accounts=notion:work` a un único ámbito en modo `reference`. Define `scope: acme` en `anatomy/integrations/<provider>/<profile>.md` ([Instalar un conector](/docs/guides/connectors/install-a-connector)). Indica los permisos en `scopes`. Fetch guarda la referencia en `scopes/acme/_ingest/` (folder) o la etiqueta en `_ingest/` (tag).
 
 Para cambiar la estructura después usa `mechanic-scope-move`. La operación es atómica.
 
@@ -45,7 +45,7 @@ Los wikienlaces funcionan entre ámbitos. Se reescriben los enlaces con ruta a l
 ## Ejemplo
 
 ```text
-anatomy/scopes.md   | acme | folder | yes | reference | work |
+anatomy/scopes.md   | acme | folder | yes | reference | notion:work |
 scopes/acme/acme.md
 scopes/acme/_ingest/
 ```

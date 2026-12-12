@@ -1,7 +1,7 @@
 ---
 title: "Installer un connecteur"
 description: "Ajoutez un connecteur, associez un compte à un périmètre et conservez son secret hors du vault."
-sourceRevision: 011d844887b6
+sourceRevision: 0cf1d8d8253c
 ---
 
 Prérequis — `gilberto-core`.
@@ -18,16 +18,16 @@ Prérequis — `gilberto-core`.
 1. Installez un plugin par famille de services depuis la place de marché.
 
 ```text
-/plugin install connector-media@gilberto
+/plugin install connector-notion@gilberto
 ```
 
 ```bash
-gilberto plugin install connector-media
+gilberto plugin install connector-notion
 ```
 
 La deuxième commande enregistre le plugin dans `anatomy/plugins.md`. `gilberto-capability-fetch` cherche uniquement parmi les plugins enregistrés.
 
-2. Décrivez le compte dans `anatomy/integrations/<provider>/<profile>.md` (`default` pour un compte unique, un fichier `<provider>.md` à la racine vaut aussi `default`). Limitez l’en-tête aux clés `type`, `provider`, `profile`, `cadence`, `accounts`, `scopes`, `channels`, `fallback` (`mcp` ou `none`), `auto_write`, `secret`, `created` et `updated`.
+2. Décrivez le compte dans `anatomy/integrations/<provider>/<profile>.md` (`default` pour un compte unique, un fichier `<provider>.md` à la racine vaut aussi `default`). Limitez l’en-tête aux clés `type`, `provider`, `profile`, `cadence`, `accounts`, `scope`, `scopes`, `channels`, `fallback` (`mcp` ou `none`), `auto_write`, `secret`, `created` et `updated`.
 3. Conservez les identifiants hors du vault dans le trousseau du système (service `gilberto/<provider>/<profile>`) ou, à défaut, dans un fichier `0600` de `~/.config/gilberto/secrets/<provider>/<profile>.env`. La note contient uniquement une référence.
 
 ```yaml
@@ -36,7 +36,7 @@ secret: keychain:gilberto/<provider>/<profile>
 
 Un jeton en clair, un préfixe de jeton connu ou une longue valeur opaque entraîne le rejet de la note avec `INVALID_INTEGRATION`.
 
-4. Associez le compte à un périmètre avec `scopes: [<slug>]` ([Périmètres](/docs/guides/operations/scopes)). Le classement automatique du contenu récupéré dans ce périmètre n’est pas encore disponible.
+4. Associez `notion:work` à un seul périmètre en mode `reference`. Indiquez `scope: acme` dans `anatomy/integrations/notion/work.md` ([Périmètres](/docs/guides/operations/scopes)). Indiquez les autorisations dans `scopes`. Fetch enregistre la référence dans `scopes/acme/_ingest/` (folder) ou lui ajoute une étiquette dans `_ingest/` (tag).
 
 `auto_write` autorise certaines actions hors envoi. Toute action contenant un segment `send` est rejetée. Les autres demandent confirmation ([ACT](/docs/guides/act/confirmation-and-thresholds)). Sans surveillance, aucune écriture externe n’a lieu. Une ligne en attente est ajoutée dans `journey/tasks.md`.
 
@@ -53,15 +53,16 @@ Le profil retenu est celui du champ `profile:` de la source, sinon celui de la n
 ```markdown
 ---
 type: integration
-provider: slack
+provider: notion
 profile: work
-scopes: [acme]
+scope: acme
+scopes: [read_content]
 fallback: none
-secret: keychain:gilberto/slack/work
+secret: keychain:gilberto/notion/work
 ---
 ```
 
-Les connecteurs [multimédia](/docs/guides/connectors/media), [navigateur](/docs/guides/connectors/browser), [Google Agenda](/docs/guides/connectors/google-calendar), [Substack](/docs/guides/connectors/substack), [Slack](/docs/guides/connectors/slack), [GitHub](https://github.com/rucka/gilberto/blob/main/plugins/connector-github/skills/utility-github-read/SKILL.md), [CalDAV](https://github.com/rucka/gilberto/blob/main/plugins/connector-caldav/skills/utility-caldav-read/SKILL.md) et [Internxt](/docs/guides/connectors/internxt) sont disponibles. Consultez le tableau complet dans le [récapitulatif des connecteurs](/docs/guides/connectors).
+Les connecteurs [multimédia](/docs/guides/connectors/media), [navigateur](/docs/guides/connectors/browser), [Google Agenda](/docs/guides/connectors/google-calendar), [Substack](/docs/guides/connectors/substack), [Slack](/docs/guides/connectors/slack), [Notion](https://github.com/rucka/gilberto/blob/main/plugins/connector-notion/skills/utility-notion-read/SKILL.md), [GitHub](https://github.com/rucka/gilberto/blob/main/plugins/connector-github/skills/utility-github-read/SKILL.md), [CalDAV](https://github.com/rucka/gilberto/blob/main/plugins/connector-caldav/skills/utility-caldav-read/SKILL.md) et [Internxt](/docs/guides/connectors/internxt) sont disponibles. Consultez le tableau complet dans le [récapitulatif des connecteurs](/docs/guides/connectors).
 
 ## Dépannage
 
