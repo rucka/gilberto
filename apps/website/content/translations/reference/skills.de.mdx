@@ -1,10 +1,10 @@
 ---
 title: "Skill-Katalog"
 description: "Alle Skills der mitgelieferten Plugins nach Kategorien."
-sourceRevision: b8a3ba621e37
+sourceRevision: 6bebd6d2015a
 ---
 
-Skills werden mit den Plugins `gilberto-core`, `connector-media`, `connector-browser`, `connector-internxt`, `connector-messaging`, `connector-caldav`, `connector-google`, `connector-linear`, `connector-substack`, `connector-github`, `connector-slack` und `projects-editorial` ausgeliefert. Installiere das Plugin (siehe [Installation](/docs/getting-started/install)) und rufe dann in Claude Code einen Skill mit `/<skill-name>` oder in natürlicher Sprache auf („Füge ein Thema namens KI hinzu“). Jeder Mechanik-Skill führt ein deterministisches `script.py` in `$GILBERTO_ROOT` aus und gibt `{status, written, skipped, errors}` als JSON aus. Alle Mechanik-Skills arbeiten idempotent, atomar (tmp + fsync + rename, bei Fehlern Rollback) und offline. Sie ändern ausschließlich Dateien im Vault. Slugs müssen `^[a-z0-9][a-z0-9-]{0,63}$` entsprechen.
+Skills werden mit den Plugins `gilberto-core`, `connector-media`, `connector-browser`, `connector-internxt`, `connector-messaging`, `connector-caldav`, `connector-google`, `connector-linear`, `connector-email-marketing`, `connector-substack`, `connector-github`, `connector-slack` und `projects-editorial` ausgeliefert. Installiere das Plugin (siehe [Installation](/docs/getting-started/install)) und rufe dann in Claude Code einen Skill mit `/<skill-name>` oder in natürlicher Sprache auf („Füge ein Thema namens KI hinzu“). Jeder Mechanik-Skill führt ein deterministisches `script.py` in `$GILBERTO_ROOT` aus und gibt `{status, written, skipped, errors}` als JSON aus. Alle Mechanik-Skills arbeiten idempotent, atomar (tmp + fsync + rename, bei Fehlern Rollback) und offline. Sie ändern ausschließlich Dateien im Vault. Slugs müssen `^[a-z0-9][a-z0-9-]{0,63}$` entsprechen.
 
 ## Prozesse
 
@@ -84,6 +84,7 @@ Details zu `gilberto-process-next`. Nur Lesezugriff. Quellen sind offene `- [ ]`
 | `utility-github-read` | `connector-github` | liest ein GitHub-Issue oder einen Pull Request über das aktive `gh`-Konto | `--url` `--profile=default` |
 | `utility-slack-read` | `connector-slack` | liest [einen Slack-Thread](/docs/guides/connectors/slack) | `--url` `--profile` |
 | `utility-linear-read` | `connector-linear` | [Projektstatus aus Linear erfassen](/docs/guides/connectors/linear) | `--url` `--profile` |
+| `utility-email-marketing-read` | `connector-email-marketing` | [Kampagnenergebnisse aus ActiveCampaign erfassen](https://github.com/rucka/gilberto/blob/main/plugins/connector-email-marketing/skills/utility-email-marketing-read/SKILL.md) | `--url` `--profile` |
 | `utility-telegram-read` | `connector-messaging` | liest ausstehende Textnachrichten aus einem autorisierten Telegram-Chat | `--url` `--profile` |
 | `utility-browse` | `connector-browser` | ruft eine Seite mit JavaScript oder Anmeldung als Markdown nach `_ingest/` ab. Backend `download-html`, `agent-browser` oder `browseros` | `--url` `[--backend]` `[--needs-login]` `[--force]` `--check` `--setup` |
 
