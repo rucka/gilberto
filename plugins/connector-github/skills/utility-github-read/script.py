@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import re
@@ -8,7 +9,7 @@ from pathlib import Path
 CORE = Path(__file__).resolve().parents[3] / "gilberto-core/skills"
 sys.path.insert(0, os.environ.get("GILBERTO_CORE_SKILLS") or str(CORE))
 try:
-    from _lib import connector, result
+    from _lib import connector, frontmatter, result
     from _lib.connector import ConnectorError
 except ImportError:
     print(json.dumps({"errors": [{"code": "provider", "reason": "set GILBERTO_CORE_SKILLS"}]}))
@@ -42,6 +43,12 @@ def _request(endpoint):
         raise ConnectorError("provider", reason="invalid GitHub response, retry later")
 
 
+def _literal(text):
+    longest = max(map(len, re.findall(r"`+", text)), default=0)
+    fence = "`" * max(3, longest + 1)
+    return f"{fence}\n{text}\n{fence}\n"
+
+
 def _run(argv, env):
     parser = result.ArgParser(prog="utility-github-read", allow_abbrev=False)
     parser.add_argument("--url", required=True)
@@ -66,7 +73,19 @@ def _run(argv, env):
             or (kind == "issues" and "pull_request" in item)
             or (kind == "pull" and not isinstance(item.get("merged"), bool))):
         raise ConnectorError("provider", reason="check item type and retry the GitHub request")
-    return [{key: item[key] for key in ("number", "title", "state", "body", "merged") if key in item}]
+    label = "Pull request" if kind == "pull" else "Issue"
+    state = "merged" if kind == "pull" and item["merged"] else item["state"]
+    body = f"# [{label} {owner}/{repo} #{number}]({args.url})\n\n"
+    body += _literal(item["title"])
+    if item["body"]:
+        body += "\n## Description\n\n" + _literal(item["body"])
+    profile = f"github:{args.profile}"
+    snapshot = frontmatter.dump({"state": state}, body)
+    identity = json.dumps([args.url, profile, snapshot]).encode()
+    return [{
+        "id": hashlib.sha256(identity).hexdigest(),
+        "markdown": connector.normalize_item(snapshot, args.url, profile),
+    }]
 
 
 if __name__ == "__main__":

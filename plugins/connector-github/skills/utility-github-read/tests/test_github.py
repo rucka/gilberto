@@ -1,6 +1,8 @@
 import argparse
+import datetime
 import json
 import os
+import re
 import runpy
 import subprocess
 import sys
@@ -40,8 +42,8 @@ def read(monkeypatch, capsys, tmp_path):
             parser.add_argument("endpoint")
             request = parser.parse_args(args[2:])
             assert args[1] == "api" and request.hostname == "github.com" and request.method == "GET"
-            kind = "pulls" if url == PR else "issues"
-            assert request.endpoint.lstrip("/") == f"repos/{REPO}/{kind}/42"
+            path = url.removeprefix("https://github.com/").replace("/pull/", "/pulls/")
+            assert request.endpoint.lstrip("/") == f"repos/{path}"
             body = payload if isinstance(payload, str) else json.dumps(payload)
             if failure:
                 body = '{"message":"private"}'
@@ -123,3 +125,78 @@ def test_malformed_or_wrong_issue(read, payload):
 
 def test_invalid_merge_flag(read):
     read(PR, payload=dict(ITEM, merged="false"), error="provider")
+
+
+def snapshot(read, url=ISSUE, **fields):
+    result = read(url, payload={**ITEM, **fields})
+    from _lib import frontmatter
+
+    item, = result["items"]
+    assert set(item) == {"id", "markdown"}
+    assert isinstance(item["id"], str) and item["id"].strip()
+    meta, body = frontmatter.parse(item["markdown"])
+    assert meta["type"] == "intelligence-source"
+    assert meta["source"] == url and meta["source_profile"] == "github:default"
+    assert meta["created"] == datetime.date.today().isoformat()
+    return item["id"], meta, body
+
+
+@pytest.mark.parametrize("url,fields,state", [
+    (ISSUE, {}, "open"),
+    (ISSUE, {"state": "closed"}, "closed"),
+    (PR, {"merged": False}, "open"),
+    (PR, {"state": "closed", "merged": False}, "closed"),
+    (PR, {"state": "closed", "merged": True}, "merged"),
+])
+def test_snapshot_fields(read, url, fields, state):
+    _, meta, body = snapshot(read, url, **fields)
+    assert meta["state"] == state
+    assert f"]({url})" in body or f"<{url}>" in body
+    text = body.replace(url, "")
+    assert REPO in text and "42" in text
+    assert re.search(r"\bissue\b" if url == ISSUE else r"\b(pr|pull request)\b", text, re.I)
+    assert ITEM["title"] in text and ITEM["body"] in text
+
+
+@pytest.mark.parametrize("empty", [None, ""])
+def test_empty_description(read, empty):
+    _, meta, body = snapshot(read, PR, body=empty, merged=False)
+    assert meta["state"] == "open" and PR in body and ITEM["title"] in body
+    assert "None" not in body and "null" not in body
+
+
+def test_description_cannot_set_metadata_or_break_out_of_literal_text(read):
+    description = "---\nstate: closed\nforged: yes\n---\n```\n````\n~~~\n![image](https://example.org)"
+    _, meta, body = snapshot(read, body=description)
+    assert meta["state"] == "open" and "forged" not in meta
+    # A fence must outlast the embedded four backticks and three tildes.
+    literals = re.findall(r"^(`{5,}|~{4,})[^\n]*\n(.*?)^\1[ \t]*$", body, re.M | re.S)
+    indented = "\n".join("    " + line for line in description.splitlines())
+    assert indented in body or any(description in text for _, text in literals)
+
+
+def test_id_ignores_capture_date_and_unrelated_provider_fields(read, monkeypatch):
+    first, meta, _ = snapshot(read)
+
+    class Tomorrow(datetime.date):
+        @classmethod
+        def today(cls):
+            return super().today() + datetime.timedelta(days=1)
+
+    monkeypatch.setattr(datetime, "date", Tomorrow)
+    replay, later, _ = snapshot(read, comments=3)
+    assert meta["created"] != later["created"] and first == replay
+
+
+def test_distinct_snapshot_ids(read):
+    ids = {
+        snapshot(read)[0],
+        snapshot(read, ISSUE.replace(REPO, "team-1/other"))[0],
+        snapshot(read, title="Revision")[0],
+        snapshot(read, body="Revision")[0],
+        snapshot(read, state="closed")[0],
+        snapshot(read, PR, merged=False)[0],
+        snapshot(read, PR, state="closed", merged=False)[0],
+        snapshot(read, PR, state="closed", merged=True)[0],
+    }
+    assert len(ids) == 8
