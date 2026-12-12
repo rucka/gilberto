@@ -23,18 +23,56 @@ test('all localized routes are exported with translated page titles', async ({ r
   }
 })
 
+test('mobile landing controls support keyboard focus and language switching', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  await page.goto('/fr')
+  const header = page.locator('header')
+  const github = header.getByRole('link', { name: 'GitHub' })
+  await expect(github).toHaveAttribute('href', 'https://github.com/rucka/gilberto')
+  await expect(github.locator('svg')).toBeInViewport({ ratio: 1 })
+  const select = header.getByRole('combobox', { name: 'Langue' })
+  await expect(select).toBeInViewport({ ratio: 1 })
+  await expect(select.getByRole('option')).toHaveText([
+    '🇬🇧 English',
+    '🇮🇹 Italiano',
+    '🇪🇸 Español',
+    '🇩🇪 Deutsch',
+    '🇫🇷 Français',
+  ])
+  await expect(select.locator('option:checked')).toHaveText('🇫🇷 Français')
+  await page.keyboard.press('Tab')
+  await expect(select).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(github).toBeFocused()
+  await select.selectOption('en')
+  await expect(page).toHaveURL('/')
+  await expect(github).toBeVisible()
+  await expect(header.getByRole('combobox', { name: 'Language' })).toHaveValue('en')
+})
+
+test('the mobile docs sidebar switches languages', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto('/docs')
+  await page.getByRole('button', { name: 'Toggle Sidebar' }).click()
+  const select = page.getByRole('combobox', { name: 'Language' })
+  await expect(select).toBeInViewport({ ratio: 1 })
+  await select.selectOption('es')
+  await expect(page).toHaveURL('/es/docs')
+})
+
 test('keeps the docs route and canonical when switching languages', async ({ page }) => {
-  await page.goto('/docs/getting-started/install')
-  await page.getByRole('link', { name: 'Italiano', exact: true }).click()
-  await expect(page).toHaveURL('/it/docs/getting-started/install')
+  const path = '/docs/getting-started/install?from=home#install'
+  await page.goto(path)
+  await page.getByRole('combobox', { name: 'Language' }).selectOption('it')
+  await expect(page).toHaveURL('/it' + path)
   await expect(page.locator('h1')).toHaveText('Installazione')
   await expect(page.locator('html')).toHaveAttribute('lang', 'it')
   await expect(page.locator('head link[rel=alternate][hreflang=fr]').last()).toHaveAttribute(
     'href',
     /\/fr\/docs\/getting-started\/install$/,
   )
-  await page.getByRole('link', { name: 'Deutsch', exact: true }).click()
-  await expect(page).toHaveURL('/de/docs/getting-started/install')
+  await page.getByRole('combobox', { name: 'Lingua' }).selectOption('de')
+  await expect(page).toHaveURL('/de' + path)
   await page.goto('/de/docs/concepts/vault')
   await expect(page.locator('h1')).toHaveText('Vault')
   await expect(page.getByText('Diese Seite ist derzeit auf Englisch verfügbar.')).toHaveCount(0)
