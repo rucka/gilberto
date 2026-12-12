@@ -3,6 +3,7 @@ import json
 import re
 import runpy
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -59,8 +60,15 @@ def linear(profile, monkeypatch, capsys):
             requests.append(payload)
 
         def getresponse(self):
-            self.status, self.data = replies.pop(0)
+            reply = replies.pop(0)
+            if isinstance(reply, OSError):
+                raise reply
+            self.status, self.data, *headers = reply
+            self.headers = headers[0] if headers else {}
             return self
+
+        def getheader(self, name, default=None):
+            return self.headers.get(name, default)
 
         def read(self):
             return json.dumps(self.data).encode()
@@ -151,3 +159,96 @@ def test_matching_profile_verifies_workspace_and_project_before_issues(linear):
     assert re.search(r"project\s*\(\s*id:\s*\$\w+\s*\)\s*{\s*id\s+url\b", query)
     assert "String!" in query and PROJECT in requests[0]["variables"].values()
     assert "issues" not in query
+
+
+def issue(number, project=PROJECT):
+    return {
+        "id": f"10000000-0000-4000-8000-{number:012d}", "project": {"id": project},
+        "title": f"Task {number}", "state": {"name": "In Progress"},
+        "url": f"https://linear.app/acme/issue/ACM-{number}/task-{number}",
+        "updatedAt": "2026-12-01T10:00:00.000Z",
+    }
+
+
+def page(nodes, cursor=None, project=PROJECT):
+    issues = {"nodes": nodes, "pageInfo": {"hasNextPage": cursor is not None, "endCursor": cursor}}
+    return 200, {"data": {"project": {"id": project, "issues": issues}}}
+
+
+def test_reads_each_project_issue_once_across_overlapping_pages(linear):
+    invoke, _, requests, replies = linear
+    replies.extend([(200, {"data": ACCESS}), page([issue(1), issue(2)], "opaque+/="),
+                    page([issue(2), issue(3), issue(4, OTHER)])])
+    assert len(invoke()) == 3
+    _, first, second = requests
+    query = first["query"]
+    assert re.search(r"project\s*\(\s*id:\s*\$\w+\s*\)", query)
+    assert re.search(r"issues\s*\([^)]*includeArchived:\s*true", query)
+    assert re.search(r"after:\s*\$\w+", query) and "first:" in query
+    assert PROJECT in first["variables"].values()
+    assert "opaque+/=" in second["variables"].values() and PROJECT in second["variables"].values()
+    for field in ("nodes", "id", "title", "state", "name", "url", "updatedAt", "pageInfo", "hasNextPage", "endCursor"):
+        assert re.search(rf"\b{field}\b", query)
+
+
+def test_foreign_issues_are_excluded(linear):
+    invoke, _, requests, replies = linear
+    replies.extend([(200, {"data": ACCESS}), page([issue(1, OTHER)])])
+    assert invoke() == []
+    assert len(requests) == 2
+
+
+@pytest.mark.parametrize("late_page", [
+    page([issue(2)], "same"), page([issue(2)], ""), page(None), page([None]),
+    page([{"id": issue(2)["id"]}]), page([issue(2)], project=OTHER),
+    (200, {"data": {"project": {"id": PROJECT, "issues": {"nodes": []}}}}),
+    (200, {**page([issue(2)])[1], "errors": [{"message": TOKEN}]}),
+])
+def test_invalid_late_page_discards_every_issue(linear, late_page):
+    invoke, _, requests, replies = linear
+    replies.extend([(200, {"data": ACCESS}), page([issue(1)], "same"), late_page])
+    invoke("provider")
+    assert len(requests) == 3
+
+
+THROTTLED = {"errors": [{"message": TOKEN, "extensions": {"code": "RATELIMITED"}}]}
+
+
+@pytest.mark.parametrize("transient, code", [
+    (OSError(TOKEN), "provider"), ((503, {"message": TOKEN}), "provider"),
+    ((429, {"message": TOKEN}), "rate-limit"), ((400, THROTTLED), "rate-limit"),
+    ((200, THROTTLED), "rate-limit"),
+])
+def test_exhausted_retries_discard_all_pages(linear, monkeypatch, transient, code):
+    invoke, _, requests, replies = linear
+    delays = []
+    monkeypatch.setattr(time, "sleep", delays.append)
+    replies.extend([(200, {"data": ACCESS}), page([issue(1)], "next"), transient, transient, transient])
+    invoke(code)
+    assert len(requests) == 5 and requests[2] == requests[3] == requests[4]
+    assert len(delays) == 2 and 0 < delays[0] < delays[1] and sum(delays) < 120
+
+
+def test_transient_recovery_does_not_restart_capture(linear, monkeypatch):
+    invoke, _, requests, replies = linear
+    monkeypatch.setattr(time, "sleep", lambda delay: None)
+    replies.extend([(503, {}), (200, {"data": ACCESS}), page([issue(1)], "next"),
+                    (400, THROTTLED), page([issue(2)])])
+    assert len(invoke()) == 2
+    assert requests[0] == requests[1] and requests[3] == requests[4]
+
+
+def test_fetch_deadline_shared_across_pages(linear, monkeypatch):
+    invoke, _, requests, replies = linear
+    replies.extend([(200, {"data": ACCESS}), page([issue(1)], "next")])
+    monkeypatch.setattr(time, "monotonic", lambda: 120 if len(requests) >= 2 else 0)
+    invoke("provider")
+    assert len(requests) == 2
+
+
+def test_retry_after_beyond_fetch_deadline_stops_without_sleep(linear, monkeypatch):
+    invoke, _, requests, replies = linear
+    monkeypatch.setattr(time, "sleep", lambda delay: pytest.fail("retry exceeds Fetch deadline"))
+    replies.extend([(200, {"data": ACCESS}), (429, {}, {"Retry-After": "600"})])
+    invoke("rate-limit")
+    assert len(requests) == 2
