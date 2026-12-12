@@ -10,6 +10,7 @@ const PLUGINS = resolve(__dirname, '../../../../../plugins')
 const CONNECTORS = [
   'connector-media',
   'connector-internxt',
+  'connector-dropbox',
   'connector-caldav',
   'connector-google',
   'connector-substack',
