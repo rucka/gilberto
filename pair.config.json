@@ -1,6 +1,21 @@
 {
-  "workflowProfiles": {
-    "default": "economico-claude",
-    "files": ".pair/adoption/tech/workflow-profiles/*.json"
+  "skipRegistries": ["agents"],
+  "agents": {
+    "targets": ["claude", "codex"]
+  },
+  "defaultWorkflow": "delivery",
+  "workflows": {
+    "default": {
+      "configuration": {
+        "claude": "claude-medium",
+        "codex": "astra-6-3"
+      }
+    },
+    "full": {
+      "configuration": {
+        "claude": "claude-full",
+        "codex": "astra-6-3"
+      }
+    }
   }
 }
