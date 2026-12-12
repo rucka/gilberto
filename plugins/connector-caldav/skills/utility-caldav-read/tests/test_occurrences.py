@@ -147,6 +147,26 @@ def test_elapsed_hours_and_calendar_days_differ_before_overlap_filtering():
     assert read(fall, day=date(2026, 10, 26)) == []
 
 
+@pytest.mark.parametrize("duration, period_end, expected_end, overlaps", [
+    ("PT24H", "20260330T000000", "2026-03-30T00:00:00+02:00", False),
+    ("PT1H", "PT24H", "2026-03-30T01:00:00+02:00", True),
+])
+@pytest.mark.parametrize("day", [date(2026, 3, 29), date(2026, 3, 30)])
+def test_rdate_period_controls_end_and_overlap_across_dst(duration, period_end, expected_end, overlaps, day):
+    meeting = calendar(event("series", "DTSTART:20260322T000000", f"DURATION:{duration}",
+                             f"RDATE;VALUE=PERIOD:20260329T000000/{period_end}"))
+    occurrence = ("Busy", "2026-03-29T00:00:00+01:00", expected_end, False)
+    assert ranges(read(meeting, day=day)) == ([occurrence] if day.day == 29 or overlaps else [])
+
+
+def test_long_rdate_period_can_outlast_the_master_across_dst():
+    meeting = calendar(event("series", "DTSTART;TZID=Europe/Rome:20260322T000000", "DURATION:PT1H",
+                             "RDATE;VALUE=PERIOD;TZID=Europe/Rome:20260328T000000/P1DT24H,20260329T000000/P1D"))
+    assert ranges(read(meeting, day=date(2026, 3, 30))) == [
+        ("Busy", "2026-03-28T00:00:00+01:00", "2026-03-30T01:00:00+02:00", False),
+    ]
+
+
 @pytest.mark.parametrize("length", ["DURATION:P1DT2H", "DTEND;TZID=Europe/Rome:20260328T033000"])
 def test_recurrence_applies_days_then_elapsed_time_in_event_zone(length):
     from occurrences import normalize
