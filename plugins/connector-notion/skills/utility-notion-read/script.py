@@ -20,8 +20,9 @@ except ImportError:
 
 
 PAGE_LINK = re.compile(
-    r"https://(?:(?:www\.)?notion\.so|[a-z0-9][a-z0-9-]*\.notion\.site)/"
-    r"(?:[\w-]+/)?(?:[\w.%-]+-)?"
+    r"https://(?:app\.notion\.com/p/"
+    r"|(?:(?:www\.)?notion\.so|[a-z0-9][a-z0-9-]*\.notion\.site)/"
+    r"(?:[\w-]+/)?(?:[\w.%-]+-)?)"
     r"([a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})"
     r"(?:\?[\w.=&%+-]+)?(?:#[a-f0-9]{32})?", re.IGNORECASE | re.ASCII,
 )
