@@ -1,7 +1,7 @@
 ---
 title: "Connecteurs"
 description: "Connectez des services multimédias, un navigateur, Slack ou Google."
-sourceRevision: 6a57f02b6cdc
+sourceRevision: 0dfdfc6800a8
 ---
 
 > **Sécurité.** La confirmation est requise par défaut. Les exécutions sans surveillance n’écrivent jamais à l’extérieur du vault. Les secrets restent toujours hors du vault.
@@ -16,6 +16,7 @@ Pour comprendre le fonctionnement d’un connecteur, voir le [principe](/docs/co
 - [Actualiser l’agenda de Journey depuis CalDAV](https://github.com/rucka/gilberto/blob/main/plugins/connector-caldav/skills/utility-caldav-read/SKILL.md)
 - [Importer des articles publics de Substack](/docs/guides/connectors/substack)
 - [Enregistrer un fil de discussion Slack](/docs/guides/connectors/slack)
+- [Capturer le texte d’une discussion Telegram](https://github.com/rucka/gilberto/blob/main/plugins/connector-messaging/skills/utility-telegram-read/SKILL.md)
 
 ## État
 
@@ -27,11 +28,12 @@ Pour comprendre le fonctionnement d’un connecteur, voir le [principe](/docs/co
 | `connector-caldav` | Disponible ([configuration](https://github.com/rucka/gilberto/blob/main/plugins/connector-caldav/skills/utility-caldav-read/SKILL.md)) |
 | `connector-substack` | Disponible ([configuration](/docs/guides/connectors/substack)) |
 | `connector-github` | Disponible (`utility-github-read`) |
+| `connector-messaging` (Telegram) | Disponible ([configuration](https://github.com/rucka/gilberto/blob/main/plugins/connector-messaging/skills/utility-telegram-read/SKILL.md)) |
 | `connector-google` | Disponible — [Google Agenda](/docs/guides/connectors/google-calendar) |
 | `connector-slack` | Disponible ([configuration](/docs/guides/connectors/slack)) |
 | Gmail | **Prévu** ([#5](https://github.com/rucka/gilberto/issues/5)) |
 | Google Drive | **Prévu** |
 | `connector-notion` | Disponible ([`utility-notion-read`](https://github.com/rucka/gilberto/blob/main/plugins/connector-notion/skills/utility-notion-read/SKILL.md)) |
-| `connector-messaging` (Telegram, WhatsApp Business) | **Prévu** ([#67](https://github.com/rucka/gilberto/issues/67)) |
+| `connector-messaging` (WhatsApp Business) | **Prévu** |
 
 ACT peut planifier des [messages Slack](/docs/guides/act/send-a-slack-message) et des [brouillons Gmail](/docs/guides/act/draft-a-gmail). Les utilitaires qui exécutent ces actions sont **prévus**.

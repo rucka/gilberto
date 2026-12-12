@@ -51,6 +51,11 @@
       "description": "Read one Slack channel thread from its permalink"
     },
     {
+      "name": "connector-messaging",
+      "source": "./plugins/connector-messaging",
+      "description": "Capture text messages from an authorized Telegram chat"
+    },
+    {
       "name": "connector-notion",
       "source": "./plugins/connector-notion",
       "description": "Capture a shared Notion page as a scoped Markdown reference"

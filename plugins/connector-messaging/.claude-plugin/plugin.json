@@ -1,0 +1,7 @@
+{
+  "name": "connector-messaging",
+  "description": "Capture text messages from an authorized Telegram chat.",
+  "author": { "name": "rucka" },
+  "skills": ["./skills/utility-telegram-read"],
+  "gilberto": { "kind": "connector" }
+}

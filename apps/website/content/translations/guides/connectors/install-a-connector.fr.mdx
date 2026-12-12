@@ -1,7 +1,7 @@
 ---
 title: "Installer un connecteur"
 description: "Ajoutez un connecteur, associez un compte à un périmètre et conservez son secret hors du vault."
-sourceRevision: 0cf1d8d8253c
+sourceRevision: 61c149c74c18
 ---
 
 Prérequis — `gilberto-core`.
@@ -62,7 +62,39 @@ secret: keychain:gilberto/notion/work
 ---
 ```
 
-Les connecteurs [multimédia](/docs/guides/connectors/media), [navigateur](/docs/guides/connectors/browser), [Google Agenda](/docs/guides/connectors/google-calendar), [Substack](/docs/guides/connectors/substack), [Slack](/docs/guides/connectors/slack), [Notion](https://github.com/rucka/gilberto/blob/main/plugins/connector-notion/skills/utility-notion-read/SKILL.md), [GitHub](https://github.com/rucka/gilberto/blob/main/plugins/connector-github/skills/utility-github-read/SKILL.md), [CalDAV](https://github.com/rucka/gilberto/blob/main/plugins/connector-caldav/skills/utility-caldav-read/SKILL.md) et [Internxt](/docs/guides/connectors/internxt) sont disponibles. Consultez le tableau complet dans le [récapitulatif des connecteurs](/docs/guides/connectors).
+Les connecteurs [multimédia](/docs/guides/connectors/media), [navigateur](/docs/guides/connectors/browser), [Telegram](https://github.com/rucka/gilberto/blob/main/plugins/connector-messaging/skills/utility-telegram-read/SKILL.md), [Google Agenda](/docs/guides/connectors/google-calendar), [Substack](/docs/guides/connectors/substack), [Slack](/docs/guides/connectors/slack), [Notion](https://github.com/rucka/gilberto/blob/main/plugins/connector-notion/skills/utility-notion-read/SKILL.md), [GitHub](https://github.com/rucka/gilberto/blob/main/plugins/connector-github/skills/utility-github-read/SKILL.md), [CalDAV](https://github.com/rucka/gilberto/blob/main/plugins/connector-caldav/skills/utility-caldav-read/SKILL.md) et [Internxt](/docs/guides/connectors/internxt) sont disponibles. Consultez le tableau complet dans le [récapitulatif des connecteurs](/docs/guides/connectors).
+
+## Capturer le texte d’une discussion Telegram
+
+Exécutez `/plugin install connector-messaging@gilberto`, puis `gilberto plugin install connector-messaging` dans le vault. Suivez le [guide Telegram](https://github.com/rucka/gilberto/blob/main/plugins/connector-messaging/skills/utility-telegram-read/SKILL.md) pour stocker le jeton du bot hors du vault. Remplacez `-123` dans les deux fichiers par l’identifiant exact de la discussion, signe compris.
+
+`anatomy/integrations/telegram/work.md`
+
+```yaml
+---
+type: integration
+provider: telegram
+profile: work
+channels: [-123]
+secret: keychain:gilberto/telegram/work
+---
+```
+
+`anatomy/playbooks/intelligence/sources/telegram.md`
+
+````markdown
+```yaml
+"telegram://chat/-123":
+  provider: telegram
+  profile: work
+```
+````
+
+Exécutez deux fois `gilberto-capability-fetch --pillar=intelligence --source=telegram` avec un message de test. Le premier passage crée une note dans `_ingest/`. Le second indique `already-fetched` sans modifier la note ni `_state.json`.
+
+Les paramètres de confidentialité du bot limitent les messages visibles. Telegram conserve les mises à jour pendant 24 heures au maximum. La lecture couvre les 100 plus anciennes en attente, toutes discussions confondues, sans accusé de réception. Un lot complet peut masquer de nouveaux messages.
+
+En cas de `PROFILE_UNRESOLVED`, vérifiez le profil choisi. Pour `UTILITY_ERROR`, vérifiez la discussion autorisée et le jeton (`auth`), patientez (`rate-limit`) ou vérifiez la connexion et les conflits de webhook (`provider`).
 
 ## Dépannage
 

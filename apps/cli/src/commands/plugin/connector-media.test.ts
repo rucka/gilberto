@@ -14,6 +14,7 @@ const CONNECTORS = [
   'connector-google',
   'connector-substack',
   'connector-slack',
+  'connector-messaging',
   'connector-notion',
 ]
 

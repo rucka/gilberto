@@ -61,7 +61,39 @@ secret: keychain:gilberto/notion/work
 ---
 ```
 
-Shipped connectors: [media](/docs/guides/connectors/media), [browser](/docs/guides/connectors/browser), [Internxt](/docs/guides/connectors/internxt), [Slack](/docs/guides/connectors/slack), [Notion](https://github.com/rucka/gilberto/blob/main/plugins/connector-notion/skills/utility-notion-read/SKILL.md), [GitHub](https://github.com/rucka/gilberto/blob/main/plugins/connector-github/skills/utility-github-read/SKILL.md), [CalDAV](https://github.com/rucka/gilberto/blob/main/plugins/connector-caldav/skills/utility-caldav-read/SKILL.md), [Google Calendar](/docs/guides/connectors/google-calendar) and [Substack](/docs/guides/connectors/substack). The full status table is on the [connectors index](/docs/guides/connectors).
+Shipped connectors: [media](/docs/guides/connectors/media), [browser](/docs/guides/connectors/browser), [Internxt](/docs/guides/connectors/internxt), [Slack](/docs/guides/connectors/slack), [Notion](https://github.com/rucka/gilberto/blob/main/plugins/connector-notion/skills/utility-notion-read/SKILL.md), [GitHub](https://github.com/rucka/gilberto/blob/main/plugins/connector-github/skills/utility-github-read/SKILL.md), [CalDAV](https://github.com/rucka/gilberto/blob/main/plugins/connector-caldav/skills/utility-caldav-read/SKILL.md), [Telegram](https://github.com/rucka/gilberto/blob/main/plugins/connector-messaging/skills/utility-telegram-read/SKILL.md), [Google Calendar](/docs/guides/connectors/google-calendar) and [Substack](/docs/guides/connectors/substack). The full status table is on the [connectors index](/docs/guides/connectors).
+
+## Capture text from a Telegram chat
+
+Run `/plugin install connector-messaging@gilberto`, then `gilberto plugin install connector-messaging` in the vault. Follow the [Telegram setup](https://github.com/rucka/gilberto/blob/main/plugins/connector-messaging/skills/utility-telegram-read/SKILL.md) to store the bot token outside the vault. Replace `-123` in both files with the exact signed chat ID.
+
+`anatomy/integrations/telegram/work.md`
+
+```yaml
+---
+type: integration
+provider: telegram
+profile: work
+channels: [-123]
+secret: keychain:gilberto/telegram/work
+---
+```
+
+`anatomy/playbooks/intelligence/sources/telegram.md`
+
+````markdown
+```yaml
+"telegram://chat/-123":
+  provider: telegram
+  profile: work
+```
+````
+
+Run `gilberto-capability-fetch --pillar=intelligence --source=telegram` twice on one test message. Expect one `_ingest/` note, then `already-fetched` with the note and `_state.json` unchanged.
+
+Bot privacy settings limit visibility. Telegram retains updates for at most 24 hours. Fetch reads up to 100 oldest pending updates across chats without acknowledging them. A full batch can hide newer messages.
+
+Check profile selection for `PROFILE_UNRESOLVED`. For `UTILITY_ERROR`, check the allowed chat and token (`auth`), wait (`rate-limit`) or check connectivity and webhook conflicts (`provider`).
 
 ## Troubleshooting
 
