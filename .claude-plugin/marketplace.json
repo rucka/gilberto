@@ -56,6 +56,11 @@
       "description": "Capture text messages from an authorized Telegram chat"
     },
     {
+      "name": "connector-linear",
+      "source": "./plugins/connector-linear",
+      "description": "Read issue status for a configured Linear project"
+    },
+    {
       "name": "projects-editorial",
       "source": "./plugins/projects-editorial",
       "description": "Gilberto editorial project workflows (LinkedIn engagement ingest)"
