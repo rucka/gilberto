@@ -98,6 +98,17 @@ First & last
     assert b"Authorization" not in request and b"Cookie" not in request
 
 
+def test_empty_content_keeps_excerpt(feed):
+    run, _, _ = feed
+    rss = f"""<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel>
+    <item><link>{POST}</link><pubDate>Mon, 02 Nov 2026 10:00:00 GMT</pubDate>
+    <description><![CDATA[<p>Summary excerpt</p>]]></description>
+    <content:encoded><![CDATA[<p></p>]]></content:encoded></item>
+    </channel></rss>""".encode()
+    item, = run(response(body=rss))["items"]
+    assert item["markdown"].endswith("\nSummary excerpt\n")
+
+
 def test_redirect_empty_channel(feed):
     run, requests, _ = feed
     assert run(response(301, location="https://alias.example/feed"), response()) == {"items": []}
