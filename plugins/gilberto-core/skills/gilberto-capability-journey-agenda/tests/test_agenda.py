@@ -176,3 +176,15 @@ def test_missing_agenda_precedes_unclosed_fence(tmp_path, note):
     assert refresh(tmp_path, [event("1", "Meeting")])
     text = note.read_text()
     assert text.endswith(example) and "Meeting" in text.split("~~~~")[0]
+
+
+@pytest.mark.parametrize("eol", [b"\n", b"\r\n"])
+def test_unchanged_final_marker_without_newline_preserves_bytes_and_mtime(tmp_path, note, eol):
+    events = [event("1", "Meeting")]
+    refresh(tmp_path, events)
+    before = note.read_bytes().rstrip(b"\n").replace(b"\n", eol)
+    assert before.endswith(b"-->")
+    note.write_bytes(before)
+    os.utime(note, (1, 1))
+    assert refresh(tmp_path, events) is False
+    assert note.read_bytes() == before and note.stat().st_mtime_ns == 1_000_000_000
