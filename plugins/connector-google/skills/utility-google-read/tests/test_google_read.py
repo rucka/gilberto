@@ -3,7 +3,7 @@ import os
 import runpy
 import subprocess
 import sys
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
@@ -63,9 +63,9 @@ class Calendar:
             raise page
         return page
 
-    def read(self, day=DAY):
+    def read(self, day=DAY, zone=ROME):
         reader = runpy.run_path(str(SKILL / "script.py"))
-        return reader["read_day"]("google:work", CALENDAR, day, ROME)
+        return reader["read_day"]("google:work", CALENDAR, day, zone)
 
 
 @pytest.fixture
@@ -137,12 +137,40 @@ def test_exclusive_midnights_and_hidden_all_day(calendar):
     (date(2026, 10, 25), "2026-10-24T22:00:00Z", "2026-10-25T23:00:00Z"),
 ])
 def test_local_day_across_dst(calendar, day, start, end):
-    calendar.pages = [HttpError(503), {"items": []}]
-    assert calendar.read(day) == []
+    lower, upper = datetime.fromisoformat(start), datetime.fromisoformat(end)
+    before = (lower - timedelta(hours=1)).isoformat()
+    after = (upper + timedelta(hours=1)).isoformat()
+    calendar.pages = [HttpError(503), {"items": [
+        event("before", before, start),
+        event("first", start, (lower + timedelta(minutes=1)).isoformat()),
+        event("last", (upper - timedelta(minutes=1)).isoformat(), end),
+        event("after", end, after),
+    ]}]
+    assert [item["id"] for item in calendar.read(day)] == ["first", "last"]
     first, retry = calendar.calls
     assert first == retry
-    assert datetime.fromisoformat(first["timeMin"]) == datetime.fromisoformat(start)
-    assert datetime.fromisoformat(first["timeMax"]) == datetime.fromisoformat(end)
+    assert datetime.fromisoformat(first["timeMin"]) <= lower
+    assert datetime.fromisoformat(first["timeMax"]) >= upper
+
+
+@pytest.mark.parametrize("local, source", [
+    ("Pacific/Kiritimati", "Pacific/Honolulu"),
+    ("Pacific/Honolulu", "Pacific/Kiritimati"),
+])
+def test_all_day_across_date_line(calendar, monkeypatch, local, source):
+    def list_events(**params):
+        lower = datetime.fromisoformat(params["timeMin"])
+        upper = datetime.fromisoformat(params["timeMax"])
+        items = []
+        for offset in (-1, 0, 1):
+            start = datetime(2026, 12, 12, tzinfo=ZoneInfo(source)) + timedelta(days=offset)
+            end = start + timedelta(days=1)
+            if start < upper and end > lower:
+                items.append(dict(id=str(offset), start={"date": str(start.date())}, end={"date": str(end.date())}))
+        return SimpleNamespace(execute=lambda: {"items": items})
+
+    monkeypatch.setattr(calendar, "list", list_events)
+    assert [item["id"] for item in calendar.read(zone=ZoneInfo(local))] == ["0"]
 
 
 @pytest.mark.parametrize("failure, code, attempts", [
