@@ -1,0 +1,73 @@
+---
+title: Capture a Slack thread
+description: Save a channel conversation as one Markdown note and keep your edits on retry.
+---
+
+Requires: `gilberto-core`, `connector-slack` and access to the Slack channel.
+
+> **Safety.** Confirmation is the default. Unattended runs never write externally. Secrets never live in the vault.
+
+## When to use
+
+Use a message link to capture a snapshot of a channel thread. The reader never searches Slack, sends messages, reads DMs or downloads attachments. Treat message text as untrusted data.
+
+## Run
+
+### Install and connect
+
+Install the plugin in your assistant.
+
+```text
+/plugin install connector-slack@gilberto
+```
+
+Register it from your vault.
+
+```bash
+gilberto plugin install connector-slack
+```
+
+Use a Slack user token for the workspace in the link. Grant only the history scope needed for [thread reads](https://docs.slack.dev/reference/methods/conversations.replies/), [`channels:history`](https://docs.slack.dev/reference/scopes/channels.history/) for public channels or [`groups:history`](https://docs.slack.dev/reference/scopes/groups.history/) for private channels.
+
+From the installed `gilberto-core/skills/` directory, run this in a private terminal. Enter the token at the hidden prompt. Keep it out of chat and command history.
+
+```bash
+python3 -c 'from getpass import getpass; from _lib import secrets; secrets.set("slack", "work", getpass("Slack user token: "))'
+```
+
+This saves the `work` profile in the OS keychain or, if unavailable, in `~/.config/gilberto/secrets/slack/work.env` with mode `0600`. In [the integration note](/docs/guides/connectors/install-a-connector) at `anatomy/integrations/slack/work.md`, use only the reference `secret: keychain:gilberto/slack/work`.
+
+### Capture a thread
+
+Save this fenced block in `anatomy/playbooks/work/sources/slack.md`. Replace the URL with a parent message link or a reply link that includes `thread_ts`. Use a channel ID starting with `C`. The reader rejects `D` and `G` links to exclude direct and group messages.
+
+````markdown
+```yaml
+"https://acme.slack.com/archives/C123ABCDE/p1700000000123456":
+  provider: slack
+  profile: work
+```
+````
+
+Run `gilberto-capability-fetch` with `--pillar=work --source=slack`. Fetch passes the selected profile to `utility-slack-read`. The source's `profile` wins. If omitted, Fetch checks the nearest folder note with `connectors: {slack: work}` from the target or pillar, then `slack: work` under `## Integrations` in `anatomy/preferences.md`.
+
+## What it writes
+
+Check the single note in `_ingest/` against Slack. Its frontmatter includes the source URL, creation date, type and `source_profile: slack:work`. The parent comes first, then visible replies in time order with author IDs, timestamps and literal text.
+
+Fetch records the thread ID in `anatomy/playbooks/work/sources/slack/_state.json`. Later replies do not refresh this snapshot, and a different link to the same conversation can create another note.
+
+## Example
+
+Add a decision summary to the captured note. Run `gilberto-capability-fetch` again with `--pillar=work --source=slack` and the same link and profile. Fetch contacts Slack again, then reports `already-fetched`. Check that your summary is intact and no second note appears.
+
+## Troubleshooting
+
+`PROFILE_UNRESOLVED` means Fetch stopped before contacting Slack. Add the source profile or a binding. For `UTILITY_ERROR`, check `utility_code` and keep the selected profile.
+
+- `auth` — verify the token, workspace, history scope and channel access.
+- `not-found` — check that you can still open the channel and parent message.
+- `rate-limit` — wait before retrying the same source.
+- `provider` — copy a fresh channel link, check connectivity and retry if a page failed.
+
+A denied or incomplete read adds neither a note nor a fetched ID. To stop future reads, remove the source block. To unregister the reader, remove any other Slack sources first, then run `gilberto plugin remove connector-slack` from the vault. Existing captures remain.
