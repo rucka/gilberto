@@ -12,6 +12,7 @@ const CONNECTORS = [
   'connector-internxt',
   'connector-caldav',
   'connector-substack',
+  'connector-slack',
   'connector-messaging',
 ]
 

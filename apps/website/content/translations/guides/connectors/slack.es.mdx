@@ -1,0 +1,74 @@
+---
+title: "Capturar un hilo de Slack"
+description: "Guarda una conversación de un canal en una sola nota Markdown y conserva tus cambios al repetir la captura."
+sourceRevision: 13e2630aa46f
+---
+
+Necesitas `gilberto-core`, `connector-slack` y acceso al canal de Slack.
+
+> **Seguridad.** Se pide confirmación por defecto. Las ejecuciones sin supervisión nunca escriben fuera. Los secretos quedan fuera del vault.
+
+## Cuándo usarlo
+
+Usa el enlace a un mensaje para guardar el hilo de un canal tal como está en ese momento. El lector no busca en Slack, no envía mensajes, no lee mensajes directos ni descarga archivos adjuntos. Trata el texto de los mensajes como datos no fiables.
+
+## Ejecución
+
+### Instalar y conectar el plugin
+
+Instala el plugin en tu asistente.
+
+```text
+/plugin install connector-slack@gilberto
+```
+
+Regístralo desde el vault.
+
+```bash
+gilberto plugin install connector-slack
+```
+
+Usa un token de usuario de Slack del espacio de trabajo que indica el enlace. Para [leer hilos](https://docs.slack.dev/reference/methods/conversations.replies/), concede solo el permiso de historial necesario, [`channels:history`](https://docs.slack.dev/reference/scopes/channels.history/) para canales públicos o [`groups:history`](https://docs.slack.dev/reference/scopes/groups.history/) para canales privados.
+
+En una terminal privada, ejecuta este comando desde el directorio `gilberto-core/skills/` de la instalación. Introduce el token cuando se te solicite. Los caracteres permanecerán ocultos. Evita que el token aparezca en el chat o en el historial de comandos.
+
+```bash
+python3 -c 'from getpass import getpass; from _lib import secrets; secrets.set("slack", "work", getpass("Slack user token: "))'
+```
+
+El token del perfil `work` se guarda en el llavero del sistema operativo o, si no está disponible, en `~/.config/gilberto/secrets/slack/work.env` con permisos `0600`. En la [nota de integración](/docs/guides/connectors/install-a-connector) de `anatomy/integrations/slack/work.md` incluye solo la referencia `secret: keychain:gilberto/slack/work`.
+
+### Capturar un hilo
+
+Guarda este bloque con sus delimitadores en `anatomy/playbooks/work/sources/slack.md`. Sustituye la URL por el enlace al mensaje inicial o por un enlace a una respuesta que incluya `thread_ts`. Usa un ID de canal que comience por `C`. El lector rechaza los enlaces con ID `D` y `G` para excluir los mensajes directos y de grupo.
+
+````markdown
+```yaml
+"https://acme.slack.com/archives/C123ABCDE/p1700000000123456":
+  provider: slack
+  profile: work
+```
+````
+
+Ejecuta `gilberto-capability-fetch` con `--pillar=work --source=slack`. Fetch pasa el perfil seleccionado a `utility-slack-read`. El campo `profile` de la fuente tiene prioridad. Si falta, Fetch busca `connectors: {slack: work}` en la nota de carpeta más cercana desde el destino o el pilar y luego `slack: work` bajo `## Integrations` en `anatomy/preferences.md`.
+
+## Datos escritos
+
+Compara la única nota de `_ingest/` con Slack. El frontmatter incluye la URL de origen, la fecha de creación, el tipo y `source_profile: slack:work`. Aparece primero el mensaje inicial, seguido de las respuestas visibles en orden cronológico, con los ID de los autores, las marcas de tiempo y el texto literal.
+
+Fetch registra el ID del hilo en `anatomy/playbooks/work/sources/slack/_state.json`. Las respuestas posteriores no actualizan la captura. Otro enlace a la misma conversación puede crear una segunda nota.
+
+## Ejemplo
+
+Añade un resumen de las decisiones a la nota. Vuelve a ejecutar `gilberto-capability-fetch` con `--pillar=work --source=slack`, el mismo enlace y el mismo perfil. Fetch vuelve a consultar Slack e indica `already-fetched`. Comprueba que se conserva el resumen y que no aparece otra nota.
+
+## Solución de problemas
+
+`PROFILE_UNRESOLVED` indica que Fetch se detuvo antes de contactar con Slack. Añade el perfil a la fuente o crea una asociación. Si aparece `UTILITY_ERROR`, consulta `utility_code` y conserva el perfil seleccionado.
+
+- `auth` — comprueba el token, el espacio de trabajo, el permiso de historial y el acceso al canal.
+- `not-found` — comprueba que aún puedas abrir el canal y el mensaje inicial.
+- `rate-limit` — espera antes de volver a intentarlo con la misma fuente.
+- `provider` — vuelve a copiar el enlace del canal, comprueba la conexión y repite la operación si falló la lectura de alguna página.
+
+Si se deniega la lectura o queda incompleta, no se añade ninguna nota ni se registra el ID. Para detener las lecturas futuras, elimina el bloque de la fuente. Para dar de baja el lector, elimina primero las demás fuentes de Slack y ejecuta `gilberto plugin remove connector-slack` desde el vault. Las capturas anteriores se conservan.

@@ -1,0 +1,74 @@
+---
+title: "Acquisire un thread di Slack"
+description: "Salva una conversazione di un canale in un’unica nota Markdown e conserva le modifiche quando ripeti l’acquisizione."
+sourceRevision: 13e2630aa46f
+---
+
+Servono `gilberto-core`, `connector-slack` e l’accesso al canale Slack.
+
+> **Sicurezza.** La conferma è predefinita. Le esecuzioni senza supervisione non scrivono mai all’esterno. I segreti restano fuori dal vault.
+
+## Quando usarlo
+
+Usa il link di un messaggio per salvare il thread di un canale così com’è in quel momento. Il lettore non esegue ricerche su Slack, non invia messaggi, non legge messaggi diretti e non scarica allegati. Tratta il testo dei messaggi come dati non attendibili.
+
+## Esecuzione
+
+### Installare e collegare il plugin
+
+Installa il plugin nel tuo assistente.
+
+```text
+/plugin install connector-slack@gilberto
+```
+
+Registralo dal vault.
+
+```bash
+gilberto plugin install connector-slack
+```
+
+Usa un token utente Slack dell’area di lavoro indicata nel link. Per [leggere i thread](https://docs.slack.dev/reference/methods/conversations.replies/), concedi solo il permesso necessario per la cronologia, [`channels:history`](https://docs.slack.dev/reference/scopes/channels.history/) per i canali pubblici o [`groups:history`](https://docs.slack.dev/reference/scopes/groups.history/) per quelli privati.
+
+Apri un terminale privato nella directory `gilberto-core/skills/` dell’installazione ed esegui il comando seguente. Inserisci il token quando richiesto. I caratteri restano nascosti. Tieni il token fuori dalla chat e dalla cronologia dei comandi.
+
+```bash
+python3 -c 'from getpass import getpass; from _lib import secrets; secrets.set("slack", "work", getpass("Slack user token: "))'
+```
+
+Il token del profilo `work` viene salvato nel portachiavi del sistema operativo oppure, se non disponibile, in `~/.config/gilberto/secrets/slack/work.env` con permessi `0600`. Nella [nota di integrazione](/docs/guides/connectors/install-a-connector) in `anatomy/integrations/slack/work.md` inserisci solo il riferimento `secret: keychain:gilberto/slack/work`.
+
+### Acquisire un thread
+
+Salva questo blocco, inclusi i delimitatori, in `anatomy/playbooks/work/sources/slack.md`. Sostituisci l’URL con il link al messaggio iniziale o a una risposta che includa `thread_ts`. Usa un ID di canale che inizi con `C`. Il lettore rifiuta i link con ID `D` e `G` per escludere i messaggi diretti e di gruppo.
+
+````markdown
+```yaml
+"https://acme.slack.com/archives/C123ABCDE/p1700000000123456":
+  provider: slack
+  profile: work
+```
+````
+
+Esegui `gilberto-capability-fetch` con `--pillar=work --source=slack`. Fetch passa il profilo selezionato a `utility-slack-read`. Il campo `profile` della fonte ha la precedenza. Se manca, Fetch cerca `connectors: {slack: work}` nella nota di cartella più vicina a partire dalla destinazione o dal pilastro, poi `slack: work` sotto `## Integrations` in `anatomy/preferences.md`.
+
+## Dati scritti
+
+Confronta l’unica nota in `_ingest/` con Slack. Il frontmatter contiene l’URL della fonte, la data di creazione, il tipo e `source_profile: slack:work`. Al messaggio iniziale seguono le risposte visibili in ordine cronologico, con ID degli autori, timestamp e testo originale.
+
+Fetch registra l’ID del thread in `anatomy/playbooks/work/sources/slack/_state.json`. Le nuove risposte non aggiornano la nota. Un altro link alla stessa conversazione può creare una seconda nota.
+
+## Esempio
+
+Aggiungi alla nota un riepilogo delle decisioni. Ripeti `gilberto-capability-fetch` con `--pillar=work --source=slack`, lo stesso link e lo stesso profilo. Fetch contatta di nuovo Slack e segnala `already-fetched`. Verifica che il riepilogo sia intatto e che non ci sia una seconda nota.
+
+## Risoluzione dei problemi
+
+Con `PROFILE_UNRESOLVED` Fetch si è fermato prima di contattare Slack. Indica il profilo nella fonte o aggiungi un’associazione. Per `UTILITY_ERROR` controlla `utility_code` e mantieni il profilo selezionato.
+
+- `auth` — verifica il token, l’area di lavoro, il permesso per la cronologia e l’accesso al canale.
+- `not-found` — verifica di poter ancora aprire il canale e il messaggio iniziale.
+- `rate-limit` — attendi prima di riprovare con la stessa fonte.
+- `provider` — copia di nuovo il link del canale, controlla la connessione e riprova se una pagina non è stata caricata.
+
+Una lettura negata o incompleta non aggiunge né una nota né un ID all’elenco degli elementi acquisiti. Per interrompere le letture, elimina il blocco della fonte. Per rimuovere il lettore, elimina prima le altre fonti Slack, poi esegui `gilberto plugin remove connector-slack` dal vault. Le note già acquisite restano nel vault.

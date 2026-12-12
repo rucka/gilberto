@@ -41,6 +41,11 @@
       "description": "Read a GitHub issue or pull request"
     },
     {
+      "name": "connector-slack",
+      "source": "./plugins/connector-slack",
+      "description": "Read one Slack channel thread from its permalink"
+    },
+    {
       "name": "connector-messaging",
       "source": "./plugins/connector-messaging",
       "description": "Capture text messages from an authorized Telegram chat"

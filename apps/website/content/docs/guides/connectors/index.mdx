@@ -13,6 +13,7 @@ How a connector works: the [concept](/docs/concepts/connectors) and the [connect
 - [Import a document from Internxt Drive](/docs/guides/connectors/internxt)
 - [Refresh a Journey agenda from CalDAV](https://github.com/rucka/gilberto/blob/main/plugins/connector-caldav/skills/utility-caldav-read/SKILL.md)
 - [Capture public Substack posts](/docs/guides/connectors/substack)
+- [Capture a Slack thread](/docs/guides/connectors/slack)
 - [Capture text from a Telegram chat](https://github.com/rucka/gilberto/blob/main/plugins/connector-messaging/skills/utility-telegram-read/SKILL.md)
 
 ## Status
@@ -27,8 +28,8 @@ How a connector works: the [concept](/docs/concepts/connectors) and the [connect
 | `connector-github` | Shipped (`utility-github-read`) |
 | `connector-messaging` (Telegram) | Shipped: [setup](https://github.com/rucka/gilberto/blob/main/plugins/connector-messaging/skills/utility-telegram-read/SKILL.md) |
 | `connector-google` (Gmail, Calendar, Drive) | **Planned** ([#27](https://github.com/rucka/gilberto/issues/27)) |
-| `connector-slack` (read, send) | **Planned** ([#64](https://github.com/rucka/gilberto/issues/64)) |
+| `connector-slack` | Shipped: [thread capture](/docs/guides/connectors/slack) |
 | `connector-notion` | **Planned** ([#65](https://github.com/rucka/gilberto/issues/65)) |
 | `connector-messaging` (WhatsApp Business) | **Planned** |
 
-Planned connectors have no setup page yet; the ACT flow for [Slack](/docs/guides/act/send-a-slack-message) and [Gmail](/docs/guides/act/draft-a-gmail) is shipped and waits for their utilities.
+ACT can plan [Slack messages](/docs/guides/act/send-a-slack-message) and [Gmail drafts](/docs/guides/act/draft-a-gmail). The utilities that perform those actions are **Planned**.

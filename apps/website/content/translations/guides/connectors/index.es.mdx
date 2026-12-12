@@ -1,7 +1,7 @@
 ---
 title: "Conectores"
 description: "Conecta servicios multimedia, navegadores, Slack y Google."
-sourceRevision: 946fd9496a04
+sourceRevision: 2aa372c5e73a
 ---
 
 > **Seguridad.** Se pide confirmación por defecto. Las ejecuciones sin supervisión nunca escriben fuera. Los secretos quedan fuera del vault.
@@ -14,6 +14,7 @@ Para entender cómo funciona un conector, consulta el [concepto](/docs/concepts/
 - [Importar un documento de Internxt Drive](/docs/guides/connectors/internxt)
 - [Actualizar la agenda de Journey desde CalDAV](https://github.com/rucka/gilberto/blob/main/plugins/connector-caldav/skills/utility-caldav-read/SKILL.md)
 - [Capturar publicaciones públicas de Substack](/docs/guides/connectors/substack)
+- [Capturar un hilo de Slack](/docs/guides/connectors/slack)
 - [Capturar texto de un chat de Telegram](https://github.com/rucka/gilberto/blob/main/plugins/connector-messaging/skills/utility-telegram-read/SKILL.md)
 
 ## Estado
@@ -28,8 +29,8 @@ Para entender cómo funciona un conector, consulta el [concepto](/docs/concepts/
 | `connector-github` | Disponible (`utility-github-read`) |
 | `connector-messaging` (Telegram) | Disponible, consulta [configuración](https://github.com/rucka/gilberto/blob/main/plugins/connector-messaging/skills/utility-telegram-read/SKILL.md) |
 | `connector-google` (Gmail, Calendar, Drive) | **Previsto** ([#27](https://github.com/rucka/gilberto/issues/27)) |
-| `connector-slack` (lectura y envío) | **Previsto** ([#64](https://github.com/rucka/gilberto/issues/64)) |
+| `connector-slack` | Disponible, consulta [configuración](/docs/guides/connectors/slack) |
 | `connector-notion` | **Previsto** ([#65](https://github.com/rucka/gilberto/issues/65)) |
 | `connector-messaging` (WhatsApp Business) | **Previsto** |
 
-Los conectores previstos aún no tienen guía de configuración. El flujo ACT para [Slack](/docs/guides/act/send-a-slack-message) y [Gmail](/docs/guides/act/draft-a-gmail) está disponible a la espera de sus utilidades.
+ACT puede planificar [mensajes de Slack](/docs/guides/act/send-a-slack-message) y [borradores de Gmail](/docs/guides/act/draft-a-gmail). Las utilidades que ejecutan estas acciones están **previstas**.
