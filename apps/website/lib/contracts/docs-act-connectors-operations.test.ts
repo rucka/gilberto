@@ -15,6 +15,7 @@ const CONNECTORS = [
   'install-a-connector',
   'media',
   'browser',
+  'dropbox',
   'internxt',
   'substack',
   'slack',
