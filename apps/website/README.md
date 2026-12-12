@@ -49,9 +49,7 @@ English remains at `/` and `/docs`. Italian, Spanish, German and French use `/it
 - Edit landing copy in `lib/landing-copy.ts` and navigation or search labels in `lib/locales.ts`.
 - For a source such as `content/docs/getting-started/install.mdx`, add `content/translations/getting-started/install.it.mdx`. Keep the same slug and preserve commands, flags, product names and file paths.
 - Set `sourceRevision` to the first 12 hexadecimal characters of the English file’s SHA-256 hash after checking the translation against the current source. Use `shasum -a 256 content/docs/getting-started/install.mdx` to get that hash. Keep the revision unchanged until a reviewer checks the update.
-- Use relative-to-origin links such as `/docs/getting-started/quickstart` for the matching page in the current locale. Use the full English URL when intentionally referring readers to the English edition.
+- Use relative-to-origin links such as `/docs/getting-started/quickstart` for the matching page in the current locale. For a link to a heading, use the fragment from the target locale. Use the full English URL for an intentional link to the English edition.
 - Run `pnpm --filter @gilberto/website docs:translations` to see coverage and stale files. CI publishes the report with its docs staleness check. Missing translations fall back to English and stay visible in the report.
-
-The first translated sections cover the landing, documentation home, Getting Started, installation and the quickstart. Review remaining pages in batches and check the exported routes before publishing.
 
 Keep `gilberto`, `Claude Code`, command names and paths unchanged. Use `vault` in all languages and use the existing localized names for installation and quickstart. Check terminology against the neighboring pages and verify commands and links in the preview before merging. CI publishes the resulting static export through the existing website workflow.
