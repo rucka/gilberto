@@ -133,6 +133,13 @@ def test_never_follows_redirects_or_reads_totals_for_invalid_campaign(api, respo
     assert calls == [PATH]
 
 
+@pytest.mark.parametrize("char", ["\x00", "\x85", "\u2028", "\u2029", "\u202e", "\ud800"])
+def test_unsafe_campaign_name_stops_before_totals(api, char):
+    read, calls, _, _ = api
+    read({"campaign": CAMPAIGN | {"name": f"Issue{char}7"}}, error="provider")
+    assert calls == [PATH]
+
+
 @pytest.mark.parametrize("status, code", [(401, "auth"), (403, "auth"), (404, "not-found"), (302, "provider")])
 def test_report_failure_is_typed_and_redacted(api, status, code):
     read, calls, _, _ = api

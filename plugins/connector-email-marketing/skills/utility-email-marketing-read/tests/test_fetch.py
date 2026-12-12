@@ -114,6 +114,14 @@ def fetch(vault, *replies, profile="work", alias="press", url=URL, error=None):
     return out
 
 
+@pytest.mark.parametrize("name", ["Team update 👩‍💻", "Lettre n°\u00a07"])
+def test_unicode_campaign_name(vault, name):
+    path, = fetch(vault, {"campaign": CAMPAIGN | {"name": name}}, TOTALS)["written"]
+    lines = (vault / path).read_text().splitlines()
+    assert f"# {name}" in lines
+    assert "- Unique opens: 17" in lines
+
+
 def test_snapshot_replay_and_account_switch(vault):
     (vault / "anatomy/preferences.md").write_text("## Integrations\nemail-marketing: home\n")
     metadata = {"campaign": CAMPAIGN}
