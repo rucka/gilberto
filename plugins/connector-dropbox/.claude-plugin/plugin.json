@@ -1,0 +1,7 @@
+{
+  "name": "connector-dropbox",
+  "description": "Capture one shared Dropbox Markdown or text file",
+  "author": { "name": "rucka" },
+  "skills": ["./skills/utility-dropbox-read"],
+  "gilberto": { "kind": "connector" }
+}
