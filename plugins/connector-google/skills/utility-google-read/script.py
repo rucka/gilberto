@@ -53,7 +53,7 @@ def _page(events, params):
         if status >= 500 or status == 408:
             raise OSError from None  # Transient failure for connector.retry.
         if status == 429 or (status == 403 and _throttled(error.content)):
-            raise ConnectorError("rate-limit", fix="Wait before refreshing again.") from None
+            raise ConnectorError("rate-limit", fix="Wait for Calendar quota to reset before refreshing again.") from None
         if status in (401, 403):
             raise ConnectorError("auth", fix=REAUTHORIZE) from None
         if status == 404:
@@ -64,7 +64,7 @@ def _page(events, params):
 def _throttled(content):
     try:
         errors = json.loads(content)["error"]["errors"]
-        return any(e["reason"] in ("rateLimitExceeded", "userRateLimitExceeded") for e in errors)
+        return any(e["reason"] in ("rateLimitExceeded", "userRateLimitExceeded", "quotaExceeded") for e in errors)
     except (KeyError, TypeError, ValueError):
         return False
 
