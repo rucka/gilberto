@@ -10,6 +10,17 @@ test('a docs page loads', async ({ page }) => {
   await expect(page.locator('h1')).toHaveText('Install')
 })
 
+test('the sidebar button fits on narrow screens', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  await page.goto('/docs/getting-started/what-install-writes')
+  await page.evaluate(() => document.fonts.ready)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth)).toBe(true)
+  const menu = page.getByRole('button', { name: 'Toggle Sidebar' })
+  await expect(menu).toBeInViewport({ ratio: 1 })
+  await menu.click()
+  await expect(page.getByRole('link', { name: 'Concepts', exact: true })).toBeVisible()
+})
+
 test('sidebar navigates between pages', async ({ page }) => {
   await page.goto('/docs')
   const sidebar = page.getByRole('complementary')
