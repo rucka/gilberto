@@ -157,3 +157,11 @@ def test_profile_precedence(tmp_path, fetch, explicit, nearest, parent, global_p
     else:
         note, = out["written"]
         assert 'source_profile: "github:default"' in (root / note).read_text()
+
+
+@pytest.mark.parametrize("url", [
+    ISSUE + "?token=private", ISSUE + "#private", ISSUE.replace("github.com", "private@github.com"),
+])
+def test_rejected_link_does_not_leak_credentials(tmp_path, fetch, url):
+    fetch(url, error="provider")
+    assert not captures(tmp_path / "vault")
