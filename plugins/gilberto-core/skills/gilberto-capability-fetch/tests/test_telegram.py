@@ -1,5 +1,6 @@
 import json
 import shutil
+from functools import partial
 
 import pytest
 
@@ -36,8 +37,8 @@ time.sleep = lambda _: None
 """
 
 
-def message(number, text, chat=-123):
-    return {"message": {"chat": {"id": chat}, "message_id": number, "date": 1704153600, "text": text}}
+def message(number, text, chat=-123, *, kind="message"):
+    return {kind: {"chat": {"id": chat}, "message_id": number, "date": 1704153600, "text": text}}
 
 
 @pytest.fixture
@@ -85,12 +86,17 @@ def snapshot(root):
     return {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in [*root.glob("_ingest/*.md"), *root.rglob("_state.json")]}
 
 
-def test_capture_replay_and_inherited_chat(telegram, fetch, source):
-    batch = [message(7, "---\ntype: fake\n---\nCaffè ☕"), message(8, "two"), message(7, "other", 123)]
+@pytest.mark.parametrize("kind", ["message", "channel_post"])
+def test_capture_replay_and_inherited_chat(telegram, fetch, source, kind):
+    post = partial(message, kind=kind)
+    batch = [
+        post(7, "---\ntype: fake\n---\nCaffè ☕"), post(8, "two"), post(7, "other", 123),
+        message(10, "ignored edit", kind=f"edited_{kind}"),
+    ]
     first = telegram(*batch)
     assert len(first["written"]) == 2
     for path, update in zip(first["written"], batch):
-        msg = update["message"]
+        msg = update[kind]
         assert fetch.mod.frontmatter.parse((fetch.root / path).read_text()) == ({
             "type": "intelligence-source", "source": f"{CHAT}/{msg['message_id']}",
             "created": "2024-01-02", "source_profile": "telegram:work",
@@ -100,7 +106,7 @@ def test_capture_replay_and_inherited_chat(telegram, fetch, source):
     replay = telegram(*batch)
     assert replay["written"] == [] and [s["reason"] for s in replay["skipped"]] == ["already-fetched"] * 2
     assert snapshot(fetch.root) == before
-    mixed = telegram(message(7, "edited"), message(9, "new"))
+    mixed = telegram(post(7, "edited"), post(9, "new"))
     assert mixed["skipped"] == [{"path": first["written"][0], "reason": "already-fetched"}]
     assert len(mixed["written"]) == 1 and (fetch.root / mixed["written"][0]).read_text().endswith("new")
     after = snapshot(fetch.root)
