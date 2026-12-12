@@ -77,6 +77,7 @@
 ## External Integrations
 
 - Google Calendar via `gcalcli`
+- CalDAV via `icalendar==7.3.3` and `recurring-ical-events==3.10.3` in `connector-caldav` ([decision](../decision-log/2026-12-12-caldav-occurrences.md))
 - Gmail API (lightweight pull)
 - Oura Ring (OAuth2 + API v2)
 - Withings (OAuth2 + API)

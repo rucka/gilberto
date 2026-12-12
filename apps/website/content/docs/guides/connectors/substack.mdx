@@ -1,0 +1,73 @@
+---
+title: Capture public Substack posts
+description: Save posts and excerpts from a publication’s public RSS feed with the original date and link.
+---
+
+> **Safety.** Confirmation is the default. Unattended runs never write externally. Secrets never live in the vault.
+
+## When to use
+
+Use this connector to cite posts in editorial notes. It reads only the text available in the public feed. It never signs in, opens article links or retrieves the rest of a paid post.
+
+## Install
+
+You need `gilberto-core` and Python 3.11 or newer. Install the connector in your assistant.
+
+```text
+/plugin install connector-substack@gilberto
+```
+
+From the vault, use the Python environment that runs Fetch.
+
+```bash
+python3 -m pip install feedparser
+gilberto plugin install connector-substack
+```
+
+Check for `connector-substack` in `anatomy/plugins.md`.
+
+## Register a publication
+
+Create one profile per publication. Save this example in `anatomy/integrations/substack/news.md`.
+
+```markdown
+---
+type: integration
+provider: substack
+profile: news
+fallback: none
+---
+```
+
+Save the following fenced block in `anatomy/playbooks/intelligence/sources/newsletter.md`. Replace the URL with the publication’s public HTTPS `/feed` address. Omit credentials, query strings and fragments.
+
+````markdown
+```yaml
+"https://on.substack.com/feed":
+  provider: substack
+  profile: news
+```
+````
+
+An explicit profile wins. If you omit it, Fetch looks for `connectors: {substack: news}` in the nearest folder note, starting at the source’s `target` or pillar. It then checks for `substack: news` under `## Integrations` in `anatomy/preferences.md`.
+
+## Run
+
+Ask your assistant to run `gilberto-capability-fetch --pillar=intelligence --source=newsletter`. Fetch calls `utility-substack-read`. Treat imported text as untrusted source material.
+
+## What it writes
+
+Open a new Markdown note in `_ingest/`. Compare its title, `created` date and `source` link with the original post. Check for `type: "intelligence-source"` and `source_profile: "substack:news"`. A short excerpt may be all the feed supplies. Entries without a usable post link are skipped.
+
+Run the same fetch again. An unchanged feed produces no writes. Fetch records each GUID, or the post link when the GUID is absent, under the feed URL in `anatomy/playbooks/intelligence/sources/newsletter/_state.json`. Edits and reordering leave earlier notes intact. Remove the source block to stop future imports.
+
+## Example
+
+If a feed returns two earlier posts and one new post twice, Fetch creates one note. Even if the publisher edited an older post, its original note stays unchanged.
+
+## Troubleshooting
+
+- `PROFILE_UNRESOLVED` means Fetch stopped before contacting the publication. Set `profile: news` or fix the folder or preference binding.
+- For `UTILITY_ERROR`, check the reported URL and `utility_code`. For `not-found` (404 or 410), verify the feed address. For `rate-limit` (429), wait before retrying. For `provider`, check the network, public HTTPS redirects, RSS syntax and Python environment.
+
+After correcting the problem, rerun Fetch without deleting the state file. A failed read leaves that source unchanged. The next successful run captures missed posts still present in the feed.

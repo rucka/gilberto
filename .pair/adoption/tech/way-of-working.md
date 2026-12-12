@@ -168,6 +168,7 @@ No `Effort` field — story points live in story body.
 - Squash commit body: bulleted summary of shipped changes + `Tasks: T-1, …, T-N` + `Closes #<story-number>` for auto-close
 - Branch deleted post-merge
 - Confirmation: `prompt` (`/pair-process-review` asks; switch to `silent` via decision)
+- Pair runs use the [solo-maintainer approval path](../decision-log/2026-12-12-pair-solo-maintainer-approval.md) when the authorized maintainer is the PR author.
 
 ## Release
 
