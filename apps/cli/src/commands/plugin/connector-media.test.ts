@@ -7,7 +7,12 @@ import { readRows } from './registry.js'
 import { makeVault } from './testkit.js'
 
 const PLUGINS = resolve(__dirname, '../../../../../plugins')
-const CONNECTORS = ['connector-media', 'connector-internxt', 'connector-caldav', 'connector-substack']
+const CONNECTORS = [
+  'connector-media',
+  'connector-internxt',
+  'connector-caldav',
+  'connector-substack',
+]
 
 describe.each(CONNECTORS)('install shipped %s', plugin => {
   it('registers a row, adds no anatomy contribution, prints the skills hint', async () => {
