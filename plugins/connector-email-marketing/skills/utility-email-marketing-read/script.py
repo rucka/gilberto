@@ -103,7 +103,7 @@ def _snapshot(alias, campaign, totals):
         raise ConnectorError("provider") from None
     campaign_id = str(campaign["id"])
     if (sent.tzinfo is None or str(totals.get("campaignId", campaign_id)) != campaign_id
-            or str(totals.get("status", 5)) != "5" or COUNTERS.keys().isdisjoint(totals)):
+            or str(totals.get("status", 5)) != "5" or COUNTERS.keys() - totals.keys()):
         raise ConnectorError("provider")
     name = re.sub(r"([\\\[\]<>*_~`])", r"\\\1", campaign["name"])
     lines = [
@@ -112,7 +112,7 @@ def _snapshot(alias, campaign, totals):
         "", "## Lifetime (bots included)", "",
     ]
     for field, label in COUNTERS.items():
-        value = totals.get(field)
+        value = totals[field]
         if value is not None and (type(value) is not int or value < 0):
             raise ConnectorError("provider")
         lines.append(f"- {label}: {value if value is not None else 'unavailable'}")
