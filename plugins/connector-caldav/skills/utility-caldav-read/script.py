@@ -102,7 +102,10 @@ def read_calendar(url, secret_ref, start, end):
         local = target.scheme == "http" and target.hostname in ("127.0.0.1", "::1", "localhost")
         if target.scheme != "https" and not local:
             raise ValueError
-        body = QUERY.format(start.astimezone(UTC), end.astimezone(UTC)).encode()
+        # Servers may use any zone for floating dates. Cover all UTC offsets
+        # around the requested date, then select the local day in normalize().
+        pad = timedelta(days=1)
+        body = QUERY.format(start.replace(tzinfo=UTC) - pad, end.replace(tzinfo=UTC) + pad).encode()
         headers = {"Authorization": _authorization(secret_ref), "Depth": "1", "Content-Type": "application/xml"}
         return _snapshot(connector.retry(lambda: _report(target, headers, body)))
     except (OSError, http.client.HTTPException, ValueError, ET.ParseError, LookupError):
