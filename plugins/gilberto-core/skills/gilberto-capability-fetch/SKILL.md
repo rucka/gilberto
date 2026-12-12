@@ -20,4 +20,5 @@ Vault root: `$GILBERTO_ROOT`. Surface the stdout JSON `{status, written, skipped
 - Items → `_ingest/<contributor>-<sha1(url,id)[:12]>.md`. State `anatomy/playbooks/<pillar>/sources/<contributor>/_state.json`: `{url: {fetched: [ids]}}`; fetched ids → `skipped` `reason: already-fetched`, nothing rewritten. Writes atomic; nothing outside `_ingest/` and `_state.json`.
 - Status: `ok`; `skipped` (nothing new); `partial` (some errors); `error` (only errors).
 - Per-source errors (exit 1, others continue): `MALFORMED_ENTRY`, `INVALID_PROVIDER`, `INVALID_TYPE` (key not a slug), `UNKNOWN_PROVIDER`, `UNKNOWN_TYPE`, `INVALID_FALLBACK`, `UTILITY_ERROR` (+ `utility`, `utility_code`), `STATE_CORRUPT`, `PROFILE_UNRESOLVED`, `WRITE_FAILED`. Global (exit 1): `INVALID_ARGS`, `INVALID_PATH`.
+- For `UTILITY_ERROR` from `utility-search-console-read` with `utility_code: auth`, name the property before the first `|` in the source key (`url`). Suggest checking that profile's Search Console permissions and read-only grant. Never switch profiles or expose credentials.
 - Never contacts a source itself; only utilities do.

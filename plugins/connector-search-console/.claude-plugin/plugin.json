@@ -1,0 +1,7 @@
+{
+  "name": "connector-search-console",
+  "description": "Read weekly Web search clicks and impressions from Google Search Console.",
+  "author": { "name": "rucka" },
+  "skills": ["./skills/utility-search-console-read"],
+  "gilberto": { "kind": "connector" }
+}
