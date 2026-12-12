@@ -117,13 +117,15 @@ def read_week(env, profile, now):
                 pass
             case _:
                 raise ConnectorError("provider", reason="incomplete Stripe page")
+        if not data and (more or cursors):
+            raise ConnectorError("provider", reason="Stripe pagination stalled")
         for row in data:
             _validate(row)
             if start <= row["created"] < end:
                 rows.append(row)
         if not more:
             return start, end, rows
-        if not data or data[-1]["id"] in cursors:
+        if data[-1]["id"] in cursors:
             raise ConnectorError("provider", reason="Stripe pagination stalled")
         params["starting_after"] = data[-1]["id"]
         cursors.add(params["starting_after"])
