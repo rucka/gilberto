@@ -36,6 +36,11 @@
       "description": "Read public Substack posts from RSS"
     },
     {
+      "name": "connector-github",
+      "source": "./plugins/connector-github",
+      "description": "Read a GitHub issue or pull request"
+    },
+    {
       "name": "projects-editorial",
       "source": "./plugins/projects-editorial",
       "description": "Gilberto editorial project workflows (LinkedIn engagement ingest)"

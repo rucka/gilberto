@@ -1,7 +1,7 @@
 ---
 title: "Conectores"
 description: "Conecta servicios multimedia, navegadores, Slack y Google."
-sourceRevision: fbdad66aa94f
+sourceRevision: 513961cf939f
 ---
 
 > **Seguridad.** Se pide confirmación por defecto. Las ejecuciones sin supervisión nunca escriben fuera. Los secretos quedan fuera del vault.
@@ -13,6 +13,7 @@ Para entender cómo funciona un conector, consulta el [concepto](/docs/concepts/
 - [Configurar connector-browser](/docs/guides/connectors/browser) — páginas dinámicas y de acceso restringido
 - [Importar un documento de Internxt Drive](/docs/guides/connectors/internxt)
 - [Actualizar la agenda de Journey desde CalDAV](https://github.com/rucka/gilberto/blob/main/plugins/connector-caldav/skills/utility-caldav-read/SKILL.md)
+- [Capturar publicaciones públicas de Substack](/docs/guides/connectors/substack)
 
 ## Estado
 
@@ -22,10 +23,11 @@ Para entender cómo funciona un conector, consulta el [concepto](/docs/concepts/
 | `connector-browser` | Disponible, consulta [configuración](/docs/guides/connectors/browser) |
 | `connector-internxt` | Disponible, consulta [configuración](/docs/guides/connectors/internxt) |
 | `connector-caldav` | Disponible, consulta [configuración](https://github.com/rucka/gilberto/blob/main/plugins/connector-caldav/skills/utility-caldav-read/SKILL.md) |
+| `connector-substack` | Disponible, consulta [configuración](/docs/guides/connectors/substack) |
+| `connector-github` | Disponible (`utility-github-read`) |
 | `connector-google` (Gmail, Calendar, Drive) | **Previsto** ([#27](https://github.com/rucka/gilberto/issues/27)) |
 | `connector-slack` (lectura y envío) | **Previsto** ([#64](https://github.com/rucka/gilberto/issues/64)) |
 | `connector-notion` | **Previsto** ([#65](https://github.com/rucka/gilberto/issues/65)) |
-| `connector-github` | **Previsto** ([#66](https://github.com/rucka/gilberto/issues/66)) |
 | `connector-messaging` (Telegram, WhatsApp Business) | **Previsto** ([#67](https://github.com/rucka/gilberto/issues/67)) |
 
 Los conectores previstos aún no tienen guía de configuración. El flujo ACT para [Slack](/docs/guides/act/send-a-slack-message) y [Gmail](/docs/guides/act/draft-a-gmail) está disponible a la espera de sus utilidades.
