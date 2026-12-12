@@ -12,6 +12,7 @@ import pytest
 SCRIPT = Path(__file__).resolve().parents[1] / "script.py"
 ID = "e6a77e3b-1135-4ebe-9f48-52b54d8c735a"
 URL = "https://www.notion.so/acme/Plan-" + ID.replace("-", "")
+APP = "https://app.notion.com/p/" + ID.replace("-", "")
 TOKEN = "synthetic-private-token"
 PAGE = {"object": "page", "id": ID, "properties": {}, "url": URL}
 
@@ -187,7 +188,16 @@ def test_cli_no_items_for_empty_or_incomplete_page(cli, responses):
     invoke(PAGE, *responses, error="provider")
 
 
+@pytest.mark.parametrize("url", [APP, f"https://app.notion.com/p/{ID}?source=copy_link"])
+def test_current_page_link_reads_only_the_page_id(notion, url):
+    invoke, calls, _, _ = notion
+    invoke(PAGE, batch(block(1)), url=url)
+    assert calls[0] == ("/v1/pages/" + ID.replace("-", ""), None)
+
+
 @pytest.mark.parametrize("url", [
+    APP.replace(".com", ".com.invalid"), APP.replace("/p/", "/other/"),
+    APP.replace("/p/", "/p/Plan-"), APP[:-1], APP + "/more",
     URL.replace("https", "http"), URL.replace(".so", ".so.invalid"),
     URL.replace("www.", "user@www."), URL[:-1], URL + "/more", "not a URL",
 ])
