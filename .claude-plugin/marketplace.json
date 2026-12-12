@@ -21,6 +21,11 @@
       "description": "Gilberto browser connectors (JS/login pages: agent-browser default, BrowserOS opt-in)"
     },
     {
+      "name": "connector-internxt",
+      "source": "./plugins/connector-internxt",
+      "description": "Read a Markdown or text document from Internxt Drive"
+    },
+    {
       "name": "projects-editorial",
       "source": "./plugins/projects-editorial",
       "description": "Gilberto editorial project workflows (LinkedIn engagement ingest)"
