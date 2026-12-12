@@ -1,41 +1,47 @@
 ---
-title: Inicio rápido
-description: Crea un vault, captura un archivo y genera tu primer informe.
+title: "Inicio rápido"
+description: "De un equipo sin instalación al primer vault, la primera captura y el primer informe."
 sourceRevision: 19f82c7bb9d2
 ---
 
-Revisa los [requisitos](/docs/getting-started/install). En Linux, ejecuta las habilidades manualmente.
+Necesitas unos cinco minutos. macOS es la plataforma principal. En Linux omite los pasos de launchd y ejecuta las skills a mano porque no se programan tareas. Necesitas [Node y un asistente de IA](/docs/getting-started/install).
 
-## 1. Crea el vault
+## Paso 1 — Instala el vault
 
 ```bash
 npx gilberto install ~/vault --seed-topics "intelligence=ai;pulse=health"
 ```
 
-El instalador resume la ruta, los pilares, los hooks y la configuración de launchd. Consulta los [archivos que crea](/docs/getting-started/what-install-writes).
+**Resultado esperado**. Una línea por paso, luego un resumen (destino, pilares, hooks, launchd) y código de salida 0. `~/vault` contiene ahora `me/`, `pulse/`, `intelligence/`, `projects/`, `anatomy/`, `_ingest/` y `.claude/`. Consulta [Archivos que crea la instalación](/docs/getting-started/what-install-writes).
 
-## 2. Abre el vault en Claude Code
+## Paso 2 — Abre el vault en el asistente
 
 ```bash
 cd ~/vault && claude
 ```
 
-El asistente descubre las habilidades desde la raíz del vault. El hook SessionStart sugiere la siguiente tarea.
+**Resultado esperado**. La sesión empieza en la raíz del vault. El hook SessionStart ejecuta `/gilberto-process-next` en segundo plano y sugiere en qué trabajar. Las skills del marketplace se detectan desde la raíz del vault.
 
-## 3. Captura un archivo
+## Paso 3 — Primera captura
 
 ```bash
 cp ~/Downloads/some-article.pdf ~/vault/_ingest/
 ```
 
-Ejecuta `/gilberto-process-ingest`. Gilberto mueve el archivo al pilar propuesto si hay suficiente confianza. De lo contrario, el archivo queda en `_ingest/` para que confirmes la propuesta.
+En macOS la tarea `ingest` reacciona al cambio solo tras iniciar manualmente la skill por primera vez, lo que carga la tarea. Hasta entonces pide al asistente que ejecute el siguiente comando.
 
-## 4. Genera un informe
+```text
+/gilberto-process-ingest
+```
+
+**Resultado esperado**. El archivo sale de `_ingest/` y llega a un pilar (por ejemplo `intelligence/`) con un archivo auxiliar `.classification.json`. Por debajo del umbral de confianza (por defecto 0.7) permanece en `_ingest/` con la propuesta que debes confirmar.
+
+## Paso 4 — Primer informe
 
 ```text
 /gilberto-process-surface morning-briefing
 ```
 
-Abre `journey/YYYY/MM/YYYY-MM-DD.md` y busca la sección `Briefing`. En macOS, la primera ejecución manual también carga la tarea de las 07:00.
+**Resultado esperado**. Existe la nota de hoy `journey/YYYY/MM/YYYY-MM-DD.md`. La sección `## Briefing` contiene un texto breve con wikienlaces a lo recién capturado (o `_nothing new_`). Este primer inicio manual también carga la tarea de launchd de las 07:00, que desde mañana se ejecutará sola.
 
-Si tienes problemas, consulta la [solución de problemas](/docs/getting-started/install#solución-de-problemas).
+¿Problemas? Consulta [Solución de problemas](/docs/getting-started/install#solución-de-problemas). Continúa con [Siguientes pasos](/docs/getting-started/next-steps).
