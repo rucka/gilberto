@@ -1,0 +1,58 @@
+---
+title: "Crear plugins"
+description: "Crea un plugin con manifiesto, skills, playbooks y plantillas e instálalo desde una URL."
+sourceRevision: cb450548af78
+---
+
+Un plugin agrupa skills y extensiones de la anatomía. Consulta el modelo en [Plugins](/docs/concepts/plugins).
+
+## Manifiesto
+
+`.claude-plugin/plugin.json`. Las claves de Anthropic permanecen en el nivel superior. Los campos de gilberto se agrupan bajo una sola clave `gilberto`. Se rechazan las claves desconocidas. Las rutas son relativas a la carpeta del plugin.
+
+| Clave | Notas |
+| --- | --- |
+| `name`, `description` | obligatorio |
+| `skills` | carpetas de las skills, todas existentes y sin duplicados |
+| `gilberto.kind` | obligatorio, `core`, `pillar` o `connector` |
+| `gilberto.pillar` | obligatorio si `kind` es `pillar`, prohibido en otro caso |
+| `gilberto.playbooks` | `"<domain>/<event>": path` solo para plugins de pilar |
+| `gilberto.templates` | plantillas de entidades |
+| `gilberto.preferences` | archivo de bloques `## <Section>` integrados en `anatomy/preferences.md` |
+| `gilberto.routes` | `"<process>": "<skill>"` para `next`, `surface`, `reflect`, solo para plugins de pilar |
+
+Los manifiestos no incluyen `version`. La referencia completa está en [plugins/MANIFEST.md](https://github.com/rucka/gilberto/blob/main/plugins/MANIFEST.md).
+
+```json
+{
+  "name": "pulse-health-tracking",
+  "description": "Health tracking for the pulse pillar.",
+  "skills": ["./skills/pulse-capability-log"],
+  "gilberto": {
+    "kind": "pillar",
+    "pillar": "pulse",
+    "playbooks": { "surface/morning-briefing": "./playbooks/health.md" }
+  }
+}
+```
+
+## Skills
+
+Crea una carpeta por skill con un archivo `SKILL.md`. Usa los nombres de [Skills y anatomía](/docs/concepts/skills-and-anatomy), como `utility-<scope>-<op>` y `gilberto-capability-<pillar>-<op>`. Los usuarios instalan las skills desde el marketplace. La CLI no las copia. Las pruebas se guardan junto a la skill en `tests/test_*.py` y forman parte de los controles de calidad.
+
+## Playbooks
+
+Un plugin de pilar añade un archivo por evento en `anatomy/playbooks/<domain>/<event>/<plugin-name>.md`. El dominio es uno de `ingest structure surface act reflect next` y el evento es un slug. El nombre `core` está reservado. Dos plugins nunca modifican el mismo archivo.
+
+## Plantillas
+
+Las plantillas de entidades se instalan en `anatomy/templates/<pillar>/<name>/`. Decláralas en `gilberto.templates`.
+
+## Instalación desde una URL
+
+```bash
+gilberto plugin install <name|repo-url> --dry-run
+gilberto plugin install <repo-url>
+```
+
+Ejecuta el comando dentro del vault. Revisa antes la vista previa con `--dry-run`. Después `gilberto plugin update` vuelve a leer la fuente registrada y conserva los cambios del usuario (fork-on-write). Consulta la [referencia de la CLI](/docs/reference/cli).
