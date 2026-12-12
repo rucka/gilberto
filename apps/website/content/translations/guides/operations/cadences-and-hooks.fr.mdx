@@ -75,7 +75,7 @@ $ launchctl print gui/501/com.foomakers.gilberto.morning-briefing
 ## Dépannage
 
 - **Mac en veille à l’heure prévue** — launchd ne rattrape pas systématiquement une tâche au réveil. Lancez la compétence manuellement.
-- **Pas de seconde rétrospective** — SessionEnd est limité à une fois par jour. Pour forcer l’exécution, lancez `/gilberto-process-reflect day`.
+- **Pas de seconde rétrospective** — SessionEnd ne déclenche la rétrospective qu’une fois par jour. Pour forcer l’exécution, lancez `/gilberto-process-reflect day`.
 - **Hook silencieux** — les scripts masquent la sortie et renvoient le code 0. Lancez la compétence manuellement pour voir les erreurs.
 - **Tâche introuvable** — elle n’a jamais été chargée. Lancez sa compétence une fois ou utilisez `launchctl bootstrap`.
 - **Une tâche ne trouve pas `claude`** — son chemin provient de `PATH` lors de l’installation. Relancez l’installation après tout déplacement.
