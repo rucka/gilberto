@@ -126,17 +126,31 @@ def _read(url, profile):
         raise ConnectorError("provider", reason="incomplete Notion page, check the connection and retry") from None
 
 
+def _excerpt(text, width):
+    point = textwrap.shorten(text, width=width, placeholder="…")
+    return text[:width - 1] + "…" if point == "…" else point
+
+
 def _summary(blocks):
     points = []
+    complete = True
     for block in blocks:
-        lead = re.split(r"(?<=[.!?])\s+|[\r\n]", block["text"].strip(), maxsplit=1)[0]
-        point = textwrap.shorten(lead, width=160, placeholder="…")
-        if point and point not in points:
-            points.append(point)
+        text = block["text"].strip()
+        if not text:
+            continue
         if len(points) == 4:
+            complete = False
             break
+        lead = re.split(r"(?<=[.!?])\s+|[\r\n]", text, maxsplit=1)[0]
+        point = _excerpt(lead, 160)
+        if point != " ".join(text.split()):
+            complete = False
+        if point not in points:
+            points.append(point)
     if not points:
         raise ConnectorError("provider", reason="check the page contains readable text and retry")
+    if complete:
+        points[-1] = _excerpt(points[-1], max(2, len(points[-1]) * 2 // 3))
     # Keep page excerpts literal, even if they contain Markdown or HTML.
     return "\n".join(f"    • {point}" for point in points)
 

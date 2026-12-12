@@ -154,6 +154,19 @@ def test_cli_one_stable_brief_reference(cli):
     assert item["id"] and item["id"] == invoke(PAGE, batch(block(4)))["id"]
 
 
+@pytest.mark.parametrize("lead, detail", [
+    ("Ship Friday", " after the team reviews the final checklist with the release manager"),
+    ("金曜日に公開", "チーム全員で最終確認を行う" * 20),
+], ids=["short", "unspaced"])
+def test_cli_extracts_part_of_a_single_paragraph(cli, lead, detail):
+    invoke, *_ = cli
+    paragraph = block(1)
+    paragraph["paragraph"]["rich_text"][0]["plain_text"] = lead + detail
+    markdown = invoke(PAGE, batch(paragraph))["markdown"]
+    assert lead in markdown
+    assert lead + detail not in markdown
+
+
 @pytest.mark.parametrize("missing", ["profile", "scope", "binding"])
 def test_cli_requires_scope_before_read(cli, missing):
     invoke, config, registry, calls, profiles = cli
