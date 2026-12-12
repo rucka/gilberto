@@ -1,0 +1,56 @@
+---
+title: "Inicializar un vault"
+description: "Crea desde cero un vault funcional desde el chat o el terminal."
+sourceRevision: 33eea7cdfa56
+---
+
+Se requiere `gilberto-core` (chat) o Node.js ≥ 22.12 (terminal).
+
+## Cuándo usarlo
+
+- Primera configuración en un equipo aún sin vault.
+- La instalación rechaza modificar un vault existente.
+
+## Ejecución
+
+Desde Claude Code ejecuta el siguiente comando.
+
+```text
+/plugin marketplace add rucka/gilberto
+/plugin install gilberto-core@gilberto
+/gilberto-process-vault-bootstrap
+> target ~/vault, seed intelligence with ai and product, pulse with health
+```
+
+La skill localiza la CLI global o recurre a `npx` y ejecuta el siguiente comando.
+
+```bash
+gilberto install ~/vault --non-interactive --seed-topics "intelligence=ai,product;pulse=health"
+```
+
+Desde el terminal usa este comando.
+
+```bash
+npx gilberto install ~/vault --seed-topics "intelligence=ai,product;pulse=health"
+```
+
+## Datos escritos
+
+- Los pilares, una nota de carpeta por tema inicial, los datos iniciales de `anatomy/` y `_ingest/`.
+- Los hooks de Claude Code en `.claude/settings.json` y, en macOS, tres archivos plist de launchd escritos sin cargarlos.
+- Lista completa en [Archivos que crea la instalación](/docs/getting-started/what-install-writes).
+
+## Ejemplo
+
+```text
+~/vault/
+  anatomy/  intelligence/ai/ai.md  intelligence/product/product.md
+  pulse/health/health.md  journey/  _ingest/  .claude/
+```
+
+## Solución de problemas
+
+- **Salida `2`**. El destino ya contiene un vault. Sin cambios. Elige otra ruta.
+- **Versión de CLI no admitida**. La skill pregunta `upgrade` o `npx` sin continuar en silencio.
+- **Registro inaccesible con `npx`**. Instala primero la CLI global o repite con conexión.
+- Para más detalles consulta [Instalación](/docs/getting-started/install).

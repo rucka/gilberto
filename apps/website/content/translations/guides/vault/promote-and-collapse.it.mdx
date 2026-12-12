@@ -1,0 +1,58 @@
+---
+title: "Promuovere e ridurre le note"
+description: "Passa da file a nota di cartella e viceversa senza rompere i link."
+sourceRevision: 815c03ceb247
+---
+
+È richiesto `gilberto-core`.
+
+## Quando usarlo
+
+- Promuovi una nota se servono allegati o note secondarie.
+- Riduci la cartella se contiene di nuovo una sola nota e vuoi tornare al file singolo.
+
+## Esecuzione
+
+Promozione
+
+```text
+/mechanic-vault-promote
+> promote projects/garden.md
+```
+
+```bash
+python3 script.py --path=projects/garden.md
+```
+
+Riduzione
+
+```text
+/mechanic-vault-collapse
+> collapse projects/garden
+```
+
+```bash
+python3 script.py --path=projects/garden
+```
+
+I percorsi degli ambiti (`scopes/<scope>/projects/<name>`) funzionano allo stesso modo.
+
+## Dati scritti
+
+- La promozione sposta `projects/garden.md` → `projects/garden/garden.md`. Cambia solo `updated`. I wikilink restano validi grazie al nome invariato e non vengono riscritti.
+- La riduzione sposta `projects/garden/garden.md` → `projects/garden.md`, aggiorna `updated` ed elimina il file ausiliario `.garden.json` e la cartella.
+
+## Esempio
+
+```text
+projects/garden.md          → promote →  projects/garden/garden.md
+projects/garden/garden.md   → collapse → projects/garden.md
+```
+
+## Risoluzione dei problemi
+
+- **`already promoted`** / **`already collapsed`**. Nulla da fare, uscita 0.
+- **`HAS_CHILDREN`** durante la riduzione. La cartella contiene altri file, anche nascosti. Ne viene restituito l’elenco senza scrivere. Spostali prima.
+- **`CONFLICT`**. Esistono sia `garden.md` sia `garden/garden.md`. Uniscili a mano.
+- **`ENTITY_NOT_FOUND`**. Nessuna delle due forme esiste in quel percorso.
+- **`SCOPE_NOT_FOUND`**. L’ambito non compare in `anatomy/scopes.md`.

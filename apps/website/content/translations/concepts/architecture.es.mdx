@@ -1,0 +1,58 @@
+---
+title: "Arquitectura"
+description: "Repositorio y vault, pilares y red, anatomía, tipos de skills, ciclos, programación y plugins."
+sourceRevision: 531e196194fc
+---
+
+> **Estado actual: alfa.** Las funciones descritas están disponibles salvo las marcadas como previstas, que enlazan a la incidencia correspondiente.
+
+## Repositorio y vault
+
+<figure>
+  <img src="/diagrams/repo-vs-vault.svg" alt="Dos recuadros representan el repositorio de código fuente rucka/gilberto y el vault en GILBERTO_ROOT. Los une una flecha con la etiqueta gilberto install and update." />
+  <figcaption>El repositorio solo contiene el código fuente. La CLI lo instala en el vault, que después funciona de forma autónoma.</figcaption>
+</figure>
+
+| | Contenido | Ejecución |
+| --- | --- | --- |
+| **Repositorio** `rucka/gilberto` | CLI, paquete de contenido del vault y código fuente de los plugins | nunca se ejecuta como instancia |
+| **Vault** `$GILBERTO_ROOT` | tus datos, anatomía y `.claude/skills/` | autónomo |
+
+La CLI solo sirve para instalar y actualizar (`install`, `update`, `status`, `plugin`). El software se distribuye mediante plugins del marketplace y un paquete npm. Ambas vías ejecutan `gilberto install`.
+
+## Pilares y red
+
+<figure>
+  <img src="/diagrams/vault-layout.svg" alt="Carpetas del vault con los pilares me, pulse, projects, intelligence y journey, la red network, los ámbitos opcionales, anatomy, la bandeja de entrada y las skills de Claude." />
+  <figcaption>En el vault, los pilares contienen los datos, anatomy las reglas y .claude las skills.</figcaption>
+</figure>
+
+A los pilares `me/`, `pulse/`, `projects/`, `intelligence/` y `journey/` se suma la red transversal `network/` (personas y empresas). Los ámbitos son contextos verticales opcionales. Consulta [Vault](/docs/concepts/vault) y [Ámbitos y temas](/docs/concepts/scopes-and-topics).
+
+## Anatomía
+
+`anatomy/` es el manual operativo. Incluye reglas de estructura, registros de temas y plugins, preferencias, plantillas y playbooks por evento. Las skills lo leen al ejecutarse, así que puedes cambiar su comportamiento editando los datos. Consulta [Skills y anatomía](/docs/concepts/skills-and-anatomy).
+
+## Tipos de skills
+
+<figure>
+  <img src="/diagrams/skill-composition.svg" alt="Las skills de proceso leen los playbooks de la anatomía y llaman a las capabilities, que invocan las utilidades. Las skills de tipo mechanic modifican el vault y la anatomía de forma independiente." />
+  <figcaption>El proceso llama a una capability, que usa una utilidad. Las skills de tipo mechanic actúan por separado.</figcaption>
+</figure>
+
+Hay cuatro categorías. **process** coordina una fase del ciclo, **capability** opera sobre un pilar, **utility** realiza tareas básicas o llama a un conector y **mechanic** amplía el vault o la anatomía. La secuencia es process → capability → utility. Las de tipo mechanic actúan por separado. Catálogo de [Skills](/docs/reference/skills).
+
+## Ciclos A y B
+
+- **A — ciclo de vida**. Inicialización disponible. Actualización, migración, exportación y archivado **previstos** ([#25](https://github.com/rucka/gilberto/issues/25)).
+- **B — ciclo operativo**. CAPTURE, STRUCTURE, SURFACE, ACT, REFLECT, NEXT.
+
+Consulta [Ciclos](/docs/concepts/cycles).
+
+## Programación y hooks
+
+Los hooks de Claude Code se activan en SessionStart (`next`), PreCompact (captura) y SessionEnd (`reflect day`). Las tareas programadas con launchd vigilan la entrada, generan el informe matinal y ejecutan `reflect day`. La inicialización crea sus archivos sin cargarlos. Ingest y surface activan su tarea en la primera ejecución. Reflect usa el hook SessionEnd hasta que ejecutes su `activate.py`. Los controladores de hooks se ejecutan de forma asíncrona desde la raíz del vault y devuelven 0 aunque falle Claude o una skill. Cambia las frecuencias en `anatomy/preferences.md`.
+
+## Plugins y conectores
+
+Las skills se distribuyen como plugins. Los conectores son plugins por familia de proveedores y comparten el contrato de las utilidades. Consulta [Plugins](/docs/concepts/plugins) y [Conectores](/docs/concepts/connectors).

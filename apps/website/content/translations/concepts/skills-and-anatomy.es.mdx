@@ -1,0 +1,35 @@
+---
+title: "Skills y anatomía"
+description: "Las skills de proceso delegan las operaciones según los datos de los playbooks de la anatomía."
+sourceRevision: 56844e3ce57c
+---
+
+## Anatomía
+
+`anatomy/` es el manual operativo del vault. Las skills lo leen y las de tipo mechanic lo amplían directamente, sin acceder al repositorio ni volver a ejecutar la CLI.
+
+| Archivo | Función |
+| --- | --- |
+| `anatomy.md` | estructura, nombres, frontmatter, particiones, `## Types`, `## Relationship levels` |
+| `topics.md` · `plugins.md` · `scopes.md` · `gilberto.md` | registros |
+| `preferences.md` | silencios, umbrales, frecuencias, integraciones |
+| `playbooks/<domain>/<event>/<contributor>.md` | operaciones por evento (`core.md` y archivos de plugins) |
+| `templates/<pillar>/<name>/` | plantillas de entidades |
+| `integrations/<provider>.md` | cuentas de los conectores |
+
+## Tipos de skills
+
+| Categoría | Nomenclatura | Función |
+| --- | --- | --- |
+| process | `gilberto-process-<scope>-<op>` | coordina una fase del ciclo |
+| capability | `gilberto-capability-<pillar>-[<sub>-]<op>` | operación sobre un pilar |
+| utility | `utility-<scope>-<op>` | función básica o conector |
+| mechanic | `mechanic-<scope>-<op>` | extensión del vault o de la anatomía |
+
+La secuencia es process → capability → utility. Las de tipo mechanic operan aparte. El objetivo para la v1.0 es de unas 90 skills.
+
+Las skills de proceso leen en conjunto los archivos `anatomy/playbooks/<domain>/<event>/*.md` (`core.md` y aportaciones de plugins) e invocan las skills enumeradas en `dispatch_to`.
+
+## Ciclos
+
+Las skills funcionan en dos ciclos, el de vida (A) y el operativo (B). Consulta [Ciclos](/docs/concepts/cycles) y [Arquitectura](/docs/concepts/architecture).

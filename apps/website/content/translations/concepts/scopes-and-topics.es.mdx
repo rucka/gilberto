@@ -1,0 +1,20 @@
+---
+title: "Ámbitos y temas"
+description: "Una persona, ámbitos verticales y temas horizontales."
+sourceRevision: 058ac11ee5a3
+---
+
+## Temas horizontales disponibles
+
+Un tema (`ai`, `health`, …) es global, se registra en `anatomy/topics.md` y puede abarcar varios pilares y ámbitos. Créalo con [`mechanic-forge-topic`](/docs/guides/vault/add-a-topic) o inicialízalo durante la instalación con `--seed-topics`.
+
+## Ámbitos verticales disponibles
+
+Un ámbito representa un contexto como un empleador, una empresa o la vida personal. Los ámbitos son **opcionales**. Un vault nuevo solo tiene los pilares en la raíz y `anatomy/scopes.md` vacío.
+
+- Para cada ámbito, `anatomy/scopes.md` especifica `layout: folder` (contenido en `scopes/<scope>/`) o `layout: tag` (pilares en la raíz y `scope` en el frontmatter), `private`, el almacenamiento `reference` (resumen y enlace a la fuente original) o `copy` y las cuentas vinculadas.
+- Los datos personales (`me`, `network`, `pulse`, `journey`) permanecen en la raíz. Las personas, empresas y tareas incluyen `scope: [...]`.
+- Los wikienlaces pueden cruzar ámbitos. Un ámbito `private` queda fuera del contexto de los demás salvo que se enlace explícitamente.
+- Los procesos aceptan los filtros `scope=` y `topic=`. La exportación y el archivado se organizan por ámbito.
+
+Están disponibles las skills de ámbito (`mechanic-forge-scope`, `mechanic-scope-move`) y el resolutor de rutas. Las skills siempre usan el resolutor para las rutas de los ámbitos.

@@ -1,0 +1,49 @@
+---
+title: "Paso siguiente"
+description: "Tareas, asuntos pendientes y propuestas por orden de prioridad."
+sourceRevision: 143cce99cc70
+---
+
+## Cuándo usarlo
+
+- Abres una sesión y no sabes por dónde empezar.
+- Quieres elegir la tarea de mayor impacto entre los pilares.
+
+## Ejecución
+
+El hook SessionStart inicia `/gilberto-process-next`. Desactívalo con `- session-start: off` en `anatomy/preferences.md`. Para iniciarlo manualmente usa este comando.
+
+```text
+/gilberto-process-next
+```
+
+Por defecto considera las últimas 7 notas diarias y propone 5 opciones.
+
+## Datos escritos
+
+Ninguno. No escribe en el vault ni ejecuta el paso elegido. Para ejecutarlo usa `/gilberto-process-act plan`, que exige un `yes` explícito.
+
+Orden por puntuación descendente.
+
+| Fuente | Origen | Puntuación |
+| --- | --- | --- |
+| `task` | elemento abierto en `journey/tasks.md` | 50 (70 si lleva la marca `pending confirmation:`) |
+| `review` | propuesta de EVOLVE pendiente en la nota diaria | 60 + bonificación por fecha reciente |
+| `journey` | tarea abierta en la nota diaria | 40 + bonificación por fecha reciente |
+
+## Ejemplo
+
+```text
+1. Send the roadmap draft [task]
+2. vector-search topic — accept or reject [review]
+3. Follow up on [[network/people/example-person|Example Person]] [journey]
+
+Pick a number, or none.
+```
+
+## Solución de problemas
+
+- **`_nothing pending_`**. No hay pendientes, algo normal en un vault nuevo.
+- **Nada al iniciar la sesión**. El hook se ejecuta en segundo plano y oculta la salida. Ejecuta el comando a mano y comprueba el hook en [Frecuencias y hooks](/docs/guides/operations/cadences-and-hooks).
+- **`INVALID_ENCODING`**. Una nota diaria no está en UTF-8.
+- **`INVALID_PATH`**. Falta configurar `GILBERTO_ROOT`.

@@ -1,0 +1,58 @@
+---
+title: "Architettura"
+description: "Repository e vault, pilastri e rete, anatomia, categorie di skill, cicli, pianificazione e plugin."
+sourceRevision: 531e196194fc
+---
+
+> **Stato attuale: alfa.** Le funzioni descritte sono disponibili, salvo quelle indicate come previste con il link alla relativa issue.
+
+## Repository e vault
+
+<figure>
+  <img src="/diagrams/repo-vs-vault.svg" alt="Due riquadri rappresentano il repository dei sorgenti rucka/gilberto e il vault in GILBERTO_ROOT. Li collega una freccia con la dicitura gilberto install and update." />
+  <figcaption>Il repository contiene solo i sorgenti. La CLI li installa nel vault, che poi funziona in autonomia.</figcaption>
+</figure>
+
+| | Contenuto | Esecuzione |
+| --- | --- | --- |
+| **Repository** `rucka/gilberto` | CLI, pacchetto di contenuti del vault, sorgenti dei plugin | non viene mai eseguito come istanza |
+| **Vault** `$GILBERTO_ROOT` | i tuoi dati, anatomia, `.claude/skills/` | autonomo |
+
+La CLI serve solo per installare e aggiornare (`install`, `update`, `status`, `plugin`). Il software è distribuito tramite plugin del marketplace e un pacchetto npm. Entrambi i percorsi eseguono `gilberto install`.
+
+## Pilastri e rete
+
+<figure>
+  <img src="/diagrams/vault-layout.svg" alt="Cartelle del vault con i pilastri me, pulse, projects, intelligence e journey, la rete network, gli ambiti facoltativi, anatomy, l’area di acquisizione e le skill di Claude." />
+  <figcaption>Nel vault i pilastri contengono i dati, anatomy le regole e .claude le skill.</figcaption>
+</figure>
+
+Ai pilastri `me/`, `pulse/`, `projects/`, `intelligence/` e `journey/` si aggiunge la rete trasversale `network/` (persone e aziende). Gli ambiti sono contesti verticali facoltativi. Vedi [Vault](/docs/concepts/vault) e [Ambiti e temi](/docs/concepts/scopes-and-topics).
+
+## Anatomia
+
+`anatomy/` è il manuale operativo. Contiene regole di struttura, registri di temi e plugin, preferenze, modelli e playbook per evento. Le skill lo leggono durante l’esecuzione, quindi per cambiarne il comportamento basta modificare i dati. Vedi [Skill e anatomia](/docs/concepts/skills-and-anatomy).
+
+## Categorie di skill
+
+<figure>
+  <img src="/diagrams/skill-composition.svg" alt="Le skill di processo leggono i playbook dell’anatomia e chiamano le capability, che invocano le utility. Le mechanic modificano il vault e l’anatomia in modo indipendente." />
+  <figcaption>Il processo richiama una capability, che usa una utility. Le mechanic agiscono separatamente.</figcaption>
+</figure>
+
+Quattro categorie. **process** coordina una fase del ciclo, **capability** opera su un pilastro, **utility** svolge operazioni di base o chiama un connettore e **mechanic** estende il vault o l’anatomia. La catena è process → capability → utility. Le mechanic agiscono separatamente. Catalogo delle [Skill](/docs/reference/skills).
+
+## Cicli A e B
+
+- **A — ciclo di vita**. Inizializzazione disponibile. Aggiornamento, migrazione, esportazione e archiviazione **previsti** ([#25](https://github.com/rucka/gilberto/issues/25)).
+- **B — ciclo operativo**. CAPTURE, STRUCTURE, SURFACE, ACT, REFLECT, NEXT.
+
+Vedi [Cicli](/docs/concepts/cycles).
+
+## Pianificazione e hook
+
+Gli hook di Claude Code scattano su SessionStart (`next`), PreCompact (acquisizione) e SessionEnd (`reflect day`). I job pianificati con launchd monitorano gli ingressi, generano il briefing mattutino ed eseguono `reflect day`. L’inizializzazione scrive i file dei job senza caricarli. Ingest e surface attivano ciascuno il proprio job al primo avvio. Reflect usa l’hook SessionEnd finché non esegui il suo `activate.py`. I dispatcher degli hook partono in modo asincrono dalla radice del vault e terminano con codice 0 anche se Claude o una skill falliscono. Modifica le frequenze in `anatomy/preferences.md`.
+
+## Plugin e connettori
+
+Le skill sono distribuite come plugin. I connettori sono plugin per famiglia di fornitori e condividono il contratto delle utility. Vedi [Plugin](/docs/concepts/plugins) e [Connettori](/docs/concepts/connectors).

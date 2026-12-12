@@ -1,0 +1,50 @@
+---
+title: "Feed RSS"
+description: "Recibe las novedades de un feed RSS o Atom en la bandeja de entrada."
+sourceRevision: 6495ca44cec2
+---
+
+Se necesitan `gilberto-core` y el paquete de Python `feedparser` (`pip install -r plugins/gilberto-core/requirements.txt`).
+
+## Cuándo usarlo
+
+- Quieres una nota por cada nueva publicación de un blog o boletín con feed.
+- Para una sola vez ejecuta la utilidad. Para actualizarlo periódicamente registra el feed ([Capturar una fuente](/docs/guides/capture/capture-a-source)) e inicia la descarga.
+
+## Ejecución
+
+Para una sola vez, ejecuta este comando.
+
+```text
+/utility-fetch-rss
+> read https://example.com/feed.xml
+```
+
+```bash
+python3 script.py --url=https://example.com/feed.xml
+```
+
+Los feeds registrados (`type: rss` o `atom`) pasan por `/gilberto-capability-fetch`, que llama a la misma utilidad. La opción `--profile=<provider>:<profile>` se registra como `source_profile`.
+
+## Datos escritos
+
+- Un archivo `_ingest/intelligence/<date>-<slug>-<hash8>.md` por entrada nueva. El frontmatter incluye `type: intelligence-source`, `source` (enlace de la entrada), `created` (fecha) y `title`. El cuerpo contiene `# title`, la entrada en Markdown y `[Source](link)`.
+- El estado en `_ingest/intelligence/.fetch-rss/_state.json` permite escribir solo entradas nuevas en ejecuciones posteriores. Nunca se sobrescriben archivos existentes.
+- Después `gilberto-process-ingest` recoge los archivos de `_ingest/intelligence/` ([Añadir un archivo](/docs/guides/capture/drop-a-file)).
+
+## Ejemplo
+
+```json
+{ "items": [{ "id": "https://example.com/posts/small-models", "path": "_ingest/intelligence/2026-03-02-small-models-1a2b3c4d.md" }] }
+```
+
+Una segunda ejecución sobre el mismo feed devuelve `{ "items": [] }`.
+
+## Solución de problemas
+
+- **`not-found`**. El feed respondió 404 o 410. Comprueba la URL.
+- **`rate-limit`**. HTTP 429. Tras los intentos con esperas crecientes, vuelve a probar más tarde.
+- **`provider`**. Error de red, feed vacío o `--profile` no válido.
+- **`INVALID_URL`**. URL que no usa http(s) o dirección privada.
+- **`INVALID_PATH`**. Falta configurar `GILBERTO_ROOT`. Ejecuta el comando dentro del vault.
+- **`ModuleNotFoundError: feedparser`**. Instala los requisitos anteriores.

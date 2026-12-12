@@ -1,0 +1,51 @@
+---
+title: "Definir un playbook"
+description: "Indica cómo se activa un evento y qué skills ejecutar."
+sourceRevision: 300e3452cf44
+---
+
+Se requiere `gilberto-core`.
+
+## Cuándo usarlo
+
+- Quieres ejecutar más skills ante un evento, por ejemplo añadir un paso al informe matinal.
+- Un plugin añade pasos sin modificar el playbook principal.
+
+## Ejecución
+
+```text
+/mechanic-forge-playbook
+> on surface "morning-briefing" at 07:00, dispatch to gilberto-capability-intelligence-summarize
+```
+
+```bash
+python3 script.py --event=morning-briefing --domain=surface --mode=core \
+  --frontmatter='{"triggers":[{"cron":"0 7 * * *"}],"dispatch_to":["gilberto-capability-intelligence-summarize"],"silence_learned":[]}'
+```
+
+Un plugin usa `--mode=contributor --contributor=<plugin>`. `gilberto plugin install` escribe el mismo archivo desde el manifiesto. Los disparadores son objetos con una sola clave entre `cron`, `keyword`, `file`, `event`. Dominios admitidos: `ingest structure surface act reflect next`.
+
+## Datos escritos
+
+- Para el núcleo escribe `anatomy/playbooks/surface/morning-briefing/core.md`, salvo que exista `core.md` o el antiguo archivo suelto `morning-briefing.md`.
+- Para una contribución escribe `anatomy/playbooks/surface/morning-briefing/<plugin>.md` y deja intactos los demás archivos del evento.
+- El playbook efectivo combina `core.md` y las contribuciones por nombre de archivo. Las listas se concatenan conservando la primera aparición de cada elemento.
+
+## Ejemplo
+
+```markdown
+---
+event: "morning-briefing"
+triggers: [{"cron": "0 7 * * *"}]
+dispatch_to: ["gilberto-capability-intelligence-summarize"]
+silence_learned: []
+---
+```
+
+## Solución de problemas
+
+- **`skipped (idempotent)`**. El archivo de destino existe. Edítalo a mano.
+- **`INVALID_DOMAIN`**. Dominio fuera de la lista. No se escribió nada.
+- **`INVALID_FRONTMATTER`**. Clave ausente o desconocida, o disparador que no es un objeto de clave única.
+- **`INVALID_MODE`**. `--contributor` presente en modo core o ausente en modo contributor.
+- **Una skill invocada no hace nada**. La skill de tipo mechanic no comprueba si existen las skills. El proceso señala las que faltan al ejecutarse.

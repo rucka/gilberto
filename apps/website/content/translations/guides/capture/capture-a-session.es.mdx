@@ -1,0 +1,56 @@
+---
+title: "Capturar una sesión"
+description: "Guarda en la nota de hoy lo aprendido en una sesión de Claude Code antes de compactarla."
+sourceRevision: 15706d65655c
+---
+
+Se requiere `gilberto-core`.
+
+## Cuándo usarlo
+
+- Quieres conservar decisiones, hechos o tareas de una sesión larga.
+- El hook `gilberto.pre-compact` inicia la skill automáticamente antes de que Claude Code compacte la conversación.
+
+## Ejecución
+
+Se inicia automáticamente en `PreCompact` (hook instalado por `gilberto install`). Para iniciarla a mano dentro del vault, ejecuta el siguiente comando.
+
+```text
+/gilberto-process-capture
+```
+
+La skill lee la transcripción, escribe observaciones de una línea (decisiones, hechos, tareas abiertas, ideas) y las pasa al script.
+
+```bash
+python3 script.py read <transcript_path>
+python3 script.py write --transcript=<transcript_path> --to=<to> --observations-file=/tmp/obs.txt
+```
+
+La transcripción es de solo lectura y nunca se copia literalmente. Solo se lee la parte posterior a la última captura.
+
+## Datos escritos
+
+- La nota de hoy `journey/YYYY/MM/YYYY-MM-DD.md`, mediante `gilberto-capability-journey-daily-link-day`.
+- En la sección `## Journal`, dentro del bloque de sesión `<!-- gilberto:capture:<session> -->`, una entrada `### HH:MM` por captura.
+- El cursor `journey/.capture.json` avanza en la misma transacción. Si no hay observaciones, solo se mueve el cursor.
+
+## Ejemplo
+
+```markdown
+## Journal
+
+<!-- gilberto:capture:example-session -->
+### 15:42
+
+- Decided to keep the reading list in [[intelligence/ai/example-feed/small-models|Small models]].
+- Todo: compare two summarizers on the same week.
+<!-- /gilberto:capture:example-session -->
+```
+
+## Solución de problemas
+
+- **`skipped` (`idempotent`)**. Sin novedades desde la última captura.
+- **`skipped` (`locked`)**. Hay otra captura en curso. El cursor no cambia y la próxima compactación recupera el resto.
+- **`INVALID_INDEX`**. Corrige a mano los marcadores de captura sin pareja o duplicados en la nota diaria.
+- **`STEP_MISSING`**. Falta `gilberto-capability-journey-daily-link-day`. Reinstala `gilberto-core`.
+- **`NOT_FOUND`**. La ruta de la transcripción no existe. Omítela para usar la sesión actual.

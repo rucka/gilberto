@@ -1,0 +1,44 @@
+---
+title: "Riepilogo settimanale e su richiesta"
+description: "Un riepilogo settimanale e risposte a domande libere in base al vault."
+sourceRevision: f6a2ec172884
+---
+
+Solo `morning-briefing` scrive nel vault. `weekly` e `on-demand` si limitano a rispondere. Nulla viene salvato salvo richiesta di un’azione.
+
+## Quando usarlo
+
+- **weekly** offre il venerdì o il lunedì un riepilogo degli ultimi sette giorni.
+- **on-demand** risponde a «cosa so di X?» sugli ultimi 30 giorni.
+
+## Esecuzione
+
+```text
+/gilberto-process-surface weekly
+/gilberto-process-surface on-demand --query="vector databases"
+```
+
+`--query` è obbligatorio e non vuoto per `on-demand` e non valido altrove. `--date=YYYY-MM-DD` è facoltativo. Avvia entrambi a mano perché non hanno job pianificati.
+
+## Dati scritti
+
+Nessuno. Non crea né modifica la nota giornaliera. La risposta arriva nella conversazione. `weekly` senza novità restituisce `_nothing new_` e `on-demand` senza corrispondenze restituisce `_nothing on <query>_`.
+
+## Esempio
+
+```text
+/gilberto-process-surface on-demand --query="vector databases"
+
+### Intelligence
+
+- [[intelligence/ai/example-feed/vector-search-primer|Vector search primer]] compares three index types.
+- Your earlier note [[projects/website/search-options|Search options]] lists the trade-offs you wrote down.
+```
+
+Le esecuzioni interattive terminano con «Vuoi agire? Indicami l’azione e la passerò a `/gilberto-process-act`» (vedi [Guide alle azioni](/docs/guides/act)). La proposta non compare mai senza supervisione.
+
+## Risoluzione dei problemi
+
+- **`INVALID_ARGS`**. Manca `--query` per `on-demand` o l’archetipo o l’opzione non sono riconosciuti.
+- **Risposta scarna**. Intervallo fisso (7 giorni per `weekly`, 30 per `on-demand`). Acquisisci prima altri dati con [Guide all’acquisizione](/docs/guides/capture).
+- **`INVALID_REGISTRY`**. Il registro dei plugin (`anatomy/plugins.md`) è malformato. Correggilo prima di riprovare.

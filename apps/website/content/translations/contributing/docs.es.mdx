@@ -1,0 +1,24 @@
+---
+title: "Documentación"
+description: "Convenciones de redacción e indicaciones sobre las funciones previstas."
+sourceRevision: 45d3a49cefea
+---
+
+## Convenciones
+
+- Las páginas están en `apps/website/content/docs`. Cada carpeta contiene `meta.json` e `index.mdx`.
+- El frontmatter incluye `title` y `description`. Entrecomilla los valores que contengan dos puntos.
+- Usa rutas absolutas `/docs/...` en los enlaces internos. Las pruebas de contrato verifican su destino.
+- Respeta los nombres exactos de las skills y opciones. Las pruebas los cotejan con el código.
+- Las guías siguen las mismas secciones: Cuándo usarlo, Ejecución, Datos escritos, Ejemplo y Solución de problemas.
+- Nunca pegues tokens reales ni datos personales.
+
+## Etiqueta Planned
+
+Marca las funciones aún no disponibles con **Planned** en negrita y su incidencia en el mismo párrafo, por ejemplo `**Planned**, [#25](https://github.com/rucka/gilberto/issues/25)`. Retira la etiqueta al cerrarla. Cada Planned debe enlazar a una incidencia abierta registrada en `OPEN_PLANNED` en `apps/website/lib/contracts/docs-claims.test.ts` o fallará la prueba de contrato.
+
+## Comprueba el cambio
+
+```bash
+pnpm --filter @gilberto/website test
+```

@@ -1,0 +1,31 @@
+---
+title: "Vault"
+description: "Il filesystem come database, con pilastri, rete e anatomia."
+sourceRevision: d6ab630beeb3
+---
+
+Il vault è una normale cartella che puoi esplorare con Obsidian o qualsiasi editor Markdown. Usa note di cartella, wikilink e frontmatter coerente.
+
+```text
+$GILBERTO_ROOT/
+├── me/me.md                                 person (single)
+├── network/{people,companies}/              one entity per person/company
+├── pulse/<topic>/ + history/                health & life signals
+├── journey/YYYY/MM/YYYY-MM-DD.md + tasks.md one day; single task registry
+├── projects/ intelligence/ journal/         root pillars
+├── scopes/<scope>/                          optional (layout: folder)
+├── _ingest/                                 drop zone
+├── anatomy/                                 operating manual
+└── .claude/{settings.json,skills/}
+```
+
+## Entità
+
+Un’entità può essere un **file** (`<pillar>/<name>.md`) o una **nota di cartella** (`<pillar>/<name>/<name>.md`, con spazio per altri contenuti). Passa da una forma all’altra con [promozione e riduzione](/docs/guides/vault/promote-and-collapse). I wikilink restano validi perché il nome si conserva.
+
+Il frontmatter include `type` (`<scope>-<role>` oppure `person` / `company`), `topics`, `created`, `updated` e i campi dello schema del tipo.
+
+## Vincoli
+
+- I dati escono dal filesystem solo su tua iniziativa.
+- Un utente, un vault. Skill idempotenti, istantanee prima delle operazioni distruttive e aggiornamenti fork-on-write.

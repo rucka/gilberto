@@ -1,0 +1,34 @@
+---
+title: "Cicli"
+description: "Il ciclo di vita (A), il ciclo operativo (B) e le fasi già disponibili."
+sourceRevision: 99c3d7b7b91c
+---
+
+## Ciclo B — operativo
+
+<figure>
+  <img src="/diagrams/operational-cycle.svg" alt="Sei fasi in sequenza, capture, structure, surface, act, reflect e next, con una freccia di ritorno da next a capture." />
+  <figcaption>Ciclo B. REFLECT esegue anche la verifica EVOLVE sull’anatomia.</figcaption>
+</figure>
+
+| Fase | Processo | Stato |
+| --- | --- | --- |
+| CAPTURE | `gilberto-process-ingest` (area di ingresso), `gilberto-process-capture` (istantanea della sessione su PreCompact) | disponibile |
+| STRUCTURE | `gilberto-process-structure` applica il playbook del pilastro agli elementi acquisiti | disponibile |
+| SURFACE | `gilberto-process-surface` genera briefing mattutini, settimanali, prima delle riunioni o su richiesta | disponibile |
+| ACT | `gilberto-process-act` pianifica ed esegue solo dopo conferma esplicita | disponibile |
+| REFLECT | `gilberto-process-reflect` riassume la giornata ed esegue il controllo EVOLVE | disponibile |
+| NEXT | `gilberto-process-next` ordina i prossimi passi per priorità, in sola lettura | disponibile |
+
+Ogni fase è un processo snello che delega le operazioni tramite i playbook in `anatomy/playbooks/`. I plugin possono così aggiungere funzioni senza modificare il processo.
+
+## Ciclo A — ciclo di vita
+
+Inizializzazione, aggiornamento e migrazione al variare del framework, poi esportazione o archiviazione.
+
+- Inizializzazione disponibile con `gilberto-process-vault-bootstrap` o `gilberto install`.
+- Aggiornamento, migrazione, esportazione e archiviazione **previsti** ([#25](https://github.com/rucka/gilberto/issues/25)).
+
+## Attivazione
+
+Ogni processo può partire a orari prestabiliti, in risposta a un evento (hook) o su richiesta tramite comando o linguaggio naturale. Vedi [Architettura](/docs/concepts/architecture) per hook e job disponibili e [Una giornata con gilberto](/docs/tutorials/a-day-with-gilberto) per un esempio del ciclo.

@@ -1,0 +1,53 @@
+---
+title: "Briefing mattutino"
+description: "Le novità per tema nella nota di oggi alle 07:00."
+sourceRevision: 653b9d5d7fd6
+---
+
+Solo `morning-briefing` scrive nel vault. `weekly`, `pre-meeting` e `on-demand` rispondono in chat ([Riepilogo settimanale e su richiesta](/docs/guides/daily/weekly-and-on-demand), [Prima di una riunione](/docs/guides/daily/pre-meeting)).
+
+## Quando usarlo
+
+- Inizia la giornata sapendo cosa è cambiato nel vault da ieri.
+- Rigenera il briefing dopo un’acquisizione o dopo aver svuotato il blocco.
+
+## Esecuzione
+
+Su macOS il job `com.foomakers.gilberto.morning-briefing` parte alle 07:00 dopo il primo avvio manuale della skill, che lo carica. Negli altri casi o per aggiornarlo, usa questo comando.
+
+```text
+/gilberto-process-surface morning-briefing
+```
+
+Opzioni facoltative: `--date=YYYY-MM-DD` (oggi per impostazione predefinita) e `--force` (riscrive un briefing già compilato). Funziona senza supervisione e non fa domande. Per modificare l’orario vedi [Frequenze e hook](/docs/guides/operations/cadences-and-hooks).
+
+## Dati scritti
+
+- La nota di oggi `journey/YYYY/MM/YYYY-MM-DD.md`, creata se manca.
+- La sezione `## Briefing` tra i marcatori `<!-- gilberto:briefing -->` e `<!-- /gilberto:briefing -->`. Cambiano solo quel blocco e il campo `updated` del frontmatter.
+- Da ieri a oggi. I fatti derivano solo dai passaggi dei playbook e dalle funzioni dei plugin, senza aggiunte inventate.
+- Se già compilato, restituisce `skipped (idempotent)` senza scrivere (usa `--force` per forzare).
+- Se non ci sono novità, il blocco riporta `_nothing new_`.
+
+## Esempio
+
+```markdown
+## Briefing
+
+<!-- gilberto:briefing -->
+### Intelligence
+
+- 2 new notes in [[intelligence/ai/example-feed/agents-in-the-loop|Agents in the loop]] and [[intelligence/ai/example-feed/small-models|Small models]].
+
+### Projects
+
+- [[projects/website/website|Website]]: one open todo carried over from yesterday.
+<!-- /gilberto:briefing -->
+```
+
+## Risoluzione dei problemi
+
+- **Niente alle 07:00**. Il Mac era in stop o il job non è caricato. Esegui il comando sopra e consulta [Frequenze e hook](/docs/guides/operations/cadences-and-hooks) per verificare il job.
+- **`skipped (idempotent)`**. Blocco già compilato. Ripeti con `--force`.
+- **`_<skill> unavailable_` in una sezione**. Il passaggio del playbook manca o è fallito. Le altre sezioni vengono comunque scritte.
+- **`INVALID_BRIEFING`**. Correggi a mano i marcatori spaiati o duplicati nella nota giornaliera e riprova.

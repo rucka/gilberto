@@ -1,0 +1,49 @@
+---
+title: "Añadir un tema"
+description: "Registra un tema horizontal y crea sus notas de carpeta iniciales."
+sourceRevision: e67d4d80d88e
+---
+
+Se requiere `gilberto-core`.
+
+## Cuándo usarlo
+
+- Tienes un interés nuevo que abarca varios pilares, por ejemplo datos de salud en pulse y lecturas en intelligence.
+- Regístralo antes de archivar notas del tema. Los temas no registrados van a `_uncategorized`.
+
+## Ejecución
+
+```text
+/mechanic-forge-topic
+> add topic "climbing", seed it in pulse and intelligence
+```
+
+```bash
+python3 script.py --slug=climbing --seed=pulse,intelligence --description="Climbing training and gear"
+```
+
+Pilares que se inicializan con `me pulse projects intelligence journey network` (ninguno por defecto).
+
+## Datos escritos
+
+- `pulse/climbing/climbing.md` + `pulse/climbing/history/`.
+- `intelligence/climbing/climbing.md`.
+- Una fila en la tabla `anatomy/topics.md`, escrita al final.
+- Las notas iniciales proceden de `anatomy/templates/<pillar>/topic/topic.md` si existe o de la plantilla predeterminada integrada. Nunca se sobrescriben las notas existentes.
+
+## Ejemplo
+
+```text
+pulse/climbing/climbing.md
+pulse/climbing/history/
+intelligence/climbing/climbing.md
+anatomy/topics.md   | climbing | Climbing training and gear |
+```
+
+## Solución de problemas
+
+- **`skipped (idempotent)`**. Mismos datos que antes, nada que hacer.
+- **`RESERVED_NAME`**. Los nombres de los pilares y `anatomy` no pueden ser temas.
+- **`INVALID_SLUG`**. Minúsculas, dígitos y guiones, máximo 64 caracteres.
+- **`PILLAR_NOT_FOUND`**. Falta la carpeta del pilar que se va a inicializar en el vault.
+- **`REGISTRY_NOT_FOUND`**. Falta `anatomy/topics.md`.

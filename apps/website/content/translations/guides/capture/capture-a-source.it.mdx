@@ -1,0 +1,63 @@
+---
+title: "Acquisire una fonte"
+description: "Registra un feed, un canale o un dispositivo come fonte di acquisizione, poi recuperane i dati."
+sourceRevision: 6257beefb37a
+---
+
+Servono `gilberto-core` e, per le fonti `youtube`, `connector-media`.
+
+## Quando usarlo
+
+- Segui un feed, un canale o un dispositivo e vuoi le novità nel vault senza aggiungerle a mano.
+- Registra una volta per URL. Il recupero è un passaggio separato e ripetibile.
+
+## Esecuzione
+
+Registra la fonte.
+
+```text
+/mechanic-forge-source
+> follow https://example.com/feed.xml daily into intelligence/ai
+```
+
+```bash
+python3 script.py --type=rss --url=https://example.com/feed.xml \
+  --cadence=daily --target-pillar=intelligence --target-topic=ai
+```
+
+Tipi ammessi: `rss atom youtube medical oura withings google-calendar outlook-calendar icloud-calendar caldav gmail outlook-mail imap-mail apple-mail http`. Frequenze: `realtime hourly daily weekly monthly`. Pilastro di destinazione: `pulse intelligence journey`. Un plugin passa `--contributor=<plugin>` per scrivere il proprio file.
+
+Recupera tutte le fonti registrate o una sola con `--pillar` / `--source`.
+
+```text
+/gilberto-capability-fetch
+```
+
+`gilberto-capability-fetch` sceglie l’utility per `provider:` o, in alternativa, `type`. Le corrispondenze sono `rss`/`atom` → `utility-fetch-rss`, `http` → `utility-download-html`, `youtube` → `utility-youtube-read`. Se manca l’utility, `fallback: mcp` chiede all’assistente di usare il connettore MCP, mentre `none` (predefinito) ti invita a mettere il contenuto in `_ingest/`.
+
+## Dati scritti
+
+- La registrazione aggiunge a `anatomy/playbooks/<pillar>/sources/core.md` (o `<contributor>.md`) un blocco YAML con l’URL come chiave.
+- Il recupero scrive solo un file per nuovo elemento in `_ingest/` (`_ingest/intelligence/` per i feed) e lo stato `anatomy/playbooks/<pillar>/sources/<contributor>/_state.json`.
+- Poi [Aggiungere un file](/docs/guides/capture/drop-a-file) passa il controllo a ingest per classificare e archiviare ogni elemento.
+
+## Esempio
+
+````markdown
+```yaml
+"https://example.com/feed.xml":
+  type: rss
+  cadence: daily
+  target_topic: ai
+```
+````
+
+Un secondo recupero senza novità restituisce `skipped` (`already-fetched` per elemento).
+
+## Risoluzione dei problemi
+
+- **`skipped (idempotent)`** durante la registrazione. L’URL normalizzato è già presente.
+- **`INVALID_TYPE`**, **`INVALID_CADENCE`**, **`INVALID_URL`**. Valore non ammesso negli elenchi sopra o URL con credenziali.
+- **`PILLAR_DOES_NOT_HOLD_SOURCES`**. Solo pulse, intelligence e journey accettano fonti.
+- **`UNKNOWN_TYPE`** durante il recupero. Manca l’utility per questo tipo. Installa il plugin del connettore o imposta `fallback`.
+- **`PROFILE_UNRESOLVED`**. Voce `provider:` senza profilo configurato. Vedi il [contratto dei connettori](/docs/reference/connectors).

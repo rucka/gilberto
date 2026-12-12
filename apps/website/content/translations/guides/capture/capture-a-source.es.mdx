@@ -1,0 +1,63 @@
+---
+title: "Capturar una fuente"
+description: "Registra un feed, canal o dispositivo como fuente de entrada y obtén sus datos."
+sourceRevision: 6257beefb37a
+---
+
+Se necesita `gilberto-core` y, para fuentes `youtube`, también `connector-media`.
+
+## Cuándo usarlo
+
+- Sigues un feed, canal o dispositivo y quieres sus novedades en el vault sin añadirlas a mano.
+- Registra cada URL una vez. La obtención de datos es un paso independiente que puedes repetir.
+
+## Ejecución
+
+Registra la fuente.
+
+```text
+/mechanic-forge-source
+> follow https://example.com/feed.xml daily into intelligence/ai
+```
+
+```bash
+python3 script.py --type=rss --url=https://example.com/feed.xml \
+  --cadence=daily --target-pillar=intelligence --target-topic=ai
+```
+
+Tipos admitidos: `rss atom youtube medical oura withings google-calendar outlook-calendar icloud-calendar caldav gmail outlook-mail imap-mail apple-mail http`. Frecuencias: `realtime hourly daily weekly monthly`. Pilar de destino: `pulse intelligence journey`. Un plugin pasa `--contributor=<plugin>` para escribir su propio archivo.
+
+Obtén todas las fuentes registradas o una sola con `--pillar` / `--source`.
+
+```text
+/gilberto-capability-fetch
+```
+
+`gilberto-capability-fetch` elige la utilidad según `provider:` o, en su defecto, `type`. Las correspondencias son `rss`/`atom` → `utility-fetch-rss`, `http` → `utility-download-html`, `youtube` → `utility-youtube-read`. Si falta la utilidad, `fallback: mcp` pide al asistente que use su conector MCP y `none` (por defecto) te indica que dejes el contenido en `_ingest/`.
+
+## Datos escritos
+
+- El registro añade a `anatomy/playbooks/<pillar>/sources/core.md` (o `<contributor>.md`) un bloque YAML con la URL como clave.
+- La descarga solo escribe un archivo por elemento nuevo en `_ingest/` (`_ingest/intelligence/` para feeds) y el estado `anatomy/playbooks/<pillar>/sources/<contributor>/_state.json`.
+- A continuación interviene [Añadir un archivo](/docs/guides/capture/drop-a-file) e ingest clasifica y archiva cada elemento.
+
+## Ejemplo
+
+````markdown
+```yaml
+"https://example.com/feed.xml":
+  type: rss
+  cadence: daily
+  target_topic: ai
+```
+````
+
+Una segunda descarga sin novedades devuelve `skipped` (`already-fetched` por elemento).
+
+## Solución de problemas
+
+- **`skipped (idempotent)`** al registrar. La URL normalizada ya existe.
+- **`INVALID_TYPE`**, **`INVALID_CADENCE`**, **`INVALID_URL`**. Valor fuera de las listas anteriores o URL con credenciales.
+- **`PILLAR_DOES_NOT_HOLD_SOURCES`**. Solo pulse, intelligence y journey aceptan fuentes.
+- **`UNKNOWN_TYPE`** al descargar. Falta la utilidad para ese tipo. Instala el plugin del conector o configura `fallback`.
+- **`PROFILE_UNRESOLVED`**. Entrada `provider:` sin perfil configurado. Consulta el [contrato de conectores](/docs/reference/connectors).

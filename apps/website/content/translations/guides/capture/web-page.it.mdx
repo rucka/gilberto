@@ -1,0 +1,55 @@
+---
+title: "Pagina web"
+description: "Salva un articolo web in Markdown pulito nella cartella di ingresso."
+sourceRevision: ba5d5c7004e1
+---
+
+Servono `gilberto-core` e il pacchetto Python `trafilatura` (`pip install -r plugins/gilberto-core/requirements.txt`).
+
+## Quando usarlo
+
+- Vuoi conservare un articolo senza menu, pubblicità e piè di pagina.
+- Solo pagine statiche. Per pagine JavaScript o con accesso riservato usa [Esplorare un sito](/docs/guides/capture/browse-a-site).
+
+## Esecuzione
+
+```text
+/utility-download-html
+> save https://example.com/blog/agents-in-the-loop
+```
+
+```bash
+python3 script.py --url=https://example.com/blog/agents-in-the-loop
+```
+
+`--force` riscrive una pagina già salvata conservando `created`. `/gilberto-capability-fetch` recupera le fonti `http` registrate tramite la stessa utility.
+
+## Dati scritti
+
+- `_ingest/<slug>.md` contiene nel frontmatter `type: intelligence-source`, `topics: []`, `source` (URL), `title`, `created` e `updated`. Il corpo contiene l’articolo in Markdown.
+- Lo slug deriva dal titolo o, in mancanza, da host e percorso. Per pagine diverse con lo stesso slug si aggiunge `-2`, `-3`.
+- Nessuna scrittura fuori da `_ingest/`. Poi ingest archivia il file ([Aggiungere un file](/docs/guides/capture/drop-a-file)).
+
+## Esempio
+
+```markdown
+---
+type: intelligence-source
+topics: []
+source: https://example.com/blog/agents-in-the-loop
+title: Agents in the loop
+created: 2026-03-02
+updated: 2026-03-02
+---
+
+Agents work best when a person confirms each step that changes the world...
+```
+
+## Risoluzione dei problemi
+
+- **`skipped (idempotent)`**. URL già salvato. Aggiungi `--force` per aggiornarlo.
+- **`NO_CONTENT`**. Nessun articolo leggibile, spesso per via di JavaScript. Usa [Esplorare un sito](/docs/guides/capture/browse-a-site).
+- **`FETCH_FAILED`**. DNS, timeout (15 s) o risposta diversa da 2xx.
+- **`UNSUPPORTED_CONTENT`**. Il contenuto non è HTML. Per un PDF, scaricalo e [aggiungi il file](/docs/guides/capture/drop-a-file).
+- **`INVALID_URL`**. Protocollo diverso da http(s) o host che risolve a un indirizzo privato.
+- **`PATH_NOT_FOUND`**. Manca `_ingest/`. Il vault non è inizializzato.

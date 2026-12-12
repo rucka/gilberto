@@ -1,0 +1,20 @@
+---
+title: "Ambiti e temi"
+description: "Una persona, ambiti verticali e temi orizzontali."
+sourceRevision: 058ac11ee5a3
+---
+
+## Temi orizzontali disponibili
+
+Un tema (`ai`, `health`, …) è globale, viene registrato in `anatomy/topics.md` e può attraversare più pilastri e ambiti. Crealo con [`mechanic-forge-topic`](/docs/guides/vault/add-a-topic) o inizializzalo durante l’installazione con `--seed-topics`.
+
+## Ambiti verticali disponibili
+
+Un ambito rappresenta un contesto come il datore di lavoro, un’impresa o la vita privata. Gli ambiti sono **facoltativi**. Un vault nuovo ha solo i pilastri alla radice e `anatomy/scopes.md` vuoto.
+
+- Per ogni ambito, `anatomy/scopes.md` specifica `layout: folder` (contenuti in `scopes/<scope>/`) oppure `layout: tag` (pilastri alla radice e `scope` nel frontmatter), `private`, la modalità di archiviazione `reference` (riepilogo e link alla fonte originale) o `copy` e gli account associati.
+- I dati personali (`me`, `network`, `pulse`, `journey`) restano alla radice. Persone, aziende e attività includono `scope: [...]`.
+- I wikilink possono attraversare gli ambiti. Un ambito `private` resta escluso dal contesto degli altri salvo collegamento esplicito.
+- I processi accettano i filtri `scope=` e `topic=`. Esportazione e archiviazione sono per ambito.
+
+Sono disponibili le mechanic per gli ambiti (`mechanic-forge-scope`, `mechanic-scope-move`) e il risolutore dei percorsi. Le skill usano sempre il risolutore per i percorsi degli ambiti.

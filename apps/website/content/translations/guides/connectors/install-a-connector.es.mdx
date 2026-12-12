@@ -1,0 +1,72 @@
+---
+title: "Instalar un conector"
+description: "Añade un plugin conector, vincula una cuenta a un ámbito y guarda el secreto fuera del vault."
+sourceRevision: 5a047795db26
+---
+
+Se requiere `gilberto-core`.
+
+> **Seguridad.** Se pide confirmación por defecto. Las ejecuciones sin supervisión nunca escriben fuera. Los secretos quedan fuera del vault.
+
+## Cuándo usarlo
+
+- Quieres conectar al vault un servicio (YouTube, una página dinámica y en el futuro Slack o Google).
+- Añades una segunda cuenta del mismo proveedor.
+
+## Ejecución
+
+1. Instala el plugin desde el marketplace, uno por familia de proveedores.
+
+```text
+/plugin install connector-media@gilberto
+```
+
+```bash
+gilberto plugin install connector-media
+```
+
+El segundo comando registra el plugin en `anatomy/plugins.md`. `gilberto-capability-fetch` solo busca entre los plugins registrados.
+
+2. Describe la cuenta en `anatomy/integrations/<provider>/<profile>.md` (`default` para una sola cuenta, también se acepta `<provider>.md` como `default`). Usa solo estas claves en el frontmatter: `type`, `provider`, `profile`, `cadence`, `accounts`, `scopes`, `channels`, `fallback` (`mcp` o `none`), `auto_write`, `secret`, `created`, `updated`.
+3. Guarda la credencial fuera del vault. Por defecto se usa el llavero del sistema (servicio `gilberto/<provider>/<profile>`). Si no está disponible, se usa un archivo con permisos `0600` en `~/.config/gilberto/secrets/<provider>/<profile>.env`. La nota solo contiene una referencia.
+
+```yaml
+secret: keychain:gilberto/<provider>/<profile>
+```
+
+Un token literal, un prefijo conocido de token o un valor largo y opaco en la nota provocan `INVALID_INTEGRATION`.
+
+4. Vincula la cuenta a un ámbito con `scopes: [<slug>]` ([Ámbitos](/docs/guides/operations/scopes)). Aún no se puede dirigir el contenido descargado a ese ámbito.
+
+`auto_write` autoriza acciones específicas sin envío. Se rechazan las que contengan el segmento `send`. El resto requiere confirmación ([ACT](/docs/guides/act/confirmation-and-thresholds)). Sin supervisión no se escribe fuera. Se añade una línea pendiente a `journey/tasks.md`.
+
+Para elegir el perfil se busca en orden `profile:` en la fuente, `connectors:` en la nota de carpeta más cercana y `## Integrations` en `anatomy/preferences.md`. Si falta, se devuelve `profile-unresolved` sin hacer suposiciones.
+
+## Datos escritos
+
+- La instalación añade las skills del plugin y una línea en `anatomy/plugins.md`. Las claves se describen en el [manifiesto del plugin](https://github.com/rucka/gilberto/blob/main/plugins/MANIFEST.md).
+- Nota de integración en `anatomy/integrations/<provider>/<profile>.md`, sin secretos.
+- Secreto en el llavero o en `~/.config/gilberto/secrets/<provider>/<profile>.env`. Nunca en una ruta del vault.
+
+## Ejemplo
+
+```markdown
+---
+type: integration
+provider: slack
+profile: work
+scopes: [acme]
+fallback: none
+secret: keychain:gilberto/slack/work
+---
+```
+
+Están disponibles [multimedia](/docs/guides/connectors/media) y [navegador](/docs/guides/connectors/browser). Consulta la tabla completa en el [índice de conectores](/docs/guides/connectors).
+
+## Solución de problemas
+
+- **`profile-unresolved`**. Falta un perfil explícito, en la nota de carpeta y en la línea `## Integrations`. Añade uno.
+- **`auth`**. Permisos del archivo alternativo más amplios que `0600` (usa `chmod 600`) o credencial rechazada.
+- **Llavero no disponible**. gilberto usa automáticamente el archivo de `~/.config` fuera del vault.
+- **`INVALID_INTEGRATION`**. Valor parecido a un secreto o clave desconocida en la nota.
+- **Cambio de equipo**. Consulta [Migración de secretos](/docs/guides/operations/secrets-migration).

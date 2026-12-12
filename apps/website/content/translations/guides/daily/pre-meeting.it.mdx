@@ -1,0 +1,46 @@
+---
+title: "Prima di una riunione"
+description: "Recupera su richiesta le informazioni sull’argomento di una riunione."
+sourceRevision: 818eaad0e1b8
+---
+
+Solo `morning-briefing` scrive nel vault. `pre-meeting` risponde nella conversazione.
+
+## Quando usarlo
+
+- Cinque minuti prima di una chiamata, ripassa ciò che il vault sa sulla persona, l’azienda o il progetto.
+
+## Esecuzione
+
+```text
+/gilberto-process-surface pre-meeting --meeting="Acme roadmap sync"
+```
+
+`--meeting` è obbligatorio e non può essere vuoto. `--date=YYYY-MM-DD` è facoltativo (oggi per impostazione predefinita). L’intervallo copre gli ultimi 30 giorni.
+
+> **Prevista** un’agenda che individua riunione e partecipanti dal calendario ([#27](https://github.com/rucka/gilberto/issues/27), [#69](https://github.com/rucka/gilberto/issues/69)). Per ora indica tu l’argomento.
+
+## Dati scritti
+
+Nessuno. Non scrive nella nota giornaliera né in altri file. Riporta solo informazioni pertinenti con wikilink alle tue note. Se non trova nulla, restituisce `_nothing on <subject>_`.
+
+## Esempio
+
+```text
+/gilberto-process-surface pre-meeting --meeting="Acme roadmap sync"
+
+### Acme
+
+- Last contact: [[network/companies/acme|Acme]] shared a draft roadmap, see [[intelligence/planning/acme-roadmap-draft|Acme roadmap draft]].
+- Open point from your notes: pricing tiers still undecided.
+
+Want to act on this? Tell me the action and I'll hand it to `/gilberto-process-act`.
+```
+
+Le esecuzioni interattive terminano con «Vuoi agire? Indicami l’azione e la passerò a `/gilberto-process-act`» (vedi [Guide alle azioni](/docs/guides/act)). La proposta non compare mai senza supervisione.
+
+## Risoluzione dei problemi
+
+- **`INVALID_ARGS`**. `--meeting` manca, è vuoto o è stato usato per un altro archetipo.
+- **`_nothing on <subject>_`**. Nessuna corrispondenza negli ultimi 30 giorni. Prova un’altra grafia o il nome di una persona.
+- **`_<skill> unavailable_` in una sezione**. Manca un passaggio del playbook o è fallito. Il resto viene restituito comunque.

@@ -1,0 +1,62 @@
+---
+title: "Crear una entidad"
+description: "Añade una plantilla y úsala para crear entidades."
+sourceRevision: 88ae1c6580a5
+---
+
+Se requiere `gilberto-core`.
+
+## Cuándo usarlo
+
+- Creas a menudo un tipo de nota (libro, persona, receta) y quieres siempre el mismo frontmatter.
+- Para archivar en intelligence bajo un tema y una fuente usa [Promover, archivar y actualizar](/docs/guides/intelligence/promote-archive-refresh).
+
+## Ejecución
+
+Crea la plantilla una vez.
+
+```text
+/mechanic-forge-template
+> template "book" for intelligence
+```
+
+```bash
+python3 script.py --name=book --pillar=intelligence --description="A book I read"
+```
+
+Para cada entidad nueva ejecuta el siguiente comando.
+
+```text
+/mechanic-vault-new
+> new book "thinking-in-systems" in intelligence, topics ai
+```
+
+```bash
+python3 script.py --pillar=intelligence --template=book --slug=thinking-in-systems \
+  --frontmatter='{"topics":["ai"]}'
+```
+
+`--force` solo reescribe el frontmatter y conserva el cuerpo y `created`.
+
+## Datos escritos
+
+- La plantilla incluye `anatomy/templates/intelligence/book/book.md` (frontmatter `type: intelligence-book`, `topics: []`, `scope`, `description`) y `files/note.md` con los marcadores `{{SLUG}}`/`{{TITLE}}`/`{{DATE}}`.
+- La entidad incluye `intelligence/thinking-in-systems/thinking-in-systems.md` y el archivo auxiliar `.thinking-in-systems.json` con `created`/`updated` fijados a hoy. No se copian `scope` ni `description`.
+
+## Ejemplo
+
+```markdown
+---
+type: intelligence-book
+topics: [ai]
+created: 2026-03-02
+updated: 2026-03-02
+---
+```
+
+## Solución de problemas
+
+- **`INVALID_FRONTMATTER`** (con diferencias). El tipo tiene un esquema ([Definir un tipo](/docs/guides/vault/define-a-type)) y falta una clave obligatoria.
+- **`TEMPLATE_NOT_FOUND`**. Crea primero la plantilla.
+- **`skipped (idempotent)`**. La entidad ya existe con los mismos datos.
+- **`INVALID_PILLAR`** / **`PILLAR_NOT_FOUND`**. Elige un valor de `me pulse projects intelligence journey network`.
