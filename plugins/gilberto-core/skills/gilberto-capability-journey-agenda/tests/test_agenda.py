@@ -61,6 +61,18 @@ def test_template_local_ranges_distinct_instances_and_no_rewrite(tmp_path, note)
     assert note.read_bytes() == before and note.stat().st_mtime == 1
 
 
+def test_identical_snapshot_preserves_manual_line_between_events(tmp_path, note):
+    events = [event("1", "First"), event("2", "Second")]
+    refresh(tmp_path, events)
+    text = note.read_text()
+    second = re.findall(r"<!-- gilberto:agenda:.*?-->", text)[1]
+    before = text.replace(second, "- Manual meeting\n" + second).encode()
+    note.write_bytes(before)
+    os.utime(note, (1, 1))
+    assert refresh(tmp_path, events) is False
+    assert note.read_bytes() == before and note.stat().st_mtime == 1
+
+
 @pytest.mark.parametrize("heading", ["", "### Events\r\n\r\n- Manual meeting\r\n"], ids=["missing", "manual"])
 def test_changed_and_empty_snapshots_preserve_manual_and_foreign_entries(tmp_path, note, heading):
     head = "# Today\r\n\r\n## Agenda\r\n\r\n" + heading
@@ -104,7 +116,7 @@ def test_titles_cannot_create_links_headings_or_markers(tmp_path, note):
     assert refresh(tmp_path, [event("1", title)]) is False
 
 
-@pytest.mark.parametrize("damage", ["missing", "duplicate", "reversed", "outside"])
+@pytest.mark.parametrize("damage", ["missing", "duplicate", "reversed", "nested", "outside"])
 def test_invalid_markers_abort_without_edit(tmp_path, note, damage):
     refresh(tmp_path, [event("1", "Meeting")])
     text = note.read_text()
@@ -116,6 +128,8 @@ def test_invalid_markers_abort_without_edit(tmp_path, note, damage):
         text = text.replace(start, start + "\n" + start)
     elif damage == "reversed":
         text = text.replace(start, "TEMP").replace(end, start).replace("TEMP", end)
+    elif damage == "nested":
+        text = text.replace("Meeting", "Meeting <!-- gilberto:agenda:broken -->")
     else:
         text = text.replace("### Events\n", "### Events\n\n## Notes\n")
     note.write_text(text)

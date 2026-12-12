@@ -60,6 +60,7 @@ def _section(lines, start, stop, heading, eol):
     return at + 2, at + 2
 
 
+_MARKER = re.compile(r"<!--\s*/?gilberto:agenda")
 _OPEN = re.compile(r"<!-- gilberto:agenda:([a-f0-9]{32}):([a-f0-9]{32}) -->")
 
 
@@ -73,25 +74,29 @@ def _merge(text, scope, rows):
     i = 0
     while i < len(lines):
         line = lines[i]
-        if not re.search(r"<!--\s*/?gilberto:agenda", line):
+        if not _MARKER.search(line):
             i += 1
             continue
         marker = _OPEN.fullmatch(line.rstrip("\r\n"))
         if not marker or marker.groups() in seen or not start <= i < stop - 2:
             raise MechanicError("INVALID_INDEX")
-        if not lines[i + 1].startswith("- ") or lines[i + 2].rstrip("\r\n") != marker[0].replace("<!-- ", "<!-- /"):
+        if not lines[i + 1].startswith("- ") or _MARKER.search(lines[i + 1]):
+            raise MechanicError("INVALID_INDEX")
+        if lines[i + 2].rstrip("\r\n") != marker[0].replace("<!-- ", "<!-- /"):
             raise MechanicError("INVALID_INDEX")
         seen.add(marker.groups())
         if marker[1] == scope:
             owned.append(i)
         i += 3
-    at = owned[0] if owned else stop
-    for i in reversed(owned):
-        del lines[i:i + 3]
     block = []
     for _, uid, row in rows:
         tag = f"gilberto:agenda:{scope}:{_key(uid)}"
         block.extend([f"<!-- {tag} -->{eol}", row + eol, f"<!-- /{tag} -->{eol}"])
+    if owned and block == [line for i in owned for line in lines[i:i + 3]]:
+        return text
+    at = owned[0] if owned else stop
+    for i in reversed(owned):
+        del lines[i:i + 3]
     if block and at and not lines[at - 1].endswith("\n"):
         block.insert(0, eol)
     lines[at:at] = block
