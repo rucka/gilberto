@@ -1,0 +1,7 @@
+{
+  "name": "connector-github",
+  "description": "Read one GitHub issue or pull request for capture through the GitHub CLI.",
+  "author": { "name": "rucka" },
+  "skills": ["./skills/utility-github-read"],
+  "gilberto": { "kind": "connector" }
+}

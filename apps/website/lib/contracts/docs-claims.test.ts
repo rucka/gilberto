@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { DOCS, mdxFiles } from './docs-tree'
 
 /** issues verified OPEN (gh issue view N): the only ones a Planned line may link */
-const OPEN_PLANNED = [5, 16, 25, 26, 27, 64, 65, 66, 67, 69]
+const OPEN_PLANNED = [5, 16, 25, 26, 27, 64, 65, 67, 69]
 
 const rel = (f: string) => f.slice(DOCS.length + 1)
 

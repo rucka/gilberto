@@ -1,12 +1,12 @@
 ---
 title: "Connecteurs"
 description: "Plugins facultatifs par famille de services avec un contrat commun pour les utilitaires."
-sourceRevision: 5a43890303da
+sourceRevision: 5f360e4d447d
 ---
 
 Les connecteurs permettent à Gilberto d’accéder à des services externes. Installez le plugin du service choisi et configurez un compte pour autoriser le vault à y accéder.
 
-- **Plugins par famille de services** avec authentification commune. Vous pouvez déjà utiliser `connector-media` (lecture et transcription YouTube), `connector-browser`, `connector-substack`, `connector-caldav`, `connector-internxt` et `connector-google` ([Google Agenda](/docs/guides/connectors/google-calendar)). **Prévu** — `connector-slack` ([#64](https://github.com/rucka/gilberto/issues/64)), puis Notion, GitHub, la messagerie et les réseaux sociaux après la v1.
+- **Plugins par famille de services** avec authentification commune. Vous pouvez déjà utiliser `connector-media` (lecture et transcription YouTube), `connector-browser`, `connector-internxt`, `connector-caldav`, `connector-substack`, `connector-github` et `connector-google` ([Google Agenda](/docs/guides/connectors/google-calendar)). **Prévu** — `connector-slack` ([#64](https://github.com/rucka/gilberto/issues/64)), puis Notion, la messagerie et les réseaux sociaux après la v1.
 - **Contrat commun** pour les compétences `utility-<provider>-<op>`.
 - **Priorité aux API**. Les scripts déterministes utilisent les API officielles. Les connecteurs MCP de l’assistant servent de solution de secours.
 - **Configuration** dans `anatomy/integrations/<provider>.md` avec un périmètre par compte.
