@@ -1,0 +1,119 @@
+"""Read a complete Google Calendar day without interactive login or shared caches."""
+
+import json
+from datetime import date, datetime, time, timedelta
+
+from _lib import connector, frontmatter, secrets
+from _lib.connector import ConnectorError
+
+SCOPE = "https://www.googleapis.com/auth/calendar.events.readonly"
+REAUTHORIZE = "Reauthorize this profile with calendar.events.readonly and replace its secret."
+
+
+def _events(profile):
+    try:
+        from gcalcli.auth import Credentials
+        from googleapiclient.discovery import build
+    except ImportError:
+        raise ConnectorError("provider", fix="Install gcalcli in the refresh interpreter.") from None
+
+    try:
+        info = json.loads(secrets.get("google", profile.split(":")[1]))
+        if info["scopes"] != [SCOPE]:
+            raise ValueError
+        # Refresh from the selected profile, never reuse a cached access token.
+        auth = {key: info[key] for key in ("client_id", "client_secret", "refresh_token", "scopes")}
+        credentials = Credentials.from_authorized_user_info(auth, scopes=[SCOPE])
+    except (ConnectorError, KeyError, TypeError, ValueError, OSError):
+        raise ConnectorError("auth", fix=REAUTHORIZE) from None
+    return build("calendar", "v3", credentials=credentials, cache_discovery=False).events()
+
+
+def _page(events, params):
+    from google.auth.exceptions import RefreshError
+    from googleapiclient.errors import HttpError
+
+    try:
+        return events.list(**params).execute()
+    except RefreshError:
+        raise ConnectorError("auth", fix=REAUTHORIZE) from None
+    except HttpError as error:
+        status = error.resp.status
+        if status >= 500 or status == 408:
+            raise OSError from None  # Transient failure for connector.retry.
+        if status == 429 or (status == 403 and _throttled(error.content)):
+            raise ConnectorError("rate-limit", fix="Wait before refreshing again.") from None
+        if status in (401, 403):
+            raise ConnectorError("auth", fix=REAUTHORIZE) from None
+        if status == 404:
+            raise ConnectorError("not-found", fix="Check the calendar ID and sharing settings.") from None
+        raise ConnectorError("provider", fix="Check Calendar API access and retry.") from None
+
+
+def _throttled(content):
+    try:
+        errors = json.loads(content)["error"]["errors"]
+        return any(e["reason"] in ("rateLimitExceeded", "userRateLimitExceeded") for e in errors)
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def _occurrence(event, lower, upper):
+    start, end = event["start"], event["end"]
+    all_day = "date" in start
+    if all_day:
+        start, end = date.fromisoformat(start["date"]), date.fromisoformat(end["date"])
+        lower, upper = lower.date(), upper.date()
+    else:
+        start, end = datetime.fromisoformat(start["dateTime"]), datetime.fromisoformat(end["dateTime"])
+        if start.tzinfo is None or end.tzinfo is None:
+            raise ValueError
+    if end <= start:
+        raise ValueError
+    if start >= upper or end <= lower:
+        return None
+    if not all_day:
+        start, end = start.astimezone(lower.tzinfo), end.astimezone(lower.tzinfo)
+    title = event.get("summary", "")
+    if not isinstance(title, str):
+        raise ValueError
+    return dict(title=title.strip() or "Busy", all_day=all_day, start=start.isoformat(), end=end.isoformat())
+
+
+def read_day(profile, calendar, day, zone):
+    """Return normalized occurrences only after every page has been validated."""
+    lower = datetime.combine(day, time.min, tzinfo=zone)
+    upper = lower + timedelta(days=1)
+    params = dict(calendarId=calendar, singleEvents=True, timeMin=lower.isoformat(),
+                  timeMax=upper.isoformat(), timeZone=zone.key,
+                  fields="nextPageToken,items(id,status,summary,start,end)")
+    tokens = set()
+    items = {}
+    try:
+        events = _events(profile)
+        while True:
+            page = connector.retry(lambda: _page(events, params))
+            if not isinstance(page["items"], list):
+                raise ValueError
+            for event in page["items"]:
+                uid = event["id"]
+                if not isinstance(uid, str) or not uid.strip():
+                    raise ValueError
+                if event.get("status") == "cancelled":
+                    continue
+                occurrence = _occurrence(event, lower, upper)
+                if occurrence is not None:
+                    md = frontmatter.dump(dict(calendar=calendar, **occurrence), "")
+                    items[uid] = dict(id=uid, markdown=connector.normalize_item(md, "google-calendar", profile))
+            if "nextPageToken" not in page:
+                return list(items.values())
+            token = page["nextPageToken"]
+            if not isinstance(token, str) or not token or token in tokens:
+                raise ValueError
+            tokens.add(token)
+            params["pageToken"] = token
+    except ConnectorError:
+        raise
+    except Exception:
+        # Transport and SDK exceptions may embed the request or private provider data.
+        raise ConnectorError("provider", fix="Check connectivity and retry the complete calendar read.") from None
