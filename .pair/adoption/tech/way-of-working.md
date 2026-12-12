@@ -122,14 +122,14 @@ No `Effort` field — story points live in story body.
 
 ### Custom Gate Registry
 
-| Order | Gate | Command | Scope Key | Required | Description |
-| --- | --- | --- | --- | --- | --- |
-| 1 | Type-check | `pnpm ts:check` | ts | Yes | Turbo runs `ts:check` across workspaces |
-| 2 | Test | `pnpm test` | test | Yes | Turbo runs `test` across workspaces (vitest) |
-| 3 | Lint | `pnpm lint` | lint | Yes | Turbo runs `lint` across workspaces (eslint) |
-| 4 | Formatting | `pnpm prettier:fix` / `pnpm prettier:check` | format | Yes | Prettier auto-fix (dev) or verify (CI) |
-| 5 | Markdown | `pnpm mdlint:fix` / `pnpm mdlint:check` | mdlint | Yes | markdownlint auto-fix (dev) or verify (CI) |
-| 6 | Hygiene | `pnpm hygiene:check` | hygiene | Yes | Workspace naming, no cross-ws path imports, required scripts |
+| Order | Key | Gate | Command | Scope Key | Target | Required | Description |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | ts | Type-check | `pnpm ts:check` | ts | pr | Yes | Turbo runs `ts:check` across workspaces |
+| 2 | test | Test | `pnpm test` | test | pr | Yes | Turbo runs `test` across workspaces (vitest) |
+| 3 | lint | Lint | `pnpm lint` | lint | pr | Yes | Turbo runs `lint` across workspaces (eslint) |
+| 4 | format | Formatting | `pnpm prettier:check` | format | pr | Yes | Prettier auto-fix (dev) or verify (CI) |
+| 5 | mdlint | Markdown | `pnpm mdlint:check` | mdlint | pr | Yes | markdownlint auto-fix (dev) or verify (CI) |
+| 6 | hygiene | Hygiene | `pnpm hygiene:check` | hygiene | pr | Yes | Workspace naming, no cross-ws path imports, required scripts |
 
 ## Branching
 
@@ -137,6 +137,7 @@ No `Effort` field — story points live in story body.
 - Default: `main` (always deployable)
 - Feature: `feat/<number>-<slug>`; Hotfix: `fix/<number>-<slug>`; Tooling: `chore/<slug>`
 - Short-lived; deleted post-merge
+- **`worktree-setup-command`**: `pnpm install --frozen-lockfile`
 - No `develop`
 
 ## Commits
