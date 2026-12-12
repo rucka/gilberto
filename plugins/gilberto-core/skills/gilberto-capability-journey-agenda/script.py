@@ -109,7 +109,10 @@ def _merge(text, scope, rows):
     for _, uid, row in rows:
         tag = f"gilberto:agenda:{scope}:{_key(uid)}"
         block.extend([f"<!-- {tag} -->{eol}", row + eol, f"<!-- /{tag} -->{eol}"])
-    if owned and block == [line for i in owned for line in lines[i:i + 3]]:
+    previous = [line for i in owned for line in lines[i:i + 3]]
+    if previous:
+        previous[-1] = previous[-1].rstrip("\r\n") + eol
+    if owned and block == previous:
         return text
     at = owned[0] if owned else stop
     for i in reversed(owned):
