@@ -2,7 +2,7 @@ import os
 
 import pytest
 
-from _lib import integrations, vault_io
+from _lib import integrations, scopes, vault_io
 from _lib.connector import ConnectorError
 from _lib.result import MechanicError
 
@@ -41,6 +41,60 @@ def reason(root, body, text=None):
 
 def test_unknown_key_rejected(root):
     assert reason(root, "type: integration\nwhatever: 1\n")["keys"] == ["whatever"]
+
+
+def test_scope_is_separate_from_permissions(root):
+    fm = integrations.validate_integration(cfg(root, body="scope: acme\nscopes: [mail.read]\n"))
+    assert fm["scope"] == "acme" and fm["scopes"] == ["mail.read"]
+
+
+@pytest.mark.parametrize("value", ["", "../other", "[acme]", "other\nscope: acme"])
+def test_scope_must_be_one_slug(root, value):
+    assert reason(root, f"scope: {value}\n")["keys"] == ["scope"]
+
+
+WORK = "| acme | folder | no | reference | notion:work, slack:work |\n"
+PROFILE = "anatomy/integrations/notion/work.md"
+
+
+def test_resolve_scope_matches_profile_and_registered_account(root):
+    cfg(root, PROFILE, "scope: acme\n")
+    put(root, scopes.REGISTRY, scopes.HEADER + WORK)
+    row = integrations.resolve_scope(root, "notion", "work")
+    assert row["scope"] == "acme" and row["layout"] == "folder"
+
+
+@pytest.mark.parametrize("body", [None, "scopes: [acme]\n"])
+def test_unscoped_profile_is_optional_unless_required(root, body):
+    if body:
+        cfg(root, PROFILE, body)
+    put(root, scopes.REGISTRY, scopes.HEADER + WORK)
+    assert integrations.resolve_scope(root, "notion", "work") is None
+    with pytest.raises(MechanicError):
+        integrations.resolve_scope(root, "notion", "work", required=True)
+
+
+@pytest.mark.parametrize("conflict", ["profile: personal", "provider: slack"])
+def test_reject_conflicting_profile_metadata(root, conflict):
+    cfg(root, PROFILE, f"scope: acme\n{conflict}\n")
+    put(root, scopes.REGISTRY, scopes.HEADER + WORK)
+    with pytest.raises(MechanicError):
+        integrations.resolve_scope(root, "notion", "work")
+
+
+@pytest.mark.parametrize("rows", [
+    "",
+    WORK.replace("notion:work", "notion:personal"),
+    WORK + WORK.replace("acme", "side"),
+    WORK + WORK.replace("folder", "tag"),
+    WORK.replace("reference", "copy"),
+    WORK.replace("folder", "unknown"),
+])
+def test_reject_invalid_reference_binding(root, rows):
+    cfg(root, PROFILE, "scope: acme\n")
+    put(root, scopes.REGISTRY, scopes.HEADER + rows)
+    with pytest.raises(MechanicError):
+        integrations.resolve_scope(root, "notion", "work")
 
 
 @pytest.mark.parametrize("key", ["token", "password", "api_key", "client_secret"])
