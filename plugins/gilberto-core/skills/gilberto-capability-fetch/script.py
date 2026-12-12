@@ -7,9 +7,9 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from _lib import frontmatter, integrations, result, vault_io  # noqa: E402
+from _lib import frontmatter, integrations, result, scopes, vault_io  # noqa: E402
 from _lib.atomic_write import atomic_write  # noqa: E402
-from _lib.connector import ConnectorError  # noqa: E402
+from _lib.connector import CODES, ConnectorError  # noqa: E402
 from _lib.result import MechanicError  # noqa: E402
 
 PLAYBOOKS = "anatomy/playbooks"
@@ -145,20 +145,33 @@ def _fallback(entry, integration):
     return value
 
 
+def _supports_scoped_markdown(path):
+    try:
+        with open(os.path.join(os.path.dirname(path), "SKILL.md"), encoding="utf-8") as f:
+            metadata = frontmatter.parse(f.read())[0].get("metadata")
+    except (OSError, UnicodeError):
+        return False
+    return isinstance(metadata, dict) and metadata.get("scoped-markdown") == "true"
+
+
 def _run_utility(name, path, root, entry, env, profile):
     argv = [sys.executable, path, f"--url={entry['url']}"] + ([f"--profile={profile}"] if profile else [])
     bad = lambda **x: MechanicError("UTILITY_ERROR", utility=name, **x)
     try:
         p = subprocess.run(argv, env={"GILBERTO_CORE_SKILLS": SKILLS, **os.environ, **env, "GILBERTO_ROOT": root}, capture_output=True, text=True, timeout=TIMEOUT)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        raise bad(error=str(e))
+    except subprocess.TimeoutExpired:
+        raise bad(reason="utility timed out")
+    except (OSError, ValueError):
+        raise bad(reason="utility execution failed")
     try:
         out = json.loads(p.stdout)
     except ValueError:
-        raise bad(exit=p.returncode, stderr=p.stderr.strip()[:500], reason="stdout is not JSON")
+        raise bad(exit=p.returncode, reason="stdout is not JSON")
     if p.returncode:
         errs = out.get("errors") if isinstance(out, dict) else None
         code = errs[0].get("code") if isinstance(errs, list) and errs and isinstance(errs[0], dict) else None
+        if entry.get("_scope") and code not in CODES:
+            code = "provider"
         raise bad(exit=p.returncode, utility_code=code)
     items = out.get("items") if isinstance(out, dict) else None
     ok = isinstance(items, list) and all(isinstance(i, dict) and isinstance(i.get("id"), str) and (isinstance(i.get("markdown"), str) or isinstance(i.get("path"), str)) for i in items)
@@ -182,15 +195,28 @@ def dispatch(root, entry, env):
         except MechanicError as e:
             unresolved = e
     integration = integrations.integration_path(root, key, profile)
+    if profile:
+        entry["profile"] = profile
     if not (path or integration or entry.get("fallback")):
         raise MechanicError("UNKNOWN_PROVIDER" if by_provider else "UNKNOWN_TYPE", **{"provider" if by_provider else "type": key})
     runner = integrations.resolve_runner(path, None if path else _fallback(entry, integration))
     if runner["kind"] == "script":
         if unresolved:
             raise unresolved
+        binding = integrations.resolve_scope(root, key, profile) if profile and integration else None
+        entry["_scope"] = binding["scope"] if binding else None
+        if binding and not _supports_scoped_markdown(path):
+            raise MechanicError("UTILITY_ERROR", utility=name, reason="install a scoped Markdown reader")
         items = _run_utility(name, path, root, entry, env, profile)
-        if by_provider:
-            items = [i if "markdown" not in i else {**i, "markdown": frontmatter.set_key(i["markdown"], "source_profile", f"{key}:{profile}")} for i in items]
+        for item in items:
+            if binding:
+                if "path" in item:
+                    raise MechanicError("UTILITY_ERROR", utility=name, reason="scoped references require Markdown")
+                item["id"] = f"{key}:{profile}:{binding['scope']}:{item['id']}"
+                if binding["layout"] == "tag":
+                    item["markdown"] = frontmatter.set_key(item["markdown"], "scope", binding["scope"])
+            if (by_provider or binding) and "markdown" in item:
+                item["markdown"] = frontmatter.set_key(item["markdown"], "source_profile", f"{key}:{profile}")
         return "items", items
     if runner["reason"] == "mcp-fallback":
         return "mcp", {"provider": key, "profile": profile, "url": entry["url"], "utility": name}
@@ -224,10 +250,17 @@ def _fetched(state, url):
 
 def _write_items(root, e, items, state, written, skipped):
     fetched = _fetched(state, e["url"])
+    directory = os.path.relpath(scopes.resolve(root, "_ingest", e["_scope"]), root)
     for item in items:
         digest = hashlib.sha1(f"{e['url']}\0{item['id']}".encode()).hexdigest()[:12]
-        rel = item.get("path") or f"_ingest/{e['contributor']}-{digest}.md"
+        rel = item.get("path") or f"{directory}/{e['contributor']}-{digest}.md"
         if item["id"] in fetched and "path" not in item:
+            # Scope moves leave _ingest files in their original layout.
+            if e["_scope"] and not os.path.isfile(vault_io.resolve(root, rel)):
+                prefix = f"scopes/{e['_scope']}/"
+                previous = prefix + rel if directory == "_ingest" else rel.removeprefix(prefix)
+                if os.path.isfile(vault_io.resolve(root, previous)):
+                    rel = previous
             skipped.append({"path": rel, "reason": "already-fetched"})
             continue
         if "markdown" in item:
@@ -268,10 +301,18 @@ def _run(argv, env):
     for e in entries:
         try:
             _fetch_one(root, e, env, written, skipped)
+            continue
         except MechanicError as ex:
-            errors.append({**ex.as_dict(), "source": e["file"], "url": e["url"]})
+            error = ex.as_dict()
+            if ex.code == "INVALID_INTEGRATION":
+                error = {"code": ex.code, "reason": ex.extra["reason"]}
+            elif ex.code == "INVALID_PROFILE":
+                error = {"code": ex.code, "reason": "use a valid profile slug"}
         except OSError as ex:
-            errors.append({"code": "WRITE_FAILED", "source": e["file"], "url": e["url"], "error": str(ex)})
+            error = {"code": "WRITE_FAILED", "error": ex.strerror}
+        if _SLUG.fullmatch(e.get("profile", "")):
+            error["profile"] = e["profile"]
+        errors.append({**error, "source": e["file"], "url": e["url"]})
     # Rejected URLs can contain credentials even when the utility redacts its own error.
     for error in errors:
         if re.search(r"[?#]|^[^/]+://[^/]*@", error.get("url") or ""):

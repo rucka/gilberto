@@ -1,7 +1,7 @@
 ---
 title: "Instalar un conector"
 description: "Añade un plugin conector, vincula una cuenta a un ámbito y guarda el secreto fuera del vault."
-sourceRevision: 06be90a06c3b
+sourceRevision: 02322a1a2fb8
 ---
 
 Se requiere `gilberto-core`.
@@ -18,16 +18,16 @@ Se requiere `gilberto-core`.
 1. Instala el plugin desde el marketplace, uno por familia de proveedores.
 
 ```text
-/plugin install connector-media@gilberto
+/plugin install connector-notion@gilberto
 ```
 
 ```bash
-gilberto plugin install connector-media
+gilberto plugin install connector-notion
 ```
 
 El segundo comando registra el plugin en `anatomy/plugins.md`. `gilberto-capability-fetch` solo busca entre los plugins registrados.
 
-2. Describe la cuenta en `anatomy/integrations/<provider>/<profile>.md` (`default` para una sola cuenta, también se acepta `<provider>.md` como `default`). Usa solo estas claves en el frontmatter: `type`, `provider`, `profile`, `cadence`, `accounts`, `scopes`, `channels`, `fallback` (`mcp` o `none`), `auto_write`, `secret`, `created`, `updated`.
+2. Describe la cuenta en `anatomy/integrations/<provider>/<profile>.md` (`default` para una sola cuenta, también se acepta `<provider>.md` como `default`). Usa solo estas claves en el frontmatter: `type`, `provider`, `profile`, `cadence`, `accounts`, `scope`, `scopes`, `channels`, `fallback` (`mcp` o `none`), `auto_write`, `secret`, `created`, `updated`.
 3. Guarda la credencial fuera del vault. Por defecto se usa el llavero del sistema (servicio `gilberto/<provider>/<profile>`). Si no está disponible, se usa un archivo con permisos `0600` en `~/.config/gilberto/secrets/<provider>/<profile>.env`. La nota solo contiene una referencia.
 
 ```yaml
@@ -36,7 +36,7 @@ secret: keychain:gilberto/<provider>/<profile>
 
 Un token literal, un prefijo conocido de token o un valor largo y opaco en la nota provocan `INVALID_INTEGRATION`.
 
-4. Vincula la cuenta a un ámbito con `scopes: [<slug>]` ([Ámbitos](/docs/guides/operations/scopes)). Aún no se puede dirigir el contenido descargado a ese ámbito.
+4. Vincula `notion:work` a un único ámbito en modo `reference`. Define `scope: acme` en `anatomy/integrations/notion/work.md` ([Ámbitos](/docs/guides/operations/scopes)). Indica los permisos en `scopes`. Fetch guarda la referencia en `scopes/acme/_ingest/` (folder) o la etiqueta en `_ingest/` (tag).
 
 `auto_write` autoriza acciones específicas sin envío. Se rechazan las que contengan el segmento `send`. El resto requiere confirmación ([ACT](/docs/guides/act/confirmation-and-thresholds)). Sin supervisión no se escribe fuera. Se añade una línea pendiente a `journey/tasks.md`.
 
@@ -53,15 +53,16 @@ Para elegir el perfil se busca en orden `profile:` en la fuente, `connectors:` e
 ```markdown
 ---
 type: integration
-provider: slack
+provider: notion
 profile: work
-scopes: [acme]
+scope: acme
+scopes: [read_content]
 fallback: none
-secret: keychain:gilberto/slack/work
+secret: keychain:gilberto/notion/work
 ---
 ```
 
-Están disponibles [multimedia](/docs/guides/connectors/media), [navegador](/docs/guides/connectors/browser), [Telegram](https://github.com/rucka/gilberto/blob/main/plugins/connector-messaging/skills/utility-telegram-read/SKILL.md), [Google Calendar](/docs/guides/connectors/google-calendar), [Substack](/docs/guides/connectors/substack), [Linear](/docs/guides/connectors/linear), [Slack](/docs/guides/connectors/slack), [GitHub](https://github.com/rucka/gilberto/blob/main/plugins/connector-github/skills/utility-github-read/SKILL.md), [CalDAV](https://github.com/rucka/gilberto/blob/main/plugins/connector-caldav/skills/utility-caldav-read/SKILL.md) y [Internxt](/docs/guides/connectors/internxt). Consulta la tabla completa en el [índice de conectores](/docs/guides/connectors).
+Están disponibles [multimedia](/docs/guides/connectors/media), [navegador](/docs/guides/connectors/browser), [Telegram](https://github.com/rucka/gilberto/blob/main/plugins/connector-messaging/skills/utility-telegram-read/SKILL.md), [Google Calendar](/docs/guides/connectors/google-calendar), [Substack](/docs/guides/connectors/substack), [Linear](/docs/guides/connectors/linear), [Slack](/docs/guides/connectors/slack), [Notion](https://github.com/rucka/gilberto/blob/main/plugins/connector-notion/skills/utility-notion-read/SKILL.md), [GitHub](https://github.com/rucka/gilberto/blob/main/plugins/connector-github/skills/utility-github-read/SKILL.md), [CalDAV](https://github.com/rucka/gilberto/blob/main/plugins/connector-caldav/skills/utility-caldav-read/SKILL.md) y [Internxt](/docs/guides/connectors/internxt). Consulta la tabla completa en el [índice de conectores](/docs/guides/connectors).
 
 ## Capturar texto de un chat de Telegram
 

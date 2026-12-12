@@ -1,10 +1,10 @@
 ---
 title: "Skill-Katalog"
 description: "Alle Skills der mitgelieferten Plugins nach Kategorien."
-sourceRevision: b8a3ba621e37
+sourceRevision: 450c0dba3e02
 ---
 
-Skills werden mit den Plugins `gilberto-core`, `connector-media`, `connector-browser`, `connector-internxt`, `connector-messaging`, `connector-caldav`, `connector-google`, `connector-linear`, `connector-substack`, `connector-github`, `connector-slack` und `projects-editorial` ausgeliefert. Installiere das Plugin (siehe [Installation](/docs/getting-started/install)) und rufe dann in Claude Code einen Skill mit `/<skill-name>` oder in natürlicher Sprache auf („Füge ein Thema namens KI hinzu“). Jeder Mechanik-Skill führt ein deterministisches `script.py` in `$GILBERTO_ROOT` aus und gibt `{status, written, skipped, errors}` als JSON aus. Alle Mechanik-Skills arbeiten idempotent, atomar (tmp + fsync + rename, bei Fehlern Rollback) und offline. Sie ändern ausschließlich Dateien im Vault. Slugs müssen `^[a-z0-9][a-z0-9-]{0,63}$` entsprechen.
+Skills werden mit den Plugins `gilberto-core`, `connector-media`, `connector-browser`, `connector-internxt`, `connector-messaging`, `connector-caldav`, `connector-google`, `connector-linear`, `connector-substack`, `connector-notion`, `connector-github`, `connector-slack` und `projects-editorial` ausgeliefert. Installiere das Plugin (siehe [Installation](/docs/getting-started/install)) und rufe dann in Claude Code einen Skill mit `/<skill-name>` oder in natürlicher Sprache auf („Füge ein Thema namens KI hinzu“). Jeder Mechanik-Skill führt ein deterministisches `script.py` in `$GILBERTO_ROOT` aus und gibt `{status, written, skipped, errors}` als JSON aus. Alle Mechanik-Skills arbeiten idempotent, atomar (tmp + fsync + rename, bei Fehlern Rollback) und offline. Sie ändern ausschließlich Dateien im Vault. Slugs müssen `^[a-z0-9][a-z0-9-]{0,63}$` entsprechen.
 
 ## Prozesse
 
@@ -82,6 +82,7 @@ Details zu `gilberto-process-next`. Nur Lesezugriff. Quellen sind offene `- [ ]`
 | `utility-internxt-read` | `connector-internxt` | liest ein einzelnes [Dokument aus Internxt Drive](/docs/guides/connectors/internxt) zur Erfassung ein | `--url` `--profile=default` |
 | `utility-substack-read` | `connector-substack` | liest [öffentliche Substack-Beiträge](/docs/guides/connectors/substack) zur Erfassung | `--url` `--profile` |
 | `utility-github-read` | `connector-github` | liest ein GitHub-Issue oder einen Pull Request über das aktive `gh`-Konto | `--url` `--profile=default` |
+| `utility-notion-read` | `connector-notion` | eine Notion-Seite als Referenz im Scope erfassen | `--url` `--profile` |
 | `utility-slack-read` | `connector-slack` | liest [einen Slack-Thread](/docs/guides/connectors/slack) | `--url` `--profile` |
 | `utility-linear-read` | `connector-linear` | [Projektstatus aus Linear erfassen](/docs/guides/connectors/linear) | `--url` `--profile` |
 | `utility-telegram-read` | `connector-messaging` | liest ausstehende Textnachrichten aus einem autorisierten Telegram-Chat | `--url` `--profile` |

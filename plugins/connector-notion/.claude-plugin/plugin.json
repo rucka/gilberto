@@ -1,0 +1,7 @@
+{
+  "name": "connector-notion",
+  "description": "Capture a shared Notion page as a scoped Markdown reference through Fetch.",
+  "author": { "name": "rucka" },
+  "skills": ["./skills/utility-notion-read"],
+  "gilberto": { "kind": "connector" }
+}

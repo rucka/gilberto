@@ -17,16 +17,16 @@ Requires: `gilberto-core`.
 1. Install the plugin from the marketplace, one provider family per plugin:
 
 ```text
-/plugin install connector-media@gilberto
+/plugin install connector-notion@gilberto
 ```
 
 ```bash
-gilberto plugin install connector-media
+gilberto plugin install connector-notion
 ```
 
 The second command registers the plugin in `anatomy/plugins.md`; `gilberto-capability-fetch` only searches registered plugins.
 
-2. Describe the account in `anatomy/integrations/<provider>/<profile>.md` (`default` for a single account; a flat `<provider>.md` also counts as `default`). Frontmatter keys only: `type`, `provider`, `profile`, `cadence`, `accounts`, `scopes`, `channels`, `fallback` (`mcp` or `none`), `auto_write`, `secret`, `created`, `updated`.
+2. Describe the account in `anatomy/integrations/<provider>/<profile>.md` (`default` for a single account; a flat `<provider>.md` also counts as `default`). Frontmatter keys only: `type`, `provider`, `profile`, `cadence`, `accounts`, `scope`, `scopes`, `channels`, `fallback` (`mcp` or `none`), `auto_write`, `secret`, `created`, `updated`.
 3. Store the credential outside the vault. The OS keychain is the default (service `gilberto/<provider>/<profile>`); if it is unavailable, a `0600` file in `~/.config/gilberto/secrets/<provider>/<profile>.env` is used. The note only holds a reference:
 
 ```yaml
@@ -35,7 +35,7 @@ secret: keychain:gilberto/<provider>/<profile>
 
 A literal token, a known token prefix or a long opaque value in that note is rejected with `INVALID_INTEGRATION`.
 
-4. Bind the account to a scope with `scopes: [<slug>]` ([Scopes](/docs/guides/operations/scopes)). Routing fetched content into that scope is not shipped yet.
+4. Bind `notion:work` to a single `reference` scope with `scope: acme` in `anatomy/integrations/notion/work.md` ([Scopes](/docs/guides/operations/scopes)). Permission names belong in `scopes`. Fetch saves the reference in `scopes/acme/_ingest/` (folder) or tags it in `_ingest/` (tag).
 
 `auto_write` allowlists specific non-send actions; an action with a `send` segment is rejected. Everything else needs confirmation ([ACT](/docs/guides/act/confirmation-and-thresholds)). An unattended run writes nothing externally: it appends a pending line to `journey/tasks.md`.
 
@@ -52,15 +52,16 @@ Which profile is used: the source entry's `profile:`, else the nearest folder no
 ```markdown
 ---
 type: integration
-provider: slack
+provider: notion
 profile: work
-scopes: [acme]
+scope: acme
+scopes: [read_content]
 fallback: none
-secret: keychain:gilberto/slack/work
+secret: keychain:gilberto/notion/work
 ---
 ```
 
-Shipped connectors: [media](/docs/guides/connectors/media), [browser](/docs/guides/connectors/browser), [Internxt](/docs/guides/connectors/internxt), [Linear](/docs/guides/connectors/linear), [Slack](/docs/guides/connectors/slack), [GitHub](https://github.com/rucka/gilberto/blob/main/plugins/connector-github/skills/utility-github-read/SKILL.md), [CalDAV](https://github.com/rucka/gilberto/blob/main/plugins/connector-caldav/skills/utility-caldav-read/SKILL.md), [Telegram](https://github.com/rucka/gilberto/blob/main/plugins/connector-messaging/skills/utility-telegram-read/SKILL.md), [Google Calendar](/docs/guides/connectors/google-calendar) and [Substack](/docs/guides/connectors/substack). The full status table is on the [connectors index](/docs/guides/connectors).
+Shipped connectors: [media](/docs/guides/connectors/media), [browser](/docs/guides/connectors/browser), [Internxt](/docs/guides/connectors/internxt), [Linear](/docs/guides/connectors/linear), [Slack](/docs/guides/connectors/slack), [Notion](https://github.com/rucka/gilberto/blob/main/plugins/connector-notion/skills/utility-notion-read/SKILL.md), [GitHub](https://github.com/rucka/gilberto/blob/main/plugins/connector-github/skills/utility-github-read/SKILL.md), [CalDAV](https://github.com/rucka/gilberto/blob/main/plugins/connector-caldav/skills/utility-caldav-read/SKILL.md), [Telegram](https://github.com/rucka/gilberto/blob/main/plugins/connector-messaging/skills/utility-telegram-read/SKILL.md), [Google Calendar](/docs/guides/connectors/google-calendar) and [Substack](/docs/guides/connectors/substack). The full status table is on the [connectors index](/docs/guides/connectors).
 
 ## Capture text from a Telegram chat
 
