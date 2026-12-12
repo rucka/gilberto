@@ -88,6 +88,7 @@ class _Text(HTMLParser):
     def __init__(self):
         super().__init__()
         self.parts = []
+        self.row_has_cells = False
 
     def handle_data(self, data):
         self.parts.append(data)
@@ -95,13 +96,19 @@ class _Text(HTMLParser):
     def handle_starttag(self, tag, attrs):
         if tag == "br":
             self.parts.append("\n")
+        elif tag in ("td", "th"):
+            # Cell and row end tags can be omitted.
+            if self.row_has_cells:
+                self.parts.append("\t")
+            self.row_has_cells = True
+        elif tag == "tr":
+            self.handle_endtag("tr")
 
     def handle_endtag(self, tag):
-        if tag in ("td", "th"):
-            self.parts.append("\t")
-        elif tag in ("p", "div", "li", "h1", "h2", "h3", "h4", "h5", "h6", "tr"):
-            if tag == "tr" and self.parts and self.parts[-1] == "\t":
-                self.parts.pop()
+        if tag in ("tr", "table") and self.row_has_cells:
+            self.row_has_cells = False
+            self.parts.append("\n")
+        elif tag in ("p", "div", "li", "h1", "h2", "h3", "h4", "h5", "h6"):
             self.parts.append("\n")
 
 
