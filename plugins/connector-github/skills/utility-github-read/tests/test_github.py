@@ -201,3 +201,8 @@ def test_distinct_snapshot_ids(read):
         snapshot(read, PR, state="closed", merged=True)[0],
     }
     assert len(ids) == 8
+
+
+@pytest.mark.parametrize("field", ["title", "body"])
+def test_malformed_unicode_cannot_reach_vault(read, field):
+    read(payload={**ITEM, field: "\ud800"}, error="provider")
