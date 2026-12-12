@@ -35,7 +35,8 @@ def read(monkeypatch, capsys, tmp_path):
             parser = argparse.ArgumentParser()
             parser.add_argument("--hostname", default=opts.get("env", os.environ).get("GH_HOST"))
             if list(args[1:3]) == ["auth", "status"]:
-                parser.add_argument("--active", action="store_true")
+                parser.add_argument("--active", action="store_true", required=True)
+                parser.add_argument("--no-refresh", action="store_true", required=True)
                 assert parser.parse_args(args[3:]).hostname == "github.com"
                 return subprocess.CompletedProcess(args, 0, "", "")
             parser.add_argument("--method", "-X", default="GET")
@@ -73,7 +74,7 @@ def read(monkeypatch, capsys, tmp_path):
 @pytest.mark.parametrize("url,payload", [(ISSUE, ITEM), (PR, dict(ITEM, merged=False))])
 def test_one_read_only_request(read, url, payload):
     read(url, payload=payload)
-    assert [call[0] for call in read.calls] in (["api"], ["auth", "api"])
+    assert [call[0] for call in read.calls] == ["auth", "api"]
 
 
 @pytest.mark.parametrize("url", [

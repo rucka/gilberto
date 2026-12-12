@@ -22,10 +22,10 @@ From the vault root, register the connector and check which account is active. I
 ```bash
 gilberto plugin install connector-github
 gilberto plugin list
-gh auth status --hostname github.com
+gh auth status --active --hostname github.com --no-refresh
 ```
 
-Only `github:default` is supported. Keep credentials outside the vault. Save this nonsecret profile in `anatomy/integrations/github/default.md`.
+Upgrade `gh` if it does not recognize these flags. The reader checks the active login even for public items. Only `github:default` is supported. Keep credentials outside the vault. Save this nonsecret profile in `anatomy/integrations/github/default.md`.
 
 ```yaml
 ---

@@ -20,14 +20,15 @@ LINK = re.compile(
 )
 
 
-def _request(endpoint):
+def _gh(*args):
     try:
-        response = subprocess.run(
-            ["gh", "api", "--hostname", "github.com", "--method", "GET", endpoint],
-            capture_output=True, encoding="utf-8", timeout=20,
-        )
+        return subprocess.run(["gh", *args], capture_output=True, encoding="utf-8", timeout=20)
     except (OSError, subprocess.TimeoutExpired, UnicodeError):
         raise ConnectorError("provider", reason="check gh installation and connectivity")
+
+
+def _request(endpoint):
+    response = _gh("api", "--hostname", "github.com", "--method", "GET", endpoint)
     if response.returncode:
         error = response.stderr.lower()
         if "http 429" in error or "rate limit" in error:
@@ -62,6 +63,8 @@ def _run(argv, env):
     match = LINK.fullmatch(args.url)
     if not match or match[2] in (".", ".."):
         raise ConnectorError("provider", reason="use a GitHub.com HTTPS issue or pull request URL")
+    if _gh("auth", "status", "--active", "--hostname", "github.com", "--no-refresh").returncode:
+        raise ConnectorError("auth", reason="sign in with gh auth login --hostname github.com")
     owner, repo, kind, number = match.groups()
     resource = "pulls" if kind == "pull" else "issues"
     item = connector.retry(lambda: _request(f"repos/{owner}/{repo}/{resource}/{number}"))
