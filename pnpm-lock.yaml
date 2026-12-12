@@ -25,8 +25,8 @@ catalogs:
       specifier: 9.34.0
       version: 9.34.0
     '@foomakers/pair-cli':
-      specifier: ^0.5.2
-      version: 0.5.2
+      specifier: https://github.com/foomakers/pair/releases/download/v0.6.0-pre.3/pair-cli-0.6.0-pre.3.tgz
+      version: 0.6.0-pre.3
     '@inquirer/prompts':
       specifier: 7.5.0
       version: 7.5.0
@@ -166,7 +166,7 @@ importers:
         version: 1.7.0(@smithy/signature-v4@5.7.5)(google-auth-library@10.9.1)(ws@8.23.1)(zod@4.6.7)
       '@foomakers/pair-cli':
         specifier: 'catalog:'
-        version: 0.5.2
+        version: https://github.com/foomakers/pair/releases/download/v0.6.0-pre.3/pair-cli-0.6.0-pre.3.tgz
       '@gilberto/commitlint-config':
         specifier: workspace:*
         version: link:tools/commitlint-config
@@ -1270,8 +1270,9 @@ packages:
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
-  '@foomakers/pair-cli@0.5.2':
-    resolution: {integrity: sha512-MwpyDiB8zB8Nymz8NSkdAq+vviJcRYqVQoqqKuWX4Ovcu4MBnEILZYU+WayyvSiIcZmxqnznOY4J4pQjT8z/xg==}
+  '@foomakers/pair-cli@https://github.com/foomakers/pair/releases/download/v0.6.0-pre.3/pair-cli-0.6.0-pre.3.tgz':
+    resolution: {integrity: sha512-Zl4mQXovAg2/FUCljoCVDWRAuhj2WKw3AQ8MGIH69w9AY4US6NA7ZWr36jVIR6UMkrK4/zVldPK91J7Shrtp8A==, tarball: https://github.com/foomakers/pair/releases/download/v0.6.0-pre.3/pair-cli-0.6.0-pre.3.tgz}
+    version: 0.6.0-pre.3
     hasBin: true
 
   '@formatjs/intl-localematcher@0.5.10':
@@ -6372,7 +6373,7 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@foomakers/pair-cli@0.5.2': {}
+  '@foomakers/pair-cli@https://github.com/foomakers/pair/releases/download/v0.6.0-pre.3/pair-cli-0.6.0-pre.3.tgz': {}
 
   '@formatjs/intl-localematcher@0.5.10':
     dependencies:
