@@ -101,6 +101,13 @@ class _Text(HTMLParser):
             self.parts.append("\n")
 
 
+def _visible_text(html):
+    text = _Text()
+    text.feed(html)
+    text.close()
+    return "".join(text.parts).strip()
+
+
 class _RSS(ET.TreeBuilder):
     def doctype(self, name, pubid, system):
         raise ConnectorError("provider", reason="RSS document types are unsupported")
@@ -124,10 +131,9 @@ def _items(raw, profile):
         key = item.findtext("guid", "").strip() or link
         published = entry.get("published_parsed")
         created = time.strftime("%Y-%m-%d", published) if published else None
-        text = _Text()
-        text.feed((entry.get("content") or [{}])[0].get("value") or entry.get("summary", ""))
-        text.close()
-        md = frontmatter.dump({"title": entry.get("title") or link}, "".join(text.parts).strip() + "\n")
+        content = (entry.get("content") or [{}])[0].get("value", "")
+        body = _visible_text(content) or _visible_text(entry.get("summary", ""))
+        md = frontmatter.dump({"title": entry.get("title") or link}, body + "\n")
         items.append({"id": key, "markdown": connector.normalize_item(md, link, profile, created=created)})
     return items
 
