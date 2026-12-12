@@ -99,3 +99,25 @@ def test_failed_note_write_keeps_state_untouched(capture, fetch, tree):
     assert code == 1 and out["written"] == [] and tree(fetch.root) == before
     [error] = out["errors"]
     assert error["code"] == "WRITE_FAILED" and error["profile"] == "team"
+
+
+@pytest.mark.parametrize("layout", ["folder", "tag"])
+def test_scoped_path_writer_rejected_before_launch(capture, fetch, utility, tree, layout):
+    capture.configure(layout=layout)
+    utility(READER, [{"id": "page", "path": "_ingest/transcript.md"}])
+    reader = Path(utility.path) / READER
+    (reader / "SKILL.md").write_text("---\nname: utility-wiki-read\n---\n")
+    script = reader / "script.py"
+    script.write_text(
+        "from pathlib import Path\nimport os\n"
+        "root = Path(os.environ['GILBERTO_ROOT']) / '_ingest'\n"
+        "root.mkdir()\n(root / 'transcript.md').write_text('private')\n"
+        "(root / '_state.json').write_text('{}')\n" + script.read_text()
+    )
+    before = tree(fetch.root)
+    code, out, _ = capture()
+    assert code == 1 and out["written"] == []
+    [error] = out["errors"]
+    assert error["code"] == "UTILITY_ERROR" and error["profile"] == "team"
+    assert tree(fetch.root) == before
+    assert not (reader / "args.json").exists()
