@@ -274,6 +274,25 @@ def test_short_reference_keeps_a_partial_decision(cli, lines, keep, omit):
     assert keep in summary and omit not in summary
 
 
+@pytest.mark.parametrize("pair", [
+    (("Non approvato.", "Non approv"), ("Budget approvato.", "approvato")),
+    (("Release is approved.", "approved"), ("Release is rejected.", "rejected")),
+    (("Release is approved.", "approved"), ("Release is not approved.", "not approved")),
+    (("Go to A.", "A"), ("Go to B.", "B")),
+])
+def test_short_references_distinguish_decisions(cli, pair):
+    invoke, *_ = cli
+    summaries = []
+    for text, decision in pair:
+        paragraph = block(1)
+        paragraph["paragraph"]["rich_text"][0]["plain_text"] = text
+        summary = invoke(PAGE, batch(paragraph))["markdown"].split("](" + URL + ")")[1]
+        assert decision in summary
+        assert text.rstrip(".") not in summary
+        summaries.append(summary)
+    assert summaries[0] != summaries[1]
+
+
 def table_row(cells):
     return dict(block(2, "table_row"), table_row={"cells": cells})
 
