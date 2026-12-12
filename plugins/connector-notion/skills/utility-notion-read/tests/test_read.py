@@ -252,3 +252,18 @@ def test_incomplete_pagination_discards_partial_page(notion, last):
     invoke, calls, _, _ = notion
     invoke(PAGE, batch(block(1), cursor="again"), last, error="provider")
     assert len(calls) == 3
+
+
+@pytest.mark.parametrize("lines, keep, omit", [
+    (["Project status", "Go"], "Go", "Project status"),
+    (["Update", "Y"], "Y", "Update"),
+    (["Ship Friday."], "Friday", "Ship"),
+    (["Go"], "G", "Go"),
+])
+def test_short_reference_keeps_a_partial_decision(cli, lines, keep, omit):
+    invoke, *_ = cli
+    paragraphs = [block(i) for i in range(len(lines))]
+    for paragraph, line in zip(paragraphs, lines):
+        paragraph["paragraph"]["rich_text"][0]["plain_text"] = line
+    summary = invoke(PAGE, batch(*paragraphs))["markdown"].split("](" + URL + ")")[1]
+    assert keep in summary and omit not in summary
