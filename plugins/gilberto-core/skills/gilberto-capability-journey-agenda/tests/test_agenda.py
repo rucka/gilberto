@@ -152,3 +152,27 @@ def test_atomic_replace_failure_rolls_back(tmp_path, note, monkeypatch, existing
     with pytest.raises(MechanicError):
         refresh(tmp_path, [event("1", "Changed")])
     assert {p: p.read_bytes() if p.is_file() else None for p in tmp_path.rglob("*")} == before
+
+
+@pytest.mark.parametrize("fence", ["```", "~~~"])
+def test_fenced_headings_never_select_or_end_a_section(tmp_path, note, fence):
+    example = f"  {fence}markdown\n## Agenda\n### Events\n{fence}\n"
+    head = f"## Notes\n{example}## Agenda\n{example}### Events\n{example}- Manual\n"
+    tail = "### Tasks\n- [ ] Call\n"
+    note.parent.mkdir(parents=True)
+    note.write_text(head + tail)
+    events = [event("1", "Meeting")]
+    assert refresh(tmp_path, events)
+    text = note.read_text()
+    assert text.startswith(head) and text.endswith(tail)
+    assert "Meeting" in text[len(head):-len(tail)]
+    assert not refresh(tmp_path, events)
+
+
+def test_missing_agenda_precedes_unclosed_fence(tmp_path, note):
+    example = "~~~~md\n### Events\n~~~\n## Agenda\n"
+    note.parent.mkdir(parents=True)
+    note.write_text("## Notes\n" + example)
+    assert refresh(tmp_path, [event("1", "Meeting")])
+    text = note.read_text()
+    assert text.endswith(example) and "Meeting" in text.split("~~~~")[0]
