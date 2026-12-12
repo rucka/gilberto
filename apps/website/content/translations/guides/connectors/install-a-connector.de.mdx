@@ -1,7 +1,7 @@
 ---
 title: "Konnektor installieren"
 description: "Installiere ein Konnektor-Plugin, verknüpfe ein Konto mit einem Scope und speichere die Zugangsdaten außerhalb des Vaults."
-sourceRevision: b89a7d048081
+sourceRevision: 680ecf24d856
 ---
 
 Voraussetzung ist `gilberto-core`.
@@ -10,7 +10,7 @@ Voraussetzung ist `gilberto-core`.
 
 ## Wann du das brauchst
 
-- Du möchtest Inhalte von YouTube, einer gerenderten Webseite, Slack oder Internxt Drive erfassen.
+- Du möchtest über einen Anbieter (YouTube, eine gerenderte Webseite, [Google Kalender](/docs/guides/connectors/google-calendar)) Inhalte in den Vault übernehmen oder einen Dienst nutzen.
 - Du fügst ein zweites Konto desselben Anbieters hinzu.
 
 ## Ausführen
@@ -61,7 +61,7 @@ secret: keychain:gilberto/slack/work
 ---
 ```
 
-Verfügbare Konnektoren sind [Medien](/docs/guides/connectors/media), [Browser](/docs/guides/connectors/browser), [CalDAV](https://github.com/rucka/gilberto/blob/main/plugins/connector-caldav/skills/utility-caldav-read/SKILL.md), [Internxt](/docs/guides/connectors/internxt), [Telegram](https://github.com/rucka/gilberto/blob/main/plugins/connector-messaging/skills/utility-telegram-read/SKILL.md), [Substack](/docs/guides/connectors/substack) und [Slack](/docs/guides/connectors/slack). Die vollständige Statustabelle findest du auf der Seite [Konnektorübersicht](/docs/guides/connectors).
+Verfügbare Konnektoren sind [Medien](/docs/guides/connectors/media), [Browser](/docs/guides/connectors/browser), [Telegram](https://github.com/rucka/gilberto/blob/main/plugins/connector-messaging/skills/utility-telegram-read/SKILL.md), [Google Kalender](/docs/guides/connectors/google-calendar), [Substack](/docs/guides/connectors/substack), [Slack](/docs/guides/connectors/slack), [GitHub](https://github.com/rucka/gilberto/blob/main/plugins/connector-github/skills/utility-github-read/SKILL.md), [CalDAV](https://github.com/rucka/gilberto/blob/main/plugins/connector-caldav/skills/utility-caldav-read/SKILL.md) und [Internxt](/docs/guides/connectors/internxt). Die vollständige Statustabelle findest du auf der Seite [Konnektorübersicht](/docs/guides/connectors).
 
 ## Text aus einem Telegram-Chat erfassen
 

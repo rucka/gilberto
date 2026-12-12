@@ -1,13 +1,14 @@
 ---
 title: "Conectores"
 description: "Conecta servicios multimedia, navegadores, Slack y Google."
-sourceRevision: 2aa372c5e73a
+sourceRevision: 955bfa4fb2e3
 ---
 
 > **Seguridad.** Se pide confirmación por defecto. Las ejecuciones sin supervisión nunca escriben fuera. Los secretos quedan fuera del vault.
 
 Para entender cómo funciona un conector, consulta el [concepto](/docs/concepts/connectors) y el [contrato de conectores](/docs/reference/connectors).
 
+- [Actualizar la agenda desde Google Calendar](/docs/guides/connectors/google-calendar)
 - [Instalar un conector](/docs/guides/connectors/install-a-connector) — plugin, nota de integración, secreto y ámbito
 - [Configurar connector-media](/docs/guides/connectors/media) — YouTube y transcripciones locales
 - [Configurar connector-browser](/docs/guides/connectors/browser) — páginas dinámicas y de acceso restringido
@@ -28,8 +29,10 @@ Para entender cómo funciona un conector, consulta el [concepto](/docs/concepts/
 | `connector-substack` | Disponible, consulta [configuración](/docs/guides/connectors/substack) |
 | `connector-github` | Disponible (`utility-github-read`) |
 | `connector-messaging` (Telegram) | Disponible, consulta [configuración](https://github.com/rucka/gilberto/blob/main/plugins/connector-messaging/skills/utility-telegram-read/SKILL.md) |
-| `connector-google` (Gmail, Calendar, Drive) | **Previsto** ([#27](https://github.com/rucka/gilberto/issues/27)) |
+| `connector-google` | Disponible — [Google Calendar](/docs/guides/connectors/google-calendar) |
 | `connector-slack` | Disponible, consulta [configuración](/docs/guides/connectors/slack) |
+| Gmail | **Previsto** ([#5](https://github.com/rucka/gilberto/issues/5)) |
+| Google Drive | **Previsto** |
 | `connector-notion` | **Previsto** ([#65](https://github.com/rucka/gilberto/issues/65)) |
 | `connector-messaging` (WhatsApp Business) | **Previsto** |
 

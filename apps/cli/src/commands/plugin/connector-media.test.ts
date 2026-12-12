@@ -11,6 +11,7 @@ const CONNECTORS = [
   'connector-media',
   'connector-internxt',
   'connector-caldav',
+  'connector-google',
   'connector-substack',
   'connector-slack',
   'connector-messaging',

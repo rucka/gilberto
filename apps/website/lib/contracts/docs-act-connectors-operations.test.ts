@@ -11,13 +11,20 @@ const ACT = [
   'translate-and-humanize',
   'follow-ups',
 ]
-const CONNECTORS = ['install-a-connector', 'media', 'browser', 'internxt', 'substack', 'slack']
+const CONNECTORS = [
+  'install-a-connector',
+  'media',
+  'browser',
+  'internxt',
+  'substack',
+  'slack',
+  'google-calendar',
+]
 const OPERATIONS = ['cadences-and-hooks', 'scopes', 'secrets-migration']
 /** utilities documented as Planned: absent from plugins/ today; when one ships this contract flips */
-const PLANNED: Record<string, number> = { 'utility-slack-send': 64, 'utility-gmail-write': 27 }
+const PLANNED: Record<string, number> = { 'utility-slack-send': 64, 'utility-gmail-write': 5 }
 /** connector plugins documented as Planned (issue per plugin); absent from plugins/ today */
 const PLANNED_PLUGINS: Record<string, number> = {
-  'connector-google': 27,
   'connector-notion': 65,
 }
 const SAFETY = [
@@ -126,6 +133,14 @@ describe('act, connectors and operations guides: content (AC-3, AC-4, AC-5, AC-6
     },
   )
 
+  it('ships Calendar reads separately from planned Gmail and Drive support', () => {
+    expect(pluginOf('utility-google-read')).toBe('connector-google')
+    expect(page('connectors', 'google-calendar')).toContain('utility-google-read')
+    expect(index('connectors')).toMatch(/connector-google.*Shipped/)
+    for (const service of ['Gmail', 'Google Drive'])
+      expect(index('connectors')).toContain(`| ${service} | **Planned**`)
+  })
+
   it('planned utilities are really absent from plugins/ (flip this contract when they ship)', () => {
     for (const u of Object.keys(PLANNED)) expect(pluginOf(u), u).toBeUndefined()
     for (const c of Object.keys(PLANNED_PLUGINS)) expect(plugins(), c).not.toContain(c)
@@ -223,6 +238,7 @@ describe('act, connectors and operations guides: content (AC-3, AC-4, AC-5, AC-6
       ['connectors', 'internxt'],
       ['connectors', 'substack'],
       ['connectors', 'slack'],
+      ['connectors', 'google-calendar'],
       ['capture', 'browse-a-site'],
       ['capture', 'youtube-and-video'],
     ])

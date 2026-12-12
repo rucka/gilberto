@@ -1,0 +1,33 @@
+---
+title: Termine aus Google Kalender übernehmen
+description: Lies einen Kalendertag in deiner Zeitzone aus. Google Kalender bleibt unverändert.
+sourceRevision: 0415dc1d7141
+---
+
+> **Sicherheit.** Standardmäßig ist eine Bestätigung erforderlich. Unbeaufsichtigte Läufe schreiben nie in externe Dienste. Zugangsdaten gehören nie in den Vault.
+
+## Einsatz
+
+Lies einen Kalendertag in deiner Zeitzone aus. Google Kalender bleibt unverändert.
+
+## Ausführung
+
+Installiere `gilberto-core` und `connector-google` im Assistenten. Führe im Vault diesen Befehl aus `gilberto plugin install connector-google`.
+
+Folge der [Anleitung](https://github.com/rucka/gilberto/blob/main/plugins/connector-google/skills/utility-google-read/SKILL.md), installiere gcalcli, verknüpfe einen Kalender in `anatomy/integrations/google/work.md` und erteile außerhalb des Vaults die Berechtigung `calendar.events.readonly`. Starte dort `utility-google-read`.
+
+```bash
+python "$GOOGLE_READ/script.py" --refresh --profile work --timezone Europe/Rome --date 2026-12-12
+```
+
+## Was geschrieben wird
+
+Siehe `journey/2026/12/2026-12-12.md` → **Agenda → Events**. `gilberto-capability-journey-agenda` aktualisiert verwaltete Termine in der Tagesnotiz und erhält manuelle Einträge.
+
+## Beispiel
+
+Am 12. Dezember 2026 erscheint ein Termin um 08:00 UTC in Rom um 09:00 Uhr. Ein weiterer Aufruf bei unveränderten Terminen liefert `skipped`.
+
+## Fehlerbehebung
+
+Erneuere bei `auth` den Zugriff für dasselbe Profil. Warte bei `rate-limit`, bis wieder Kontingent verfügbar ist.

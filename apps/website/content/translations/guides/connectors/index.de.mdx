@@ -1,13 +1,14 @@
 ---
 title: "Konnektoren"
 description: "Binde Medien, einen Browser, Slack oder Google an."
-sourceRevision: 2aa372c5e73a
+sourceRevision: 955bfa4fb2e3
 ---
 
 > **Sicherheit.** Standardmäßig ist eine Bestätigung erforderlich. Unbeaufsichtigte Läufe schreiben nie in externe Dienste. Zugangsdaten gehören nie in den Vault.
 
 Wie Konnektoren funktionieren, erklären das [Konzept](/docs/concepts/connectors) und die [Konnektor-Schnittstelle](/docs/reference/connectors).
 
+- [Termine aus Google Kalender übernehmen](/docs/guides/connectors/google-calendar)
 - [Konnektor installieren](/docs/guides/connectors/install-a-connector) – Plugin, Integrationsnotiz, Zugangsdaten und Scope
 - [connector-media einrichten](/docs/guides/connectors/media) – YouTube und lokale Transkripte
 - [connector-browser einrichten](/docs/guides/connectors/browser) – gerenderte Seiten und Seiten mit Anmeldung
@@ -28,8 +29,10 @@ Wie Konnektoren funktionieren, erklären das [Konzept](/docs/concepts/connectors
 | `connector-substack` | Verfügbar über [Einrichtung](/docs/guides/connectors/substack) |
 | `connector-github` | Verfügbar (`utility-github-read`) |
 | `connector-messaging` (Telegram) | Verfügbar über [Einrichtung](https://github.com/rucka/gilberto/blob/main/plugins/connector-messaging/skills/utility-telegram-read/SKILL.md) |
-| `connector-google` (Gmail, Kalender, Drive) | **Geplant** ([#27](https://github.com/rucka/gilberto/issues/27)) |
+| `connector-google` | Verfügbar — [Google Kalender](/docs/guides/connectors/google-calendar) |
 | `connector-slack` | Verfügbar über [Einrichtung](/docs/guides/connectors/slack) |
+| Gmail | **Geplant** ([#5](https://github.com/rucka/gilberto/issues/5)) |
+| Google Drive | **Geplant** |
 | `connector-notion` | **Geplant** ([#65](https://github.com/rucka/gilberto/issues/65)) |
 | `connector-messaging` (WhatsApp Business) | **Geplant** |
 
