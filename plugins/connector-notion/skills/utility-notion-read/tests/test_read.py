@@ -275,6 +275,13 @@ def test_short_reference_keeps_a_partial_decision(cli, lines, keep, omit):
 
 
 @pytest.mark.parametrize("pair", [
+    (("Use v1.", "v1"), ("Use v2.", "v2")),
+    (("Pay $10.", "$10"), ("Pay $15.", "$15")),
+    (("Use v1.2!", "v1.2"), ("Use v1.3!", "v1.3")),
+    (("Pay €0.01", "€0.01"), ("Pay €0.02", "€0.02")),
+    (("Pay $100 today.", "$100"), ("Pay $105 today.", "$105")),
+    (("Set AB?", "AB"), ("Set AC?", "AC")),
+    (("Not approved.", "Not approv"), ("Budget approved.", "approved")),
     (("Non approvato.", "Non approv"), ("Budget approvato.", "approvato")),
     (("Release is approved.", "approved"), ("Release is rejected.", "rejected")),
     (("Release is approved.", "approved"), ("Release is not approved.", "not approved")),
@@ -288,9 +295,30 @@ def test_short_references_distinguish_decisions(cli, pair):
         paragraph["paragraph"]["rich_text"][0]["plain_text"] = text
         summary = invoke(PAGE, batch(paragraph))["markdown"].split("](" + URL + ")")[1]
         assert decision in summary
-        assert text.rstrip(".") not in summary
+        assert text.rstrip(".!?") not in summary
         summaries.append(summary)
     assert summaries[0] != summaries[1]
+
+
+@pytest.mark.parametrize("width", [159, 160, 161])
+def test_cli_bounds_short_and_truncated_points(cli, width):
+    invoke, *_ = cli
+    paragraph = block(1)
+    text = "Use " + "x" * (width - 6) + "42"
+    paragraph["paragraph"]["rich_text"][0]["plain_text"] = text
+    point, = invoke(PAGE, batch(paragraph))["markdown"].split("    • ")[1:]
+    assert text not in point and len(point.strip()) <= 160
+    if width <= 160:
+        assert point.strip().endswith("42")
+
+
+def test_cli_limits_distinct_points(cli):
+    invoke, *_ = cli
+    paragraphs = [block(i) for i in range(6)]
+    for paragraph, text in zip(paragraphs, ["One", "One", "Two", "Three", "Four", "Five"]):
+        paragraph["paragraph"]["rich_text"][0]["plain_text"] = text
+    summary = invoke(PAGE, batch(*paragraphs))["markdown"]
+    assert summary.split("    • ")[1:] == ["One\n", "Two\n", "Three\n", "Four\n"]
 
 
 def table_row(cells):
