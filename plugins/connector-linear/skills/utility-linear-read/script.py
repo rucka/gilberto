@@ -175,9 +175,15 @@ def _issues(token, project, deadline, profile, issue_url):
             fields = [node.get(key) for key in ("id", "title", "url", "updatedAt")]
             if not all(isinstance(s, str) and s.strip() for s in [*fields, node["state"].get("name")]):
                 raise invalid
-            issues[node["id"]] = _note(node, profile, issue_url, token)
+            note = _note(node, profile, issue_url, token)
+            # Validated UTC timestamps sort chronologically without the trailing Z,
+            # even when fractional seconds have different precision.
+            revision = node["updatedAt"].removesuffix("Z")
+            uid = node["id"]
+            if uid not in issues or revision > issues[uid][0]:
+                issues[uid] = revision, note
         if not more:
-            return list(issues.values())
+            return [note for _, note in issues.values()]
         if not isinstance(cursor, str) or not cursor.strip() or cursor in cursors:
             raise invalid
         cursors.add(cursor)
