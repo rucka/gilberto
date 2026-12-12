@@ -1,12 +1,11 @@
-import { ThemeToggle } from '@gilberto/brand'
 import type { Metadata } from 'next'
-import { LanguageLinks } from '@/lib/language-links'
 import { localeAlternates } from '@/lib/locale-metadata'
 import { Architecture } from './architecture'
 import { META } from './constants'
 import { Cta } from './cta'
 import { Hero } from './hero'
 import { HowItWorks } from './how-it-works'
+import { LandingHeader } from './landing-header'
 import { OpenSource } from './open-source'
 import { Philosophy } from './philosophy'
 import { UseCases } from './use-cases'
@@ -27,8 +26,7 @@ export const metadata: Metadata = {
 export default function Landing() {
   return (
     <main>
-      <ThemeToggle />
-      <LanguageLinks />
+      <LandingHeader />
       <Hero />
       <WhatWhy />
       <Philosophy />

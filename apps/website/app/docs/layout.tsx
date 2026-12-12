@@ -1,14 +1,14 @@
 import { DocsLayout } from 'fumadocs-ui/layouts/docs'
 import type { ReactNode } from 'react'
 import { docsLayoutOptions } from '@/lib/docs-layout'
-import { LanguageLinks } from '@/lib/language-links'
+import { LanguageSelector } from '@/lib/language-selector'
 import { source } from '@/lib/source'
 
 export default function Layout({ children }: { children: ReactNode }) {
   return (
     <DocsLayout
       tree={source.pageTree}
-      sidebar={{ banner: <LanguageLinks /> }}
+      sidebar={{ banner: <LanguageSelector /> }}
       {...docsLayoutOptions}>
       {children}
     </DocsLayout>

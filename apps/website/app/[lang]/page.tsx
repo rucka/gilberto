@@ -1,9 +1,9 @@
-import { Button, Logo, ThemeToggle } from '@gilberto/brand'
+import { Button, Logo } from '@gilberto/brand'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { COMMAND, GITHUB_URL } from '@/app/(landing)/constants'
 import { landingCopy } from '@/lib/landing-copy'
-import { LanguageLinks } from '@/lib/language-links'
+import { LandingHeader } from '@/app/(landing)/landing-header'
 import { localeAlternates } from '@/lib/locale-metadata'
 import {
   isLocalizedLanguage,
@@ -38,8 +38,7 @@ export default async function Landing({ params }: PageProps) {
   const copy = landingCopy[lang]
   return (
     <main lang={lang}>
-      <ThemeToggle />
-      <LanguageLinks />
+      <LandingHeader />
       <section className='mx-auto flex max-w-5xl flex-col items-center gap-6 px-6 py-16 text-center md:py-24'>
         <Logo variant='full' size={64} />
         <h1 className='text-4xl font-bold md:text-6xl'>{copy.title}</h1>
