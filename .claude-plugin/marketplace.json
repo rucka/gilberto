@@ -26,6 +26,11 @@
       "description": "Read a Markdown or text document from Internxt Drive"
     },
     {
+      "name": "connector-slack",
+      "source": "./plugins/connector-slack",
+      "description": "Read one Slack channel thread from its permalink"
+    },
+    {
       "name": "projects-editorial",
       "source": "./plugins/projects-editorial",
       "description": "Gilberto editorial project workflows (LinkedIn engagement ingest)"
