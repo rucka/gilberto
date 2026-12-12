@@ -50,30 +50,50 @@ def _row(item, day, calendar, profile):
     return f"- {when} {title or 'Busy'}"
 
 
-def _section(text, heading, level, eol):
+def _visible(text):
+    """Mask fenced lines without moving offsets into the original note."""
+    lines = text.split("\n")
+    fence = None
+    for i, line in enumerate(lines):
+        marker = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)", line)
+        if fence is None:
+            if not marker or (marker[1].startswith("`") and "`" in marker[2]):
+                continue
+            fence = marker[1]
+        elif marker and marker[1].startswith(fence) and not marker[2].strip(" \t\r"):
+            fence = None
+        lines[i] = " " * len(line)
+    if fence:
+        raise ValueError("Unclosed code fence")
+    return "\n".join(lines)
+
+
+def _section(text, visible, heading, level, eol):
     """Split at a unique heading and the next heading of equal or higher rank."""
-    matches = list(re.finditer(rf"^{heading}[ \t]*(?:\r?\n|$)", text, re.M))
+    matches = list(re.finditer(rf"^{heading}[ \t]*(?:\r?\n|$)", visible, re.M))
     if not matches:
         sep = "" if not text or text.endswith("\n") else eol
-        return text + sep + heading + eol, "", ""
+        return text + sep + heading + eol, "", "", ""
     (match,) = matches
     head, body = text[:match.end()], text[match.end():]
-    stop = re.search(rf"^#{{1,{level}}}[ \t]", body, re.M)
+    visible = visible[match.end():]
+    stop = re.search(rf"^#{{1,{level}}}[ \t]", visible, re.M)
     end = stop.start() if stop else len(body)
-    return head if head.endswith("\n") else head + eol, body[:end], body[end:]
+    return head if head.endswith("\n") else head + eol, body[:end], visible[:end], body[end:]
 
 
 def _merge(text, key, rows, eol):
-    before, agenda, after = _section(text, "## Agenda", 2, eol)
-    intro, events, rest = _section(agenda, "### Events", 3, eol)
+    visible = _visible(text)
+    before, agenda, agenda_view, after = _section(text, visible, "## Agenda", 2, eol)
+    intro, events, events_view, rest = _section(agenda, agenda_view, "### Events", 3, eol)
     blocks = {}
-    for match in BLOCK.finditer(events):
+    for match in BLOCK.finditer(events_view):
         source, contents, checksum = match.groups()
         # A manual edit inside a managed block must never be silently discarded.
         if source in blocks or checksum != _digest(contents.replace("\r\n", "\n")):
             raise ValueError
         blocks[source] = match.span()
-    if len(re.findall(r"<!--[ \t]*/?gilberto:agenda", text)) != 2 * len(blocks):
+    if len(re.findall(r"<!--[ \t]*/?gilberto:agenda", visible)) != 2 * len(blocks):
         raise ValueError
 
     start, end = blocks.get(key, (0, 0))
