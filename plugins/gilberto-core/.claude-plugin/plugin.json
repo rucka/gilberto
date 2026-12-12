@@ -15,6 +15,7 @@
     "./skills/gilberto-capability-intelligence-refresh-state",
     "./skills/gilberto-capability-intelligence-split-index",
     "./skills/gilberto-capability-intelligence-summarize",
+    "./skills/gilberto-capability-journey-agenda",
     "./skills/gilberto-capability-journey-daily-link-day",
     "./skills/gilberto-capability-pulse-archive",
     "./skills/gilberto-capability-projects-archive",

@@ -21,6 +21,11 @@
       "description": "Gilberto browser connectors (JS/login pages: agent-browser default, BrowserOS opt-in)"
     },
     {
+      "name": "connector-caldav",
+      "source": "./plugins/connector-caldav",
+      "description": "Refresh one day of Journey events from a CalDAV calendar"
+    },
+    {
       "name": "connector-internxt",
       "source": "./plugins/connector-internxt",
       "description": "Read a Markdown or text document from Internxt Drive"
