@@ -54,8 +54,10 @@ def _poll(token):
 def _items(updates, chat, profile, token):
     items = []
     for update in updates:
-        match update:
-            case {"message": {"chat": {"id": sender}, "message_id": number, "date": date, "text": str(text)}}:
+        if not isinstance(update, dict):
+            continue
+        match update.get("message", update.get("channel_post")):
+            case {"chat": {"id": sender}, "message_id": number, "date": date, "text": str(text)}:
                 if type(sender) is not int or str(sender) != chat or type(number) is not int or number <= 0:
                     continue
                 if type(date) is not int or not text or token in text:
