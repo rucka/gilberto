@@ -83,11 +83,11 @@ def _blocks(parent, token, deadline, seen):
                 continue
             if not isinstance(block[kind], dict):
                 raise ValueError
-            if kind in TEXT:
-                spans = block[kind]["rich_text"]
-                if not isinstance(spans, list):
+            if kind in TEXT or kind == "table_row":
+                cells = block[kind]["cells"] if kind == "table_row" else [block[kind]["rich_text"]]
+                if not isinstance(cells, list) or not all(isinstance(cell, list) for cell in cells):
                     raise ValueError
-                text = "".join(span["plain_text"] for span in spans)
+                text = " ".join("".join(span["plain_text"] for span in cell) for cell in cells if cell)
                 if token in text:
                     raise ConnectorError("provider", reason="remove the exposed Notion token and rotate it")
                 yield {"id": block["id"], "text": text}
