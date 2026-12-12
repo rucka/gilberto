@@ -252,3 +252,65 @@ def test_retry_after_beyond_fetch_deadline_stops_without_sleep(linear, monkeypat
     replies.extend([(200, {"data": ACCESS}), (429, {}, {"Retry-After": "600"})])
     invoke("rate-limit")
     assert len(requests) == 2
+
+
+def read_note(linear, node, name="work"):
+    invoke, _, _, replies = linear
+    project = node["project"]["id"]
+    access = dict(ACCESS, project={"id": project, "url": URL})
+    replies.extend([(200, {"data": access}), page([node], project=project)])
+    note, = invoke(name=name)
+    return note
+
+
+def test_note_renders_literal_title_and_state_with_direct_link(linear):
+    node = dict(issue(1), title="Ship [x](bad)\n# <img> 🚀", state={"name": "*Done* `now`"})
+    note = read_note(linear, node)
+    assert set(note) == {"id", "markdown"}
+    metadata, body = frontmatter.parse(note["markdown"])
+    assert metadata == {
+        "type": "intelligence-source", "source_profile": "linear:work",
+        "created": "2026-12-01", "source": node["url"],
+    }
+    assert body == (
+        r"# Ship \[x\]\(bad\) \# \<img\> 🚀" "\n\n"
+        r"State: \*Done\* \`now\`" "\n\n"
+        f"<{node['url']}>\n"
+    )
+
+
+def test_note_id_replays_but_changes_on_each_revision_even_when_state_returns(linear):
+    initial = issue(1)
+    done = dict(initial, state={"name": "Done"}, updatedAt="2026-12-01T10:00:00.001Z")
+    reopened = dict(initial, updatedAt="2026-12-01T10:00:00.002Z")
+    first = read_note(linear, initial)
+    assert read_note(linear, initial) == first
+    assert len({first["id"], read_note(linear, done)["id"], read_note(linear, reopened)["id"]}) == 3
+
+
+def test_note_id_is_scoped_to_profile_project_and_issue(profile, linear):
+    first = read_note(linear, issue(1))
+    sibling = read_note(linear, issue(2))
+    home = dict(CONFIG, profile="home", secret="keychain:gilberto/linear/home")
+    profile.with_name("home.md").write_text(frontmatter.dump(home, ""))
+    personal = read_note(linear, issue(1), "home")
+    profile.write_text(frontmatter.dump(dict(CONFIG, channels=[f"project:{OTHER}"]), ""))
+    moved = read_note(linear, issue(1, OTHER))
+    assert len({note["id"] for note in (first, sibling, personal, moved)}) == 4
+    assert frontmatter.parse(personal["markdown"])[0]["source_profile"] == "linear:home"
+
+
+@pytest.mark.parametrize("changes", [
+    {"url": "https://linear.app.example/acme/issue/ACM-2"},
+    {"url": "https://linear.app/other/issue/ACM-2"}, {"url": URL},
+    {"url": "http://linear.app/acme/issue/ACM-2"},
+    {"url": issue(2)["url"] + ">\n[bad](x)"}, {"url": issue(2)["url"] + "?key=x"},
+    {"updatedAt": "2026-02-31T10:00:00.000Z"}, {"updatedAt": "yesterday"},
+    {"id": "bad-id"}, {"title": "\ud800"}, {"state": {"name": "\udfff"}},
+    {"title": f"leaked {TOKEN}"}, {"state": {"name": TOKEN}},
+    {"url": f"https://linear.app/acme/issue/ACM-2/{TOKEN}"},
+])
+def test_unsafe_note_discards_whole_capture(linear, changes):
+    invoke, _, _, replies = linear
+    replies.extend([(200, {"data": ACCESS}), page([issue(1), {**issue(2), **changes}])])
+    invoke("provider")

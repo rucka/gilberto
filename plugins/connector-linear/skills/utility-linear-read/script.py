@@ -4,6 +4,7 @@ import os
 import re
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 from uuid import UUID
 
@@ -119,7 +120,35 @@ def _query(token, query, variables, deadline):
         time.sleep(delay)
 
 
-def _issues(token, project, deadline):
+def _literal(text):
+    return re.sub(r"([\\`*_{}\[\]()<>#!|~&$])", r"\\\1", " ".join(text.split()))
+
+
+def _note(node, profile, issue_url, token):
+    uid, revision, url = node["id"], node["updatedAt"], node["url"]
+    title, state = node["title"], node["state"]["name"]
+    invalid = ConnectorError("provider", reason="invalid Linear issue")
+    if any(token in value for value in (uid, revision, url, title, state)):
+        raise invalid
+    if not issue_url.fullmatch(url) or not re.fullmatch(
+        r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?Z", revision
+    ):
+        raise invalid
+    try:
+        if str(UUID(uid)) != uid:
+            raise invalid
+        created = datetime.fromisoformat(revision).date().isoformat()
+        body = f"# {_literal(title)}\n\nState: {_literal(state)}\n\n<{url}>\n"
+        body.encode("utf-8")
+    except ValueError:
+        raise invalid
+    return {
+        "id": f"{profile}:{node['project']['id']}:{uid}:{revision}",
+        "markdown": connector.normalize_item(body, url, profile, created=created),
+    }
+
+
+def _issues(token, project, deadline, profile, issue_url):
     issues = {}
     cursors = set()
     cursor = None
@@ -146,7 +175,7 @@ def _issues(token, project, deadline):
             fields = [node.get(key) for key in ("id", "title", "url", "updatedAt")]
             if not all(isinstance(s, str) and s.strip() for s in [*fields, node["state"].get("name")]):
                 raise invalid
-            issues[node["id"]] = node
+            issues[node["id"]] = _note(node, profile, issue_url, token)
         if not more:
             return list(issues.values())
         if not isinstance(cursor, str) or not cursor.strip() or cursor in cursors:
@@ -175,7 +204,9 @@ def _run(argv, env):
     target = data.get("project")
     if not isinstance(target, dict) or target.get("id") != project or target.get("url") != args.url:
         raise ConnectorError("auth", reason="check Linear project binding and URL")
-    return _issues(token, project, deadline)
+    workspace_url = args.url.rpartition("/project/")[0]
+    issue_url = re.compile(re.escape(workspace_url) + r"/issue/[A-Za-z0-9_]+-[0-9]+(?:/(?:[\w-]|%[0-9A-Fa-f]{2})+)?")
+    return _issues(token, project, deadline, f"linear:{args.profile}", issue_url)
 
 
 if __name__ == "__main__":
