@@ -140,7 +140,7 @@ def _partial_point(text):
     # Shorten context before the conclusion, sparing negations and numeric values.
     context = [
         i for i, word in enumerate(words[:-1])
-        if not re.search(r"\d", word)
+        if len(word) > 1 and not re.search(r"\d", word)
         and not re.fullmatch(r"no|not|non|never|cannot|\w+n['’]t", word, re.IGNORECASE)
     ]
     conclusion = words[-1].rstrip(".!?")
