@@ -74,7 +74,7 @@ def api(tmp_path, monkeypatch, capsys):
             assert failure.value.code == error
             output = str(failure.value.as_dict())
         else:
-            assert read_campaign(str(tmp_path), source, "work") == (CAMPAIGN, TOTALS)
+            assert read_campaign(str(tmp_path), source, "work") == ("news", CAMPAIGN, TOTALS)
             output = ""
         out, err = capsys.readouterr()
         for private in (KEY, "private response"):
