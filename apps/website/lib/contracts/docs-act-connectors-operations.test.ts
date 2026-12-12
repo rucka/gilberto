@@ -20,7 +20,6 @@ const PLANNED_PLUGINS: Record<string, number> = {
   'connector-google': 27,
   'connector-slack': 64,
   'connector-notion': 65,
-  'connector-github': 66,
 }
 const SAFETY = [
   /confirmation is the default/i,
@@ -70,6 +69,11 @@ describe('act, connectors and operations guides: pages (AC-1, AC-2, AC-3, AC-4)'
   ] as const)('%s meta lists index then its pages, and the index links each', (g, pages) => {
     expect(meta(g)).toEqual([...pages])
     for (const p of pages) expect(index(g), p).toContain(`/docs/guides/${g}/${p}`)
+  })
+
+  it('connectors index lists the GitHub reader as shipped', () => {
+    expect(pluginOf('utility-github-read')).toBe('connector-github')
+    expect(index('connectors')).toMatch(/^\| `connector-github` \| Shipped.*`utility-github-read`/m)
   })
 
   it('connectors index has a planned-connector table with issue links', () => {

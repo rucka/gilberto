@@ -36,6 +36,11 @@
       "description": "Read public Substack posts from RSS"
     },
     {
+      "name": "connector-github",
+      "source": "./plugins/connector-github",
+      "description": "Read a GitHub issue or pull request"
+    },
+    {
       "name": "connector-messaging",
       "source": "./plugins/connector-messaging",
       "description": "Capture text messages from an authorized Telegram chat"

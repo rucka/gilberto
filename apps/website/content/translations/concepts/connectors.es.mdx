@@ -1,12 +1,12 @@
 ---
 title: "Conectores"
 description: "Plugins opcionales por familia de proveedores con un contrato común para las utilidades."
-sourceRevision: 5bd4a00ef7e8
+sourceRevision: 1587ad9efa9c
 ---
 
 Los conectores vinculan Gilberto con servicios externos mediante plugins opcionales. Instala el del proveedor y configura una cuenta para que el vault pueda acceder al servicio.
 
-- **Plugins por familia de proveedores** con autenticación compartida. Ya están disponibles `connector-media` (lectura y transcripción de YouTube), `connector-browser`, `connector-messaging` (Telegram), `connector-substack`, `connector-caldav` y `connector-internxt`. Están **previstos** `connector-google` ([#27](https://github.com/rucka/gilberto/issues/27)) y `connector-slack` ([#64](https://github.com/rucka/gilberto/issues/64)). Notion, GitHub, WhatsApp Business y redes sociales llegarán después de la v1.
+- **Plugins por familia de proveedores** con autenticación compartida. Ya están disponibles `connector-media` (lectura y transcripción de YouTube), `connector-browser`, `connector-internxt`, `connector-messaging` (Telegram), `connector-caldav`, `connector-substack` y `connector-github`. Están **previstos** `connector-google` ([#27](https://github.com/rucka/gilberto/issues/27)) y `connector-slack` ([#64](https://github.com/rucka/gilberto/issues/64)). Notion, WhatsApp Business y redes sociales llegarán después de la v1.
 - **Contrato uniforme** para las skills `utility-<provider>-<op>`.
 - **Prioridad a las API** oficiales con scripts deterministas. Los conectores MCP del asistente solo se usan como alternativa.
 - **Configuración** en `anatomy/integrations/<provider>.md`. Cada cuenta declara su ámbito.

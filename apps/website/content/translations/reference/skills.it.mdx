@@ -1,10 +1,10 @@
 ---
 title: "Catalogo delle skill"
 description: "Tutte le skill dei plugin disponibili, per categoria."
-sourceRevision: 3ae1c2c48c56
+sourceRevision: d753fbd07f39
 ---
 
-Le skill sono distribuite nei plugin `gilberto-core`, `connector-media`, `connector-browser`, `connector-internxt`, `connector-caldav`, `connector-substack`, `connector-messaging` e `projects-editorial`. Installa il plugin (vedi [Installazione](/docs/getting-started/install)), poi in Claude Code invoca la skill con `/<skill-name>` o a parole («aggiungi un tema chiamato ai»). Ogni mechanic esegue uno script deterministico `script.py` in `$GILBERTO_ROOT` e restituisce `{status, written, skipped, errors}` in JSON. Le mechanic sono idempotenti, atomiche (tmp + fsync + rename, ripristino in caso di errore), offline e limitate al vault. Gli slug rispettano `^[a-z0-9][a-z0-9-]{0,63}$`.
+Le skill sono distribuite nei plugin `gilberto-core`, `connector-media`, `connector-browser`, `connector-internxt`, `connector-caldav`, `connector-substack`, `connector-github`, `connector-messaging` e `projects-editorial`. Installa il plugin (vedi [Installazione](/docs/getting-started/install)), poi in Claude Code invoca la skill con `/<skill-name>` o a parole («aggiungi un tema chiamato ai»). Ogni mechanic esegue uno script deterministico `script.py` in `$GILBERTO_ROOT` e restituisce `{status, written, skipped, errors}` in JSON. Le mechanic sono idempotenti, atomiche (tmp + fsync + rename, ripristino in caso di errore), offline e limitate al vault. Gli slug rispettano `^[a-z0-9][a-z0-9-]{0,63}$`.
 
 ## Processi
 
@@ -79,7 +79,8 @@ Le skill sono distribuite nei plugin `gilberto-core`, `connector-media`, `connec
 | `utility-video-transcript` | `connector-media` | trascrive video o audio locali con Whisper locale in `_ingest/`. Solo su richiesta, idempotente tramite SHA-256 | `--file` `[--profile]` `[--lang]` `[--model]` `[--force]` |
 | `utility-caldav-read` | `connector-caldav` | mostra un’anteprima di un giorno locale da CalDAV o aggiorna Journey → Agenda → Events | `[--profile]` `[--target]` `[--date]` `[--timezone]` `[--refresh]` |
 | `utility-internxt-read` | `connector-internxt` | legge un [documento di Internxt Drive](/docs/guides/connectors/internxt) per l’acquisizione | `--url` `--profile=default` |
-| `utility-substack-read` | `connector-substack` | [legge i post pubblici di Substack](/docs/guides/connectors/substack) | `--url` `--profile` |
+| `utility-substack-read` | `connector-substack` | legge [post pubblici di Substack](/docs/guides/connectors/substack) per l’acquisizione | `--url` `--profile` |
+| `utility-github-read` | `connector-github` | legge una issue o una pull request di GitHub con l’account attivo in `gh` | `--url` `--profile=default` |
 | `utility-telegram-read` | `connector-messaging` | legge i messaggi di testo in attesa in una chat Telegram autorizzata | `--url` `--profile` |
 | `utility-browse` | `connector-browser` | recupera una pagina JavaScript o con accesso riservato in Markdown in `_ingest/` tramite `download-html`, `agent-browser` o `browseros` | `--url` `[--backend]` `[--needs-login]` `[--force]` `--check` `--setup` |
 
