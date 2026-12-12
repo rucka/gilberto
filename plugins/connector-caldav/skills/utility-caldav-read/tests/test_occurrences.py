@@ -123,3 +123,34 @@ def test_invalid_resource_rejects_whole_snapshot(bad):
     with pytest.raises(ConnectorError) as error:
         read(calendar(event("ok", "DTSTART:20261212T090000Z", "DURATION:PT1H")), bad)
     assert error.value.code == "provider"
+
+
+@pytest.mark.parametrize("day, expected", [
+    (date(2026, 3, 29), "04:30:00+02:00"),
+    (date(2026, 10, 25), "02:30:00+01:00"),
+])
+@pytest.mark.parametrize("tz", [";TZID=Europe/Rome", ""])
+def test_elapsed_duration_crosses_dst(day, expected, tz):
+    meeting = calendar(event("meeting", f"DTSTART{tz}:{day:%Y%m%d}T013000", "DURATION:PT2H"))
+    assert ranges(read(meeting, day=day))[0][2] == f"{day}T{expected}"
+
+
+def test_elapsed_hours_and_calendar_days_differ_before_overlap_filtering():
+    start = "DTSTART;TZID=Europe/Rome:20260329T003000"
+    hours = calendar(event("hours", start, "DURATION:PT24H"))
+    days = calendar(event("days", start, "DURATION:P1D"))
+    assert ranges(read(hours, day=date(2026, 3, 30)))[0][2] == "2026-03-30T01:30:00+02:00"
+    assert ranges(read(days, day=date(2026, 3, 30)))[0][2] == "2026-03-30T00:30:00+02:00"
+    overnight = calendar(event("overnight", start, "DURATION:PT23H"))
+    assert ranges(read(overnight, day=date(2026, 3, 30)))[0][2] == "2026-03-30T00:30:00+02:00"
+    fall = calendar(event("fall", "DTSTART;TZID=Europe/Rome:20261025T003000", "DURATION:PT24H"))
+    assert read(fall, day=date(2026, 10, 26)) == []
+
+
+@pytest.mark.parametrize("length", ["DURATION:P1DT2H", "DTEND;TZID=Europe/Rome:20260328T033000"])
+def test_recurrence_applies_days_then_elapsed_time_in_event_zone(length):
+    from occurrences import normalize
+
+    meeting = calendar(event("daily", "DTSTART;TZID=Europe/Rome:20260327T013000", length, "RRULE:FREQ=DAILY;COUNT=2"))
+    items = normalize([meeting], date(2026, 3, 29), ZoneInfo("UTC"), URL, "caldav:work")
+    assert ranges(items) == [("Busy", "2026-03-28T00:30:00+00:00", "2026-03-29T02:30:00+00:00", False)]
