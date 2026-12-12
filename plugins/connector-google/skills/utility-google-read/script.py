@@ -1,10 +1,21 @@
 """Read a complete Google Calendar day without interactive login or shared caches."""
 
 import json
+import os
+import runpy
+import sys
 from datetime import date, datetime, time, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
 
-from _lib import connector, frontmatter, secrets
-from _lib.connector import ConnectorError
+CORE = Path(os.environ.get("GILBERTO_CORE_SKILLS") or Path(__file__).resolve().parents[3] / "gilberto-core/skills")
+sys.path.insert(0, str(CORE))
+try:
+    from _lib import connector, frontmatter, integrations, plugins, result, secrets, vault_io
+    from _lib.connector import ConnectorError
+except ImportError:
+    print(json.dumps({"errors": [{"code": "provider", "reason": "Set GILBERTO_CORE_SKILLS to the core skills directory."}]}))
+    sys.exit(1)
 
 SCOPE = "https://www.googleapis.com/auth/calendar.events.readonly"
 REAUTHORIZE = "Reauthorize this profile with calendar.events.readonly and replace its secret."
@@ -117,3 +128,59 @@ def read_day(profile, calendar, day, zone):
     except Exception:
         # Transport and SDK exceptions may embed the request or private provider data.
         raise ConnectorError("provider", fix="Check connectivity and retry the complete calendar read.") from None
+
+
+def _configuration(env, target, explicit):
+    try:
+        root = vault_io.vault_root(env)
+        if not any(row["plugin"] == "connector-google" and row["enabled"] for row in plugins.rows(root)):
+            raise ValueError
+        slug = integrations.resolve_profile(root, target, "google", explicit=explicit)
+        path = vault_io.resolve(root, f"anatomy/integrations/google/{slug}.md")
+        config = integrations.validate_integration(path)
+        expected = ("google", slug, f"keychain:gilberto/google/{slug}")
+        if (config["provider"], config["profile"], config["secret"]) != expected:
+            raise ValueError
+        match config["channels"]:
+            case [str(calendar)] if calendar.strip():
+                return root, f"google:{slug}", calendar
+            case _:
+                raise ValueError
+    except (result.MechanicError, KeyError, ValueError, OSError):
+        raise ConnectorError("profile-unresolved", reason=(
+            "Check GILBERTO_ROOT, enable connector-google and configure one calendar and the matching profile secret."
+        )) from None
+
+
+def _refresh(argv, env):
+    parser = result.ArgParser(prog="utility-google-read", allow_abbrev=False)
+    parser.add_argument("--refresh", action="store_true", required=True)
+    parser.add_argument("--timezone", required=True)
+    parser.add_argument("--date")
+    parser.add_argument("--profile")
+    parser.add_argument("--target")
+    try:
+        args = parser.parse_args(argv)
+        zone = ZoneInfo(args.timezone)
+        day = date.fromisoformat(args.date) if args.date is not None else datetime.now(zone).date()
+        if day == date.max or (args.date is not None and args.date != day.isoformat()):
+            raise ValueError
+    except (result.MechanicError, KeyError, ValueError, OSError):
+        raise ConnectorError("provider", reason="Use --refresh --timezone AREA/CITY and optionally --date YYYY-MM-DD.") from None
+
+    note = f"journey/{day:%Y/%m}/{day}.md"
+    root, profile, calendar = _configuration(env, args.target or note, args.profile)
+    try:
+        items = read_day(profile, calendar, day, zone)
+    except ConnectorError as error:
+        raise ConnectorError(error.code, reason=error.extra.get("fix", "Check calendar access and retry.")) from None
+    try:
+        reconcile = runpy.run_path(str(CORE / "gilberto-capability-journey-agenda/script.py"))["reconcile"]
+        changed = reconcile(root, profile, calendar, day, zone, items)
+    except Exception:
+        raise ConnectorError("provider", reason="Check the Journey day template, agenda markers and vault permissions.") from None
+    return ([note], []) if changed else ([], [note])
+
+
+if __name__ == "__main__":
+    sys.exit(result.run(_refresh, sys.argv[1:], os.environ))

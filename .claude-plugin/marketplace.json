@@ -21,6 +21,11 @@
       "description": "Gilberto browser connectors (JS/login pages: agent-browser default, BrowserOS opt-in)"
     },
     {
+      "name": "connector-google",
+      "source": "./plugins/connector-google",
+      "description": "Refresh the Journey agenda from one Google Calendar"
+    },
+    {
       "name": "connector-internxt",
       "source": "./plugins/connector-internxt",
       "description": "Read a Markdown or text document from Internxt Drive"

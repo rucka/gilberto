@@ -8,7 +8,9 @@ import { makeVault } from './testkit.js'
 
 const PLUGINS = resolve(__dirname, '../../../../../plugins')
 
-describe.each(['connector-media', 'connector-internxt'])('install shipped %s', plugin => {
+const connectors = ['connector-media', 'connector-internxt', 'connector-google']
+
+describe.each(connectors)('install shipped %s', plugin => {
   it('registers a row, adds no anatomy contribution, prints the skills hint', async () => {
     const vault = makeVault()
     const before = readdirSync(join(vault, 'anatomy')).sort()

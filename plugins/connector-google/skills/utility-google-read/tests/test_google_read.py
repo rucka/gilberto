@@ -1,5 +1,7 @@
 import json
+import os
 import runpy
+import subprocess
 import sys
 from datetime import date, datetime
 from functools import partial
@@ -175,3 +177,154 @@ def test_rejects_broad_calendar_consent_before_read(calendar):
     with pytest.raises(ConnectorError) as error:
         calendar.read()
     assert error.value.code == "auth" and not calendar.calls
+
+
+NOTE = "journey/2026/12/2026-12-12.md"
+ARGS = ["--refresh", "--timezone", ROME.key, "--date", DAY.isoformat()]
+CONFIG = "anatomy/integrations/google/work.md"
+
+
+def test_refresh_discovery():
+    plugins = SKILL.parents[2]
+    marketplace = json.loads((plugins.parent / ".claude-plugin/marketplace.json").read_text())
+    assert [p["source"] for p in marketplace["plugins"] if p["name"] == "connector-google"] == [
+        "./plugins/connector-google"
+    ]
+    for plugin, skill in (("connector-google", SKILL.name), ("gilberto-core", "gilberto-capability-journey-agenda")):
+        manifest = json.loads((plugins / plugin / ".claude-plugin/plugin.json").read_text())
+        assert manifest["name"] == plugin and f"./skills/{skill}" in manifest["skills"]
+        assert (plugins / plugin / "skills" / skill / "SKILL.md").is_file()
+
+
+@pytest.fixture
+def vault(tmp_path, monkeypatch, calendar):
+    root = tmp_path.resolve()
+    monkeypatch.setenv("GILBERTO_ROOT", str(root))
+    monkeypatch.setenv("GILBERTO_UNATTENDED", "1")
+    monkeypatch.delenv("GILBERTO_CORE_SKILLS", raising=False)
+    files = {
+        "anatomy/plugins.md": "| connector-google | 1 | today | yes | |\n",
+        "anatomy/preferences.md": "## Integrations\n- google: work\n",
+        CONFIG: f'---\nprovider: google\nprofile: work\nchannels: ["{CALENDAR}"]\nsecret: keychain:gilberto/google/work\n---\n',
+        "anatomy/playbooks/journey/sources/google/_state.json": '{"url":{"fetched":["old"]}}',
+        "anatomy/templates/journey/day/day.md": "---\ntype: journey-day\ntopics: []\n---\n\n# My day\n",
+    }
+    for rel, text in files.items():
+        path = root / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+    (root / "journey").mkdir()
+    return root
+
+
+def invoke(monkeypatch, capsys, *args, error=None):
+    script = str(SKILL / "script.py")
+    monkeypatch.setattr(sys, "argv", [script, *args])
+    with pytest.raises(SystemExit) as exit:
+        runpy.run_path(script, run_name="__main__")
+    out, err = capsys.readouterr()
+    assert PRIVATE not in out + err
+    result = json.loads(out)
+    assert exit.value.code == (1 if error else 0)
+    if error:
+        failure, = result["errors"]
+        assert failure["code"] and failure["reason"].strip()
+        if error is not True:
+            assert failure["code"] == error
+    else:
+        assert not result["errors"]
+    return result
+
+
+def test_refresh_rerun_and_empty_snapshot(vault, calendar, monkeypatch, capsys):
+    note = vault / NOTE
+    page = {"items": [event("one")]}
+    calendar.pages = [page, page, {"items": []}]
+    first = invoke(monkeypatch, capsys, *ARGS)
+    assert first["status"] == "ok" and first["written"] == [NOTE]
+    assert note.read_text().count("Review") == 1 and "09:00" in note.read_text()
+    before = note.read_bytes()
+    os.utime(note, (1, 1))
+    again = invoke(monkeypatch, capsys, *ARGS)
+    assert again["status"] == "skipped" and again["skipped"] == [NOTE]
+    assert note.read_bytes() == before and note.stat().st_mtime == 1
+    invoke(monkeypatch, capsys, *ARGS)
+    assert "Review" not in note.read_text() and "# My day" in note.read_text()
+
+
+@pytest.mark.parametrize("explicit", [True, False])
+def test_profile_precedence(vault, calendar, monkeypatch, capsys, explicit):
+    folder = vault / "projects/Team"
+    folder.mkdir(parents=True)
+    (vault / "anatomy/preferences.md").write_text("## Integrations\n- google: home\n")
+    (folder.parent / "projects.md").write_text("---\nconnectors: {google: other}\n---\n")
+    slug = "other" if explicit else "work"
+    (folder / "Team.md").write_text(f"---\nconnectors: {{google: {slug}}}\n---\n")
+    calendar.pages = [{"items": [event("one")]}]
+    args = ["--profile", "work"] if explicit else []
+    invoke(monkeypatch, capsys, *ARGS, "--target", "projects/Team", *args)
+    assert "Review" in (vault / NOTE).read_text()
+
+
+def test_default_date_in_requested_zone(vault, calendar, monkeypatch, capsys):
+    zone = ZoneInfo("Pacific/Kiritimati")
+    calendar.pages = [{"items": []}]
+    before = datetime.now(zone).date()
+    invoke(monkeypatch, capsys, "--refresh", "--timezone", zone.key)
+    assert datetime.fromisoformat(calendar.calls[0]["timeMin"]).date() in (before, datetime.now(zone).date())
+    assert calendar.calls[0]["timeZone"] == zone.key
+
+
+def snapshot(root):
+    return {path: (path.read_bytes(), path.stat().st_mtime_ns) for path in root.rglob("*") if path.is_file()}
+
+
+@pytest.mark.parametrize("failure, code", [
+    (RefreshError(PRIVATE), "auth"), (HttpError(404), "not-found"),
+    (HttpError(429), "rate-limit"), (OSError(PRIVATE), "provider"),
+])
+def test_failed_second_page_preserves_vault(vault, calendar, monkeypatch, capsys, failure, code):
+    calendar.pages = [{"items": [event("old")]}, {"items": [], "nextPageToken": "more"}] + [failure] * 3
+    invoke(monkeypatch, capsys, *ARGS)
+    before = snapshot(vault)
+    invoke(monkeypatch, capsys, *ARGS, error=code)
+    assert calendar.calls[-1]["pageToken"] == "more"
+    assert snapshot(vault) == before
+
+
+@pytest.mark.parametrize("path, old, new, args", [
+    ("anatomy/plugins.md", "yes", "no", []),
+    ("anatomy/preferences.md", "google: work", "", []),
+    (CONFIG, "profile: work", "profile: home", []),
+    (CONFIG, "provider: google", "provider: other", []),
+    (CONFIG, "google/work", "google/home", []),
+    (CONFIG, "keychain:gilberto/google/work", PRIVATE, []),
+    (CONFIG, f'["{CALENDAR}"]', '["primary", "other"]', []),
+    (CONFIG, "channels:", "unknown:", []),
+    (CONFIG, "", "", ["--profile", "missing"]),
+])
+def test_unresolved_never_falls_back(vault, calendar, monkeypatch, capsys, path, old, new, args):
+    note = vault / NOTE
+    note.parent.mkdir(parents=True)
+    note.write_text("# Manual\n")
+    file = vault / path
+    file.write_text(file.read_text().replace(old, new))
+    calendar.pages = [{"items": [event("one")]}]
+    before = snapshot(vault)
+    invoke(monkeypatch, capsys, *ARGS, *args, error="profile-unresolved")
+    assert not calendar.calls and snapshot(vault) == before
+
+
+@pytest.mark.parametrize("args", [ARGS[1:], ["--ref", *ARGS[1:]], ["--refresh"], ["--refresh", "--timezone", PRIVATE]])
+def test_requires_explicit_refresh_and_timezone(vault, calendar, monkeypatch, capsys, args):
+    before = snapshot(vault)
+    invoke(monkeypatch, capsys, *args, error=True)
+    assert not calendar.calls and snapshot(vault) == before
+
+
+def test_standalone_finds_sibling_core(vault):
+    (vault / CONFIG).unlink()
+    result = subprocess.run([sys.executable, "-I", str(SKILL / "script.py"), *ARGS], cwd=vault,
+                            capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=10)
+    assert result.returncode == 1
+    assert json.loads(result.stdout)["errors"][0]["code"] == "profile-unresolved"
