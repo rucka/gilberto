@@ -23,9 +23,7 @@ test('all localized routes are exported with translated page titles', async ({ r
   }
 })
 
-test('switches languages on the same docs page and explicitly labels English fallback', async ({
-  page,
-}) => {
+test('keeps the docs route and canonical when switching languages', async ({ page }) => {
   await page.goto('/docs/getting-started/install')
   await page.getByRole('link', { name: 'Italiano', exact: true }).click()
   await expect(page).toHaveURL('/it/docs/getting-started/install')
@@ -39,10 +37,10 @@ test('switches languages on the same docs page and explicitly labels English fal
   await expect(page).toHaveURL('/de/docs/getting-started/install')
   await page.goto('/de/docs/concepts/vault')
   await expect(page.locator('h1')).toHaveText('Vault')
-  await expect(page.getByText('Diese Seite ist derzeit auf Englisch verfügbar.')).toBeVisible()
+  await expect(page.getByText('Diese Seite ist derzeit auf Englisch verfügbar.')).toHaveCount(0)
   await expect(page.locator('head link[rel=canonical]').last()).toHaveAttribute(
     'href',
-    /^https?:\/\/[^/]+\/docs\/concepts\/vault$/,
+    /^https?:\/\/[^/]+\/de\/docs\/concepts\/vault$/,
   )
 })
 
