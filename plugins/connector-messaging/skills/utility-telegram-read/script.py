@@ -1,6 +1,9 @@
+import http.client
+import json
 import os
 import re
 import sys
+from contextlib import closing
 from pathlib import Path
 
 CORE = Path(__file__).resolve().parents[3] / "gilberto-core/skills"
@@ -19,9 +22,32 @@ def _authorize(root, profile, chat):
                 or config.get("secret") != ref or not isinstance(channels, list)
                 or chat not in map(str, channels)):
             raise ConnectorError("auth")
-        return secrets.resolve(ref)
+        token = secrets.resolve(ref)
+        if not isinstance(token, str) or not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]+", token):
+            raise ConnectorError("auth")
+        return token
     except (result.MechanicError, OSError, ValueError):
         raise ConnectorError("auth") from None
+
+
+def _get_updates(token):
+    with closing(http.client.HTTPSConnection("api.telegram.org", timeout=10)) as conn:
+        conn.request("GET", f"/bot{token}/getUpdates?limit=100&timeout=0")
+        with conn.getresponse() as response:
+            if response.status != 200:
+                raise ConnectorError({401: "auth", 429: "rate-limit"}.get(response.status, "provider"))
+            data = json.load(response)
+    if not isinstance(data, dict) or data.get("ok") is not True or not isinstance(data.get("result"), list):
+        raise ConnectorError("provider")
+    return data["result"]
+
+
+def _poll(token):
+    try:
+        return connector.retry(lambda: _get_updates(token))
+    except (OSError, http.client.HTTPException, ValueError, RecursionError):
+        # run_utility logs raw OSErrors, which can include the token-bearing path.
+        raise ConnectorError("provider") from None
 
 
 def _run(argv, env):
@@ -36,7 +62,8 @@ def _run(argv, env):
     match = re.fullmatch(r"telegram://chat/(-?[1-9][0-9]*)", args.url)
     if not match:
         raise ConnectorError("auth")
-    _authorize(root, args.profile, match[1])
+    token = _authorize(root, args.profile, match[1])
+    _poll(token)
     return []
 
 
