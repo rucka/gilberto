@@ -258,6 +258,11 @@ def test_incomplete_pagination_discards_partial_page(notion, last):
     (["Project status", "Go"], "Go", "Project status"),
     (["Update", "Y"], "Y", "Update"),
     (["Ship Friday."], "Friday", "Ship"),
+    (["Budget approved."], "approved", "Budget approved"),
+    (["Not approved."], "Not approv", "Not approved"),
+    (["Don’t deploy."], "Don’t depl", "Don’t deploy"),
+    (["DON'T deploy"], "DON'T depl", "DON'T deploy"),
+    (["Never deploy"], "Never depl", "Never deploy"),
     (["Go"], "G", "Go"),
 ])
 def test_short_reference_keeps_a_partial_decision(cli, lines, keep, omit):
