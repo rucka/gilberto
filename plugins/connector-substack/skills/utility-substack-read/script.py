@@ -37,7 +37,11 @@ def _connect(url):
 
     host = feed.hostname
     addresses = [ipaddress.ip_address(info[4][0]) for info in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)]
-    if not addresses or any(not ip.is_global or ip.is_multicast or ip.is_reserved for ip in addresses):
+    if not addresses or any(
+        not ip.is_global or ip.is_multicast or ip.is_reserved
+        or (isinstance(ip, ipaddress.IPv6Address) and ip.is_site_local)
+        for ip in addresses
+    ):
         raise ConnectorError("provider", reason="non-public destination")
 
     # Pin the checked IP, keeping the publication hostname for TLS and Host.

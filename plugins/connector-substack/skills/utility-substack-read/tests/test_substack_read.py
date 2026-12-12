@@ -104,6 +104,23 @@ def test_redirect_empty_channel(feed):
     assert len(requests) == 2 and b"Host: alias.example" in requests[1]
 
 
+def test_rejects_site_local_ipv6_before_connecting(feed, monkeypatch):
+    run, _, _ = feed
+    attempts = []
+
+    def resolve(host, port, **kwargs):
+        return [(socket.AF_INET6, socket.SOCK_STREAM, 6, "", ("fec0::1", port, 0, 0))]
+
+    def connect(address, **kwargs):
+        attempts.append(address)
+        raise ValueError("unexpected connection attempt")
+
+    monkeypatch.setattr(socket, "getaddrinfo", resolve)
+    monkeypatch.setattr(socket, "create_connection", connect)
+    run(error="provider")
+    assert attempts == []
+
+
 @pytest.mark.parametrize("url", [
     "http://news.substack.com/feed", "https://secret@news.substack.com/feed",
     URL + "?token=secret", "https://127.0.0.1/feed", "https://[::1]/feed",
