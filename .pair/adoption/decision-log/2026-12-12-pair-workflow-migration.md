@@ -12,12 +12,14 @@ Gilberto used Pair 0.5.2, legacy autonomy presets and cost-class workflow profil
 - Use the `astra-6-3` Codex configuration and allow two concurrent cards. Claude retains the shipped configurations when explicitly selected.
 - Require explicit approval for every merge. The 0.6.0-pre.3 host requires approval tied to the exact PR head, including green and yellow work. Keep CI, reviewed-head and local PR gates.
 - Run the existing pnpm install command in card worktrees before their local gates.
+- Use `pnpm pair:run` for workflows. The launcher applies the board adapter import workaround to a temporary copy of Pair `0.6.0-pre.3`. Other versions run directly. Remove the workaround once the pinned CLI can load the adapter itself.
+- Enable local telemetry in the default Codex and Claude workflow configurations to track step outcomes, duration and token usage. Pair writes it under `.pair/working/telemetry/`. Use `--no-telemetry` to disable it for a run or `--telemetry` when resuming an older frozen configuration.
 
 ## Run
 
 ```bash
-pair-cli run full --engine codex --filter 'user story' --status Draft --dry-run
-pair-cli run full --engine codex --filter 'user story' --status Draft --autonomous
+pnpm pair:run full --config astra-6-3 --filter 'user story' --status Draft --dry-run
+pnpm pair:run full --config astra-6-3 --filter 'user story' --status Draft --autonomous
 ```
 
 The watch aliases were retired with the old driver. Re-running a named workflow resumes its recorded checkpoints.

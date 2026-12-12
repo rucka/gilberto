@@ -272,6 +272,10 @@ def _run(argv, env):
             errors.append({**ex.as_dict(), "source": e["file"], "url": e["url"]})
         except OSError as ex:
             errors.append({"code": "WRITE_FAILED", "source": e["file"], "url": e["url"], "error": str(ex)})
+    # Rejected URLs can contain credentials even when the utility redacts its own error.
+    for error in errors:
+        if re.search(r"[?#]|^[^/]+://[^/]*@", error.get("url") or ""):
+            error["url"] = "[redacted]"
     return written, skipped, errors
 
 

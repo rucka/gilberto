@@ -1,0 +1,7 @@
+{
+  "name": "connector-substack",
+  "description": "Read public Substack posts from RSS for capture.",
+  "author": { "name": "rucka" },
+  "skills": ["./skills/utility-substack-read"],
+  "gilberto": { "kind": "connector" }
+}

@@ -2,3 +2,4 @@ version: 1
 name: astra-6-3
 defaults: { engine: codex, model: gpt-6.3-astra, effort: high }
 parallel: 2
+telemetry: true

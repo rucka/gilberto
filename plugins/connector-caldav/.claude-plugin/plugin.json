@@ -1,0 +1,7 @@
+{
+  "name": "connector-caldav",
+  "description": "Read one CalDAV calendar and refresh the Journey agenda on request.",
+  "author": { "name": "rucka" },
+  "skills": ["./skills/utility-caldav-read"],
+  "gilberto": { "kind": "connector" }
+}

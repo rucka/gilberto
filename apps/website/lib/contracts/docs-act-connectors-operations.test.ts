@@ -11,7 +11,7 @@ const ACT = [
   'translate-and-humanize',
   'follow-ups',
 ]
-const CONNECTORS = ['install-a-connector', 'media', 'browser', 'internxt', 'slack']
+const CONNECTORS = ['install-a-connector', 'media', 'browser', 'internxt', 'substack', 'slack']
 const OPERATIONS = ['cadences-and-hooks', 'scopes', 'secrets-migration']
 /** utilities documented as Planned: absent from plugins/ today; when one ships this contract flips */
 const PLANNED: Record<string, number> = { 'utility-slack-send': 64, 'utility-gmail-write': 27 }
@@ -19,7 +19,6 @@ const PLANNED: Record<string, number> = { 'utility-slack-send': 64, 'utility-gma
 const PLANNED_PLUGINS: Record<string, number> = {
   'connector-google': 27,
   'connector-notion': 65,
-  'connector-github': 66,
   'connector-messaging': 67,
 }
 const SAFETY = [
@@ -70,6 +69,11 @@ describe('act, connectors and operations guides: pages (AC-1, AC-2, AC-3, AC-4)'
   ] as const)('%s meta lists index then its pages, and the index links each', (g, pages) => {
     expect(meta(g)).toEqual([...pages])
     for (const p of pages) expect(index(g), p).toContain(`/docs/guides/${g}/${p}`)
+  })
+
+  it('connectors index lists the GitHub reader as shipped', () => {
+    expect(pluginOf('utility-github-read')).toBe('connector-github')
+    expect(index('connectors')).toMatch(/^\| `connector-github` \| Shipped.*`utility-github-read`/m)
   })
 
   it('connectors index has a planned-connector table with issue links', () => {
@@ -190,6 +194,7 @@ describe('act, connectors and operations guides: content (AC-3, AC-4, AC-5, AC-6
       ['connectors', 'media'],
       ['connectors', 'browser'],
       ['connectors', 'internxt'],
+      ['connectors', 'substack'],
       ['connectors', 'slack'],
       ['capture', 'browse-a-site'],
       ['capture', 'youtube-and-video'],

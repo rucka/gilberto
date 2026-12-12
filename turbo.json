@@ -10,6 +10,21 @@
       "dependsOn": ["build"],
       "outputs": ["coverage/**"]
     },
+    "@gilberto/website#test": {
+      "dependsOn": ["build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/plugins/**",
+        "$TURBO_ROOT$/apps/cli/src/**",
+        "$TURBO_ROOT$/README.md",
+        "$TURBO_ROOT$/RELEASE.md",
+        "$TURBO_ROOT$/.github/workflows/**",
+        "$TURBO_ROOT$/.pair/adoption/tech/infrastructure.md",
+        "$TURBO_ROOT$/.pair/adoption/decision-log/2026-12-10-website-cloudflare-pages.md",
+        "$TURBO_ROOT$/scripts/workflows/deploy-website.sh"
+      ],
+      "outputs": ["coverage/**"]
+    },
     "ts:check": {
       "dependsOn": ["^build"]
     },

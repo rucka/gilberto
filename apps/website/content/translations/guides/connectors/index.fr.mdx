@@ -1,7 +1,7 @@
 ---
 title: "Connecteurs"
 description: "Connectez des services multimédias, un navigateur, Slack ou Google."
-sourceRevision: 77859e6e582e
+sourceRevision: 7f698130ed13
 ---
 
 > **Sécurité.** La confirmation est requise par défaut. Les exécutions sans surveillance n’écrivent jamais à l’extérieur du vault. Les secrets restent toujours hors du vault.
@@ -12,6 +12,9 @@ Pour comprendre le fonctionnement d’un connecteur, voir le [principe](/docs/co
 - [Configurer connector-media](/docs/guides/connectors/media) — YouTube et transcriptions locales
 - [Configurer connector-browser](/docs/guides/connectors/browser) — pages dynamiques ou protégées par une connexion
 - [Importer un document depuis Internxt Drive](/docs/guides/connectors/internxt)
+- [Actualiser l’agenda de Journey depuis CalDAV](https://github.com/rucka/gilberto/blob/main/plugins/connector-caldav/skills/utility-caldav-read/SKILL.md)
+- [Importer des articles publics de Substack](/docs/guides/connectors/substack)
+- [Enregistrer un fil de discussion Slack](/docs/guides/connectors/slack)
 
 ## État
 
@@ -20,10 +23,12 @@ Pour comprendre le fonctionnement d’un connecteur, voir le [principe](/docs/co
 | `connector-media` | Disponible ([configuration](/docs/guides/connectors/media)) |
 | `connector-browser` | Disponible ([configuration](/docs/guides/connectors/browser)) |
 | `connector-internxt` | Disponible ([configuration](/docs/guides/connectors/internxt)) |
+| `connector-caldav` | Disponible ([configuration](https://github.com/rucka/gilberto/blob/main/plugins/connector-caldav/skills/utility-caldav-read/SKILL.md)) |
+| `connector-substack` | Disponible ([configuration](/docs/guides/connectors/substack)) |
+| `connector-github` | Disponible (`utility-github-read`) |
 | `connector-google` (Gmail, Agenda, Drive) | **Prévu** ([#27](https://github.com/rucka/gilberto/issues/27)) |
-| `connector-slack` (lecture et envoi) | **Prévu** ([#64](https://github.com/rucka/gilberto/issues/64)) |
+| `connector-slack` | Disponible ([configuration](/docs/guides/connectors/slack)) |
 | `connector-notion` | **Prévu** ([#65](https://github.com/rucka/gilberto/issues/65)) |
-| `connector-github` | **Prévu** ([#66](https://github.com/rucka/gilberto/issues/66)) |
 | `connector-messaging` (Telegram, WhatsApp Business) | **Prévu** ([#67](https://github.com/rucka/gilberto/issues/67)) |
 
-Les connecteurs prévus n’ont pas encore de guide de configuration. Le processus ACT est disponible pour [Slack](/docs/guides/act/send-a-slack-message) et [Gmail](/docs/guides/act/draft-a-gmail) et attend leurs utilitaires.
+ACT peut planifier des [messages Slack](/docs/guides/act/send-a-slack-message) et des [brouillons Gmail](/docs/guides/act/draft-a-gmail). Les utilitaires qui exécutent ces actions sont **prévus**.

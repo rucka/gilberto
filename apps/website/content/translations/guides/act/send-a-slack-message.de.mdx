@@ -1,7 +1,7 @@
 ---
 title: "Slack-Nachricht senden"
 description: "Plane, bestätige und protokolliere eine Nachricht an Slack über ACT."
-sourceRevision: 228ab1936109
+sourceRevision: 1dacb61488c8
 ---
 
 Voraussetzung ist `gilberto-core`.
@@ -12,7 +12,7 @@ Voraussetzung ist `gilberto-core`.
 
 - Du möchtest, dass gilberto über `gilberto-process-act` eine Nachricht in einem Kanal oder Thread veröffentlicht, nachdem du den genauen Wortlaut bestätigt hast.
 
-**Geplant** ist die Sendefunktion `utility-slack-send` im Paket `connector-slack` ([#64](https://github.com/rucka/gilberto/issues/64)). Der folgende ACT-Ablauf ist verfügbar und getestet. Bis das Plugin vorliegt, ist `UTILITY_NOT_FOUND` das erwartete Ergebnis.
+**Geplant** — `utility-slack-send` ist noch nicht verfügbar. Mit `connector-slack` kannst du nur [Threads erfassen](/docs/guides/connectors/slack) ([#64](https://github.com/rucka/gilberto/issues/64)). ACT kann den Versand planen, meldet nach der Bestätigung aber `UTILITY_NOT_FOUND`.
 
 ## Ausführen
 
