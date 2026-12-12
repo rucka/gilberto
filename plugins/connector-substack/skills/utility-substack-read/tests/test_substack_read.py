@@ -98,15 +98,19 @@ First & last
     assert b"Authorization" not in request and b"Cookie" not in request
 
 
-def test_empty_content_keeps_excerpt(feed):
+@pytest.mark.parametrize("html, expected", [
+    ("<p></p>", "Summary excerpt"),
+    ("<table><tr><th>A</th><th>B</th></tr><tr><td>12</td><td>34</td></tr></table>", "A\tB\n12\t34"),
+])
+def test_post_text(feed, html, expected):
     run, _, _ = feed
     rss = f"""<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel>
     <item><link>{POST}</link><pubDate>Mon, 02 Nov 2026 10:00:00 GMT</pubDate>
     <description><![CDATA[<p>Summary excerpt</p>]]></description>
-    <content:encoded><![CDATA[<p></p>]]></content:encoded></item>
+    <content:encoded><![CDATA[{html}]]></content:encoded></item>
     </channel></rss>""".encode()
     item, = run(response(body=rss))["items"]
-    assert item["markdown"].endswith("\nSummary excerpt\n")
+    assert item["markdown"].endswith(f"\n{expected}\n")
 
 
 def test_redirect_empty_channel(feed):
