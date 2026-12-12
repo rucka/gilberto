@@ -1,0 +1,29 @@
+---
+title: "Connettori"
+description: "Collega servizi multimediali, browser, Slack e Google."
+sourceRevision: 77859e6e582e
+---
+
+> **Sicurezza.** La conferma è predefinita. Le esecuzioni senza supervisione non scrivono mai all’esterno. I segreti restano fuori dal vault.
+
+Per capire il funzionamento di un connettore leggi il [concetto](/docs/concepts/connectors) e il [contratto dei connettori](/docs/reference/connectors).
+
+- [Installare un connettore](/docs/guides/connectors/install-a-connector) — plugin, nota di integrazione, segreto e ambito
+- [Configurare connector-media](/docs/guides/connectors/media) — YouTube e trascrizioni locali
+- [Configurare connector-browser](/docs/guides/connectors/browser) — pagine dinamiche e con accesso riservato
+- [Importare un documento da Internxt Drive](/docs/guides/connectors/internxt)
+
+## Stato
+
+| Connettore | Stato |
+| --- | --- |
+| `connector-media` | Disponibile, vedi [configurazione](/docs/guides/connectors/media) |
+| `connector-browser` | Disponibile, vedi [configurazione](/docs/guides/connectors/browser) |
+| `connector-internxt` | Disponibile, vedi [configurazione](/docs/guides/connectors/internxt) |
+| `connector-google` (Gmail, Calendar, Drive) | **Previsto** ([#27](https://github.com/rucka/gilberto/issues/27)) |
+| `connector-slack` (lettura e invio) | **Previsto** ([#64](https://github.com/rucka/gilberto/issues/64)) |
+| `connector-notion` | **Previsto** ([#65](https://github.com/rucka/gilberto/issues/65)) |
+| `connector-github` | **Previsto** ([#66](https://github.com/rucka/gilberto/issues/66)) |
+| `connector-messaging` (Telegram, WhatsApp Business) | **Previsto** ([#67](https://github.com/rucka/gilberto/issues/67)) |
+
+I connettori previsti non hanno ancora una guida alla configurazione. Il flusso ACT per [Slack](/docs/guides/act/send-a-slack-message) e [Gmail](/docs/guides/act/draft-a-gmail) è disponibile e attende le relative utility.

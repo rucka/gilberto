@@ -1,0 +1,56 @@
+---
+title: "Capturer une session"
+description: "Conservez les acquis d’une session Claude Code dans la note du jour avant la compression de la conversation."
+sourceRevision: 15706d65655c
+---
+
+Prérequis — `gilberto-core`.
+
+## Quand l’utiliser
+
+- Une longue session a produit des décisions, des informations ou des tâches à conserver.
+- Le hook `gilberto.pre-compact` déclenche automatiquement la capture avant que Claude Code ne compresse la conversation.
+
+## Exécution
+
+Lancement automatique sur `PreCompact` grâce au hook installé par `gilberto install`. Pour le lancement manuel dans le vault, utilisez la commande suivante.
+
+```text
+/gilberto-process-capture
+```
+
+La compétence lit la transcription et formule une observation par ligne (décisions, faits nouveaux, tâches ouvertes, idées), puis les transmet au script.
+
+```bash
+python3 script.py read <transcript_path>
+python3 script.py write --transcript=<transcript_path> --to=<to> --observations-file=/tmp/obs.txt
+```
+
+La transcription reste en lecture seule et n’est jamais copiée mot pour mot. Seule la partie postérieure à la dernière capture est lue.
+
+## Fichiers modifiés
+
+- La note du jour `journey/YYYY/MM/YYYY-MM-DD.md` est créée via `gilberto-capability-journey-daily-link-day`.
+- La section `## Journal` contient une entrée `### HH:MM` par capture dans le bloc de session `<!-- gilberto:capture:<session> -->`.
+- Le curseur `journey/.capture.json` avance dans la même transaction. Sans observation, seul le curseur avance.
+
+## Exemple
+
+```markdown
+## Journal
+
+<!-- gilberto:capture:example-session -->
+### 15:42
+
+- Decided to keep the reading list in [[intelligence/ai/example-feed/small-models|Small models]].
+- Todo: compare two summarizers on the same week.
+<!-- /gilberto:capture:example-session -->
+```
+
+## Dépannage
+
+- **`skipped` (`idempotent`)** — rien de nouveau depuis la dernière capture.
+- **`skipped` (`locked`)** — une autre capture est en cours. Le curseur reste en place pour reprendre à la prochaine compression.
+- **`INVALID_INDEX`** — des marqueurs de capture manquent ou sont en double dans la note du jour. Corrigez-les à la main.
+- **`STEP_MISSING`** — `gilberto-capability-journey-daily-link-day` manque. Réinstallez `gilberto-core`.
+- **`NOT_FOUND`** — le chemin de transcription n’existe pas. Omettez-le pour utiliser la session en cours.

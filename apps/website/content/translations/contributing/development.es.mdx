@@ -1,0 +1,39 @@
+---
+title: "Desarrollo"
+description: "Configura el repositorio, ejecuta los controles de calidad y añade un changeset."
+sourceRevision: 64e7433fc32d
+---
+
+## Configuración
+
+- Node 22.12 o posterior y pnpm.
+- [uv](https://docs.astral.sh/uv/getting-started/installation/) para las pruebas de las skills. Instala Python y las versiones fijadas de las dependencias.
+- `pnpm install` también instala los hooks de Husky.
+
+```bash
+pnpm install
+pnpm --filter @gilberto/website dev
+```
+
+## Controles de calidad
+
+`pnpm quality-gate` comprueba tipos, pruebas, lint, formato e integridad del repositorio. Lo ejecuta el hook `pre-push`. La CI repite las mismas comprobaciones. Omite los hooks con `--no-verify` solo en una emergencia real.
+
+## Commits y ramas
+
+- commitlint exige Conventional Commits con el formato `<type>(<scope>): <subject>`. Ámbitos permitidos: `cli`, `dataset`, `website`, `plugin`, `docs`, `infra`.
+- Crea una rama de corta duración desde `main` y fusiónala con squash. Incluye `Closes #<issue>` en el cuerpo de la PR.
+
+## Changesets
+
+Toda PR que afecte al usuario incluye un changeset en `.changeset/<story-id>.md` con el paquete, el incremento de versión y una nota de una línea. Antes de la 1.0, un cambio incompatible requiere `minor`.
+
+```md
+---
+'gilberto': minor
+---
+
+Add the thing, in one line.
+```
+
+Para PR sin efecto en la publicación usa la etiqueta `no-changeset`. La fusión no publica versiones. Inicia la publicación manualmente con `pnpm release <pre|rc|final> [--dry-run]`, que muestra el plan y lanza `version.yml` (consulta [RELEASE.md](https://github.com/rucka/gilberto/blob/main/RELEASE.md)). La lista aparece en [Versiones](/docs/releases). Consulta la [decisión sobre el proceso de publicación](https://github.com/rucka/gilberto/blob/main/.pair/adoption/decision-log/2026-11-02-release-process.md).

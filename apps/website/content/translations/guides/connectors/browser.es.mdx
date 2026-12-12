@@ -1,0 +1,58 @@
+---
+title: "Configurar connector-browser"
+description: "Instala una vez los motores del navegador para guardar páginas dinámicas o de acceso restringido."
+sourceRevision: 932a9c481b82
+---
+
+Se necesitan `connector-browser` y `gilberto-core`.
+
+> **Seguridad.** Se pide confirmación por defecto. Las ejecuciones sin supervisión nunca escriben fuera. Los secretos quedan fuera del vault.
+
+## Cuándo usarlo
+
+- La descarga simple no devuelve nada (`utility-browse`) porque la página usa JavaScript o requiere iniciar sesión.
+
+No se guarda ninguna cuenta. Se usa tu sesión del navegador. Consulta la guía [Explorar un sitio](/docs/guides/capture/browse-a-site).
+
+## Ejecución
+
+```text
+/plugin install connector-browser@gilberto
+```
+
+```bash
+gilberto plugin install connector-browser
+```
+
+El segundo comando registra el plugin en `anatomy/plugins.md`. `gilberto-capability-fetch` solo busca entre los plugins registrados.
+
+Configura una vez desde el terminal. El proceso interactivo pide confirmación antes de cada instalación y antes de guardar tu preferencia.
+
+```bash
+python3 script.py --setup
+python3 script.py --check
+```
+
+- `--setup` instala la versión indicada de `agent-browser`, realiza una llamada de prueba y la registra en `## Integrations` de `anatomy/preferences.md`. `--setup=browseros` solo guía la configuración de BrowserOS (servidor MCP en `127.0.0.1`).
+- `--check` indica qué motores están configurados y qué figura como `missing`.
+- Un rechazo o error no guarda nada. Repetir una configuración ya completada no tiene efecto.
+
+## Datos escritos
+
+- `anatomy/preferences.md` contiene una línea por motor configurado en `## Integrations`.
+- La descarga escribe `_ingest/<slug>.md`. Consulta la guía de uso.
+- Sin credenciales. Las ejecuciones sin supervisión no instalan nada.
+
+## Ejemplo
+
+```text
+- agent-browser: <pin>
+- browseros: http://127.0.0.1:9200/mcp
+```
+
+## Solución de problemas
+
+- **`provider` (`agent-browser-not-configured`)**. Sin supervisión no se instala nada. Ejecuta `--setup` desde el terminal.
+- **`--check` muestra `version:<pin>`**. La versión instalada difiere de la requerida. Repite `--setup`.
+- **`provider` (`browseros-unavailable`)**. BrowserOS no está en ejecución o no responde en la interfaz local.
+- **`INVALID_ARGS`**. `--needs-login` combinado con un motor distinto de `auto` o `browseros`.

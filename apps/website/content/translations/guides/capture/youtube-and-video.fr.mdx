@@ -1,0 +1,81 @@
+---
+title: "YouTube et vidéo"
+description: "Transformez une vidéo YouTube, une chaîne ou un enregistrement local en note de transcription."
+sourceRevision: 006c32c63d68
+---
+
+Prérequis — `connector-media` (avec `gilberto-core`) et les versions prévues de `yt-dlp` et `faster-whisper`.
+
+## Quand l’utiliser
+
+- Vous souhaitez rechercher du texte dans une conférence ou un tutoriel YouTube.
+- Récupérez les nouvelles vidéos d’une chaîne à raison de quelques vidéos par exécution.
+- Transcrivez hors ligne un enregistrement local (réunion ou mémo vocal).
+
+## Exécution
+
+Installation initiale
+
+```text
+/plugin install connector-media@gilberto
+```
+
+```bash
+pip install -r plugins/connector-media/requirements.txt
+gilberto plugin install connector-media
+```
+
+La dernière ligne enregistre le plugin dans `anatomy/plugins.md` pour que `gilberto-capability-fetch` lui transmette les sources `youtube`. Pour une vidéo, utilisez la commande suivante.
+
+```text
+/utility-youtube-read
+> transcript of https://www.youtube.com/watch?v=VIDEO_ID
+```
+
+```bash
+python3 script.py --url=https://www.youtube.com/watch?v=VIDEO_ID [--lang=en] [--max=3]
+```
+
+Les sous-titres manuels priment sur les automatiques. L’ordre de préférence est `--lang`, la langue de la vidéo puis `en`. Sans sous-titres, Whisper transcrit l’audio localement (`--model=base` par défaut, sur processeur, sans cloud). `--no-whisper` désactive ce recours. Une URL de chaîne (`/@handle`) permet de lire jusqu’à `--max` nouvelles vidéos par exécution. Pour un fichier local, utilisez la commande suivante.
+
+```text
+/utility-video-transcript
+> transcribe ~/Movies/team-sync.mp4
+```
+
+```bash
+python3 script.py --file=team-sync.mp4 [--lang=en] [--model=small]
+```
+
+## Fichiers modifiés
+
+- `_ingest/<slug>.md` contient les champs `type: intelligence-source`, `source` (URL canonique ou chemin), `created`, `source_profile`, `title` et `transcript` (`captions:manual`, `captions:auto` ou `whisper:<model>`), puis `# title` et la transcription sans horodatage.
+- L’état figure dans `_ingest/.youtube-read/_state.json` (identifiant vidéo) ou `_ingest/.video-transcript/_state.json` (SHA-256 du fichier). Si la vidéo a déjà été lue, `{ "items": [] }` évite toute écriture. `--force` force une nouvelle lecture.
+- Le fichier multimédia reste en lecture seule. L’ingestion classe ensuite la note ([Déposer un fichier](/docs/guides/capture/drop-a-file)).
+
+## Exemple
+
+```json
+{ "items": [{ "id": "VIDEO_ID", "path": "_ingest/designing-small-agents.md" }] }
+```
+
+```markdown
+---
+type: intelligence-source
+source: https://www.youtube.com/watch?v=VIDEO_ID
+title: Designing small agents
+transcript: captions:manual
+---
+
+# Designing small agents
+```
+
+## Dépannage
+
+- **Aucun sous-titre** — Whisper prend le relais. Le premier lancement télécharge le modèle et échoue hors ligne avec `provider` (`model-unavailable`).
+- **`not-found`** — vidéo privée, supprimée ou dépourvue de sous-titres avec `--no-whisper`.
+- **`auth`** — vidéo soumise à une limite d’âge ou à une connexion, non prise en charge.
+- **`provider`** (`yt-dlp` absent, `whisper-missing`) — exécutez la commande `pip install` ci-dessus dans l’environnement Python des compétences.
+- **Échec de récupération d’une longue vidéo** — la récupération s’interrompt après 120 s. Lancez `utility-youtube-read` directement, sans limite de durée.
+- **`unsupported-extension`** — les fichiers locaux doivent être au format mp4, mov, mkv, webm, m4a, mp3 ou wav.
+- Le résultat dépend de la machine (version de `yt-dlp`, vitesse du processeur). Conservez les versions fixées dans `requirements.txt`.

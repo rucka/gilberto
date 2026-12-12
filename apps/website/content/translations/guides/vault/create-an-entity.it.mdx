@@ -1,0 +1,62 @@
+---
+title: "Creare un’entità"
+description: "Aggiungi un modello e usalo per creare entità."
+sourceRevision: 88ae1c6580a5
+---
+
+È richiesto `gilberto-core`.
+
+## Quando usarlo
+
+- Crei spesso un tipo di nota (libro, persona, ricetta) e vuoi sempre lo stesso frontmatter.
+- Per archiviare in intelligence sotto un tema e una fonte usa [Promuovere, archiviare e aggiornare](/docs/guides/intelligence/promote-archive-refresh).
+
+## Esecuzione
+
+Crea il modello una volta.
+
+```text
+/mechanic-forge-template
+> template "book" for intelligence
+```
+
+```bash
+python3 script.py --name=book --pillar=intelligence --description="A book I read"
+```
+
+Per ogni nuova entità esegui il comando seguente.
+
+```text
+/mechanic-vault-new
+> new book "thinking-in-systems" in intelligence, topics ai
+```
+
+```bash
+python3 script.py --pillar=intelligence --template=book --slug=thinking-in-systems \
+  --frontmatter='{"topics":["ai"]}'
+```
+
+`--force` riscrive solo il frontmatter e conserva il corpo e `created`.
+
+## Dati scritti
+
+- Il modello comprende `anatomy/templates/intelligence/book/book.md` (frontmatter `type: intelligence-book`, `topics: []`, `scope`, `description`) e `files/note.md` con i segnaposto `{{SLUG}}`/`{{TITLE}}`/`{{DATE}}`.
+- L’entità comprende `intelligence/thinking-in-systems/thinking-in-systems.md` e il file ausiliario `.thinking-in-systems.json` con `created`/`updated` impostati a oggi. `scope` e `description` non vengono copiati.
+
+## Esempio
+
+```markdown
+---
+type: intelligence-book
+topics: [ai]
+created: 2026-03-02
+updated: 2026-03-02
+---
+```
+
+## Risoluzione dei problemi
+
+- **`INVALID_FRONTMATTER`** (con differenze). Il tipo ha uno schema ([Definire un tipo](/docs/guides/vault/define-a-type)) e manca una chiave obbligatoria.
+- **`TEMPLATE_NOT_FOUND`**. Crea prima il modello.
+- **`skipped (idempotent)`**. L’entità esiste già con gli stessi dati.
+- **`INVALID_PILLAR`** / **`PILLAR_NOT_FOUND`**. Scegli un valore tra `me pulse projects intelligence journey network`.

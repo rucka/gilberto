@@ -1,0 +1,31 @@
+---
+title: "Vault"
+description: "Les fichiers du vault constituent sa base de données, répartie entre piliers, réseau et anatomie."
+sourceRevision: d6ab630beeb3
+---
+
+Le vault est un simple dossier consultable avec Obsidian ou tout éditeur Markdown. Il utilise des notes de dossier, des liens wiki et des métadonnées cohérentes.
+
+```text
+$GILBERTO_ROOT/
+├── me/me.md                                 person (single)
+├── network/{people,companies}/              one entity per person/company
+├── pulse/<topic>/ + history/                health & life signals
+├── journey/YYYY/MM/YYYY-MM-DD.md + tasks.md one day; single task registry
+├── projects/ intelligence/ journal/         root pillars
+├── scopes/<scope>/                          optional (layout: folder)
+├── _ingest/                                 drop zone
+├── anatomy/                                 operating manual
+└── .claude/{settings.json,skills/}
+```
+
+## Entités
+
+Une entité prend la forme d’un **fichier** (`<pillar>/<name>.md`) ou d’une **note de dossier** (`<pillar>/<name>/<name>.md`, avec de la place pour les sous-éléments). Passez de l’un à l’autre avec [développer ou réduire](/docs/guides/vault/promote-and-collapse). Le nom reste identique, ce qui préserve les liens wiki.
+
+L’en-tête contient `type` (`<scope>-<role>` ou `person` / `company`), `topics`, `created`, `updated` et les champs propres au schéma du type.
+
+## Contraintes
+
+- Les données ne quittent le système de fichiers qu’à votre initiative.
+- Un utilisateur, un vault. Les compétences sont idempotentes. Les opérations destructives créent d’abord un instantané. Les mises à niveau préservent les modifications locales dans des copies distinctes.

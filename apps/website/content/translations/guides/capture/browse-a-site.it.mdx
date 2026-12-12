@@ -1,0 +1,72 @@
+---
+title: "Esplorare un sito"
+description: "Salva con un browser reale una pagina generata da JavaScript o protetta da accesso."
+sourceRevision: d2ea200c5e6e
+---
+
+Servono `connector-browser` (con `gilberto-core`) e `agent-browser` per le pagine dinamiche o BrowserOS per quelle che richiedono l’accesso.
+
+## Quando usarlo
+
+- [Pagina web](/docs/guides/capture/web-page) ha restituito `NO_CONTENT` perché la pagina è generata da JavaScript.
+- La pagina richiede l’accesso (newsletter a pagamento, intranet). La lettura avviene nella sessione del tuo browser.
+
+## Esecuzione
+
+Installa e configura una volta. La procedura interattiva chiede conferma per ogni installazione.
+
+```text
+/plugin install connector-browser@gilberto
+```
+
+```bash
+gilberto plugin install connector-browser
+```
+
+Il secondo comando registra il plugin in `anatomy/plugins.md`. `gilberto-capability-fetch` cerca solo tra i plugin registrati.
+
+```bash
+python3 script.py --setup
+python3 script.py --check
+```
+
+Poi esegui il comando seguente.
+
+```text
+/utility-browse
+> save https://example.com/app/report
+```
+
+```bash
+python3 script.py --url=https://example.com/app/report
+python3 script.py --url=https://example.com/members/post --needs-login
+```
+
+`auto` (predefinito) prova prima `download-html` per il contenuto statico, poi `agent-browser` se manca il contenuto e infine `browseros` in caso di HTTP 401/403. `--needs-login` passa direttamente a `browseros`. `--backend=<b>` impone un solo backend senza alternative.
+
+## Dati scritti
+
+- `_ingest/<slug>.md` contiene nel frontmatter `type: intelligence-source`, `topics: []`, `source`, `title`, `created`, `updated` e `fetched-by` (il backend usato). Il corpo contiene la pagina in Markdown.
+- `--setup` registra anche il backend alla voce `## Integrations` di `anatomy/preferences.md`.
+- Nessuna credenziale viene letta o salvata. Per l’accesso vale la sessione del tuo browser. Poi ingest archivia la nota (vedi [Aggiungere un file](/docs/guides/capture/drop-a-file)).
+
+## Esempio
+
+```markdown
+---
+type: intelligence-source
+topics: []
+source: https://example.com/app/report
+title: Quarterly report
+fetched-by: agent-browser
+---
+```
+
+## Risoluzione dei problemi
+
+- **Pagina con accesso, nessun salvataggio**. Apri BrowserOS, accedi e riprova con `--needs-login`. Se MCP è irraggiungibile, ottieni `provider` (`browseros-unavailable`).
+- **`provider` (`agent-browser-not-configured`)**. Senza supervisione non si installa nulla. Esegui `--setup` una volta dal terminale.
+- **`provider` (`blocked`)**. CAPTCHA o blocco dei bot. Nessuna scrittura o ulteriore tentativo.
+- **`NO_CONTENT`**. Tutti i backend provati hanno restituito una pagina vuota.
+- **`skipped (idempotent)`**. Già salvata. Aggiungi `--force` per aggiornarla.
+- **`--check` mostra `version:<pin>`**. La versione installata di `agent-browser` non coincide con quella richiesta. Ripeti `--setup`.

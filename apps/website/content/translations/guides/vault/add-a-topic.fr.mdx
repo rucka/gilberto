@@ -1,0 +1,49 @@
+---
+title: "Ajouter un thème"
+description: "Enregistrez un thème transversal et créez ses premières notes de dossier."
+sourceRevision: e67d4d80d88e
+---
+
+Prérequis — `gilberto-core`.
+
+## Quand l’utiliser
+
+- Vous suivez un nouveau sujet dans plusieurs piliers, par exemple des données de santé dans pulse et des lectures dans intelligence.
+- Faites-le avant de classer les notes. Les thèmes non enregistrés vont dans `_uncategorized`.
+
+## Exécution
+
+```text
+/mechanic-forge-topic
+> add topic "climbing", seed it in pulse and intelligence
+```
+
+```bash
+python3 script.py --slug=climbing --seed=pulse,intelligence --description="Climbing training and gear"
+```
+
+Les piliers à initialiser sont définis par `me pulse projects intelligence journey network` (aucun par défaut).
+
+## Fichiers modifiés
+
+- `pulse/climbing/climbing.md` + `pulse/climbing/history/`.
+- `intelligence/climbing/climbing.md`.
+- Une ligne est ajoutée en dernier au tableau `anatomy/topics.md`.
+- Les notes initiales proviennent de `anatomy/templates/<pillar>/topic/topic.md` ou, à défaut, d’un modèle intégré. Les notes existantes restent intactes.
+
+## Exemple
+
+```text
+pulse/climbing/climbing.md
+pulse/climbing/history/
+intelligence/climbing/climbing.md
+anatomy/topics.md   | climbing | Climbing training and gear |
+```
+
+## Dépannage
+
+- **`skipped (idempotent)`** — mêmes données, aucune modification nécessaire.
+- **`RESERVED_NAME`** — les noms de piliers et `anatomy` ne peuvent pas servir de thèmes.
+- **`INVALID_SLUG`** — 64 caractères au maximum, uniquement des minuscules, chiffres et tirets.
+- **`PILLAR_NOT_FOUND`** — le dossier du pilier à initialiser manque dans ce vault.
+- **`REGISTRY_NOT_FOUND`** — `anatomy/topics.md` manque.

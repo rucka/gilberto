@@ -1,0 +1,49 @@
+---
+title: "Azioni successive"
+description: "La proposta di agire al termine di un briefing o di una riflessione interattiva e i casi in cui non compare."
+sourceRevision: c79a7546c37a
+---
+
+È richiesto `gilberto-core`.
+
+> **Sicurezza.** La conferma è predefinita. Le esecuzioni senza supervisione non scrivono mai all’esterno. I segreti restano fuori dal vault.
+
+## Quando usarlo
+
+- Vuoi agire su ciò che hai appena letto dopo un briefing su richiesta, settimanale o prima di una riunione oppure dopo un `/gilberto-process-reflect day` manuale.
+
+## Esecuzione
+
+Alla fine di un’esecuzione interattiva `gilberto-process-surface` e `gilberto-process-reflect` aggiungono una sola riga.
+
+```text
+Want to act on this? Tell me the action and I'll hand it to /gilberto-process-act.
+```
+
+Descrivi l’azione a parole tue. L’assistente crea l’intenzione e la passa a [ACT](/docs/guides/act/confirmation-and-thresholds) per pianificazione, conferma esplicita con `yes` ed esecuzione. Non propone intenzioni di sua iniziativa e non salta la conferma.
+
+La proposta non compare nei casi seguenti.
+
+- Esecuzione senza supervisione con `GILBERTO_HOOK=1` (hook SessionEnd) o `GILBERTO_UNATTENDED=1` (job launchd), incluso il briefing delle 07:00.
+- Risultato `_nothing new_`, `_nothing on <query>_`, `_no activity_`, operazione saltata o errore.
+- `gilberto-process-act` non è installato.
+
+## Dati scritti
+
+- La proposta di per sé non scrive nulla. Se la ignori o la rifiuti, non viene eseguito né scritto nulla.
+- Quando agisci, ACT registra l’esito in `## Actions` della nota giornaliera.
+
+## Esempio
+
+```text
+/gilberto-process-surface on-demand
+> what's open with Acme?
+… narrative …
+Want to act on this? Tell me the action and I'll hand it to /gilberto-process-act.
+> draft a reply to bob@example.com
+```
+
+## Risoluzione dei problemi
+
+- **Nessuna proposta dopo il briefing**. Esecuzione senza supervisione, risultato vuoto o ACT assente.
+- **Proposta dentro una nota**. Non dovrebbe succedere. Compare solo dopo il testo, senza essere salvata.

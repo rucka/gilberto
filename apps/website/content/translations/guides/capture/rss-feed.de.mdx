@@ -1,0 +1,50 @@
+---
+title: "RSS-Feed"
+description: "Rufe neue Einträge eines RSS- oder Atom-Feeds für den Eingangsordner ab."
+sourceRevision: 6495ca44cec2
+---
+
+Du benötigst `gilberto-core` und das Python-Paket `feedparser` (`pip install -r plugins/gilberto-core/requirements.txt`).
+
+## Wann du das brauchst
+
+- Ein Blog oder Newsletter bietet einen Feed an und du möchtest jeden neuen Beitrag als Notiz speichern.
+- Führe die Hilfsfunktion für einen einmaligen Abruf direkt aus. Für regelmäßige Abrufe registrierst du den Feed ([Quelle erfassen](/docs/guides/capture/capture-a-source)) und startest dann den Abruf.
+
+## Ausführen
+
+Einmaliger Abruf
+
+```text
+/utility-fetch-rss
+> read https://example.com/feed.xml
+```
+
+```bash
+python3 script.py --url=https://example.com/feed.xml
+```
+
+Registrierte Feeds (`type: rss` oder `atom`) laufen über `/gilberto-capability-fetch`, das dieselbe Hilfsfunktion aufruft. Die optionale Angabe `--profile=<provider>:<profile>` wird als `source_profile` gespeichert.
+
+## Was geschrieben wird
+
+- Pro neuem Eintrag entsteht eine Datei `_ingest/intelligence/<date>-<slug>-<hash8>.md`. Im Frontmatter stehen `type: intelligence-source`, `source` (Link zum Eintrag), `created` (Datum des Eintrags) und `title`. Der Text enthält `# title`, den Eintrag als Markdown und `[Source](link)`.
+- Der Status steht in `_ingest/intelligence/.fetch-rss/_state.json`. Weitere Läufe schreiben nur bisher unbekannte Einträge und überschreiben nie vorhandene Dateien.
+- Anschließend holt `gilberto-process-ingest` die Dateien aus `_ingest/intelligence/` ab ([Datei ablegen](/docs/guides/capture/drop-a-file)).
+
+## Beispiel
+
+```json
+{ "items": [{ "id": "https://example.com/posts/small-models", "path": "_ingest/intelligence/2026-03-02-small-models-1a2b3c4d.md" }] }
+```
+
+Ein zweiter Lauf mit demselben Feed liefert `{ "items": [] }`.
+
+## Fehlerbehebung
+
+- **`not-found`**. Der Feed antwortete mit 404 oder 410. Prüfe die URL.
+- **`rate-limit`**. Bei HTTP 429 folgen weitere Versuche mit wachsenden Wartezeiten. Versuche es danach später erneut.
+- **`provider`**. Netzwerkfehler, leerer Feed oder ungültiger Wert für `--profile`.
+- **`INVALID_URL`**. Die URL verwendet kein HTTP(S) oder verweist auf eine private Adresse.
+- **`INVALID_PATH`**. `GILBERTO_ROOT` ist nicht gesetzt. Starte den Befehl im Vault.
+- **`ModuleNotFoundError: feedparser`**. Installiere die oben genannten Abhängigkeiten.

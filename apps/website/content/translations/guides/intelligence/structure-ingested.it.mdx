@@ -1,0 +1,61 @@
+---
+title: "Strutturare gli elementi acquisiti"
+description: "Trasforma un file archiviato da ingest in un’entità tematica conservando l’originale."
+sourceRevision: 0a3aba3a242a
+---
+
+È richiesto `gilberto-core`.
+
+## Quando usarlo
+
+- In automatico, ingest richiama `gilberto-process-structure` dopo aver archiviato almeno un file.
+- A mano, dopo aver corretto un errore di structure o aggiunto file con il job inattivo.
+
+## Esecuzione
+
+```text
+/gilberto-process-structure
+```
+
+La skill elenca i file singoli e sceglie per ciascuno `topic` (da `anatomy/topics.md`), `source` (noto o `ingest`), lo slug `entity` e `template` (predefinito `note`). Poi esegue il playbook `anatomy/playbooks/structure/intelligence-ingested/core.md` del pilastro.
+
+```bash
+python3 script.py scan
+python3 script.py apply --file=intelligence/report.pdf --topic=ai --entity=agents-report
+python3 script.py finish
+```
+
+Il playbook iniziale chiama in ordine `gilberto-capability-intelligence-archive` (crea l’entità), `gilberto-capability-intelligence-archive-source` (conserva l’originale) e `gilberto-capability-intelligence-refresh-index` (una volta per esecuzione, a `finish`).
+
+## Dati scritti
+
+- Entità in `intelligence/<topic>/<source>/<entity>.md`. Un tema non registrato va in `intelligence/_uncategorized/<source>/`.
+- Originale in `intelligence/<topic>/<source>/_sources/<entity>.<ext>`, collegato dal campo `original` del frontmatter dell’entità.
+- Il file singolo `intelligence/<name>` e il relativo `.ingest.json` vengono rimossi solo quando l’originale è in `_sources/`.
+- Per l’indice, solo il blocco gestito di `intelligence/intelligence.md` e `intelligence/<topic>/<topic>.md`.
+- Un pilastro senza playbook di struttura (come pulse) resta intatto.
+
+## Esempio
+
+```text
+intelligence/report.pdf + report.pdf.ingest.json
+→ intelligence/ai/ingest/agents-report.md
+→ intelligence/ai/ingest/_sources/agents-report.pdf
+```
+
+```markdown
+---
+type: intelligence-note
+topics: [ai]
+original: "[[intelligence/ai/ingest/_sources/agents-report.pdf]]"
+---
+```
+
+## Risoluzione dei problemi
+
+- **`<name>.error.md` accanto all’elemento**. Un passaggio è fallito. Le scelte salvate in `<name>.structure.json` vengono riutilizzate al nuovo tentativo (i passaggi completati riportano `skipped (idempotent)`).
+- **`STEP_MISSING`**. Manca una capability del playbook. Reinstalla `gilberto-core`.
+- **`CONFLICT`**. Esiste un’entità con quel percorso ma contenuto diverso. Scegli un altro slug.
+- **`SOURCE_UNCONFIRMED`**. Conferma la nuova fonte in chat. Structure non crea fonti di propria iniziativa.
+- **`INVALID_PLAYBOOK`**. Frontmatter del playbook malformato. Nessuna operazione per quel pilastro.
+- **Indice non aggiornato**. `finish` è fallito (es. `INVALID_INDEX`). Le entità restano e il prossimo `finish` riprova.

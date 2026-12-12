@@ -1,0 +1,49 @@
+---
+title: "Prossimo passo"
+description: "Attività, cose da fare e proposte in ordine di priorità."
+sourceRevision: 143cce99cc70
+---
+
+## Quando usarlo
+
+- Apri una sessione e non sai da dove iniziare.
+- Vuoi scegliere l’attività con maggiore impatto tra i pilastri.
+
+## Esecuzione
+
+L’hook SessionStart avvia `/gilberto-process-next`. Disattivalo con `- session-start: off` in `anatomy/preferences.md`. Per l’avvio manuale usa questo comando.
+
+```text
+/gilberto-process-next
+```
+
+Di norma considera le ultime 7 note giornaliere e propone 5 opzioni.
+
+## Dati scritti
+
+Nessuno. Non scrive nel vault né esegue il passo scelto. Per eseguirlo usa `/gilberto-process-act plan`, che richiede un `yes` esplicito.
+
+Ordine per punteggio decrescente.
+
+| Fonte | Origine | Punteggio |
+| --- | --- | --- |
+| `task` | voce aperta in `journey/tasks.md` | 50 (70 se contrassegnata `pending confirmation:`) |
+| `review` | proposta EVOLVE in sospeso nella nota giornaliera | 60 + bonus per le voci recenti |
+| `journey` | attività aperta nella nota giornaliera | 40 + bonus per le voci recenti |
+
+## Esempio
+
+```text
+1. Send the roadmap draft [task]
+2. vector-search topic — accept or reject [review]
+3. Follow up on [[network/people/example-person|Example Person]] [journey]
+
+Pick a number, or none.
+```
+
+## Risoluzione dei problemi
+
+- **`_nothing pending_`**. Nessuna voce aperta, normale in un vault nuovo.
+- **Niente all’avvio**. L’hook gira in background e nasconde l’output. Avvia il comando a mano e verifica l’hook in [Frequenze e hook](/docs/guides/operations/cadences-and-hooks).
+- **`INVALID_ENCODING`**. Una nota giornaliera non è UTF-8.
+- **`INVALID_PATH`**. `GILBERTO_ROOT` non è impostato.

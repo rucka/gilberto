@@ -1,0 +1,67 @@
+---
+title: "Datei ablegen"
+description: "Lege eine Datei in _ingest/ ab. gilberto ordnet sie der passenden Säule zu."
+sourceRevision: 24bb7fe811f9
+---
+
+Voraussetzung ist `gilberto-core`.
+
+## Wann du das brauchst
+
+- Du möchtest ein PDF, eine Notiz, eine Seite oder ein Bild aufbewahren und hast keine Zeit, den Ablageort zu bestimmen.
+- Ein Konnektor oder eine Hilfsfunktion hat Einträge in `_ingest/` geschrieben, die einsortiert werden sollen.
+
+## Ausführen
+
+Lege die Datei in `_ingest/` oder `_ingest/intelligence/` ab. Unter macOS überwacht ein Job von `com.foomakers.gilberto.ingest` diesen Ordner und startet `gilberto-process-ingest`. Der erste manuelle Aufruf des Skills lädt den Job. In anderen Fällen oder zum erneuten Versuch verwendest du folgenden Befehl.
+
+```text
+/gilberto-process-ingest
+```
+
+Der Skill liest jede Datei und ordnet sie einer der Säulen me, pulse, projects, intelligence oder journey zu. Die Konfidenz liegt zwischen 0 und 1. Der deterministische Aufruf lautet wie folgt.
+
+```bash
+python3 script.py apply --file=report.pdf --pillar=intelligence --confidence=0.86
+```
+
+Als Schwellenwert gilt `--threshold`, andernfalls die Zeile `ingest-confidence: <0..1>` unter `## Thresholds` in `anatomy/preferences.md`, sonst 0,7.
+
+### Unter dem Schwellenwert
+
+Die Datei bleibt in `_ingest/`. Die Begleitdatei `<name>.classification.json` enthält die vorgeschlagene Säule, Konfidenz, Schwellenwert und Alternativen. Frage nach den ausstehenden Dateien und bestätige den Vorschlag oder lehne ihn ab.
+
+```text
+/gilberto-process-ingest
+> what is pending? file report.pdf into intelligence
+```
+
+```bash
+python3 script.py status
+python3 script.py confirm --file=report.pdf --pillar=intelligence
+python3 script.py reject --file=report.pdf
+```
+
+`confirm` archiviert die Datei auf Wunsch auch in einer anderen Säule. `reject` entfernt die Begleitdatei und schreibt `report.pdf.error.md`, damit diese Datei nicht erneut vorgeschlagen wird.
+
+## Was geschrieben wird
+
+- Nach dem Archivieren liegen `<pillar>/<name>` und `<pillar>/<name>.ingest.json` mit `source`, `pillar`, `confidence` und `ingested_at` vor. Die Datei verlässt `_ingest/`. Bei Namenskonflikten erhält sie einen Zusatz (`a.pdf` → `a-1.pdf`). Vorhandene Dateien bleiben erhalten.
+- Unter dem Schwellenwert entsteht `_ingest/<name>.classification.json`. Die Datei bleibt liegen.
+- Bei einem Fehler entsteht `_ingest/<name>.error.md`. Die Datei bleibt liegen.
+- Sobald mindestens eine Datei archiviert ist, verwandelt `gilberto-process-structure` den einzelnen Eintrag in eine Entität. Siehe [Eingelesene Inhalte strukturieren](/docs/guides/intelligence/structure-ingested).
+
+## Beispiel
+
+```json
+{ "status": "kept", "reason": "below-threshold", "file": "report.pdf", "confidence": 0.55, "threshold": 0.7 }
+```
+
+`_ingest/report.pdf.classification.json` wartet jetzt auf deine Antwort. Nach `confirm` liegt die Datei unter `intelligence/report.pdf` mit der zugehörigen `.ingest.json`.
+
+## Fehlerbehebung
+
+- **Nicht unterstützter Dateityp**. Unterstützt sind pdf, md, txt, html, docx, png, jpg und jpeg. Bei `UNSUPPORTED` bleibt die Datei mit einer `.error.md` liegen. Konvertiere sie, lösche `.error.md` und lege die Datei erneut ab.
+- **Keine passende Säule**. Bei `UNCLASSIFIABLE` gilt dasselbe. Verschiebe die Datei von Hand oder gib beim Bestätigen ausdrücklich eine Säule an.
+- **`ARCHIVE_MISSING`**. Für die Säule ist `gilberto-capability-<pillar>-archive` nicht installiert. Mitgeliefert werden intelligence, pulse und projects.
+- **Nichts passiert**. Vor weniger als fünf Sekunden kopierte Dateien werden erst beim nächsten Ereignis verarbeitet. Möglicherweise hält ein anderer Lauf die Sperre (`skipped`, `locked`). Dateien mit einer `.error.md` erscheinen erst wieder in der Liste, wenn du diese Begleitdatei löschst.

@@ -1,0 +1,34 @@
+---
+title: "Una giornata con gilberto"
+description: "Una giornata ora per ora con le sole skill disponibili."
+sourceRevision: d7324a4f175e
+---
+
+Completa prima l’[Avvio rapido](/docs/getting-started/quickstart). Gli orari sono quelli predefiniti. Modificali in `anatomy/preferences.md` sotto `## Cadences` (`morning-briefing: 07:00`, `reflect-day: 22:00`, formato `HH:MM` a 24 ore).
+
+## 07:00 — Briefing
+
+Su macOS il job `com.foomakers.gilberto.morning-briefing`, caricato al primo avvio manuale della skill (`/gilberto-process-surface morning-briefing`), esegue `claude -p "/gilberto-process-surface morning-briefing"`. Scrive le novità per tema in `## Briefing` della nota di oggi `journey/YYYY/MM/YYYY-MM-DD.md`. Su Linux (senza pianificazione) o per aggiornarlo, esegui `/gilberto-process-surface morning-briefing` a mano.
+
+## 09:00 — Apri una sessione
+
+Avvia l’assistente nel vault. L’hook SessionStart esegue `/gilberto-process-next` e ordina i prossimi passi (attività, cose da fare recenti e proposte di evoluzione del vault). Disattivalo con `- session-start: off` in `anatomy/preferences.md`.
+
+## Durante il giorno — Acquisizione
+
+- Metti un PDF o un link in `_ingest/`. Il job `ingest` (attivo dal primo avvio manuale di `/gilberto-process-ingest`) lo assegna a un pilastro e lascia un file ausiliario.
+- Hai conosciuto qualcuno, avviato un progetto o trovato un nuovo interesse? Adatta il vault con `mechanic-vault-new`, `mechanic-forge-topic` o `mechanic-vault-promote`.
+- Quando una sessione lunga viene compattata, l’hook PreCompact esegue `/gilberto-process-capture` e ne salva un’istantanea.
+- `/gilberto-process-structure` organizza fatti e temi.
+
+## Pomeriggio — Azioni
+
+Chiedi un’azione con effetti esterni, come una bozza in Gmail. `/gilberto-process-act` mostra il piano (operazione e utility) e attende un `yes` esplicito. Ogni altra risposta equivale a un rifiuto e non parte nulla. L’esito (esecuzione, rifiuto o errore) viene registrato in `## Actions` della nota giornaliera.
+
+## 22:00 — Riflessione
+
+Il primo hook SessionEnd della giornata è il metodo affidabile. Il job `com.foomakers.gilberto.reflect-day` si carica solo quando esegui `activate.py` della skill reflect, cosa che `/gilberto-process-reflect day` non fa. L’hook esegue `/gilberto-process-reflect day` e compila `## Summary` della nota giornaliera citando le entità come wikilink. Propone modifiche al vault (nuovi temi e regole di silenziamento) da approvare.
+
+## Il giorno dopo
+
+Il briefing delle 07:00 parte da quanto lasciato nel vault dalla riflessione e dalle acquisizioni di ieri. Per orari e hook vedi [Frequenze e hook](/docs/guides/operations/cadences-and-hooks). Continua con le [guide quotidiane](/docs/guides/daily) e le guide su [acquisizione](/docs/guides/capture) e [azioni](/docs/guides/act).

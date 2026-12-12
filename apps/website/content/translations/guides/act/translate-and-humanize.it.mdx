@@ -1,0 +1,52 @@
+---
+title: "Tradurre e rendere naturale il testo"
+description: "Prepara un messaggio nella lingua del destinatario e con il tuo tono prima che ACT lo invii."
+sourceRevision: acefebfe8d99
+---
+
+È richiesto `gilberto-core`.
+
+> **Sicurezza.** La conferma è predefinita. Le esecuzioni senza supervisione non scrivono mai all’esterno. I segreti restano fuori dal vault.
+
+## Quando usarlo
+
+- Il destinatario legge un’altra lingua? Usa `utility-translate`.
+- Per dare il tuo stile a un testo strutturato o impersonale usa `utility-humanize`.
+
+Entrambe operano in sola lettura, senza rete né scritture nel vault. Lo script protegge i frammenti e l’assistente cura la formulazione.
+
+## Esecuzione
+
+```bash
+python3 script.py extract --to=it
+python3 script.py verify  --to=it --translated='<translated text>'
+```
+
+```bash
+python3 script.py extract
+python3 script.py verify --polished='<polished text>'
+```
+
+1. `extract` elenca i frammenti protetti, inclusi codice, wikilink, URL e @menzioni. Translate aggiunge gli indirizzi email e humanize date e numeri.
+2. L’assistente riscrive il testo lasciando intatti i frammenti protetti.
+3. `verify` accetta il testo o restituisce `PROTECTED_SPAN_LOST` e `missing`. Correggi e verifica di nuovo. Il testo non verificato non viene mai usato.
+
+Il tono deriva dalla sezione `## Tone` di `anatomy/preferences.md`. In sua assenza si usa `neutral first-person`.
+
+## Dati scritti
+
+- Nessuno. Il risultato torna nella conversazione. Passalo a ACT come parametro `text` o `body`.
+
+## Esempio
+
+```text
+Task done: see https://example.com/a, ping @bob.
+→ Fatto: vedi https://example.com/a, avvisa @bob.
+```
+
+## Risoluzione dei problemi
+
+- **`PROTECTED_SPAN_LOST`**. L’errore indica il link o la menzione modificati o rimossi.
+- **`INVALID_LANG`**. `--to` non è un codice di lingua come `it` o `pt-BR`.
+- **`INVALID_ARGS`**. Testo vuoto, oltre 100000 byte o `verify` senza testo tradotto o rifinito.
+- **`INVALID_ENCODING`**. L’input non è UTF-8.

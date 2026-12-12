@@ -1,0 +1,20 @@
+---
+title: "Périmètres et thèmes"
+description: "Une personne, des périmètres verticaux et des thèmes horizontaux."
+sourceRevision: 058ac11ee5a3
+---
+
+## Thèmes horizontaux — disponibles
+
+Un thème (`ai`, `health`…) est global, figure dans `anatomy/topics.md` et peut concerner plusieurs piliers et périmètres. Créez-le avec [`mechanic-forge-topic`](/docs/guides/vault/add-a-topic) ou définissez-le à l’installation avec `--seed-topics`.
+
+## Périmètres verticaux — disponibles
+
+Un périmètre correspond à un contexte, par exemple un employeur, une activité ou la vie personnelle. Les périmètres sont **facultatifs**. Un nouveau vault contient uniquement les piliers racine et un fichier `anatomy/scopes.md` vide.
+
+- Pour chaque périmètre, définissez dans `anatomy/scopes.md` la disposition `layout: folder` (contenu dans `scopes/<scope>/`) ou `layout: tag` (piliers racine et champ `scope`), `private`, le stockage par `reference` (résumé et lien vers la source de référence) ou `copy` et les comptes associés.
+- Les données individuelles (`me`, `network`, `pulse`, `journey`) restent toujours à la racine. Les personnes, entreprises et tâches portent le champ `scope: [...]`.
+- Les liens wiki peuvent relier différents périmètres. Un périmètre `private` reste hors du contexte des autres sauf en cas de lien explicite.
+- Les processus acceptent les filtres `scope=` et `topic=`. Vous pouvez exporter et archiver par périmètre.
+
+Les mécanismes de gestion des périmètres (`mechanic-forge-scope`, `mechanic-scope-move`) et le résolveur de chemins sont disponibles. Les compétences utilisent toujours ce résolveur pour déterminer les chemins.

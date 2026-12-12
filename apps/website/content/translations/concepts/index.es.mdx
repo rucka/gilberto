@@ -1,0 +1,36 @@
+---
+title: "Conceptos"
+description: "Los principios de gilberto y sus implicaciones prácticas."
+sourceRevision: 5e326f8cc05f
+---
+
+Los conceptos explican qué hace el sistema y por qué. Para las instrucciones, consulta las [guías](/docs/guides).
+
+## Principios
+
+| Principio | Consecuencia |
+| --- | --- |
+| **Los datos son tuyos** | Todo se guarda en Markdown y JSON en una carpeta que controlas. Sin servidor ni cuenta. Los datos solo salen del sistema de archivos cuando lo pides. |
+| **Libertad de elección** | Cualquier asistente (Claude Code, Codex, …) puede ejecutar las skills con cualquier modelo. Aunque dejes de usar gilberto, podrás abrir las notas en Obsidian o en cualquier editor. |
+| **Vault autónomo** | Tras `gilberto install` el vault funciona sin el repositorio ni la CLI. Las extensiones modifican `anatomy/` directamente. |
+| **Diálogo en lenguaje natural** | Pides «añade un tema llamado ai». Las rutas, los pilares, los tipos y los metadatos quedan en segundo plano. El asistente responde en tus términos sin enumerar rutas. |
+| **Confirma antes de actuar** | Toda acción externa al vault se planifica y requiere un sí explícito. Las ejecuciones sin supervisión nunca escriben fuera. Las excepciones que autorizas se guardan en `anatomy/preferences.md`. |
+| **Comportamiento definido por los datos** | Las skills de proceso delegan las operaciones según los eventos definidos en `anatomy/playbooks/`. Puedes editarlos y los plugins pueden ampliarlos sin tocar el código. Consulta [Skills y anatomía](/docs/concepts/skills-and-anatomy). |
+| **Skills portátiles** | Las skills son carpetas con `SKILL.md` y scripts deterministas. Funcionan en el marketplace de Claude, en Codex y como módulos genéricos. Consulta [Plugins](/docs/concepts/plugins). |
+
+## Qué excluyen estos principios
+
+- Un servicio remoto que almacene tus notas.
+- Skills que solo funcionen con un modelo o proveedor.
+- Estado oculto. Cada decisión de una skill se puede rastrear hasta un archivo del vault.
+- Escrituras inesperadas. Las skills de tipo mechanic son idempotentes, crean una instantánea antes de operaciones destructivas y se actualizan con fork-on-write.
+
+## Siguientes pasos
+
+- [Arquitectura](/docs/concepts/architecture) — repositorio y vault, pilares, anatomía, skills y programación con diagramas
+- [Vault](/docs/concepts/vault) — pilares y entidades
+- [Ámbitos y temas](/docs/concepts/scopes-and-topics) — contexto horizontal y vertical
+- [Skills y anatomía](/docs/concepts/skills-and-anatomy) — funcionamiento del vault
+- [Ciclos](/docs/concepts/cycles) — ciclo de vida y ciclo operativo
+- [Plugins](/docs/concepts/plugins) — distribución e integración
+- [Conectores](/docs/concepts/connectors) — plugins opcionales para proveedores

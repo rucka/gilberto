@@ -1,0 +1,58 @@
+---
+title: "Configurer connector-browser"
+description: "Installez les moteurs de navigation puis enregistrez les pages dynamiques ou protégées par une connexion."
+sourceRevision: 932a9c481b82
+---
+
+Prérequis — `connector-browser` (avec `gilberto-core`).
+
+> **Sécurité.** La confirmation est requise par défaut. Les exécutions sans surveillance n’écrivent jamais à l’extérieur du vault. Les secrets restent toujours hors du vault.
+
+## Quand l’utiliser
+
+- Une page nécessite JavaScript ou votre connexion et la récupération simple ne renvoie rien (`utility-browse`).
+
+Aucun compte n’est enregistré. La connexion utilise votre propre session de navigation. Consultez le guide [Consulter un site](/docs/guides/capture/browse-a-site).
+
+## Exécution
+
+```text
+/plugin install connector-browser@gilberto
+```
+
+```bash
+gilberto plugin install connector-browser
+```
+
+La deuxième commande enregistre le plugin dans `anatomy/plugins.md`. `gilberto-capability-fetch` cherche uniquement parmi les plugins enregistrés.
+
+Lancez une fois la configuration dans un terminal. Elle demande votre accord avant chaque installation et avant d’enregistrer votre préférence.
+
+```bash
+python3 script.py --setup
+python3 script.py --check
+```
+
+- `--setup` installe la version prévue de `agent-browser`, la teste et l’enregistre sous `## Integrations` dans `anatomy/preferences.md`. `--setup=browseros` vous guide uniquement pour configurer BrowserOS (serveur MCP sur `127.0.0.1`).
+- `--check` indique pour chaque moteur s’il est configuré et ce qui est `missing`.
+- Un refus ou un échec ne conserve rien. La configuration ne modifie aucun moteur déjà configuré.
+
+## Fichiers modifiés
+
+- `anatomy/preferences.md` contient une ligne par moteur configuré sous `## Integrations`.
+- Les récupérations écrivent dans `_ingest/<slug>.md`. Voir le guide d’utilisation.
+- Aucun identifiant requis. Les exécutions sans surveillance n’installent rien.
+
+## Exemple
+
+```text
+- agent-browser: <pin>
+- browseros: http://127.0.0.1:9200/mcp
+```
+
+## Dépannage
+
+- **`provider` (`agent-browser-not-configured`)** — une exécution sans surveillance n’installe rien. Lancez `--setup` dans un terminal.
+- **`--check` affiche `version:<pin>`** — la version installée diffère de la version prévue. Relancez `--setup`.
+- **`provider` (`browseros-unavailable`)** — BrowserOS est arrêté ou inaccessible sur l’interface locale.
+- **`INVALID_ARGS`** — `--needs-login` utilisé avec un autre moteur que `auto` ou `browseros`.

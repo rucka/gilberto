@@ -1,0 +1,67 @@
+---
+title: "Añadir un archivo"
+description: "Deja un archivo en _ingest/ y gilberto lo archiva en el pilar adecuado."
+sourceRevision: 24bb7fe811f9
+---
+
+Se requiere `gilberto-core`.
+
+## Cuándo usarlo
+
+- Quieres conservar un PDF, una nota, una página o una imagen sin decidir aún dónde guardarlos.
+- Un conector o utilidad ha escrito en `_ingest/` elementos pendientes de archivar.
+
+## Ejecución
+
+Deja el archivo en `_ingest/` (o `_ingest/intelligence/`). En macOS la tarea `com.foomakers.gilberto.ingest` vigila la carpeta y ejecuta `gilberto-process-ingest` tras el primer inicio manual de la skill, que carga la tarea. En otros casos o para reintentar, usa este comando.
+
+```text
+/gilberto-process-ingest
+```
+
+La skill lee cada archivo y elige un pilar entre me, pulse, projects, intelligence y journey, con una confianza de 0 a 1. Esta es la llamada determinista.
+
+```bash
+python3 script.py apply --file=report.pdf --pillar=intelligence --confidence=0.86
+```
+
+El umbral se toma de `--threshold`, en su defecto de la línea `ingest-confidence: <0..1>` bajo `## Thresholds` en `anatomy/preferences.md` y, si falta, se usa 0.7.
+
+### Por debajo del umbral
+
+El archivo permanece en `_ingest/` con un archivo auxiliar `<name>.classification.json` que indica el pilar propuesto, la confianza, el umbral y las alternativas. Lista los archivos pendientes y luego confirma o rechaza.
+
+```text
+/gilberto-process-ingest
+> what is pending? file report.pdf into intelligence
+```
+
+```bash
+python3 script.py status
+python3 script.py confirm --file=report.pdf --pillar=intelligence
+python3 script.py reject --file=report.pdf
+```
+
+`confirm` archiva el archivo, incluso en otro pilar. `reject` elimina el archivo auxiliar y escribe `report.pdf.error.md` para evitar nuevas propuestas.
+
+## Datos escritos
+
+- Tras el archivado aparecen `<pillar>/<name>` y `<pillar>/<name>.ingest.json` (`source`, `pillar`, `confidence`, `ingested_at`). El archivo sale de `_ingest/`. Si el nombre ya existe, se añade un sufijo (`a.pdf` → `a-1.pdf`) sin sobrescribir.
+- Por debajo del umbral se escribe `_ingest/<name>.classification.json` y el archivo permanece en su sitio.
+- En caso de error se escribe `_ingest/<name>.error.md` y el archivo permanece en su sitio.
+- Tras archivar al menos un elemento, `gilberto-process-structure` convierte el archivo suelto en una entidad. Consulta [Estructurar los elementos recibidos](/docs/guides/intelligence/structure-ingested).
+
+## Ejemplo
+
+```json
+{ "status": "kept", "reason": "below-threshold", "file": "report.pdf", "confidence": 0.55, "threshold": 0.7 }
+```
+
+`_ingest/report.pdf.classification.json` espera tu respuesta. Tras `confirm` el archivo está en `intelligence/report.pdf` con su `.ingest.json`.
+
+## Solución de problemas
+
+- **Tipo no admitido** (se admiten pdf md txt html docx png jpg jpeg). Con `UNSUPPORTED` el archivo permanece junto a `.error.md`. Conviértelo, elimina `.error.md` y vuelve a añadirlo.
+- **Ningún pilar adecuado**. `UNCLASSIFIABLE`, mismo comportamiento. Mueve el archivo a mano o confirma indicando el pilar.
+- **`ARCHIVE_MISSING`**. Falta `gilberto-capability-<pillar>-archive` para el pilar. Están disponibles intelligence, pulse y projects.
+- **No ocurre nada**. Los archivos copiados hace menos de 5 segundos se reintentan en el próximo evento. Otra ejecución puede mantener el bloqueo (`skipped`, `locked`). Un archivo con `.error.md` no aparece hasta que elimines el archivo auxiliar.

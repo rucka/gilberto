@@ -1,0 +1,55 @@
+---
+title: "Webseite"
+description: "Speichere einen Webartikel als bereinigtes Markdown im Eingangsordner."
+sourceRevision: ba5d5c7004e1
+---
+
+Du benötigst `gilberto-core` und das Python-Paket `trafilatura` (`pip install -r plugins/gilberto-core/requirements.txt`).
+
+## Wann du das brauchst
+
+- Du möchtest einen Artikel ohne Navigation, Werbung und Fußzeile aufbewahren.
+- Nur für statische Seiten. Für Seiten mit JavaScript oder Anmeldung verwende [Website im Browser öffnen](/docs/guides/capture/browse-a-site).
+
+## Ausführen
+
+```text
+/utility-download-html
+> save https://example.com/blog/agents-in-the-loop
+```
+
+```bash
+python3 script.py --url=https://example.com/blog/agents-in-the-loop
+```
+
+`--force` aktualisiert eine bereits gespeicherte Seite und behält `created` bei. Registrierte Quellen vom Typ `http` ruft `/gilberto-capability-fetch` über dieselbe Hilfsfunktion ab.
+
+## Was geschrieben wird
+
+- Bei `_ingest/<slug>.md` enthält das Frontmatter `type: intelligence-source`, `topics: []`, `source` (die URL), `title`, `created` und `updated`. Der Haupttext enthält den Artikel als Markdown.
+- Der Slug entsteht aus dem Titel, ersatzweise aus Host und Pfad. Eine andere Seite mit demselben Slug erhält einen Zusatz wie `-2` oder `-3`.
+- Außerhalb von `_ingest/` wird nichts geschrieben. Danach sortiert ingest die Datei ein ([Datei ablegen](/docs/guides/capture/drop-a-file)).
+
+## Beispiel
+
+```markdown
+---
+type: intelligence-source
+topics: []
+source: https://example.com/blog/agents-in-the-loop
+title: Agents in the loop
+created: 2026-03-02
+updated: 2026-03-02
+---
+
+Agents work best when a person confirms each step that changes the world...
+```
+
+## Fehlerbehebung
+
+- **`skipped (idempotent)`**. Die URL wurde bereits gespeichert. Zum Aktualisieren füge `--force` hinzu.
+- **`NO_CONTENT`**. Die Seite enthält keinen lesbaren Artikel. Oft ist sie eine JavaScript-App. Verwende [Website im Browser öffnen](/docs/guides/capture/browse-a-site).
+- **`FETCH_FAILED`**. DNS-Fehler, Zeitüberschreitung (15 s) oder eine Antwort außerhalb des 2xx-Bereichs.
+- **`UNSUPPORTED_CONTENT`**. Der Inhalt ist kein HTML. Bei einem PDF lade es herunter und folge der Anleitung [Datei ablegen](/docs/guides/capture/drop-a-file).
+- **`INVALID_URL`**. Kein HTTP(S) oder der Host wird zu einer privaten Adresse aufgelöst.
+- **`PATH_NOT_FOUND`**. `_ingest/` fehlt. Der Vault ist noch nicht eingerichtet.

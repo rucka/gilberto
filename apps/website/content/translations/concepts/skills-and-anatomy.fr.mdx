@@ -1,0 +1,35 @@
+---
+title: "Compétences et anatomie"
+description: "Les données guident le comportement des processus grâce aux procédures de l’anatomie."
+sourceRevision: 56844e3ce57c
+---
+
+## Anatomie
+
+`anatomy/` est le manuel du vault. Les compétences le consultent et les mécanismes l’enrichissent sur place, sans relancer la CLI ni accéder au dépôt.
+
+| Fichier | Rôle |
+| --- | --- |
+| `anatomy.md` | structure, nommage, métadonnées, partitionnement, `## Types`, `## Relationship levels` |
+| `topics.md` · `plugins.md` · `scopes.md` · `gilberto.md` | registres |
+| `preferences.md` | silence, seuils, fréquences, intégrations |
+| `playbooks/<domain>/<event>/<contributor>.md` | traitement par événement (`core.md` et fichiers des plugins) |
+| `templates/<pillar>/<name>/` | modèles d’entités |
+| `integrations/<provider>.md` | comptes des connecteurs |
+
+## Catégories de compétences
+
+| Catégorie | Nommage | Rôle |
+| --- | --- | --- |
+| processus | `gilberto-process-<scope>-<op>` | coordonne une étape du cycle |
+| capacité | `gilberto-capability-<pillar>-[<sub>-]<op>` | opération sur un pilier |
+| utilitaire | `utility-<scope>-<op>` | fonction de base ou connecteur |
+| mécanisme | `mechanic-<scope>-<op>` | extension du vault ou de son anatomie |
+
+Ordre des appels — processus → capacité → utilitaire. Les mécanismes interviennent séparément. La version 1.0 vise environ 90 compétences.
+
+Les processus lisent la procédure `anatomy/playbooks/<domain>/<event>/*.md` fusionnée (`core.md` et contributions), puis appellent les compétences listées dans `dispatch_to`.
+
+## Cycles
+
+Les compétences s’inscrivent dans le cycle de vie (A) et le cycle opérationnel (B). Voir [Cycles](/docs/concepts/cycles) et [Architecture](/docs/concepts/architecture).

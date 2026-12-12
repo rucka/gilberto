@@ -1,0 +1,82 @@
+---
+title: "Frequenze e hook"
+description: "Job pianificati e hook di Claude Code che gestiscono il ciclo quotidiano e come modificarli."
+sourceRevision: 290945b1f8fe
+---
+
+## Quando usarlo
+
+- Modificare l’orario del briefing o della riflessione.
+- Verificare la configurazione di un job o di un hook.
+- Caricare, scaricare o diagnosticare un job launchd.
+
+## Esecuzione
+
+### Job di launchd (macOS)
+
+`gilberto install` scrive questi file in `~/Library/LaunchAgents/` senza caricarli.
+
+| Etichetta | Quando | Esecuzione |
+| --- | --- | --- |
+| `com.foomakers.gilberto.morning-briefing` | 07:00 | `/gilberto-process-surface morning-briefing` |
+| `com.foomakers.gilberto.reflect-day` | 22:00 | `/gilberto-process-reflect day` |
+| `com.foomakers.gilberto.ingest` | a ogni modifica in `_ingest/` | `/gilberto-process-ingest` |
+
+I job di briefing e ingest si caricano al primo avvio manuale della rispettiva skill. Il job di reflect si carica solo quando esegui il suo `activate.py`. Nel frattempo interviene l’hook SessionEnd.
+
+### Hook di Claude Code
+
+| Evento | Esecuzione | Note |
+| --- | --- | --- |
+| SessionStart | `/gilberto-process-next` | disattivabile con `- session-start: off` in `anatomy/preferences.md` |
+| PreCompact | `/gilberto-process-capture` | salva un’istantanea della sessione in `## Journal` |
+| SessionEnd | `/gilberto-process-reflect day` | una volta al giorno alla prima chiusura di sessione |
+
+### Cambiare orario
+
+Modifica `anatomy/preferences.md` sotto `## Cadences` nel formato `HH:MM` a 24 ore.
+
+```markdown
+- morning-briefing: 07:30
+- reflect-day: 21:30
+```
+
+Al prossimo avvio della skill il nuovo orario viene applicato al plist del job. Il job viene ricaricato solo se già caricato. Valori mancanti o non validi ripristinano gli orari predefiniti.
+
+### Caricare, scaricare e controllare
+
+```bash
+LABEL=com.foomakers.gilberto.morning-briefing
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/$LABEL.plist   # load
+launchctl bootout gui/$(id -u)/$LABEL                                  # unload
+launchctl print gui/$(id -u)/$LABEL                                    # inspect
+launchctl kickstart gui/$(id -u)/$LABEL                                # run now
+launchctl list | grep gilberto                                         # which are loaded
+```
+
+> È disponibile solo la frequenza `day`. Reflect non ha job settimanali o mensili.
+
+## Dati scritti
+
+- Job e hook eseguono `claude -p` e scrivono secondo la skill. [Briefing mattutino](/docs/guides/daily/morning-briefing) compila `## Briefing` e [Riflessione sulla giornata](/docs/guides/daily/reflect-day) compila `## Summary`.
+- L’installazione degli hook scrive `.claude/settings.json` e `.claude/hooks/`. Vedi [File creati dall’installazione](/docs/getting-started/what-install-writes).
+- Solo una modifica a `## Cadences` cambia gli orari. Il resto rimane intatto.
+
+## Esempio
+
+```text
+$ launchctl print gui/501/com.foomakers.gilberto.morning-briefing
+...
+        state = not running
+        runs = 1
+        last exit code = 0
+```
+
+## Risoluzione dei problemi
+
+- **Mac in stop all’ora prevista**. launchd non recupera sempre i job persi al risveglio. Avvia la skill a mano.
+- **Reflect non si ripete**. SessionEnd lo esegue una sola volta al giorno. Per forzarlo esegui `/gilberto-process-reflect day`.
+- **Hook silenzioso**. I dispatcher nascondono l’output e terminano con codice 0. Avvia la skill a mano per vedere gli errori.
+- **Job non trovato**. Non è stato caricato. Esegui una volta la skill o `launchctl bootstrap`.
+- **Il job non trova `claude`**. Il percorso deriva da `PATH` all’installazione. Se lo sposti, ripeti l’installazione.
+- **Linux**. Senza launchd, usa cron o un timer systemd per eseguire `claude -p "/gilberto-process-surface morning-briefing"` dalla radice del vault. Gli hook funzionano senza modifiche.

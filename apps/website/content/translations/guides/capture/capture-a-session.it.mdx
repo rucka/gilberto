@@ -1,0 +1,56 @@
+---
+title: "Acquisire una sessione"
+description: "Salva nella nota di oggi ciò che è emerso in una sessione di Claude Code prima della compattazione."
+sourceRevision: 15706d65655c
+---
+
+È richiesto `gilberto-core`.
+
+## Quando usarlo
+
+- Vuoi conservare decisioni, fatti o attività emersi in una lunga sessione.
+- L’hook `gilberto.pre-compact` avvia la skill automaticamente prima che Claude Code compatti la conversazione.
+
+## Esecuzione
+
+Parte automaticamente su `PreCompact` (hook installato da `gilberto install`). Per avviarla a mano nel vault, esegui il comando seguente.
+
+```text
+/gilberto-process-capture
+```
+
+La skill legge la trascrizione, scrive osservazioni di una riga (decisioni, fatti, attività aperte, idee) e le passa allo script.
+
+```bash
+python3 script.py read <transcript_path>
+python3 script.py write --transcript=<transcript_path> --to=<to> --observations-file=/tmp/obs.txt
+```
+
+La trascrizione è in sola lettura e non viene mai copiata alla lettera. Si legge solo la parte successiva all’ultima acquisizione.
+
+## Dati scritti
+
+- La nota di oggi `journey/YYYY/MM/YYYY-MM-DD.md`, tramite `gilberto-capability-journey-daily-link-day`.
+- Nella sezione `## Journal`, dentro il blocco di sessione `<!-- gilberto:capture:<session> -->`, una voce `### HH:MM` per acquisizione.
+- Il cursore `journey/.capture.json` avanza nella stessa transazione. Senza osservazioni si sposta solo il cursore.
+
+## Esempio
+
+```markdown
+## Journal
+
+<!-- gilberto:capture:example-session -->
+### 15:42
+
+- Decided to keep the reading list in [[intelligence/ai/example-feed/small-models|Small models]].
+- Todo: compare two summarizers on the same week.
+<!-- /gilberto:capture:example-session -->
+```
+
+## Risoluzione dei problemi
+
+- **`skipped` (`idempotent`)**. Nessuna novità dall’ultima acquisizione.
+- **`skipped` (`locked`)**. Un’altra acquisizione è in corso. Il cursore resta fermo e la prossima compattazione recupera il resto.
+- **`INVALID_INDEX`**. Correggi a mano i marcatori di acquisizione spaiati o duplicati nella nota giornaliera.
+- **`STEP_MISSING`**. Manca `gilberto-capability-journey-daily-link-day`. Reinstalla `gilberto-core`.
+- **`NOT_FOUND`**. Il percorso della trascrizione non esiste. Omettilo per usare la sessione corrente.

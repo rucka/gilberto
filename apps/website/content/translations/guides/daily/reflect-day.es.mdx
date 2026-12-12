@@ -1,0 +1,68 @@
+---
+title: "Reflexión sobre el día"
+description: "Resume el día en la nota diaria y revisa las propuestas de evolución del vault."
+sourceRevision: 04213ecf8ff8
+---
+
+## Cuándo usarlo
+
+- Al final del día convierte lo capturado en un breve relato.
+- Revisa las propuestas de EVOLVE de gilberto basadas en patrones recurrentes del vault.
+
+## Ejecución
+
+El hook SessionEnd ejecuta `/gilberto-process-reflect day` al primer cierre de sesión de cada día, una vez al día. En macOS la tarea `com.foomakers.gilberto.reflect-day` de las 22:00 solo se carga al ejecutar `activate.py` de la skill reflect. Para iniciarla manualmente usa este comando.
+
+```text
+/gilberto-process-reflect day
+```
+
+Opción `--date=YYYY-MM-DD` (hoy por defecto). Consulta [Frecuencias y hooks](/docs/guides/operations/cadences-and-hooks).
+
+## Datos escritos
+
+- La nota de hoy `journey/YYYY/MM/YYYY-MM-DD.md`.
+- En la sección `## Summary` el texto entre los marcadores `<!-- gilberto:day-summary -->` cita cada entidad con un wikienlace. Si no hay entidades, muestra `_no activity_`.
+- Comprobación de EVOLVE. Tras el resumen `gilberto-capability-anatomy-evolution-check` escribe un bloque entre los marcadores `<!-- gilberto:evolve -->` bajo `### Evolution proposals`. Propone un tema, fuente o playbook si un patrón aparece al menos 3 veces en los últimos 7 días (umbrales en `anatomy/preferences.md` bajo `## Thresholds`).
+- Con entradas sin cambios devuelve `skipped (idempotent)`. Si hay otra ejecución activa, devuelve `skipped (locked)`.
+
+## Aceptar o rechazar una propuesta
+
+Cada propuesta tiene dos casillas en la nota diaria.
+
+```markdown
+- topic `vector-search` — 4 <!-- gilberto:evolve-item {...} -->
+  - [ ] accept
+  - [ ] reject
+```
+
+- Marca `- [x] accept`. En la próxima ejecución reflect crea el tema, la fuente o el playbook y sustituye la línea por `accepted <date>`.
+- Marca `- [x] reject`. En la próxima ejecución se añade una línea `evolve-reject` bajo `## Silence` en `anatomy/preferences.md` y la propuesta no se repetirá.
+- Ignórala para dejarla pendiente y visible en [Paso siguiente](/docs/guides/daily/next-step). Las marcas se leen durante 7 días.
+- Si marcas ambas no cambia nada.
+
+## Ejemplo
+
+```markdown
+## Summary
+
+<!-- gilberto:day-summary -->
+Filed two articles under [[intelligence/ai/example-feed/agents-in-the-loop|Agents in the loop]] and drafted notes for [[projects/website/website|Website]].
+<!-- /gilberto:day-summary -->
+
+<!-- gilberto:evolve -->
+### Evolution proposals
+
+- topic `vector-search` — 4
+  - [ ] accept
+  - [ ] reject
+<!-- /gilberto:evolve -->
+```
+
+## Solución de problemas
+
+- **Sin resumen tras las 22:00**. La tarea no está cargada o el Mac estaba en reposo. Ejecuta el comando anterior.
+- **`skipped (locked)`**. El hook y la tarea coincidieron. La otra ejecución completa el trabajo.
+- **`INVALID_NARRATIVE`**. Una entidad no se citó como wikienlace. Repite.
+- **`INVALID_INDEX`**. Marcadores sin pareja en la nota diaria. Corrígelos a mano.
+- **Al aceptar aparece `error: <CODE>`**. Se conserva la línea y se reintenta en la próxima ejecución.

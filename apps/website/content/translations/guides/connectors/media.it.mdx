@@ -1,0 +1,61 @@
+---
+title: "Configurare connector-media"
+description: "Leggi i video di YouTube e trascrivi registrazioni locali con sottotitoli e Whisper in locale."
+sourceRevision: 3a5e07491723
+---
+
+Servono `connector-media` e `gilberto-core`.
+
+> **Sicurezza.** La conferma è predefinita. Le esecuzioni senza supervisione non scrivono mai all’esterno. I segreti restano fuori dal vault.
+
+## Quando usarlo
+
+- Trascrivi un video o un canale YouTube in una nota.
+- Trascrivi offline un file locale mp4, mov, mkv, webm, m4a, mp3 o wav.
+
+Nessun account o segreto. Tutto è locale o pubblico. Vedi la guida [YouTube e video](/docs/guides/capture/youtube-and-video).
+
+## Esecuzione
+
+```text
+/plugin install connector-media@gilberto
+```
+
+```bash
+gilberto plugin install connector-media
+```
+
+Il secondo comando registra il plugin in `anatomy/plugins.md`. `gilberto-capability-fetch` cerca solo tra i plugin registrati.
+
+```bash
+pip install -r plugins/connector-media/requirements.txt
+```
+
+I requisiti fissano le versioni di `yt-dlp` e `faster-whisper`. Al primo avvio Whisper scarica il modello nella cache di Hugging Face, fuori dal vault.
+
+```bash
+python3 script.py --url=https://www.youtube.com/watch?v=<id>
+python3 script.py --file=<path> --model=base
+```
+
+Il primo comando esegue `utility-youtube-read`. Usa prima i sottotitoli e in loro assenza Whisper locale (disattivabile con `--no-whisper`). Il secondo esegue `utility-video-transcript` su un file locale.
+
+## Dati scritti
+
+- `_ingest/<slug>.md` di tipo `intelligence-source` con il campo `transcript` (`captions:manual`, `captions:auto` o `whisper:<model>`).
+- Stato in `_ingest/.youtube-read/_state.json` o `_ingest/.video-transcript/_state.json`.
+- Niente fuori da `_ingest/`. Nessun segreto letto o salvato.
+
+## Esempio
+
+```bash
+python3 script.py --url=https://youtu.be/<id> --lang=en --max=3
+```
+
+## Risoluzione dei problemi
+
+- **`provider` (`whisper-missing`)**. Mancano le dipendenze. Esegui `pip install` indicato sopra.
+- **`provider` (`model-unavailable`)**. Primo avvio di Whisper senza rete.
+- **`auth`**. Il video ha limiti di età o richiede accesso. Usa [Esplorare un sito](/docs/guides/connectors/browser).
+- **`not-found`**. Video privato o rimosso, oppure senza sottotitoli con `--no-whisper`.
+- **`rate-limit`**. Segnalato dopo tre tentativi con attese crescenti.

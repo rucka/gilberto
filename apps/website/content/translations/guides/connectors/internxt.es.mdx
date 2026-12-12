@@ -1,0 +1,61 @@
+---
+title: "Importar un documento de Internxt Drive"
+description: "Captura un documento Markdown o de texto sin formato desde el servidor WebDAV local de Internxt."
+sourceRevision: 3fe92b315345
+---
+
+Se necesitan `connector-internxt`, `gilberto-core` y una cuenta de Internxt Ultimate. La [guía de WebDAV de Internxt](https://github.com/internxt/cli/blob/main/WEBDAV.md) indica Node.js 22.13 o posterior y la última versión de la CLI de Internxt.
+
+> **Seguridad.** Se pide confirmación por defecto. Las ejecuciones sin supervisión nunca escriben fuera. Los secretos quedan fuera del vault.
+
+## Cuándo usarlo
+
+Importa el resumen de un proyecto o una nota de la cuenta activa de Drive sin copiarlo a mano.
+
+## Ejecución
+
+Instala el plugin en tu asistente.
+
+```text
+/plugin install connector-internxt@gilberto
+```
+
+Regístralo desde el vault e inicia sesión de forma interactiva en el terminal.
+
+```bash
+gilberto plugin install connector-internxt
+npm install -g @internxt/cli
+internxt login
+internxt webdav enable
+```
+
+Usa el servidor HTTPS local predeterminado en `127.0.0.1:3005` desde un equipo de confianza. La CLI guarda la sesión y los datos de recuperación en `~/.internxt-cli/`. Mantén esa carpeta fuera del vault. El lector verifica el servidor con `~/.internxt-cli/certs/cert.crt`. Solo admite la cuenta activa de la CLI, sin contraseña WebDAV adicional.
+
+### Capturar un archivo
+
+Guarda este bloque de código en `anatomy/playbooks/projects/sources/brief.md`. Sustituye el ejemplo por la ruta exacta desde la raíz de Drive, incluidos los espacios. Usa un archivo `.md` o `.txt` en UTF-8 de hasta 1 MiB.
+
+````markdown
+```yaml
+"internxt:///Projects/Launch brief.md":
+  provider: internxt
+  profile: default
+```
+````
+
+Ejecuta `gilberto-capability-fetch` con `--pillar=projects --source=brief`. Invoca `utility-internxt-read` para este archivo. Para una sola importación elimina después el bloque de la fuente para omitirla en futuras descargas. Detén WebDAV con `internxt webdav disable`. Usa `internxt logout` para cerrar la sesión de la CLI.
+
+## Datos escritos
+
+La descarga crea una nota en `_ingest/` con la ruta de Drive y `source_profile: internxt:default`. Registra el hash del contenido en `anatomy/playbooks/projects/sources/brief/_state.json` para omitir el contenido sin cambios. No sincroniza carpetas ni modifica Drive.
+
+## Ejemplo
+
+Para importar un archivo de texto cambia la clave entre comillas a `"internxt:///Projects/Meeting notes.txt"` y repite la descarga.
+
+## Solución de problemas
+
+- `auth` — comprueba el inicio de sesión de la CLI, el plan y el certificado WebDAV.
+- `not-found` — comprueba la ruta completa y la extensión del archivo.
+- `provider` — comprueba que WebDAV esté activo y revisa ruta, formato y tamaño del archivo. Usa espacios literales y omite parámetros de consulta, codificaciones porcentuales y fragmentos.
+- `profile-unresolved` — usa `profile: default` para la cuenta activa.

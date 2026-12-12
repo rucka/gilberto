@@ -1,0 +1,52 @@
+---
+title: "Traduire et rendre le texte naturel"
+description: "Préparez un message dans la langue du destinataire et avec votre ton avant son envoi par ACT."
+sourceRevision: acefebfe8d99
+---
+
+Prérequis — `gilberto-core`.
+
+> **Sécurité.** La confirmation est requise par défaut. Les exécutions sans surveillance n’écrivent jamais à l’extérieur du vault. Les secrets restent toujours hors du vault.
+
+## Quand l’utiliser
+
+- Si le destinataire lit une autre langue, utilisez `utility-translate`.
+- Pour donner votre ton à un texte structuré ou impersonnel, utilisez `utility-humanize`.
+
+Les deux outils fonctionnent en lecture seule, sans réseau ni écriture dans le vault. Le script protège les passages sensibles et l’assistant reformule le reste.
+
+## Exécution
+
+```bash
+python3 script.py extract --to=it
+python3 script.py verify  --to=it --translated='<translated text>'
+```
+
+```bash
+python3 script.py extract
+python3 script.py verify --polished='<polished text>'
+```
+
+1. `extract` recense les passages protégés (code, liens wiki, URL et @mentions). La traduction protège aussi les adresses électroniques et la reformulation protège les dates et nombres.
+2. L’assistant réécrit le texte en conservant chaque passage protégé à l’identique.
+3. `verify` accepte le résultat ou renvoie `PROTECTED_SPAN_LOST` et `missing`. Corrigez puis revérifiez. Un texte non vérifié n’est jamais utilisé.
+
+La section `## Tone` de `anatomy/preferences.md` définit le ton. À défaut, il vaut `neutral first-person`.
+
+## Fichiers modifiés
+
+- Aucun fichier. Le résultat apparaît dans la conversation. Transmettez-le à ACT comme paramètre `text` ou `body`.
+
+## Exemple
+
+```text
+Task done: see https://example.com/a, ping @bob.
+→ Fatto: vedi https://example.com/a, avvisa @bob.
+```
+
+## Dépannage
+
+- **`PROTECTED_SPAN_LOST`** — un lien ou une mention a changé ou disparu. L’erreur précise lequel.
+- **`INVALID_LANG`** — `--to` doit être un code de langue tel que `it` ou `pt-BR`.
+- **`INVALID_ARGS`** — texte vide, taille supérieure à 100 000 octets ou `verify` sans traduction ni version révisée.
+- **`INVALID_ENCODING`** — l’entrée doit être encodée en UTF-8.

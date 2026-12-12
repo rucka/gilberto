@@ -1,0 +1,62 @@
+---
+title: "Résumer et extraire l’essentiel"
+description: "Consultez les ajouts au vault sur une période et relevez les affirmations, contradictions et tâches."
+sourceRevision: f008ed09836a
+---
+
+Prérequis — `gilberto-core`.
+
+## Quand l’utiliser
+
+- Résumé — retrouvez les nouveautés du pilier intelligence du jour, de la semaine ou depuis une date. Le briefing et la rétrospective demandent ce résumé pour vous.
+- Extraction — relevez les affirmations et contradictions des notes du jour et ajoutez les tâches explicites à votre liste.
+
+## Exécution
+
+```text
+/gilberto-capability-intelligence-summarize
+> what did I collect since Monday?
+```
+
+```bash
+python3 script.py --since=2026-03-02 --until=2026-03-06
+```
+
+Sans date, la période couvre aujourd’hui. Le script sélectionne les entités créées ou modifiées durant cette période. La compétence les lit et rédige un paragraphe par thème en citant chaque entité par un lien wiki.
+
+```text
+/gilberto-capability-intelligence-distill
+```
+
+```bash
+python3 script.py scan --date=2026-03-06
+python3 script.py apply --date=2026-03-06 < result.json
+```
+
+`scan` renvoie les entités du jour. La compétence en extrait les affirmations, contradictions et tâches. `apply` valide et enregistre les tâches.
+
+## Fichiers modifiés
+
+- Le résumé renvoie du texte sans rien écrire. `gilberto-process-surface` et `gilberto-process-reflect` se chargent de `## Briefing` et `## Summary`.
+- L’extraction écrit uniquement dans `journey/tasks.md`, une ligne par tâche `- [ ] <todo> — [[<link>|<entity>]]`. Si le fichier manque, elle le crée avec `type: tasks`. Les affirmations et contradictions sont renvoyées à l’appelant.
+
+## Exemple
+
+```markdown
+### ai
+
+Two notes on small models: [[intelligence/ai/example-feed/small-models|small-models]] argues they win on cost,
+[[intelligence/ai/example-feed/agents-in-the-loop|agents-in-the-loop]] adds a person to confirm each step.
+```
+
+```markdown
+- [ ] Try the evaluation checklist on one agent — [[intelligence/ai/example-feed/agents-in-the-loop|agents-in-the-loop]]
+```
+
+## Dépannage
+
+- **`_no new intelligence_`** — aucune création ni modification durant cette période. Élargissez-la.
+- **Entité absente du résumé** — ses champs `created` ou `updated` manquent ou sont invalides. Elle figure sous `skipped` (`INVALID_DATES`).
+- **`INVALID_ARGS`** — une date ne respecte pas `YYYY-MM-DD` ou `since` est postérieur à `until`.
+- **`INVALID_RESULT`** / **`INVALID_LINK`** — l’extraction contient une clé inconnue, une tâche sur plusieurs lignes ou de plus de 200 caractères, ou un lien vers une entité absente de la sélection. Aucun fichier modifié.
+- **Tâche présente une seule fois** — une ligne identique donne `skipped (idempotent)`.

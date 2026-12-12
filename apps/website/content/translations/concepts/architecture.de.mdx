@@ -1,0 +1,58 @@
+---
+title: "Architektur"
+description: "Repository und Vault, Säulen und Netzwerk, Anatomie, Skill-Kategorien, Zyklen, Zeitplanung und Plugins."
+sourceRevision: 531e196194fc
+---
+
+> **Status: Alpha.** Alle beschriebenen Funktionen sind verfügbar, sofern sie nicht mit „Geplant“ und einem zugehörigen Issue gekennzeichnet sind.
+
+## Repository und Vault
+
+<figure>
+  <img src="/diagrams/repo-vs-vault.svg" alt="Zwei Kästen für das Quellcode-Repository rucka/gilberto und den Vault unter GILBERTO_ROOT. Ein Pfeil mit der Beschriftung „gilberto install und update“ verbindet sie." />
+  <figcaption>Das Repository enthält nur den Quellcode. Die CLI installiert ihn im Vault, der danach eigenständig läuft.</figcaption>
+</figure>
+
+| | Inhalt | Ausführung |
+| --- | --- | --- |
+| **Repository** `rucka/gilberto` | CLI, Inhaltspaket für den Vault, Plugin-Quellcode | nie als eigene Instanz |
+| **Vault** `$GILBERTO_ROOT` | deine Daten, Anatomie, `.claude/skills/` | eigenständig zur Laufzeit |
+
+Die CLI dient nur der Installation und Aktualisierung (`install`, `update`, `status`, `plugin`). Die Software wird über Marketplace-Plugins und ein npm-Paket verteilt. Beide Einstiege führen zu `gilberto install`.
+
+## Säulen und Netzwerk
+
+<figure>
+  <img src="/diagrams/vault-layout.svg" alt="Ordner im Vault mit den Säulen me, pulse, projects, intelligence und journey, dem Netzwerk, optionalen Scopes, der Anatomie, dem Eingangsordner und dem Ordner für Claude-Skills." />
+  <figcaption>Aufbau des Vaults. Die Säulen enthalten die Inhalte, die Anatomie die Regeln. Skills liegen unter .claude.</figcaption>
+</figure>
+
+Die Säulen sind `me/`, `pulse/`, `projects/`, `intelligence/` und `journey/`. Hinzu kommt das übergreifende Netzwerk `network/` für Personen und Unternehmen. Scopes sind optionale vertikale Kontexte. Mehr dazu unter [Vault](/docs/concepts/vault) und [Scopes und Themen](/docs/concepts/scopes-and-topics).
+
+## Anatomie
+
+`anatomy/` ist das Betriebshandbuch mit Strukturregeln, Themen- und Plugin-Verzeichnissen, Einstellungen, Vorlagen und Playbooks für einzelne Ereignisse. Skills lesen es zur Laufzeit. So kannst du das Verhalten durch Änderungen an den Daten anpassen. Siehe [Skills und Anatomie](/docs/concepts/skills-and-anatomy).
+
+## Skill-Kategorien
+
+<figure>
+  <img src="/diagrams/skill-composition.svg" alt="Prozess-Skills lesen die Playbooks der Anatomie und rufen Capability-Skills auf, die wiederum Utility-Skills aufrufen. Unabhängig davon bearbeiten Mechanik-Skills Vault und Anatomie." />
+  <figcaption>Aufrufreihenfolge der Skills von Prozess über Capability zu Utility. Mechanik-Skills arbeiten unabhängig davon.</figcaption>
+</figure>
+
+Es gibt vier Kategorien. **process** steuert einen Schritt im Zyklus, **capability** führt eine Aktion in einer Säule aus, **utility** bietet eine Hilfsfunktion oder ruft einen Konnektor auf und **mechanic** erweitert den Vault oder die Anatomie. Die Aufrufreihenfolge ist process, capability, utility. Mechanik-Skills arbeiten unabhängig davon. Katalog unter [Skills](/docs/reference/skills).
+
+## Zyklen A und B
+
+- **A – Lebenszyklus** umfasst die Ersteinrichtung (verfügbar), dann Upgrade, Migration, Export und Archivierung (**Geplant**, [#25](https://github.com/rucka/gilberto/issues/25)).
+- **B – Betrieb** umfasst CAPTURE, STRUCTURE, SURFACE, ACT, REFLECT und NEXT.
+
+Siehe [Zyklen](/docs/concepts/cycles).
+
+## Zeitplanung und Hooks
+
+Hooks von Claude Code reagieren auf SessionStart (`next`), PreCompact (capture) und SessionEnd (`reflect day`). Geplante Jobs (launchd) überwachen den Eingang und übernehmen das Morgenbriefing und `reflect day`. Die Ersteinrichtung schreibt die Jobdateien, ohne sie zu laden. ingest und surface aktivieren ihren jeweiligen Job beim ersten Lauf. reflect nutzt den Hook SessionEnd, sofern du nicht `activate.py` ausführst. Hook-Dispatcher starten asynchron im Stammverzeichnis des Vaults und geben auch bei Fehlern von Claude oder einem Skill den Exit-Code 0 zurück. Die Intervalle kannst du in `anatomy/preferences.md` ändern.
+
+## Plugins und Konnektoren
+
+Skills werden als Plugins ausgeliefert. Konnektoren sind Plugins für einzelne Anbieterfamilien mit einer einheitlichen Utility-Schnittstelle. Siehe [Plugins](/docs/concepts/plugins) und [Konnektoren](/docs/concepts/connectors).

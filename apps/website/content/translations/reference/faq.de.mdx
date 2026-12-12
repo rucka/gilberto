@@ -1,0 +1,57 @@
+---
+title: "Häufige Fragen"
+description: "Kurze Antworten auf häufige Fragen."
+sourceRevision: 6a35ca6c339d
+---
+
+### Brauche ich die CLI, um den Vault zu nutzen?
+
+Nein. Die CLI dient nur der Installation und Aktualisierung. Der Vault besteht aus einfachen Markdown-Dateien und funktioniert ohne sie. Siehe [CLI](/docs/reference/cli).
+
+### Welche Node-Version braucht die CLI?
+
+Node ab Version 22.12. Siehe [Installation](/docs/getting-started/install).
+
+### Welchen KI-Assistenten brauche ich?
+
+Jeden Assistenten, der Skills ausführen kann. Die Installation per Skill und die geplanten Jobs verwenden Claude Code.
+
+### Wo liegen meine Daten?
+
+Im Vault-Ordner, den du bei der Installation auf deinem Dateisystem auswählst. Daten verlassen ihn nur auf deinen Wunsch.
+
+### Kann ich Obsidian verwenden?
+
+Ja. Der Vault nutzt Ordnernotizen, Wikilinks und einheitliches Frontmatter. Du kannst ihn in Obsidian oder jedem Markdown-Editor öffnen.
+
+### Kann gilberto selbstständig Nachrichten versenden oder in externe Dienste schreiben?
+
+Nein. Unbeaufsichtigte Läufe schreiben nie extern. Aktionen mit Außenwirkung laufen über ACT und erfordern deine ausdrückliche Bestätigung. Siehe [Bestätigung und Schwellenwerte](/docs/guides/act/confirmation-and-thresholds).
+
+### Wo liegen die Zugangsdaten der Konnektoren?
+
+Im Schlüsselbund des Betriebssystems, ersatzweise in der Konfiguration, nie im Vault. Siehe [Zugangsdaten übertragen](/docs/guides/operations/secrets-migration).
+
+### Wie füge ich ein Plugin hinzu?
+
+Installiere die Skills in deinem Assistenten und führe dann `gilberto plugin install` mit dem Namen oder der Repository-URL des Plugins aus. Siehe [Konnektor installieren](/docs/guides/connectors/install-a-connector).
+
+### Überschreibt ein Update meine Änderungen?
+
+Nein. Updates verwenden Fork-on-Write. Bearbeitete Dateien bleiben erhalten und die Upstream-Kopie landet in `anatomy/.plugins/`. Eine Vorschau erhältst du mit `--dry-run`.
+
+### Funktioniert `gilberto update` oder `gilberto status` schon?
+
+Noch nicht. Beide sind Platzhalter. Plugins kannst du bereits mit `gilberto plugin update` aktualisieren. Siehe [#25](https://github.com/rucka/gilberto/issues/25).
+
+### Wie richte ich eine zeitgesteuerte Ausführung ein?
+
+Die Zeitplanung nutzt Jobs von launchd und Hooks des Assistenten. Siehe [Intervalle und Hooks](/docs/guides/operations/cadences-and-hooks).
+
+### Wie füge ich eigene Themen, Typen oder Playbooks hinzu?
+
+Verwende die Mechanik-Skills im Chat. Siehe [Thema hinzufügen](/docs/guides/vault/add-a-topic), [Typ definieren](/docs/guides/vault/define-a-type) und [Playbook definieren](/docs/guides/vault/define-a-playbook).
+
+### Wo melde ich ein Problem?
+
+Siehe [Support](/docs/support).

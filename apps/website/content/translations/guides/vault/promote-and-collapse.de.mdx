@@ -1,0 +1,58 @@
+---
+title: "Notizen in Ordner umwandeln und zurück"
+description: "Wechsle zwischen Einzeldatei und Ordnernotiz, ohne Links zu beschädigen."
+sourceRevision: 815c03ceb247
+---
+
+Voraussetzung ist `gilberto-core`.
+
+## Wann du das brauchst
+
+- Eine Notiz braucht Platz für weitere Inhalte wie Anhänge oder Unternotizen und soll einen eigenen Ordner erhalten.
+- Der Ordner enthält wieder nur eine Notiz und du möchtest zur Einzeldatei zurückkehren.
+
+## Ausführen
+
+In einen Ordner umwandeln
+
+```text
+/mechanic-vault-promote
+> promote projects/garden.md
+```
+
+```bash
+python3 script.py --path=projects/garden.md
+```
+
+In eine Einzeldatei umwandeln
+
+```text
+/mechanic-vault-collapse
+> collapse projects/garden
+```
+
+```bash
+python3 script.py --path=projects/garden
+```
+
+Mit Scope-Pfaden (`scopes/<scope>/projects/<name>`) funktioniert es genauso.
+
+## Was geschrieben wird
+
+- Beim Umwandeln in einen Ordner wird `projects/garden.md` zu `projects/garden/garden.md`. Nur `updated` ändert sich. Wikilinks funktionieren dank des gleichbleibenden Namens weiter und werden nicht umgeschrieben.
+- Beim Umwandeln in eine Einzeldatei wird `projects/garden/garden.md` zu `projects/garden.md` und `updated` aktualisiert. Die Begleitdatei `.garden.json` und der Ordner werden entfernt.
+
+## Beispiel
+
+```text
+projects/garden.md          → promote →  projects/garden/garden.md
+projects/garden/garden.md   → collapse → projects/garden.md
+```
+
+## Fehlerbehebung
+
+- **`already promoted`** / **`already collapsed`**. Es gibt nichts zu tun. Exit-Code 0.
+- **`HAS_CHILDREN`** beim Umwandeln in eine Einzeldatei. Der Ordner enthält weitere, möglicherweise versteckte Dateien. Sie werden aufgelistet und nichts wird geschrieben. Verschiebe diese Dateien zuerst.
+- **`CONFLICT`**. `garden.md` und `garden/garden.md` existieren beide. Führe sie von Hand zusammen.
+- **`ENTITY_NOT_FOUND`**. Unter diesem Pfad existiert keine der beiden Formen.
+- **`SCOPE_NOT_FOUND`**. Der Scope fehlt in `anatomy/scopes.md`.

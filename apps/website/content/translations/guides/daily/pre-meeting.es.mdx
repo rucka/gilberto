@@ -1,0 +1,46 @@
+---
+title: "Antes de una reunión"
+description: "Recupera bajo demanda el contexto sobre el tema de una reunión."
+sourceRevision: 818eaad0e1b8
+---
+
+Solo `morning-briefing` escribe en el vault. `pre-meeting` responde en la conversación.
+
+## Cuándo usarlo
+
+- Cinco minutos antes de una llamada, repasa lo que el vault sabe de la persona, empresa o proyecto.
+
+## Ejecución
+
+```text
+/gilberto-process-surface pre-meeting --meeting="Acme roadmap sync"
+```
+
+`--meeting` es obligatorio y no puede estar vacío. `--date=YYYY-MM-DD` es opcional (hoy por defecto). El intervalo abarca los últimos 30 días.
+
+> Está **prevista** una agenda que identifique la reunión y sus asistentes en el calendario ([#27](https://github.com/rucka/gilberto/issues/27), [#69](https://github.com/rucka/gilberto/issues/69)). Por ahora indica tú el tema.
+
+## Datos escritos
+
+Ninguno. No escribe en la nota diaria ni en otros archivos. Devuelve solo información relevante con wikienlaces a tus notas. Si no encuentra nada, devuelve `_nothing on <subject>_`.
+
+## Ejemplo
+
+```text
+/gilberto-process-surface pre-meeting --meeting="Acme roadmap sync"
+
+### Acme
+
+- Last contact: [[network/companies/acme|Acme]] shared a draft roadmap, see [[intelligence/planning/acme-roadmap-draft|Acme roadmap draft]].
+- Open point from your notes: pricing tiers still undecided.
+
+Want to act on this? Tell me the action and I'll hand it to `/gilberto-process-act`.
+```
+
+Las ejecuciones interactivas terminan con «¿Quieres actuar? Dime la acción y la pasaré a `/gilberto-process-act`» (consulta [Guías de acciones](/docs/guides/act)). La propuesta nunca aparece sin supervisión.
+
+## Solución de problemas
+
+- **`INVALID_ARGS`**. `--meeting` falta, está vacío o se usó con otro arquetipo.
+- **`_nothing on <subject>_`**. Sin coincidencias en los últimos 30 días. Prueba otra grafía o el nombre de una persona.
+- **`_<skill> unavailable_` en una sección**. Falta un paso del playbook o ha fallado. El resto se devuelve igualmente.

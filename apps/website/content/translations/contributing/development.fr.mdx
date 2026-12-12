@@ -1,0 +1,39 @@
+---
+title: "Développement"
+description: "Préparez le dépôt, exécutez les contrôles qualité et ajoutez un changeset."
+sourceRevision: 64e7433fc32d
+---
+
+## Préparation
+
+- Node 22.12 ou version ultérieure et pnpm.
+- [uv](https://docs.astral.sh/uv/getting-started/installation/) pour les tests des compétences. Il installe Python et les versions précises des dépendances.
+- `pnpm install` installe également les hooks Husky.
+
+```bash
+pnpm install
+pnpm --filter @gilberto/website dev
+```
+
+## Contrôles qualité
+
+`pnpm quality-gate` vérifie les types, les tests, les règles de code, la mise en forme et l’organisation du dépôt. Le hook `pre-push` lance ces contrôles, tout comme l’intégration continue. Réservez `--no-verify` aux véritables urgences.
+
+## Commits et branches
+
+- commitlint impose la convention Conventional Commits avec le format `<type>(<scope>): <subject>`. Périmètres possibles — `cli`, `dataset`, `website`, `plugin`, `docs`, `infra`.
+- Créez une branche de courte durée depuis `main` et fusionnez-la en un seul commit. Ajoutez `Closes #<issue>` à la description de la PR.
+
+## Changesets
+
+Toute PR qui modifie l’expérience utilisateur doit inclure un changeset `.changeset/<story-id>.md` avec le paquet, le niveau de version et une note d’une ligne. Avant la version 1.0, une rupture de compatibilité correspond à `minor`.
+
+```md
+---
+'gilberto': minor
+---
+
+Add the thing, in one line.
+```
+
+Si aucun changement ne justifie une publication, ajoutez l’étiquette `no-changeset` à la PR. Une fusion ne déclenche jamais de publication. Lancez-la manuellement avec `pnpm release <pre|rc|final> [--dry-run]` qui présente le plan puis lance `version.yml` (voir [RELEASE.md](https://github.com/rucka/gilberto/blob/main/RELEASE.md)). Retrouvez les publications sur la page [Versions](/docs/releases). Voir aussi la [décision sur la publication des versions](https://github.com/rucka/gilberto/blob/main/.pair/adoption/decision-log/2026-11-02-release-process.md).

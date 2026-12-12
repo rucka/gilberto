@@ -1,0 +1,58 @@
+---
+title: "connector-browser einrichten"
+description: "Installiere einmalig die Browser-Backends und speichere dann gerenderte oder zugangsgeschützte Seiten."
+sourceRevision: 932a9c481b82
+---
+
+Du benötigst `connector-browser` (mit `gilberto-core`).
+
+> **Sicherheit.** Standardmäßig ist eine Bestätigung erforderlich. Unbeaufsichtigte Läufe schreiben nie in externe Dienste. Zugangsdaten gehören nie in den Vault.
+
+## Wann du das brauchst
+
+- Die Seite wird per JavaScript erzeugt oder erfordert deine Anmeldung und der einfache Abruf liefert nichts (`utility-browse`).
+
+Es wird kein Konto gespeichert. Die Anmeldung erfolgt über deine eigene Browsersitzung. Siehe [Website im Browser öffnen](/docs/guides/capture/browse-a-site).
+
+## Ausführen
+
+```text
+/plugin install connector-browser@gilberto
+```
+
+```bash
+gilberto plugin install connector-browser
+```
+
+Der zweite Befehl registriert das Plugin in `anatomy/plugins.md`. `gilberto-capability-fetch` durchsucht nur registrierte Plugins.
+
+Richte die Backends einmal im Terminal ein. Der interaktive Ablauf fragt vor jeder Installation und vor dem Speichern deiner Einstellung nach.
+
+```bash
+python3 script.py --setup
+python3 script.py --check
+```
+
+- `--setup` installiert `agent-browser` in der festgelegten Version, führt einen kurzen Funktionstest aus und vermerkt das Backend unter `## Integrations` in `anatomy/preferences.md`. `--setup=browseros` führt nur durch die Einrichtung von BrowserOS (ein MCP-Server auf `127.0.0.1`).
+- `--check` zeigt für jedes Backend an, ob es eingerichtet ist und was als `missing` gilt.
+- Bei Ablehnung oder Fehlschlag wird nichts gespeichert. Eine erneute Einrichtung eines konfigurierten Backends ändert nichts.
+
+## Was geschrieben wird
+
+- In `anatomy/preferences.md` steht unter `## Integrations` je eine Zeile pro eingerichtetem Backend.
+- Abrufe schreiben `_ingest/<slug>.md`. Einzelheiten stehen in der Anleitung.
+- Es sind keine Zugangsdaten nötig. Unbeaufsichtigte Läufe installieren nie etwas.
+
+## Beispiel
+
+```text
+- agent-browser: <pin>
+- browseros: http://127.0.0.1:9200/mcp
+```
+
+## Fehlerbehebung
+
+- **`provider` (`agent-browser-not-configured`)**. Ein unbeaufsichtigter Lauf installiert nichts. Führe `--setup` im Terminal aus.
+- **`--check` zeigt `version:<pin>`**. Die installierte Version weicht von der festgelegten ab. Führe `--setup` erneut aus.
+- **`provider` (`browseros-unavailable`)**. BrowserOS läuft nicht oder ist über die Loopback-Adresse nicht erreichbar.
+- **`INVALID_ARGS`**. `--needs-login` wurde mit einem anderen Backend als `auto` oder `browseros` kombiniert.

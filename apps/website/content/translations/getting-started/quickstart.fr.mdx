@@ -1,41 +1,47 @@
 ---
-title: Démarrage rapide
-description: Créez un vault, capturez un fichier et générez votre premier briefing.
+title: "Démarrage rapide"
+description: "Créez un vault sur une machine neuve, capturez un fichier et obtenez votre premier briefing."
 sourceRevision: 19f82c7bb9d2
 ---
 
-Vérifiez les [prérequis](/docs/getting-started/install). Sous Linux, lancez les compétences manuellement.
+Comptez environ cinq minutes. macOS est la plateforme principale. Sous Linux, ignorez les étapes launchd et lancez chaque compétence manuellement, sans planification. Prérequis — [Node et un assistant IA](/docs/getting-started/install).
 
-## 1. Créez le vault
+## Étape 1 — Installer le vault
 
 ```bash
 npx gilberto install ~/vault --seed-topics "intelligence=ai;pulse=health"
 ```
 
-Le programme d’installation affiche un résumé du chemin, des piliers, des hooks et de launchd. Consultez les [fichiers créés](/docs/getting-started/what-install-writes).
+**Résultat attendu** — l’assistant d’installation affiche une ligne par étape et un résumé (destination, piliers, hooks, launchd), puis renvoie le code 0. Le dossier `~/vault` contient maintenant `me/`, `pulse/`, `intelligence/`, `projects/`, `anatomy/`, `_ingest/` et `.claude/`. Voir [Fichiers créés à l’installation](/docs/getting-started/what-install-writes).
 
-## 2. Ouvrez le vault dans Claude Code
+## Étape 2 — Ouvrir le vault dans votre assistant
 
 ```bash
 cd ~/vault && claude
 ```
 
-L’assistant découvre les compétences à la racine du vault. Le hook SessionStart suggère la prochaine action.
+**Résultat attendu** — la session démarre à la racine du vault. Le hook SessionStart lance `/gilberto-process-next` en arrière-plan pour suggérer une prochaine action. L’assistant découvre les compétences de la place de marché depuis cette racine.
 
-## 3. Capturez un fichier
+## Étape 3 — Première capture
 
 ```bash
 cp ~/Downloads/some-article.pdf ~/vault/_ingest/
 ```
 
-Lancez `/gilberto-process-ingest`. Gilberto déplace le fichier vers le pilier proposé si la confiance est suffisante. Sinon, le fichier reste dans `_ingest/` en attendant votre confirmation.
+Sous macOS, la modification déclenche la tâche `ingest` après le premier lancement manuel de la compétence qui la charge. En attendant, demandez à votre assistant de l’exécuter.
 
-## 4. Générez un briefing
+```text
+/gilberto-process-ingest
+```
+
+**Résultat attendu** — le fichier quitte `_ingest/` pour un pilier (par exemple `intelligence/`) avec un fichier associé `.classification.json`. Si la confiance reste sous le seuil (0,7 par défaut), le fichier reste dans `_ingest/` avec une proposition à confirmer.
+
+## Étape 4 — Premier briefing
 
 ```text
 /gilberto-process-surface morning-briefing
 ```
 
-Ouvrez `journey/YYYY/MM/YYYY-MM-DD.md` et cherchez la section `Briefing`. Sous macOS, le premier lancement manuel charge aussi la tâche de 07 h 00.
+**Résultat attendu** — la note du jour `journey/YYYY/MM/YYYY-MM-DD.md` existe et sa section `## Briefing` contient un court récit avec des liens wiki vers le contenu capturé (ou `_nothing new_`). Ce premier lancement manuel charge aussi la tâche launchd de 7 h qui s’exécutera seule demain.
 
-En cas de problème, consultez la section [dépannage](/docs/getting-started/install#dépannage).
+Besoin d’aide ? Voir [Dépannage](/docs/getting-started/install#dépannage). Poursuivez avec [Prochaines étapes](/docs/getting-started/next-steps).

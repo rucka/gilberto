@@ -1,0 +1,61 @@
+---
+title: "Configurar connector-media"
+description: "Lee vídeos de YouTube y transcribe grabaciones locales con subtítulos y Whisper en local."
+sourceRevision: 3a5e07491723
+---
+
+Se necesitan `connector-media` y `gilberto-core`.
+
+> **Seguridad.** Se pide confirmación por defecto. Las ejecuciones sin supervisión nunca escriben fuera. Los secretos quedan fuera del vault.
+
+## Cuándo usarlo
+
+- Guarda la transcripción de un vídeo o canal de YouTube en una nota.
+- Transcribe sin conexión un archivo local mp4, mov, mkv, webm, m4a, mp3 o wav.
+
+Sin cuenta ni secretos. Todo es local o público. Consulta la guía [YouTube y vídeo](/docs/guides/capture/youtube-and-video).
+
+## Ejecución
+
+```text
+/plugin install connector-media@gilberto
+```
+
+```bash
+gilberto plugin install connector-media
+```
+
+El segundo comando registra el plugin en `anatomy/plugins.md`. `gilberto-capability-fetch` solo busca entre los plugins registrados.
+
+```bash
+pip install -r plugins/connector-media/requirements.txt
+```
+
+Los requisitos fijan las versiones de `yt-dlp` y `faster-whisper`. Al iniciarse por primera vez, Whisper descarga el modelo en la caché de Hugging Face, fuera del vault.
+
+```bash
+python3 script.py --url=https://www.youtube.com/watch?v=<id>
+python3 script.py --file=<path> --model=base
+```
+
+El primer comando ejecuta `utility-youtube-read`. Usa primero los subtítulos y, si faltan, Whisper local (se desactiva con `--no-whisper`). El segundo ejecuta `utility-video-transcript` sobre un archivo local.
+
+## Datos escritos
+
+- `_ingest/<slug>.md` de tipo `intelligence-source` con el campo `transcript` (`captions:manual`, `captions:auto` o `whisper:<model>`).
+- Estado en `_ingest/.youtube-read/_state.json` o `_ingest/.video-transcript/_state.json`.
+- Nada fuera de `_ingest/`. No se lee ni guarda ningún secreto.
+
+## Ejemplo
+
+```bash
+python3 script.py --url=https://youtu.be/<id> --lang=en --max=3
+```
+
+## Solución de problemas
+
+- **`provider` (`whisper-missing`)**. Faltan dependencias. Ejecuta `pip install` indicado arriba.
+- **`provider` (`model-unavailable`)**. Primer inicio de Whisper sin conexión.
+- **`auth`**. El vídeo tiene restricciones de edad o requiere iniciar sesión. Usa [Explorar un sitio](/docs/guides/connectors/browser).
+- **`not-found`**. Vídeo privado o eliminado, o sin subtítulos con `--no-whisper`.
+- **`rate-limit`**. Se indica tras tres intentos con esperas crecientes.

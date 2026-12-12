@@ -1,0 +1,56 @@
+---
+title: "Sitzung erfassen"
+description: "Halte vor der Komprimierung die Erkenntnisse einer Sitzung mit Claude Code in der heutigen Tagesnotiz fest."
+sourceRevision: 15706d65655c
+---
+
+Voraussetzung ist `gilberto-core`.
+
+## Wann du das brauchst
+
+- Eine lange Sitzung hat Entscheidungen, Fakten oder Aufgaben ergeben, die du behalten möchtest.
+- Automatisch startet der Hook `gilberto.pre-compact` den Prozess, bevor Claude Code das Gespräch komprimiert.
+
+## Ausführen
+
+Der Ablauf startet automatisch bei `PreCompact` über den von `gilberto install` installierten Hook. So startest du ihn manuell im Vault.
+
+```text
+/gilberto-process-capture
+```
+
+Der Skill liest das Protokoll, formuliert je eine Zeile für Entscheidungen, neue Fakten, offene Aufgaben und Ideen und übergibt sie dem Skript.
+
+```bash
+python3 script.py read <transcript_path>
+python3 script.py write --transcript=<transcript_path> --to=<to> --observations-file=/tmp/obs.txt
+```
+
+Das Protokoll wird nur gelesen und nie wörtlich kopiert. Gelesen wird nur der Teil seit der letzten Erfassung.
+
+## Was geschrieben wird
+
+- Die Datei ist die heutige Tagesnotiz `journey/YYYY/MM/YYYY-MM-DD.md` (über `gilberto-capability-journey-daily-link-day`).
+- Im Abschnitt `## Journal` steht im Sitzungsblock `<!-- gilberto:capture:<session> -->` pro Erfassung ein Eintrag `### HH:MM`.
+- Der Cursor `journey/.capture.json` rückt in derselben Transaktion vor. Gibt es keine Beobachtungen, ändert sich nur der Cursor.
+
+## Beispiel
+
+```markdown
+## Journal
+
+<!-- gilberto:capture:example-session -->
+### 15:42
+
+- Decided to keep the reading list in [[intelligence/ai/example-feed/small-models|Small models]].
+- Todo: compare two summarizers on the same week.
+<!-- /gilberto:capture:example-session -->
+```
+
+## Fehlerbehebung
+
+- **`skipped` (`idempotent`)**. Seit der letzten Erfassung gibt es nichts Neues.
+- **`skipped` (`locked`)**. Eine andere Erfassung läuft gerade. Der Cursor bleibt unverändert, sodass die nächste Komprimierung das Fehlende nachholt.
+- **`INVALID_INDEX`**. In der Tagesnotiz fehlen Gegenstücke zu den Markierungen der Erfassung oder Markierungen sind doppelt vorhanden. Korrigiere sie von Hand.
+- **`STEP_MISSING`**. `gilberto-capability-journey-daily-link-day` ist nicht installiert. Installiere `gilberto-core` erneut.
+- **`NOT_FOUND`**. Der Protokollpfad existiert nicht. Ohne Pfad verwendest du die aktuelle Sitzung.

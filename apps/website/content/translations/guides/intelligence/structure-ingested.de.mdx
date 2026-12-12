@@ -1,0 +1,61 @@
+---
+title: "Eingelesene Inhalte strukturieren"
+description: "Verwandle eine von ingest als Einzeldatei archivierte Datei in eine Themenentität und behalte das Original."
+sourceRevision: 0a3aba3a242a
+---
+
+Voraussetzung ist `gilberto-core`.
+
+## Wann du das brauchst
+
+- Automatisch ruft ingest nach dem Archivieren mindestens einer Datei `gilberto-process-structure` auf.
+- Manuell startest du den Prozess, wenn du einen Fehler bei der Strukturierung behoben oder Dateien bei ausgeschaltetem Job abgelegt hast.
+
+## Ausführen
+
+```text
+/gilberto-process-structure
+```
+
+Der Skill listet die einzelnen Einträge auf und wählt für jeden `topic` (aus `anatomy/topics.md`), `source` (bekannt, sonst `ingest`), einen Slug für `entity` und `template` (Standard `note`). Dann startet er das Playbook der Säule unter `anatomy/playbooks/structure/intelligence-ingested/core.md`.
+
+```bash
+python3 script.py scan
+python3 script.py apply --file=intelligence/report.pdf --topic=ai --entity=agents-report
+python3 script.py finish
+```
+
+Das mitgelieferte Playbook ruft nacheinander `gilberto-capability-intelligence-archive` (Entität erstellen), `gilberto-capability-intelligence-archive-source` (Original aufbewahren) und `gilberto-capability-intelligence-refresh-index` (einmal pro Lauf bei `finish`) auf.
+
+## Was geschrieben wird
+
+- Die Entität liegt unter `intelligence/<topic>/<source>/<entity>.md`. Nicht registrierte Themen landen in `intelligence/_uncategorized/<source>/`.
+- Das Original liegt unter `intelligence/<topic>/<source>/_sources/<entity>.<ext>` und ist über das Frontmatter-Feld `original` der Entität verlinkt.
+- Die einzelne Datei `intelligence/<name>` und die zugehörige `.ingest.json` werden erst entfernt, wenn das Original in `_sources/` liegt.
+- Der Index umfasst nur die verwalteten Blöcke in `intelligence/intelligence.md` und `intelligence/<topic>/<topic>.md`.
+- Eine Säule ohne Playbook zur Strukturierung (etwa pulse) bleibt unverändert.
+
+## Beispiel
+
+```text
+intelligence/report.pdf + report.pdf.ingest.json
+→ intelligence/ai/ingest/agents-report.md
+→ intelligence/ai/ingest/_sources/agents-report.pdf
+```
+
+```markdown
+---
+type: intelligence-note
+topics: [ai]
+original: "[[intelligence/ai/ingest/_sources/agents-report.pdf]]"
+---
+```
+
+## Fehlerbehebung
+
+- **`<name>.error.md` neben dem Eintrag**. Ein Schritt ist fehlgeschlagen. Die Auswahl bleibt in `<name>.structure.json` gespeichert und wird beim nächsten Lauf wiederverwendet. Erledigte Schritte melden `skipped (idempotent)`.
+- **`STEP_MISSING`**. Eine Capability des Playbooks fehlt. Installiere `gilberto-core` erneut.
+- **`CONFLICT`**. Unter diesem Pfad existiert bereits eine Entität mit anderem Inhalt. Wähle einen anderen Entitäts-Slug.
+- **`SOURCE_UNCONFIRMED`**. Die Quelle ist neu. Bestätige sie im Chat. structure legt nie selbstständig Quellen an.
+- **`INVALID_PLAYBOOK`**. Das Frontmatter des Playbooks ist fehlerhaft formatiert. Für diese Säule wird nichts gestartet.
+- **Index nicht aktualisiert**. `finish` ist fehlgeschlagen (etwa mit `INVALID_INDEX`). Die Entitäten bleiben erhalten. Der nächste Aufruf von `finish` versucht es erneut.

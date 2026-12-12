@@ -1,0 +1,71 @@
+---
+title: "In Ordner umwandeln, archivieren und aktualisieren"
+description: "Lege Notizen von Hand ab, gib wachsenden Entitäten einen eigenen Ordner und halte die Indizes aktuell."
+sourceRevision: 606c48cb1826
+---
+
+Voraussetzung ist `gilberto-core`.
+
+## Wann du das brauchst
+
+- Archivieren. Lege eine selbst verfasste Notiz mithilfe einer Vorlage unter einem Thema und einer Quelle ab.
+- In einen Ordner umwandeln. Eine Entität benötigt Anhänge oder Unternotizen und erhält deshalb einen eigenen Ordner.
+- Aktualisieren. Der Index oder der Status der Säule wirkt veraltet oder der Index ist zu lang zum Lesen geworden.
+
+## Ausführen
+
+```text
+/gilberto-capability-intelligence-archive
+> archive "small-models" under ai, source example-feed, as a note
+```
+
+```bash
+python3 script.py --topic=ai --source=example-feed --entity=small-models --template=note
+```
+
+Fehlt ein Thema in `anatomy/topics.md`, fragt der Assistent im Chat nach. Bei Zustimmung wiederholt er den Aufruf mit `--confirm-topic`. Unbeaufsichtigt landet die Notiz unter `_uncategorized`. Für eine neue Quelle gilt dasselbe (`--confirm-source`).
+
+```text
+/gilberto-capability-intelligence-promote
+```
+
+```bash
+python3 script.py --topic=ai --source=example-feed --entity=small-models
+```
+
+Aktualisierung ohne Argumente. `gilberto-capability-intelligence-split-index` führt dieselbe Aktualisierung aus.
+
+```text
+/gilberto-capability-intelligence-refresh-index
+/gilberto-capability-intelligence-refresh-state
+```
+
+## Was geschrieben wird
+
+- Beim Archivieren entsteht `intelligence/<topic>/<source>/<entity>.md` mit `type`, `topics`, `created` und `updated`. Vorhandene Dateien werden nie überschrieben.
+- Die Umwandlung verschiebt die Datei nach `intelligence/<topic>/<source>/<entity>/<entity>.md` (nur `updated` ändert sich) und aktualisiert den Index. Einfache Links wie `[[entity]]` funktionieren weiter. Links mit Pfadangabe werden nicht umgeschrieben. `mechanic-vault-collapse` macht die Umwandlung rückgängig.
+- Die Indexaktualisierung betrifft den verwalteten Block `<!-- gilberto:index -->` in `intelligence/intelligence.md` und `intelligence/<topic>/<topic>.md`. Oberhalb von `index-max-entries` (`anatomy/preferences.md > ## Thresholds`, Standardwert 200) wird ein Thema in Quellnotizen und Gruppen unter `_index/<key>.md` aufgeteilt.
+- Die Statusaktualisierung schreibt im Block `<!-- gilberto:state -->` in `intelligence/intelligence.md` die Anzahl der Einträge, den letzten Import und Themen, die länger als `topic-stale-days` Tage unverändert sind (Standardwert 30).
+- Text außerhalb der verwalteten Blöcke bleibt immer unverändert.
+
+## Beispiel
+
+```markdown
+<!-- gilberto:index -->
+- [[intelligence/ai/ai|ai]] (12)
+- [[intelligence/product/product|product]] (4)
+
+## Uncategorized
+
+- [[intelligence/_uncategorized/ingest/untitled-scan|untitled-scan]]
+<!-- /gilberto:index -->
+```
+
+## Fehlerbehebung
+
+- **`CONFLICT`** beim Archivieren bedeutet, dass unter demselben Pfad anderer Inhalt liegt. Wähle einen anderen Entitäts-Slug. Bei der Umwandlung bedeutet es, dass Einzeldatei und Ordner bereits existieren. Führe sie von Hand zusammen.
+- **`SOURCE_UNCONFIRMED`**. Bestätige die neue Quelle oder verwende eine bekannte.
+- **`TEMPLATE_NOT_FOUND`**. `anatomy/templates/intelligence/<template>/<template>.md` fehlt. Lege den Eintrag an ([Entität erstellen](/docs/guides/vault/create-an-entity)).
+- **`ENTITY_NOT_FOUND`** bei der Umwandlung. Der Slug ist falsch oder `--entity` und `--source` sind identisch.
+- **`INVALID_INDEX`** / **`INVALID_STATE`**. Markierungen in der Ordnernotiz sind unvollständig oder doppelt vorhanden. Korrigiere sie von Hand und wiederhole den Aufruf.
+- **Veraltete Teilindizes nach Absenken des Schwellenwerts**. Sie werden protokolliert, aber nie gelöscht. Entferne sie von Hand.

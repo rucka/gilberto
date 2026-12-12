@@ -1,41 +1,47 @@
 ---
-title: Avvio rapido
-description: Crea un vault, acquisisci un file e ottieni il primo briefing.
+title: "Avvio rapido"
+description: "Da un computer senza installazione al primo vault, alla prima acquisizione e al primo briefing."
 sourceRevision: 19f82c7bb9d2
 ---
 
-Verifica i [prerequisiti](/docs/getting-started/install). Su Linux, esegui le skill manualmente.
+Servono circa cinque minuti. macOS è la piattaforma principale. Su Linux salta i passaggi di launchd ed esegui le skill a mano perché i job non sono pianificati. Servono [Node e un assistente IA](/docs/getting-started/install).
 
-## 1. Crea il vault
+## Passaggio 1 — Installa il vault
 
 ```bash
 npx gilberto install ~/vault --seed-topics "intelligence=ai;pulse=health"
 ```
 
-Il programma riepiloga percorso, pilastri, hook e configurazione di launchd. Consulta i [file creati](/docs/getting-started/what-install-writes).
+**Risultato atteso**. Una riga per passaggio, poi un riepilogo (destinazione, pilastri, hook, launchd) e codice di uscita 0. `~/vault` contiene ora `me/`, `pulse/`, `intelligence/`, `projects/`, `anatomy/`, `_ingest/` e `.claude/`. Vedi [File creati dall’installazione](/docs/getting-started/what-install-writes).
 
-## 2. Apri il vault in Claude Code
+## Passaggio 2 — Apri il vault nell’assistente
 
 ```bash
 cd ~/vault && claude
 ```
 
-L’assistente trova le skill a partire dalla radice del vault. L’hook SessionStart suggerisce la prossima attività.
+**Risultato atteso**. La sessione inizia alla radice del vault. L’hook SessionStart esegue `/gilberto-process-next` in background e suggerisce su cosa lavorare. Le skill del marketplace vengono rilevate dalla radice del vault.
 
-## 3. Acquisisci un file
+## Passaggio 3 — Prima acquisizione
 
 ```bash
 cp ~/Downloads/some-article.pdf ~/vault/_ingest/
 ```
 
-Avvia `/gilberto-process-ingest`. Gilberto sposta il file nel pilastro proposto quando la confidenza è sufficiente. In caso contrario, il file resta in `_ingest/` per la tua conferma.
+Su macOS il job `ingest` reagisce alla modifica solo dopo il primo avvio manuale della skill, che carica il job. Fino ad allora chiedi all’assistente di eseguire il comando seguente.
 
-## 4. Genera un briefing
+```text
+/gilberto-process-ingest
+```
+
+**Risultato atteso**. Il file lascia `_ingest/` e arriva in un pilastro (ad esempio `intelligence/`) con un file ausiliario `.classification.json`. Sotto la soglia di confidenza (predefinita 0.7) resta in `_ingest/` con la proposta da confermare.
+
+## Passaggio 4 — Primo briefing
 
 ```text
 /gilberto-process-surface morning-briefing
 ```
 
-Apri `journey/YYYY/MM/YYYY-MM-DD.md` e cerca la sezione `Briefing`. Su macOS, il primo avvio manuale carica anche il job delle 07:00.
+**Risultato atteso**. Esiste la nota di oggi `journey/YYYY/MM/YYYY-MM-DD.md`. La sezione `## Briefing` contiene un breve testo con wikilink ai contenuti appena acquisiti (o `_nothing new_`). Questo primo avvio manuale carica anche il job launchd delle 07:00, che da domani parte da solo.
 
-Se hai problemi, vedi la [risoluzione dei problemi](/docs/getting-started/install#risoluzione-dei-problemi).
+Problemi? Vedi [Risoluzione dei problemi](/docs/getting-started/install#risoluzione-dei-problemi). Continua con [Passi successivi](/docs/getting-started/next-steps).

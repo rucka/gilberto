@@ -1,0 +1,24 @@
+---
+title: "Documentation"
+description: "Conventions de rédaction et signalement des fonctions à venir."
+sourceRevision: 45d3a49cefea
+---
+
+## Conventions
+
+- Les pages se trouvent dans `apps/website/content/docs`. Chaque dossier contient `meta.json` et `index.mdx`.
+- L’en-tête contient `title` et `description`. Mettez entre guillemets toute valeur contenant un deux-points.
+- Utilisez des chemins absolus `/docs/...` pour les liens internes. Les tests de contrat vérifient chaque cible.
+- Reprenez exactement les noms des compétences et des options. Les tests de contrat les comparent au code.
+- Les guides suivent les mêmes rubriques — Quand l’utiliser, Exécution, Fichiers modifiés, Exemple, Dépannage.
+- Ne copiez jamais de vrais jetons ni de données personnelles.
+
+## Mention Planned
+
+Pour toute fonction à venir, ajoutez **Planned** en gras et le ticket associé dans le même paragraphe, comme dans `**Planned**, [#25](https://github.com/rucka/gilberto/issues/25)`. Retirez la mention à la clôture du ticket. Le test exige un lien vers un ticket OUVERT inscrit dans `OPEN_PLANNED` de `apps/website/lib/contracts/docs-claims.test.ts`.
+
+## Vérifier vos modifications
+
+```bash
+pnpm --filter @gilberto/website test
+```

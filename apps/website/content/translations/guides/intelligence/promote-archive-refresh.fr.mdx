@@ -1,0 +1,71 @@
+---
+title: "Développer, archiver et actualiser"
+description: "Classez une note à la main, créez un dossier pour une entité qui s’étoffe et gardez les index à jour."
+sourceRevision: 606c48cb1826
+---
+
+Prérequis — `gilberto-core`.
+
+## Quand l’utiliser
+
+- Archivage — classez une note personnelle par thème et par source à partir d’un modèle.
+- Développement — transformez une entité en dossier pour accueillir des pièces jointes ou des sous-notes.
+- Actualisation — l’index ou l’état du pilier semble périmé, ou l’index devient trop long à lire.
+
+## Exécution
+
+```text
+/gilberto-capability-intelligence-archive
+> archive "small-models" under ai, source example-feed, as a note
+```
+
+```bash
+python3 script.py --topic=ai --source=example-feed --entity=small-models --template=note
+```
+
+Si un thème manque dans `anatomy/topics.md`, l’assistant vous interroge. Un accord relance l’opération avec `--confirm-topic`. Sans surveillance, la note va dans `_uncategorized`. Une nouvelle source déclenche la même question (`--confirm-source`).
+
+```text
+/gilberto-capability-intelligence-promote
+```
+
+```bash
+python3 script.py --topic=ai --source=example-feed --entity=small-models
+```
+
+Actualisation sans argument (`gilberto-capability-intelligence-split-index` effectue la même opération)
+
+```text
+/gilberto-capability-intelligence-refresh-index
+/gilberto-capability-intelligence-refresh-state
+```
+
+## Fichiers modifiés
+
+- L’archivage crée `intelligence/<topic>/<source>/<entity>.md` avec `type`, `topics`, `created` et `updated` sans jamais écraser de fichier.
+- Le développement déplace le fichier vers `intelligence/<topic>/<source>/<entity>/<entity>.md` (seul `updated` change) puis actualise l’index. Les liens `[[entity]]` sans chemin continuent de fonctionner. Les liens avec chemin ne sont pas réécrits. `mechanic-vault-collapse` inverse l’opération.
+- L’actualisation de l’index modifie le bloc géré `<!-- gilberto:index -->` dans `intelligence/intelligence.md` et `intelligence/<topic>/<topic>.md`. Au-delà de `index-max-entries` (`anatomy/preferences.md > ## Thresholds`, 200 par défaut), le thème se répartit en notes par source et en groupes `_index/<key>.md`.
+- L’actualisation de l’état modifie le bloc `<!-- gilberto:state -->` dans `intelligence/intelligence.md` avec les totaux, la dernière ingestion et les thèmes inactifs depuis plus de `topic-stale-days` (30 par défaut).
+- Le texte hors des blocs gérés reste intact.
+
+## Exemple
+
+```markdown
+<!-- gilberto:index -->
+- [[intelligence/ai/ai|ai]] (12)
+- [[intelligence/product/product|product]] (4)
+
+## Uncategorized
+
+- [[intelligence/_uncategorized/ingest/untitled-scan|untitled-scan]]
+<!-- /gilberto:index -->
+```
+
+## Dépannage
+
+- **`CONFLICT`** — lors de l’archivage, le chemin contient déjà un autre contenu. Choisissez un autre identifiant. Lors du développement, le fichier et le dossier existent tous deux. Fusionnez-les à la main.
+- **`SOURCE_UNCONFIRMED`** — confirmez la nouvelle source ou utilisez une source connue.
+- **`TEMPLATE_NOT_FOUND`** — `anatomy/templates/intelligence/<template>/<template>.md` manque. Créez-le ([Créer une entité](/docs/guides/vault/create-an-entity)).
+- **`ENTITY_NOT_FOUND`** lors du développement — identifiant incorrect ou `--entity` identique à `--source`.
+- **`INVALID_INDEX`** / **`INVALID_STATE`** — des marqueurs de la note de dossier manquent ou sont en double. Corrigez-les et relancez.
+- **Sous-index obsolètes après réduction du seuil** — ils sont signalés mais conservés. Supprimez-les à la main.

@@ -1,0 +1,65 @@
+---
+title: "Typ definieren"
+description: "Definiere ein Schema für einen Entitätstyp und ergänze Beziehungsstufen für Personen."
+sourceRevision: 693782f165fe
+---
+
+Voraussetzung ist `gilberto-core`.
+
+## Wann du das brauchst
+
+- Entitäten eines Typs benötigen bestimmte Schlüssel, etwa einen Autor bei einem Buch. Anhand des Schemas prüft `mechanic-vault-new` diese Schlüssel.
+- Du möchtest die Nähe zu Personen in Stufen ausdrücken, die Prozesse auswerten können.
+
+## Ausführen
+
+Typschema
+
+```text
+/mechanic-forge-type
+> type "book" in intelligence: required author, optional isbn
+```
+
+```bash
+python3 script.py --name=book --scope=intelligence --schema='{"required":["author"],"optional":["isbn"]}'
+```
+
+`--merge` erweitert ein bestehendes Schema. `person` und `company` akzeptieren kein `--scope`.
+
+Beziehungsstufe
+
+```text
+/mechanic-forge-relationship-level
+> level "inner-circle": talk weekly, trusted with personal matters
+```
+
+```bash
+python3 script.py --name=inner-circle --criteria="talk weekly, trusted with personal matters"
+```
+
+## Was geschrieben wird
+
+- Für einen Typ wird `### intelligence-book` mit einem YAML-Block unter `anatomy/anatomy.md > ## Types` ergänzt.
+- Für eine Stufe wird `inner-circle` unter `anatomy/anatomy.md > ## Relationship levels` passend zum Abschnitt als Listeneintrag oder Tabellenzeile ergänzt.
+- Bestehende Inhalte bleiben bytegenau erhalten.
+
+## Beispiel
+
+````markdown
+### intelligence-book
+
+```yaml
+required:
+  - author
+optional:
+  - isbn
+```
+````
+
+## Fehlerbehebung
+
+- **`skipped (idempotent)`**. Dasselbe Schema oder eine gleichnamige Stufe existiert bereits. Die Kriterien werden nicht aktualisiert.
+- **`TYPE_CONFLICT`**. Ein anderes Schema existiert bereits. Wiederhole den Aufruf mit `--merge`. Die Schlüssel werden vereinigt. Neu verpflichtende Schlüssel entfallen unter `optional`.
+- **`INVALID_SCOPE`**, **`INVALID_SCHEMA`**. Der Scope steht nicht in der Liste der zulässigen Werte oder das Schema enthält andere Schlüssel als `required` und `optional`.
+- **`INVALID_CRITERIA`**. Die Kriterien sind leer.
+- **`REGISTRY_NOT_FOUND`**. `anatomy/anatomy.md` oder der zugehörige Abschnitt fehlt.

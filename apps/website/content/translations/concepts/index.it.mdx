@@ -1,0 +1,36 @@
+---
+title: "Concetti"
+description: "I principi di gilberto e le loro implicazioni pratiche."
+sourceRevision: 5e326f8cc05f
+---
+
+I concetti spiegano cosa fa il sistema e perché. Per le istruzioni vedi le [guide](/docs/guides).
+
+## Principi
+
+| Principio | Conseguenza |
+| --- | --- |
+| **I dati sono tuoi** | Tutto è in Markdown e JSON in una cartella che controlli tu. Nessun backend o account. I dati escono dal filesystem solo su tua richiesta. |
+| **Libertà di scelta** | Qualsiasi assistente (Claude Code, Codex, …) può eseguire le skill con qualsiasi modello. Anche se smetti di usare gilberto, le note restano leggibili in Obsidian o in qualsiasi editor. |
+| **Vault autonomo** | Dopo `gilberto install` il vault funziona senza repository né CLI. Le estensioni modificano direttamente `anatomy/`. |
+| **Dialogo in linguaggio naturale** | Dici «aggiungi un tema chiamato ai». Percorsi, pilastri, tipi e frontmatter restano dietro le quinte. L’assistente risponde con le tue parole senza elencare percorsi. |
+| **Conferma prima di agire** | Ogni azione esterna al vault viene pianificata e richiede un sì esplicito. Le esecuzioni senza supervisione non scrivono mai all’esterno. Le eccezioni che autorizzi vengono salvate in `anatomy/preferences.md`. |
+| **Comportamento definito dai dati** | Le skill di processo delegano le operazioni in base agli eventi definiti in `anatomy/playbooks/`. Puoi modificarli e i plugin possono estenderli senza toccare il codice. Vedi [Skill e anatomia](/docs/concepts/skills-and-anatomy). |
+| **Skill portabili** | Le skill sono semplici cartelle con `SKILL.md` e script deterministici. Funzionano nel marketplace di Claude, in Codex e come moduli generici. Vedi [Plugin](/docs/concepts/plugins). |
+
+## Cosa escludono questi principi
+
+- Un servizio remoto che conserva le tue note.
+- Skill legate a un solo modello o fornitore.
+- Stato nascosto. Ogni decisione di una skill è riconducibile a un file del vault.
+- Scritture inattese. Le mechanic sono idempotenti, creano un’istantanea prima delle operazioni distruttive e si aggiornano con fork-on-write.
+
+## Passi successivi
+
+- [Architettura](/docs/concepts/architecture) — repository e vault, pilastri, anatomia, skill e pianificazione, con diagrammi
+- [Vault](/docs/concepts/vault) — pilastri ed entità
+- [Ambiti e temi](/docs/concepts/scopes-and-topics) — contesto orizzontale e verticale
+- [Skill e anatomia](/docs/concepts/skills-and-anatomy) — funzionamento del vault
+- [Cicli](/docs/concepts/cycles) — ciclo di vita e ciclo operativo
+- [Plugin](/docs/concepts/plugins) — distribuzione e integrazione
+- [Connettori](/docs/concepts/connectors) — plugin facoltativi per i fornitori

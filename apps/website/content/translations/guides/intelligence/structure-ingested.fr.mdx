@@ -1,0 +1,61 @@
+---
+title: "Organiser les éléments reçus"
+description: "Transformez un fichier archivé à l’ingestion en entité thématique en conservant l’original."
+sourceRevision: 0a3aba3a242a
+---
+
+Prérequis — `gilberto-core`.
+
+## Quand l’utiliser
+
+- L’ingestion appelle automatiquement `gilberto-process-structure` après l’archivage d’au moins un fichier.
+- Lancez la commande manuellement après avoir corrigé un échec ou déposé des fichiers pendant la désactivation de la tâche.
+
+## Exécution
+
+```text
+/gilberto-process-structure
+```
+
+La compétence liste les fichiers isolés. Pour chacun, elle choisit `topic` (depuis `anatomy/topics.md`), `source` (source connue ou, à défaut, `ingest`), un identifiant `entity` et `template` (`note` par défaut), puis lance la procédure `anatomy/playbooks/structure/intelligence-ingested/core.md` du pilier.
+
+```bash
+python3 script.py scan
+python3 script.py apply --file=intelligence/report.pdf --topic=ai --entity=agents-report
+python3 script.py finish
+```
+
+La procédure initiale appelle dans l’ordre `gilberto-capability-intelligence-archive` (création de l’entité), `gilberto-capability-intelligence-archive-source` (conservation de l’original) et `gilberto-capability-intelligence-refresh-index` (une fois par exécution, au moment `finish`).
+
+## Fichiers modifiés
+
+- L’entité est créée dans `intelligence/<topic>/<source>/<entity>.md`. Un thème non enregistré va dans `intelligence/_uncategorized/<source>/`.
+- L’original est conservé dans `intelligence/<topic>/<source>/_sources/<entity>.<ext>` et référencé par le champ `original` de l’entité.
+- Le fichier isolé `intelligence/<name>` et son `.ingest.json` sont supprimés uniquement après la copie de l’original dans `_sources/`.
+- Seuls les blocs gérés des index `intelligence/intelligence.md` et `intelligence/<topic>/<topic>.md` sont modifiés.
+- Les piliers sans procédure d’organisation, comme pulse, restent intacts.
+
+## Exemple
+
+```text
+intelligence/report.pdf + report.pdf.ingest.json
+→ intelligence/ai/ingest/agents-report.md
+→ intelligence/ai/ingest/_sources/agents-report.pdf
+```
+
+```markdown
+---
+type: intelligence-note
+topics: [ai]
+original: "[[intelligence/ai/ingest/_sources/agents-report.pdf]]"
+---
+```
+
+## Dépannage
+
+- **`<name>.error.md` à côté du fichier** — une étape a échoué. La relance reprend les choix de `<name>.structure.json`. Les étapes terminées indiquent `skipped (idempotent)`.
+- **`STEP_MISSING`** — une capacité requise par la procédure manque. Réinstallez `gilberto-core`.
+- **`CONFLICT`** — une entité différente existe à ce chemin. Choisissez un autre identifiant.
+- **`SOURCE_UNCONFIRMED`** — confirmez la nouvelle source dans la conversation. L’organisation ne crée jamais de source seule.
+- **`INVALID_PLAYBOOK`** — l’en-tête de la procédure est mal formé. Aucun appel n’est lancé pour ce pilier.
+- **Index inchangé** — `finish` a échoué (par exemple `INVALID_INDEX`). Les entités restent en place et `finish` réessaiera au prochain lancement.

@@ -1,0 +1,74 @@
+---
+title: "Archivos que crea la instalación"
+description: "Detalle de los archivos creados en los pasos 4 a 8 del asistente."
+sourceRevision: ed87237ec8d5
+---
+
+Los pasos 1–3 no escriben nada. Los pasos 4–6 solo escriben en `$TMPDIR/gilberto-install-<pid>/` y después un cambio de nombre mueve la carpeta al destino. Entre dispositivos se copia antes en una carpeta temporal junto al destino. Ante un error o Ctrl+C se elimina la carpeta temporal y el destino queda intacto.
+
+## Paso 4 — Estructura básica
+
+```text
+<vault>/
+├── me/
+│   └── me.md
+├── journey/
+│   └── journey.md
+├── network/
+│   ├── network.md
+│   ├── people/
+│   └── companies/
+├── pulse/
+│   ├── pulse.md
+│   └── <topic>/
+│       ├── <topic>.md
+│       └── history/
+├── intelligence/
+│   ├── intelligence.md
+│   └── <topic>/
+│       └── <topic>.md
+├── projects/
+│   ├── projects.md
+│   └── <topic>/
+│       └── <topic>.md
+├── _ingest/
+│   └── .gitkeep
+├── anatomy/
+├── .claude/
+│   └── skills/
+└── CLAUDE.md
+```
+
+Las notas de carpeta proceden de las plantillas de `@foomakers/gilberto-vault-bootstrap` y los temas del paso 3.
+
+## Paso 5 — Plugins
+
+Enumera los plugins oficiales incluidos, uno por línea. No pide confirmación ni instala nada. Instala los plugins con `gilberto plugin install`.
+
+## Paso 6 — Anatomía
+
+Copia `seed/anatomy/` del paquete vault-bootstrap en `anatomy/`. En los archivos `.md` sustituye el marcador por la fecha de instalación y añade una fila por tema inicial a `topics.md`.
+
+## Paso 7 — Hooks de Claude Code
+
+Integra tres hooks en el archivo JSON `.claude/settings.json` de forma atómica y los controladores en `.claude/hooks/`. Conserva tus claves y hooks. Si un hook de gilberto apunta a otra ruta, crea una copia `settings.json.bak-<ISO8601>` antes de sobrescribirlo.
+
+| ID del hook | Evento | Ejecución |
+| --- | --- | --- |
+| `gilberto.session-start` | SessionStart | `/gilberto-process-next` (se desactiva con `- session-start: off` en `anatomy/preferences.md`) |
+| `gilberto.pre-compact` | PreCompact | `/gilberto-process-capture` |
+| `gilberto.session-end` | SessionEnd | `/gilberto-process-reflect day` (primer cierre del día) |
+
+Las skills capture, reflect y next están disponibles. Los controladores ejecutan Claude de forma asíncrona desde la raíz del vault para detectar las skills del marketplace. Devuelven 0 y ocultan la salida de Claude, incluidos errores y avisos de skills ausentes.
+
+## Paso 8 — launchd (macOS)
+
+Tres archivos plist en `~/Library/LaunchAgents/` con `RunAtLoad=false`, validados con `plutil` y sin cargar.
+
+| Etiqueta | Cuándo | Ejecución |
+| --- | --- | --- |
+| `com.foomakers.gilberto.morning-briefing` | 07:00 | `/gilberto-process-surface morning-briefing` |
+| `com.foomakers.gilberto.reflect-day` | 22:00 | `/gilberto-process-reflect day` |
+| `com.foomakers.gilberto.ingest` | al cambiar `<vault>/_ingest/` | `/gilberto-process-ingest` |
+
+Las tareas ejecutan `claude -p`, localizado mediante `PATH` durante la instalación. Solo ingest y surface cargan su tarea en la primera ejecución. Reflect la carga únicamente cuando ejecutas su `activate.py`. Mientras tanto interviene el hook SessionEnd. Structure y act no tienen tarea. Repite la instalación si mueves `claude`.

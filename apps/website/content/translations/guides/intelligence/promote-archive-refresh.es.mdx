@@ -1,0 +1,71 @@
+---
+title: "Promover, archivar y actualizar"
+description: "Archiva una nota a mano, asigna una carpeta a una entidad que crece y actualiza los índices."
+sourceRevision: 606c48cb1826
+---
+
+Se requiere `gilberto-core`.
+
+## Cuándo usarlo
+
+- Archiva una nota que escribiste a partir de una plantilla, bajo un tema y una fuente.
+- Promueve una entidad a carpeta si necesita adjuntos o subnotas.
+- Actualiza el índice o el estado del pilar si está obsoleto o si el índice es demasiado largo.
+
+## Ejecución
+
+```text
+/gilberto-capability-intelligence-archive
+> archive "small-models" under ai, source example-feed, as a note
+```
+
+```bash
+python3 script.py --topic=ai --source=example-feed --entity=small-models --template=note
+```
+
+Si el tema falta en `anatomy/topics.md`, el chat pide confirmación. Un sí repite la operación con `--confirm-topic`. Sin supervisión la nota va a `_uncategorized`. Se pide la misma confirmación para una fuente nueva (`--confirm-source`).
+
+```text
+/gilberto-capability-intelligence-promote
+```
+
+```bash
+python3 script.py --topic=ai --source=example-feed --entity=small-models
+```
+
+Actualiza sin argumentos. `gilberto-capability-intelligence-split-index` ejecuta la misma actualización.
+
+```text
+/gilberto-capability-intelligence-refresh-index
+/gilberto-capability-intelligence-refresh-state
+```
+
+## Datos escritos
+
+- El archivado crea `intelligence/<topic>/<source>/<entity>.md` con `type`, `topics`, `created` y `updated` sin sobrescribir.
+- La promoción mueve la entidad a `intelligence/<topic>/<source>/<entity>/<entity>.md` (solo cambia `updated`) y actualiza el índice. Los enlaces simples `[[entity]]` siguen funcionando. Los que incluyen la ruta no se reescriben. `mechanic-vault-collapse` revierte la operación.
+- La actualización del índice modifica el bloque gestionado `<!-- gilberto:index -->` en `intelligence/intelligence.md` y `intelligence/<topic>/<topic>.md`. Al superar `index-max-entries` (`anatomy/preferences.md > ## Thresholds`, valor predeterminado 200), el tema se divide en notas de fuente y grupos `_index/<key>.md`.
+- El estado en el bloque `<!-- gilberto:state -->` de `intelligence/intelligence.md` indica recuentos, última captura y temas inactivos durante más de `topic-stale-days` (30 por defecto).
+- El texto fuera de los bloques gestionados queda intacto.
+
+## Ejemplo
+
+```markdown
+<!-- gilberto:index -->
+- [[intelligence/ai/ai|ai]] (12)
+- [[intelligence/product/product|product]] (4)
+
+## Uncategorized
+
+- [[intelligence/_uncategorized/ingest/untitled-scan|untitled-scan]]
+<!-- /gilberto:index -->
+```
+
+## Solución de problemas
+
+- **`CONFLICT`**. Al archivar, la ruta existe con otro contenido. Elige otro slug. Al promover, existen tanto el archivo como la carpeta. Combínalos a mano.
+- **`SOURCE_UNCONFIRMED`**. Confirma la fuente nueva o usa una conocida.
+- **`TEMPLATE_NOT_FOUND`**. Falta `anatomy/templates/intelligence/<template>/<template>.md`. Créalo siguiendo [Crear una entidad](/docs/guides/vault/create-an-entity).
+- **`ENTITY_NOT_FOUND`** al promover. Slug erróneo o `--entity` igual a `--source`.
+- **`INVALID_INDEX`** / **`INVALID_STATE`**. Marcadores sin pareja o duplicados en la nota de carpeta. Corrígelos a mano y repite.
+- **Subíndices obsoletos tras bajar el umbral**. Se registran pero nunca se eliminan. Bórralos a mano.

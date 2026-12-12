@@ -1,0 +1,35 @@
+---
+title: "Skills und Anatomie"
+description: "Daten steuern das Verhalten. Schlanke Prozess-Skills verteilen Aufgaben anhand der Playbooks der Anatomie."
+sourceRevision: 56844e3ce57c
+---
+
+## Anatomie
+
+`anatomy/` ist das Betriebshandbuch des Vaults. Skills lesen es. Mechanik-Skills erweitern es direkt, ohne CLI erneut auszuführen oder auf das Repository zuzugreifen.
+
+| Datei | Aufgabe |
+| --- | --- |
+| `anatomy.md` | Struktur, Benennung, Frontmatter, Aufteilung, `## Types`, `## Relationship levels` |
+| `topics.md` · `plugins.md` · `scopes.md` · `gilberto.md` | Verzeichnisse |
+| `preferences.md` | Rückfragen, Schwellenwerte, Intervalle, Integrationen |
+| `playbooks/<domain>/<event>/<contributor>.md` | Aufgabenverteilung je Ereignis (`core.md` und Plugin-Dateien) |
+| `templates/<pillar>/<name>/` | Entitätsvorlagen |
+| `integrations/<provider>.md` | Konnektorkonten |
+
+## Skill-Kategorien
+
+| Kategorie | Benennung | Aufgabe |
+| --- | --- | --- |
+| process | `gilberto-process-<scope>-<op>` | steuert einen Schritt im Zyklus |
+| capability | `gilberto-capability-<pillar>-[<sub>-]<op>` | Aktion innerhalb einer Säule |
+| utility | `utility-<scope>-<op>` | Hilfsfunktion oder Konnektor |
+| mechanic | `mechanic-<scope>-<op>` | Erweiterung von Vault oder Anatomie |
+
+Aufrufreihenfolge process → capability → utility. Mechanik-Skills arbeiten unabhängig davon. Für v1.0 sind etwa 90 Skills vorgesehen.
+
+Prozess-Skills lesen die zusammengeführten Dateien in `anatomy/playbooks/<domain>/<event>/*.md` (`core.md` und weitere Beiträge) und rufen dann die in `dispatch_to` genannten Skills auf.
+
+## Zyklen
+
+Skills laufen in zwei Zyklen, dem Lebenszyklus (A) und dem Betriebszyklus (B). Siehe [Zyklen](/docs/concepts/cycles) und [Architektur](/docs/concepts/architecture).

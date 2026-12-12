@@ -1,0 +1,46 @@
+---
+title: "Avant une réunion"
+description: "Retrouvez à la demande les informations dont vous disposez sur le sujet d’une réunion."
+sourceRevision: 818eaad0e1b8
+---
+
+Seul `morning-briefing` écrit dans le vault. `pre-meeting` renvoie le texte dans la conversation.
+
+## Quand l’utiliser
+
+- Cinq minutes avant un appel, retrouvez les informations du vault sur la personne, l’entreprise ou le projet.
+
+## Exécution
+
+```text
+/gilberto-process-surface pre-meeting --meeting="Acme roadmap sync"
+```
+
+`--meeting` est obligatoire et ne peut pas être vide. `--date=YYYY-MM-DD` est facultatif (aujourd’hui par défaut). La recherche couvre les 30 derniers jours.
+
+> **Prévu** — un agenda pour trouver la réunion et ses participants ([#27](https://github.com/rucka/gilberto/issues/27), [#69](https://github.com/rucka/gilberto/issues/69)). Pour le moment, indiquez le sujet vous-même.
+
+## Fichiers modifiés
+
+Aucun fichier modifié, y compris la note du jour. Le résumé se limite aux éléments pertinents avec des liens wiki vers vos notes. En leur absence, le résultat est `_nothing on <subject>_`.
+
+## Exemple
+
+```text
+/gilberto-process-surface pre-meeting --meeting="Acme roadmap sync"
+
+### Acme
+
+- Last contact: [[network/companies/acme|Acme]] shared a draft roadmap, see [[intelligence/planning/acme-roadmap-draft|Acme roadmap draft]].
+- Open point from your notes: pricing tiers still undecided.
+
+Want to act on this? Tell me the action and I'll hand it to `/gilberto-process-act`.
+```
+
+Les exécutions interactives se terminent par une ligne — « Voulez-vous agir ? Décrivez l’action et je la transmettrai à `/gilberto-process-act`. » (voir [Guides d’action](/docs/guides/act)). Cette proposition n’apparaît jamais lors des exécutions automatiques.
+
+## Dépannage
+
+- **`INVALID_ARGS`** — `--meeting` manque, est vide ou a été fourni à un autre mode.
+- **`_nothing on <subject>_`** — aucun résultat sur les 30 derniers jours. Essayez une autre orthographe ou le nom d’une personne.
+- **`_<skill> unavailable_` dans une rubrique** — une étape de la procédure manque ou a échoué. Les autres rubriques sont renvoyées.

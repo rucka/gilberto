@@ -1,0 +1,34 @@
+---
+title: "Cycles"
+description: "Cycle de vie (A), cycle opérationnel (B) et étapes disponibles."
+sourceRevision: 99c3d7b7b91c
+---
+
+## Cycle B — opérations
+
+<figure>
+  <img src="/diagrams/operational-cycle.svg" alt="Six étapes se succèdent, capture, organisation, présentation, action, rétrospective et suite. Une flèche relie la dernière à la première." />
+  <figcaption>Cycle B. REFLECT effectue aussi le contrôle EVOLVE de l’anatomie.</figcaption>
+</figure>
+
+| Étape | Processus | État |
+| --- | --- | --- |
+| CAPTURE | `gilberto-process-ingest` (boîte de réception), `gilberto-process-capture` (instantané de la session lors de PreCompact) | disponible |
+| STRUCTURE | `gilberto-process-structure` applique la procédure du pilier aux éléments reçus | disponible |
+| SURFACE | `gilberto-process-surface` prépare le briefing du matin, la synthèse hebdomadaire, une réunion ou une réponse à la demande | disponible |
+| ACT | `gilberto-process-act` prépare un plan puis attend une confirmation explicite avant d’agir | disponible |
+| REFLECT | `gilberto-process-reflect` résume la journée puis lance le contrôle EVOLVE | disponible |
+| NEXT | `gilberto-process-next` propose les prochaines actions par ordre de priorité, en lecture seule | disponible |
+
+Chaque étape délègue le travail aux procédures de `anatomy/playbooks/`. Les plugins peuvent ainsi ajouter des fonctions sans modifier le processus.
+
+## Cycle A — cycle de vie
+
+Initialisez le vault, mettez-le à niveau et migrez-le au fil des évolutions du logiciel, puis exportez-le ou archivez-le.
+
+- Initialisation (`gilberto-process-vault-bootstrap` ou `gilberto install`) disponible.
+- Mise à niveau, migration, export et archivage **prévus** ([#25](https://github.com/rucka/gilberto/issues/25)).
+
+## Déclencheurs
+
+Chaque processus peut être planifié, déclenché par un événement (hook) ou lancé à la demande par une commande ou en langage naturel. Consultez [Architecture](/docs/concepts/architecture) pour les hooks et les tâches disponibles et [Une journée avec gilberto](/docs/tutorials/a-day-with-gilberto) pour voir le cycle en pratique.

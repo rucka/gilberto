@@ -1,0 +1,49 @@
+---
+title: "Prochaine étape"
+description: "Classement des prochaines actions parmi les tâches, les rappels et les propositions."
+sourceRevision: 143cce99cc70
+---
+
+## Quand l’utiliser
+
+- Vous ouvrez une session et ne savez pas par où commencer.
+- Vous cherchez l’action la plus utile parmi tous les piliers.
+
+## Exécution
+
+Le hook SessionStart lance automatiquement `/gilberto-process-next`. Pour le désactiver, définissez `- session-start: off` dans `anatomy/preferences.md`. Pour un lancement manuel, exécutez la commande suivante.
+
+```text
+/gilberto-process-next
+```
+
+Par défaut, la liste propose cinq options à partir des sept dernières notes quotidiennes.
+
+## Fichiers modifiés
+
+Aucun fichier. Le processus ne modifie pas le vault et ne lance pas l’étape choisie. Pour l’exécuter, utilisez `/gilberto-process-act plan` qui exige un `yes` explicite.
+
+Classement par score décroissant
+
+| Source | Origine | Score |
+| --- | --- | --- |
+| `task` | élément ouvert dans `journey/tasks.md` | 50 (70 si marqué `pending confirmation:`) |
+| `review` | proposition EVOLVE en attente dans une note du jour | 60 + bonus de récence |
+| `journey` | tâche ouverte dans une note du jour | 40 + bonus de récence |
+
+## Exemple
+
+```text
+1. Send the roadmap draft [task]
+2. vector-search topic — accept or reject [review]
+3. Follow up on [[network/people/example-person|Example Person]] [journey]
+
+Pick a number, or none.
+```
+
+## Dépannage
+
+- **`_nothing pending_`** — aucun élément ouvert. C’est normal dans un nouveau vault.
+- **Rien au démarrage de la session** — le hook fonctionne en arrière-plan et masque sa sortie. Lancez la commande manuellement et vérifiez le hook dans [Fréquences et hooks](/docs/guides/operations/cadences-and-hooks).
+- **`INVALID_ENCODING`** — une note quotidienne n’est pas encodée en UTF-8.
+- **`INVALID_PATH`** — `GILBERTO_ROOT` n’est pas défini.

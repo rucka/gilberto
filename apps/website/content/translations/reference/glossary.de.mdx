@@ -1,0 +1,56 @@
+---
+title: "Glossar"
+description: "Die Begriffe von gilberto im Überblick."
+sourceRevision: ed7e60588478
+---
+
+**Vault**
+: Der einfache Ordner (`$GILBERTO_ROOT`), der deine Daten und dein Betriebshandbuch enthält. Siehe [Vault](/docs/concepts/vault).
+
+**Säule**
+: Ein Bereich auf der obersten Ebene des Vaults (`me`, `network`, `pulse`, `journey`, `projects`, `intelligence`, `journal`).
+
+**Entität**
+: Eine Notiz über genau einen Gegenstand wie eine Person, ein Unternehmen, einen Tag oder einen Artikel. Sie ist eine Datei oder eine Ordnernotiz.
+
+**Ordnernotiz**
+: Eine unter `<pillar>/<name>/<name>.md` gespeicherte Entität mit Platz für weitere Inhalte. Wie du zwischen Einzeldatei und Ordnernotiz wechselst, erklärt [In einen Ordner umwandeln und zurück](/docs/guides/vault/promote-and-collapse).
+
+**Anatomie**
+: Der Ordner `anatomy/` ist das Betriebshandbuch des Vaults mit Typen, Verzeichnissen, Einstellungen, Playbooks und Vorlagen. Siehe [Skills und Anatomie](/docs/concepts/skills-and-anatomy).
+
+**Thema**
+: Ein horizontales Schlagwort (`ai`, `health`), das in `anatomy/topics.md` registriert ist und mehrere Säulen und Scopes umfassen kann.
+
+**Scope**
+: Ein optionaler vertikaler Kontext wie Arbeitgeber, eigenes Unternehmen oder Privatleben, der in `anatomy/scopes.md` registriert ist. Siehe [Scopes und Themen](/docs/concepts/scopes-and-topics).
+
+**Playbook**
+: Eine Datei pro Ereignis in `anatomy/playbooks/<domain>/<event>/`, die einem Prozess die aufzurufenden Skills vorgibt. Kern und Plugins tragen je eine Datei bei.
+
+**Prozess**
+: Ein schlanker Skill, der die zusammengeführten Playbooks liest und einen Schritt im Zyklus ausführt (ingest, structure, surface, act, reflect, next).
+
+**Capability**
+: Ein Skill auf Ebene einer Säule, etwa zum Archivieren oder Zusammenfassen von Entitäten in intelligence.
+
+**Utility**
+: Ein Hilfs-Skill für grundlegende Aufgaben, darunter Konnektoroperationen wie `utility-youtube-read`.
+
+**Mechanik**
+: Ein Skill, der den Vault oder seine Anatomie direkt erweitert, etwa eine Entität anlegt, ein Thema registriert oder einen Typ definiert.
+
+**Plugin**
+: Ein Paket aus Skills und den zugehörigen Beiträgen zur Anatomie. Auch `gilberto-core` ist ein Plugin. Siehe [Plugins](/docs/concepts/plugins).
+
+**Konnektor**
+: Ein Plugin für eine Anbieterfamilie mit einheitlicher Utility-Schnittstelle. Siehe [Konnektoren](/docs/concepts/connectors).
+
+**Zyklus**
+: Der Lebenszyklus (A mit Ersteinrichtung, Upgrade und Export) oder der Betriebszyklus (B von capture bis next). Siehe [Zyklen](/docs/concepts/cycles).
+
+**Fork-on-Write**
+: Die Regel für Updates. Eine von dir bearbeitete Datei wird nie überschrieben. Die Upstream-Kopie wird daneben abgelegt.
+
+**Ingest**
+: Der Eingangsordner `_ingest/`, in dem erfasste Quellen vor der Strukturierung landen.

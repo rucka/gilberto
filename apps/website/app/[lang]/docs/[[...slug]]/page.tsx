@@ -27,6 +27,7 @@ export default async function Page({ params }: PageProps) {
   const MDX = page.data.body
   const contentLanguage = fallback ? 'en' : lang
   const Link = defaultMdxComponents.a
+  const ReleasesInLanguage = () => <Releases language={contentLanguage} />
 
   const link = ({ href, ...props }: ComponentProps<typeof Link>) => (
     <Link
@@ -55,7 +56,7 @@ export default async function Page({ params }: PageProps) {
       <DocsTitle lang={contentLanguage}>{page.data.title}</DocsTitle>
       <DocsDescription lang={contentLanguage}>{page.data.description}</DocsDescription>
       <DocsBody lang={contentLanguage}>
-        <MDX components={{ ...defaultMdxComponents, a: link, pre, Releases }} />
+        <MDX components={{ ...defaultMdxComponents, a: link, pre, Releases: ReleasesInLanguage }} />
       </DocsBody>
     </DocsPage>
   )

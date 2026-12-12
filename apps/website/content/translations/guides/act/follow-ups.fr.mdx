@@ -1,0 +1,49 @@
+---
+title: "Suites à donner"
+description: "Quand une ligne propose d’agir à la fin d’un briefing ou d’une rétrospective interactive et quand elle reste absente."
+sourceRevision: c79a7546c37a
+---
+
+Prérequis — `gilberto-core`.
+
+> **Sécurité.** La confirmation est requise par défaut. Les exécutions sans surveillance n’écrivent jamais à l’extérieur du vault. Les secrets restent toujours hors du vault.
+
+## Quand l’utiliser
+
+- Après un briefing à la demande, une synthèse hebdomadaire, une préparation de réunion ou un lancement manuel de `/gilberto-process-reflect day`, vous souhaitez agir à partir des informations présentées.
+
+## Exécution
+
+À la fin d’une exécution interactive, `gilberto-process-surface` et `gilberto-process-reflect` ajoutent une seule ligne.
+
+```text
+Want to act on this? Tell me the action and I'll hand it to /gilberto-process-act.
+```
+
+Décrivez l’action avec vos mots. L’assistant construit l’intention et la transmet à [ACT](/docs/guides/act/confirmation-and-thresholds) pour établir le plan, obtenir un `yes` explicite et exécuter l’action. Il ne propose jamais d’intention de lui-même et demande toujours confirmation.
+
+La proposition reste absente dans les cas suivants.
+
+- L’exécution est automatique via `GILBERTO_HOOK=1` (hook SessionEnd) ou `GILBERTO_UNATTENDED=1` (tâches launchd), y compris le briefing de 7 h.
+- Le résultat est `_nothing new_`, `_nothing on <query>_`, `_no activity_`, une omission ou une erreur.
+- `gilberto-process-act` n’est pas installé.
+
+## Fichiers modifiés
+
+- La proposition seule n’écrit rien. Si vous la refusez ou l’ignorez, aucune opération n’a lieu.
+- Après votre accord, ACT consigne le résultat sous `## Actions` dans la note du jour.
+
+## Exemple
+
+```text
+/gilberto-process-surface on-demand
+> what's open with Acme?
+… narrative …
+Want to act on this? Tell me the action and I'll hand it to /gilberto-process-act.
+> draft a reply to bob@example.com
+```
+
+## Dépannage
+
+- **Aucune proposition après un briefing** — l’exécution était automatique ou vide, ou ACT manque.
+- **Proposition dans une note** — c’est une anomalie. La ligne doit seulement s’afficher après le récit et ne jamais être enregistrée.

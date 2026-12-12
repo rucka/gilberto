@@ -1,0 +1,30 @@
+---
+title: "Plugins"
+description: "Cómo distribuir, instalar e integrar las skills y las extensiones de la anatomía."
+sourceRevision: 356c6ee8296b
+---
+
+Un plugin agrupa skills y extensiones de la anatomía. El propio núcleo es un plugin, `gilberto-core`.
+
+## Anatomía de un plugin
+
+- Manifiesto `.claude-plugin/plugin.json` según la convención de Anthropic. Los adaptadores lo generan para Codex e instalaciones genéricas.
+- `skills/` y, opcionalmente, `templates/` y `playbooks/`.
+- Registro en `anatomy/plugins.md`.
+
+## Integración
+
+Cada plugin añade su archivo en la misma carpeta del playbook (`core.md` más `<plugin>.md`). La skill de proceso lee el conjunto, así dos plugins nunca modifican el mismo archivo.
+
+## Ciclo de vida
+
+`gilberto plugin {list,enable,disable,install,update,remove}` gestiona las extensiones de la anatomía. Las skills proceden del marketplace. Usa la URL del repositorio para instalar plugins externos. El protocolo de plugins está disponible.
+
+## Disponibilidad
+
+- `gilberto-core` incluye procesos, capabilities, mechanics y utilidades básicas.
+- Para `connector-media`, `connector-browser` y `connector-internxt` consulta [Conectores](/docs/concepts/connectors).
+- `projects-editorial` tiene una primera capability en el repositorio. El plugin está en desarrollo ([#22](https://github.com/rucka/gilberto/issues/22)).
+- `pulse-health-tracking` está **previsto** ([#16](https://github.com/rucka/gilberto/issues/16)).
+
+Las aplicaciones y los datos personales quedan fuera del repositorio público. Son plugins privados instalados solo en la instancia de su propietario.

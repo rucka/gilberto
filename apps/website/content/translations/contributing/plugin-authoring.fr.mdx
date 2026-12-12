@@ -1,0 +1,58 @@
+---
+title: "Créer un plugin"
+description: "Créez un plugin avec un manifeste, des compétences, des procédures et des modèles, puis installez-le depuis une URL."
+sourceRevision: cb450548af78
+---
+
+Un plugin regroupe des compétences et leurs contributions à l’anatomie. Voir [Plugins](/docs/concepts/plugins) pour comprendre le modèle.
+
+## Manifeste
+
+`.claude-plugin/plugin.json`. Les clés Anthropic restent à la racine. Regroupez les champs gilberto sous la clé unique `gilberto`. Les clés inconnues sont rejetées. Les chemins sont relatifs au dossier du plugin.
+
+| Clé | Remarques |
+| --- | --- |
+| `name`, `description` | obligatoire |
+| `skills` | dossiers des compétences, tous existants et sans doublons |
+| `gilberto.kind` | valeur obligatoire parmi `core`, `pillar` ou `connector` |
+| `gilberto.pillar` | obligatoire lorsque `kind` vaut `pillar`, interdit sinon |
+| `gilberto.playbooks` | `"<domain>/<event>": path`, uniquement pour les plugins de pilier |
+| `gilberto.templates` | modèles d’entités |
+| `gilberto.preferences` | fichier de blocs `## <Section>` fusionné dans `anatomy/preferences.md` |
+| `gilberto.routes` | `"<process>": "<skill>"` pour `next`, `surface`, `reflect`, uniquement pour les plugins de pilier |
+
+Les manifestes ne contiennent pas de champ `version`. Consultez la référence complète dans [plugins/MANIFEST.md](https://github.com/rucka/gilberto/blob/main/plugins/MANIFEST.md).
+
+```json
+{
+  "name": "pulse-health-tracking",
+  "description": "Health tracking for the pulse pillar.",
+  "skills": ["./skills/pulse-capability-log"],
+  "gilberto": {
+    "kind": "pillar",
+    "pillar": "pulse",
+    "playbooks": { "surface/morning-briefing": "./playbooks/health.md" }
+  }
+}
+```
+
+## Compétences
+
+Créez un dossier par compétence avec un fichier `SKILL.md`. Suivez les conventions de [Compétences et anatomie](/docs/concepts/skills-and-anatomy) (`utility-<scope>-<op>`, `gilberto-capability-<pillar>-<op>`). La CLI ne copie jamais les compétences. Les utilisateurs les installent depuis la place de marché. Les tests se trouvent dans `tests/test_*.py` à côté de la compétence et font partie des contrôles qualité.
+
+## Procédures
+
+Un plugin de pilier ajoute un fichier par événement dans `anatomy/playbooks/<domain>/<event>/<plugin-name>.md`. Choisissez un domaine parmi `ingest structure surface act reflect next` et un identifiant court pour l’événement. Le nom de plugin `core` est réservé. Deux plugins ne modifient jamais le même fichier.
+
+## Modèles
+
+Les modèles d’entités sont installés dans `anatomy/templates/<pillar>/<name>/`. Déclarez-les dans `gilberto.templates`.
+
+## Installation depuis une URL
+
+```bash
+gilberto plugin install <name|repo-url> --dry-run
+gilberto plugin install <repo-url>
+```
+
+Lancez la commande dans un vault. Prévisualisez le résultat avec `--dry-run`. Par la suite, `gilberto plugin update` relit la source enregistrée tout en conservant les modifications locales dans des copies distinctes. Consultez la [référence de la CLI](/docs/reference/cli).

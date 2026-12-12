@@ -1,0 +1,46 @@
+---
+title: "Crear un borrador en Gmail"
+description: "Crea un borrador en Gmail mediante ACT. El borrador nunca se envía."
+sourceRevision: bb9c5027a828
+---
+
+Se requiere `gilberto-core`.
+
+> **Seguridad.** Se pide confirmación por defecto. Las ejecuciones sin supervisión nunca escriben fuera. Los secretos quedan fuera del vault.
+
+## Cuándo usarlo
+
+- Quieres preparar en Gmail una respuesta o un primer mensaje mediante `gilberto-process-act` para revisarlo y enviarlo tú mismo.
+
+La utilidad de escritura `utility-gmail-write` está **prevista** con `connector-google` ([#27](https://github.com/rucka/gilberto/issues/27)). El flujo ACT descrito a continuación está disponible y probado. Hasta que se publique el plugin, el resultado esperado es `UTILITY_NOT_FOUND`.
+
+## Ejecución
+
+```bash
+python3 script.py plan --intention='{"id":"mail-1","action":"draft","utility":"utility-gmail-write","params":{"to":"bob@example.com","subject":"Hi","body":"Hello"}}'
+python3 script.py run  --intention='<same json>' --confirmed=yes
+```
+
+- Solo se acepta `action: draft`. Cualquier otra acción devuelve `INVALID_INTENTION`. El borrador nunca se envía.
+- `to`, `cc` y `bcc` deben contener `@` y ningún carácter de control. `body` debe tener entre 1 y 100000 caracteres.
+- El plan muestra `creates Gmail draft (not sent)` y una vista previa del cuerpo limitada a 200 caracteres.
+- Para pulir o traducir antes el cuerpo, consulta [Traducir y dar naturalidad al texto](/docs/guides/act/translate-and-humanize).
+
+Sin supervisión no se realiza ninguna llamada. En `journey/tasks.md` aparece la tarea pendiente `gmail:<profile> draft — <to> <subject>` sin el cuerpo.
+
+## Datos escritos
+
+- Tras la ejecución, una línea en `## Actions` con ` — ref: <draft id>`. Nunca se registran destinatarios, asunto, cuerpo ni token.
+- Sin supervisión, una línea pendiente en `journey/tasks.md`.
+
+## Ejemplo
+
+```text
+- 11:20 draft — executed — utility-gmail-write — ref: <draft id>
+```
+
+## Solución de problemas
+
+- **`INVALID_INTENTION`**. Acción incorrecta, destinatario sin `@` o cuerpo vacío.
+- **`UTILITY_FAILED`**. Se registró `failed` con el código `auth`, `rate-limit` o `provider`.
+- **Falta el borrador en Gmail tras `yes`**. Busca `failed` en la nota diaria. Una entrada `pending` indica una ejecución sin supervisión.
