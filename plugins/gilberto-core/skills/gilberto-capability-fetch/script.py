@@ -255,6 +255,12 @@ def _write_items(root, e, items, state, written, skipped):
         digest = hashlib.sha1(f"{e['url']}\0{item['id']}".encode()).hexdigest()[:12]
         rel = item.get("path") or f"{directory}/{e['contributor']}-{digest}.md"
         if item["id"] in fetched and "path" not in item:
+            # Scope moves leave _ingest files in their original layout.
+            if e["_scope"] and not os.path.isfile(vault_io.resolve(root, rel)):
+                prefix = f"scopes/{e['_scope']}/"
+                previous = prefix + rel if directory == "_ingest" else rel.removeprefix(prefix)
+                if os.path.isfile(vault_io.resolve(root, previous)):
+                    rel = previous
             skipped.append({"path": rel, "reason": "already-fetched"})
             continue
         if "markdown" in item:
