@@ -57,7 +57,7 @@ def test_one_collection_report_across_dst(calendar):
     assert root.tag == f'{{{NS["c"]}}}calendar-query'
     assert root.find("d:prop/c:calendar-data", NS) is not None
     window = root.find("c:filter/c:comp-filter[@name='VCALENDAR']/c:comp-filter[@name='VEVENT']/c:time-range", NS)
-    assert window.attrib == {"start": "20260328T230000Z", "end": "20260329T220000Z"}
+    assert window.attrib == {"start": "20260328T000000Z", "end": "20260331T000000Z"}
 
 
 def test_retry_transient_failure_then_accept_complete_empty_snapshot(calendar):

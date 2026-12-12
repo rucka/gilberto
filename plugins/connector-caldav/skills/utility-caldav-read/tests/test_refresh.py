@@ -5,6 +5,7 @@ import runpy
 import shutil
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -102,8 +103,6 @@ def test_read_only_then_refresh_repeat_and_clear(cli, vault, dav_server):
     assert len(items) == 1 and not note.exists()
     assert cli(*REFRESH) == items
     assert "# My day" in note.read_text() and "09:00–09:30 Meeting" in note.read_text()
-    query = dav_server.requests[-1][2]
-    assert b'start="20261211T230000Z"' in query and b'end="20261212T230000Z"' in query
     write(note, note.read_text() + "\n- Manual\n")
     os.utime(note, (1, 1))
     before = note.read_bytes(), note.stat().st_mtime_ns
@@ -115,6 +114,21 @@ def test_read_only_then_refresh_repeat_and_clear(cli, vault, dav_server):
     assert cli(*REFRESH) == []
     text = note.read_text()
     assert "Meeting" not in text and "Manual" in text and "Personal" in text
+
+
+@pytest.mark.parametrize("zone, clock", [("Europe/Rome", "233000"), ("America/New_York", "003000")])
+def test_report_covers_floating_meetings_but_refresh_only_keeps_local_day(cli, vault, dav_server, zone, clock):
+    meeting = f"20261212T{clock}"
+    adjacent = MEMBER.replace("UID:one", "UID:other").replace("20261212T080000Z", "20261213T000000")
+    response = FULL.replace("20261212T080000Z", meeting).replace("</multistatus>", adjacent + "</multistatus>")
+    dav_server.responses = [(207, response)]
+    item, = cli("--refresh", "--date", "2026-12-12", "--timezone", zone)
+    (_, _, body), = dav_server.requests
+    window = ET.fromstring(body).find(".//{urn:ietf:params:xml:ns:caldav}time-range")
+    # Servers can treat floating times as UTC before returning calendar data.
+    assert window.get("start") <= meeting + "Z" < window.get("end")
+    assert f"{clock[:2]}:30" in (vault / NOTE).read_text()
+    assert "2026-12-12T" in item["markdown"]
 
 
 def test_nearest_binding_and_explicit_override(cli, vault, dav_server):
