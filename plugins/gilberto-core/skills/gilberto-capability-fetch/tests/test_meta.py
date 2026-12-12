@@ -74,6 +74,12 @@ def capture(fetch, source, tmp_path):
     return run
 
 
+def assert_auth_recovery(error):
+    assert (error["code"], error["utility_code"]) == ("UTILITY_ERROR", "auth")
+    fix = error["fix"].lower()
+    assert "page grant" in fix and "renew" in fix and "token" in fix
+
+
 def test_overlap_replay_and_second_page_denial(fetch, capture):
     from _lib import frontmatter
 
@@ -101,7 +107,7 @@ def test_overlap_replay_and_second_page_denial(fetch, capture):
     denial = capture({"data": [post(3)], "paging": paging},
                      {"error": {"code": 283, "message": "fixture-token"}}, profile="editorial")
     error, = denial["errors"]
-    assert (error["code"], error["utility_code"]) == ("UTILITY_ERROR", "auth")
+    assert_auth_recovery(error)
     assert not denial["written"] and snapshot() == before
 
 
@@ -138,6 +144,6 @@ def test_unresolved_and_missing_secret_do_not_connect(fetch, capture, tmp_path):
     error, = capture()["errors"]
     assert error["code"] == "PROFILE_UNRESOLVED"
     error, = capture(profile="missing")["errors"]
-    assert (error["code"], error["utility_code"]) == ("UTILITY_ERROR", "auth")
+    assert_auth_recovery(error)
     assert not (tmp_path / "requested").exists()
     assert not (fetch.root / STATE).exists() and not (fetch.root / "_ingest").exists()

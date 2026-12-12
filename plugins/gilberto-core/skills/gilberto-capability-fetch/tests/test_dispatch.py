@@ -115,3 +115,12 @@ def test_utility_code_passed_through(fetch, utility):
     with pytest.raises(fetch.mod.MechanicError) as ex:
         dispatch(fetch, utility, entry())
     assert ex.value.extra["utility_code"] == "rate-limit" and ex.value.extra["utility"] == "utility-fetch-rss"
+
+
+def test_auth_fix_excludes_private_diagnostics(fetch, utility):
+    utility("utility-fetch-rss", code=1, stderr="private stderr",
+            stdout='{"errors":[{"code":"auth","reason":"private response","fix":"Renew access."}]}')
+    with pytest.raises(fetch.mod.MechanicError) as ex:
+        dispatch(fetch, utility, entry())
+    assert ex.value.extra["fix"] == "Renew access."
+    assert "private" not in str(ex.value.extra)
