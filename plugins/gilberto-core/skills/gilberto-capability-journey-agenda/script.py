@@ -1,150 +1,169 @@
-"""Reconcile a complete calendar snapshot in the root Journey day."""
+"""Reconcile a complete, chronologically ordered calendar snapshot in the root Journey."""
 
 import hashlib
-import json
+import html
+import importlib.util
 import os
 import re
-import runpy
-from datetime import date, datetime
-from pathlib import Path
+import sys
+from datetime import datetime
 
-from _lib import frontmatter, validate, vault_io
-from _lib.atomic_write import Transaction
-from _lib.result import MechanicError
+SKILLS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, SKILLS)
 
+from _lib import frontmatter, validate, vault_io  # noqa: E402
+from _lib.atomic_write import Transaction  # noqa: E402
+from _lib.connector import ConnectorError  # noqa: E402
+from _lib.result import MechanicError  # noqa: E402
 
-def _key(*parts):
-    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:32]
-
-
-def _row(fields, zone):
-    title = " ".join(fields["title"].split()) or "Busy"
-    title = re.sub(r"([\\\x60*_[\]{}()<>#+!|~&])", r"\\\1", title)
-    if fields["all_day"]:
-        start = datetime.combine(date.fromisoformat(fields["start"]), datetime.min.time(), zone)
-        label = "All day"
-    else:
-        start, end = (datetime.fromisoformat(fields[k]) for k in ("start", "end"))
-        if start.tzinfo is None or end.tzinfo is None:
-            raise MechanicError("INVALID_ARGS")
-        label = f"{start.astimezone(zone):%H:%M}–{end.astimezone(zone):%H:%M}"
-    return start.timestamp(), f"- {label} {title}"
+BLOCK = re.compile(
+    r"^<!-- gilberto:agenda ([0-9a-f]{64}(?: [0-9a-f]{64})?) -->\r?\n"
+    r"((?:- [^\r\n]*\r?\n)+)"
+    r"<!-- /gilberto:agenda \1 ([0-9a-f]{64}) -->(?:\r?\n|$)", re.M
+)
 
 
-def _snapshot(profile, calendar, zone, items):
-    rows = {}
-    try:
-        for item in items:
-            fields, _ = frontmatter.parse(item["markdown"])
-            if (fields["source"], fields["source_profile"], fields["calendar"]) != ("google-calendar", profile, calendar):
-                raise MechanicError("INVALID_ARGS", detail="mixed calendar snapshot")
-            rows[item["id"]] = _row(fields, zone)
-    except (AttributeError, KeyError, TypeError, ValueError):
-        raise MechanicError("INVALID_ARGS", detail="invalid calendar snapshot") from None
-    return sorted((start, uid, row) for uid, (start, row) in rows.items())
+def _digest(text):
+    return hashlib.sha256(text.encode()).hexdigest()
 
 
-def _section(lines, start, stop, heading, eol):
-    """Find a heading within its parent or insert it before the next section."""
-    boundary = re.compile(r"^#{1,%d}[ \t]" % heading.index(" "))
-    at = stop
-    found = None
-    i = start
-    while i < stop:
-        line = lines[i].rstrip()
-        fence = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)", line)
-        if fence and (fence[1][0] == "~" or "`" not in fence[2]):
-            close = re.compile(r" {0,3}" + fence[1] + fence[1][0] + "*")
-            end = next((j for j in range(i + 1, stop) if close.fullmatch(lines[j].rstrip())), None)
-            if end is None:  # Never append inside an unterminated example.
-                at = min(at, i)
-                break
-            i = end + 1
-            continue
-        if boundary.match(line):
-            if found is not None:
-                break
-            if line == heading:
-                found = i + 1
-            elif heading == "### Events":
-                at = min(at, i)
-        i += 1
-    if found is not None:
-        return found, i
-    if at and not lines[at - 1].endswith("\n"):
-        lines[at - 1] += eol
-    lines[at:at] = [heading + eol, eol]
-    return at + 2, at + 2
+def _day_template(root, day):
+    path = os.path.join(SKILLS, "mechanic-vault-new", "script.py")
+    spec = importlib.util.spec_from_file_location("mechanic_vault_new", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return frontmatter.dump(*module.render(root, "journey", "day", {}, day.isoformat()))
 
 
-_MARKER = re.compile(r"<!--\s*/?gilberto:agenda")
-_OPEN = re.compile(r"<!-- gilberto:agenda:([a-f0-9]{32}):([a-f0-9]{32}) -->")
+def _row(item, day, calendar, profile):
+    fm, title = frontmatter.parse(item["markdown"])
+    if (fm["type"], fm["created"], fm["source"], fm["source_profile"]) != (
+        "calendar-event", day.isoformat(), calendar, profile
+    ):
+        raise ValueError
+    if re.search(r"<!--\s*/?gilberto:agenda", title):
+        raise ValueError
+    title = " ".join(title.split())
+    title = re.sub(r"([\\`*_\[\]~|])", r"\\\1", html.escape(title, quote=False))
+    when = "All day" if fm["all_day"] else "–".join(
+        datetime.fromisoformat(fm[key]).strftime("%H:%M") for key in ("start", "end")
+    )
+    return f"- {when} {title or 'Busy'}"
 
 
-def _merge(text, scope, rows):
-    eol = "\r\n" if "\r\n" in text else "\n"
-    lines = text.splitlines(keepends=True)
-    agenda = _section(lines, 0, len(lines), "## Agenda", eol)
-    start, stop = _section(lines, *agenda, "### Events", eol)
+def _visible(text):
+    """Mask fenced lines without moving offsets into the original note."""
+    lines = text.split("\n")
+    fence = None
+    for i, line in enumerate(lines):
+        marker = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)", line)
+        if fence is None:
+            if not marker or (marker[1].startswith("`") and "`" in marker[2]):
+                continue
+            fence = marker[1]
+            opening = i
+        elif marker and marker[1].startswith(fence) and not marker[2].strip(" \t\r"):
+            fence = None
+        lines[i] = " " * len(line)
+    if fence:
+        # Keep an unfinished example outside any newly inserted sections.
+        if not any(line.strip() for line in lines[:opening]):
+            raise ValueError("Unclosed code fence")
+        return "\n".join(lines[:opening]) + "\n"
+    return "\n".join(lines)
+
+
+def _section(text, visible, heading, level, eol):
+    """Split at a unique heading and the next heading of equal or higher rank."""
+    matches = list(re.finditer(rf"^{heading}[ \t]*(?:\r?\n|$)", visible, re.M))
+    if not matches:
+        child = re.search(r"^###\s", visible, re.M) if level == 3 else None
+        at = child.start() if child else len(text)
+        sep = "" if not at or text[at - 1] == "\n" else eol
+        return text[:at] + sep + heading + eol, "", "", text[at:]
+    (match,) = matches
+    head, body = text[:match.end()], text[match.end():]
+    visible = visible[match.end():]
+    stop = re.search(rf"^#{{1,{level}}}[ \t]", visible, re.M)
+    end = stop.start() if stop else len(body)
+    return head if head.endswith("\n") else head + eol, body[:end], visible[:end], body[end:]
+
+
+def _block(key, row, eol):
+    contents = row + "\n"
+    return (f"<!-- gilberto:agenda {key} -->\n{contents}"
+            f"<!-- /gilberto:agenda {key} {_digest(contents)} -->\n").replace("\n", eol)
+
+
+def _replace(events, owned, blocks):
+    """Reuse managed positions without moving or terminating manual lines."""
+    if not owned:
+        snapshot = "".join(blocks)
+        return events + snapshot if events.endswith("\n") else snapshot + events
+
+    parts = []
+    pos = 0
+    for i, match in enumerate(owned):
+        parts.append(events[pos:match.start()])
+        stop = None if i == len(owned) - 1 else i + 1
+        replacement = "".join(blocks[i:stop])
+        if not match[0].endswith("\n"):
+            replacement = replacement.rstrip("\r\n")
+        parts.append(replacement)
+        pos = match.end()
+    parts.append(events[pos:])
+    return "".join(parts)
+
+
+def _merge(text, key, rows, eol):
+    visible = _visible(text)
+    text, tail = text[:len(visible)], text[len(visible):]
+    before, agenda, agenda_view, after = _section(text, visible, "## Agenda", 2, eol)
+    intro, events, events_view, rest = _section(agenda, agenda_view, "### Events", 3, eol)
     seen = set()
     owned = []
-    i = 0
-    while i < len(lines):
-        line = lines[i]
-        if not _MARKER.search(line):
-            i += 1
-            continue
-        marker = _OPEN.fullmatch(line.rstrip("\r\n"))
-        if not marker or marker.groups() in seen or not start <= i < stop - 2:
-            raise MechanicError("INVALID_INDEX")
-        if not lines[i + 1].startswith("- ") or _MARKER.search(lines[i + 1]):
-            raise MechanicError("INVALID_INDEX")
-        if lines[i + 2].rstrip("\r\n") != marker[0].replace("<!-- ", "<!-- /"):
-            raise MechanicError("INVALID_INDEX")
-        seen.add(marker.groups())
-        if marker[1] == scope:
-            owned.append(i)
-        i += 3
-    block = []
-    for _, uid, row in rows:
-        tag = f"gilberto:agenda:{scope}:{_key(uid)}"
-        block.extend([f"<!-- {tag} -->{eol}", row + eol, f"<!-- /{tag} -->{eol}"])
-    previous = [line for i in owned for line in lines[i:i + 3]]
-    if previous:
-        previous[-1] = previous[-1].rstrip("\r\n") + eol
-    if owned and block == previous:
-        return text
-    at = owned[0] if owned else stop
-    for i in reversed(owned):
-        del lines[i:i + 3]
-    if block and at and not lines[at - 1].endswith("\n"):
-        block.insert(0, eol)
-    lines[at:at] = block
-    return "".join(lines)
+    for match in BLOCK.finditer(events_view):
+        tag, contents, checksum = match.groups()
+        # A manual edit inside a managed block must never be silently discarded.
+        if tag in seen or checksum != _digest(contents.replace("\r\n", "\n")):
+            raise ValueError
+        seen.add(tag)
+        if tag.split()[0] == key:
+            owned.append(match)
+    if len(re.findall(r"<!--[ \t]*/?gilberto:agenda", visible)) != 2 * len(seen):
+        raise ValueError
+
+    # Older snapshots use one checksummed block for the whole calendar.
+    if key in seen:
+        if len(owned) != 1:
+            raise ValueError
+        if owned[0][2].splitlines() == list(rows.values()):
+            return text + tail
+
+    blocks = [_block(f"{key} {uid}", row, eol) for uid, row in rows.items()]
+    return before + intro + _replace(events, owned, blocks) + rest + after + tail
 
 
-def reconcile(root, profile, calendar, day, zone, items):
-    """Return whether the complete snapshot changed the daily note."""
-    rows = _snapshot(profile, calendar, zone, items)
-    validate.pillar(root, "journey")
-    rel = f"journey/{day:%Y/%m}/{day}.md"
-    path = vault_io.resolve(root, rel)
+def reconcile(root, day, calendar, source_profile, items):
+    """Return whether the day note changed. Fail closed on unsafe input or edits."""
     try:
-        if os.path.isfile(path):
-            with open(path, encoding="utf-8", newline="") as f:
-                text = f.read()
+        root = os.path.realpath(root)
+        validate.pillar(root, "journey")
+        path = vault_io.resolve(root, f"journey/{day:%Y/%m}/{day}.md")
+        key = _digest(f"{source_profile}\0{calendar}\0{day}")
+        rows = {_digest(item["id"]): _row(item, day, calendar, source_profile) for item in items}
+        exists = os.path.isfile(path)
+        if exists:
+            with open(path, encoding="utf-8", newline="") as note:
+                text = note.read()
         else:
-            script = Path(__file__).resolve().parents[1] / "mechanic-vault-new/script.py"
-            render = runpy.run_path(str(script))["render"]
-            text = frontmatter.dump(*render(root, "journey", "day", {}, date.today().isoformat()))
-        merged = _merge(text, _key(profile, calendar, day.isoformat()), rows)
-        if merged == text and os.path.isfile(path):
+            text = _day_template(root, day)
+        merged = _merge(text, key, rows, "\r\n" if "\r\n" in text else "\n")
+        if exists and merged == text:
             return False
-        with Transaction() as transaction:
-            transaction.mkdir(os.path.dirname(path))
-            transaction.write(path, merged)
+        with Transaction() as txn:
+            txn.mkdir(os.path.dirname(path))
+            txn.write(path, merged)
         return True
-    except UnicodeError:
-        raise MechanicError("INVALID_ENCODING", path=rel) from None
-    except OSError:
-        raise MechanicError("WRITE_FAILED", path=rel, rolledBack=True) from None
+    except (OSError, ValueError, KeyError, TypeError, MechanicError):
+        raise ConnectorError("provider", fix="Check the Journey day template, note markers and write access.") from None

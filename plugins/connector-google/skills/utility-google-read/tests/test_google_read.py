@@ -366,3 +366,42 @@ def test_quota_exhaustion_preserves_agenda_without_reauthorization(vault, calend
     reason = result["errors"][0]["reason"].lower()
     assert "quota" in reason and "wait" in reason and "reauthorize" not in reason
     assert snapshot(vault) == before
+
+
+def test_requested_day_and_chronological_snapshot(calendar):
+    from _lib import frontmatter
+
+    day = date(2025, 12, 12)
+    calendar.pages = [{"items": [
+        event("later", "2025-12-12T09:00:00Z", "2025-12-12T10:00:00Z"),
+        {"id": "leave", "start": {"date": str(day)}, "end": {"date": "2025-12-13"}},
+        event("overnight", "2025-12-11T22:30:00Z", "2025-12-11T23:15:00Z"),
+    ]}]
+    items = calendar.read(day)
+    assert [item["id"] for item in items] == ["overnight", "leave", "later"]
+    fm, title = frontmatter.parse(items[0]["markdown"])
+    assert (fm["type"], fm["created"], fm["source"], title) == ("calendar-event", str(day), CALENDAR, "Review")
+    assert fm["start"] == "2025-12-11T23:30:00+01:00"
+
+
+def test_refresh_preserves_caldav_and_manual_rows(vault, calendar, monkeypatch, capsys):
+    from _lib import frontmatter
+
+    agenda = SKILL.parents[2] / "gilberto-core/skills/gilberto-capability-journey-agenda/script.py"
+    reconcile = runpy.run_path(str(agenda))["reconcile"]
+    fm = dict(type="calendar-event", created=str(DAY), source=CALENDAR, source_profile="caldav:work",
+              start=str(DAY), end="2026-12-13", all_day=True)
+    dav = [{"id": "one", "markdown": frontmatter.dump(fm, "Leave")}]
+    reconcile(vault, DAY, CALENDAR, "caldav:work", dav)
+    note = vault / NOTE
+    before = note.read_bytes() + b"- Manual\n### Tasks\n- [ ] Call\n"
+    note.write_bytes(before)
+    events = [event("two", "2026-12-12T10:00:00Z", "2026-12-12T10:30:00Z"), event("one")]
+    calendar.pages = [{"items": events}, {"items": events[::-1]}, {"items": []}]
+    invoke(monkeypatch, capsys, *ARGS)
+    text = note.read_text()
+    assert text.index("09:00") < text.index("11:00") and "Leave" in text
+    assert not reconcile(vault, DAY, CALENDAR, "caldav:work", dav)
+    assert invoke(monkeypatch, capsys, *ARGS)["status"] == "skipped"
+    invoke(monkeypatch, capsys, *ARGS)
+    assert note.read_bytes() == before

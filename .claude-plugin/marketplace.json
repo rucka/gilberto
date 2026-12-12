@@ -21,6 +21,11 @@
       "description": "Gilberto browser connectors (JS/login pages: agent-browser default, BrowserOS opt-in)"
     },
     {
+      "name": "connector-caldav",
+      "source": "./plugins/connector-caldav",
+      "description": "Refresh one day of Journey events from a CalDAV calendar"
+    },
+    {
       "name": "connector-google",
       "source": "./plugins/connector-google",
       "description": "Refresh the Journey agenda from one Google Calendar"

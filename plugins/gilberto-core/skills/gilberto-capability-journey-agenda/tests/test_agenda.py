@@ -4,7 +4,6 @@ import runpy
 import sys
 from datetime import date
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -15,7 +14,6 @@ from _lib import connector, frontmatter  # noqa: E402
 from _lib.result import MechanicError  # noqa: E402
 
 DAY = date(2026, 12, 12)
-ZONE = ZoneInfo("Europe/Rome")
 PROFILE = "google:work"
 CALENDAR = "team@example.org"
 
@@ -29,23 +27,23 @@ def note(tmp_path):
     return tmp_path / "journey/2026/12/2026-12-12.md"
 
 
-def event(uid, title, start="2026-12-12T08:00:00Z", end="2026-12-12T08:45:00Z", *, profile=PROFILE, calendar=CALENDAR):
-    fields = dict(title=title, calendar=calendar, start=start, end=end, all_day="T" not in start)
-    md = connector.normalize_item(frontmatter.dump(fields, ""), "google-calendar", profile)
+def event(uid, title, start="2026-12-12T09:00:00+01:00", end="2026-12-12T09:45:00+01:00", *, profile=PROFILE, calendar=CALENDAR):
+    fields = dict(start=start, end=end, all_day="T" not in start)
+    md = connector.normalize_item(frontmatter.dump(fields, title), calendar, profile, type="calendar-event", created=str(DAY))
     return {"id": uid, "markdown": md}
 
 
 def refresh(root, items, *, profile=PROFILE, calendar=CALENDAR):
     reconcile = runpy.run_path(str(SCRIPT))["reconcile"]
-    return reconcile(str(root), profile, calendar, DAY, ZONE, items)
+    return reconcile(str(root), DAY, calendar, profile, items)
 
 
 def test_template_local_ranges_distinct_instances_and_no_rewrite(tmp_path, note):
     events = [
-        event("series_2", "Standup", "2026-12-12T10:00:00+01:00", "2026-12-12T10:30:00+01:00"),
-        event("series_1", "Standup"),
-        event("private", "Busy", "2026-12-11T22:30:00Z", "2026-12-11T23:15:00Z"),
+        event("private", "Busy", "2026-12-11T23:30:00+01:00", "2026-12-12T00:15:00+01:00"),
         event("leave", "Holiday", "2026-12-12", "2026-12-13"),
+        event("series_1", "Standup"),
+        event("series_2", "Standup", "2026-12-12T10:00:00+01:00", "2026-12-12T10:30:00+01:00"),
     ]
     assert refresh(tmp_path, events) is True
     before = note.read_bytes()
@@ -57,7 +55,7 @@ def test_template_local_ranges_distinct_instances_and_no_rewrite(tmp_path, note)
     assert any("All day" in line and "Holiday" in line for line in agenda.splitlines())
     assert re.findall(r"\d\d:\d\d", agenda) == ["23:30", "00:15", "09:00", "09:45", "10:00", "10:30"]
     os.utime(note, (1, 1))
-    assert refresh(tmp_path, events[::-1]) is False
+    assert refresh(tmp_path, events) is False
     assert note.read_bytes() == before and note.stat().st_mtime == 1
 
 
@@ -65,12 +63,16 @@ def test_identical_snapshot_preserves_manual_line_between_events(tmp_path, note)
     events = [event("1", "First"), event("2", "Second")]
     refresh(tmp_path, events)
     text = note.read_text()
-    second = re.findall(r"<!-- gilberto:agenda:.*?-->", text)[1]
+    second = re.findall(r"<!-- gilberto:agenda .*?-->", text)[1]
     before = text.replace(second, "- Manual meeting\n" + second).encode()
     note.write_bytes(before)
     os.utime(note, (1, 1))
     assert refresh(tmp_path, events) is False
     assert note.read_bytes() == before and note.stat().st_mtime == 1
+    assert refresh(tmp_path, [event("2", "Updated")])
+    assert "- Manual meeting\n" in note.read_text() and "Updated" in note.read_text()
+    assert refresh(tmp_path, [])
+    assert note.read_text().endswith("### Events\n- Manual meeting\n")
 
 
 @pytest.mark.parametrize("heading", ["", "### Events\r\n\r\n- Manual meeting\r\n"], ids=["missing", "manual"])
@@ -85,7 +87,7 @@ def test_changed_and_empty_snapshots_preserve_manual_and_foreign_entries(tmp_pat
     assert b"Other account" in before and b"Other calendar" in before
     assert refresh(tmp_path, [event("same", "Old"), event("gone", "Cancelled")]) is True
     assert "Old" in note.read_text() and "Cancelled" in note.read_text()
-    moved = event("same", "New", "2026-12-12T13:00:00Z", "2026-12-12T13:15:00Z")
+    moved = event("same", "New", "2026-12-12T14:00:00+01:00", "2026-12-12T14:15:00+01:00")
     assert refresh(tmp_path, [moved]) is True
     text = note.read_bytes().decode()
     assert head in text and text.endswith(tail) and not re.search(r"(?<!\r)\n", text)
@@ -188,3 +190,40 @@ def test_unchanged_final_marker_without_newline_preserves_bytes_and_mtime(tmp_pa
     os.utime(note, (1, 1))
     assert refresh(tmp_path, events) is False
     assert note.read_bytes() == before and note.stat().st_mtime_ns == 1_000_000_000
+
+
+def test_existing_source_block_preserves_checksum_and_unchanged_bytes(tmp_path, note):
+    import hashlib
+
+    def digest(value):
+        return hashlib.sha256(value.encode()).hexdigest()
+
+    key = digest(f"{PROFILE}\0{CALENDAR}\0{DAY}")
+    rows = "- 09:00–09:45 First\n- 09:00–09:45 Second\n"
+    text = (f"## Agenda\n### Events\n<!-- gilberto:agenda {key} -->\n{rows}"
+            f"<!-- /gilberto:agenda {key} {digest(rows)} -->\n")
+    note.parent.mkdir(parents=True)
+    note.write_text(text)
+    assert not refresh(tmp_path, [event("1", "First"), event("2", "Second")])
+    edited = text.replace("First", "My edit")
+    note.write_text(edited)
+    with pytest.raises(MechanicError):
+        refresh(tmp_path, [])
+    assert note.read_text() == edited
+    note.write_text(text)
+    assert refresh(tmp_path, [event("2", "Renamed")])
+    assert "Renamed" in note.read_text() and "First" not in note.read_text()
+
+
+@pytest.mark.parametrize("foreign", [False, True])
+def test_refresh_does_not_add_newline_to_manual_or_foreign_tail(tmp_path, note, foreign):
+    note.parent.mkdir(parents=True)
+    note.write_text("## Agenda\n### Events\n- Personal\n")
+    if foreign:
+        refresh(tmp_path, [event("1", "Other", profile="caldav:home")], profile="caldav:home")
+    before = note.read_bytes().rstrip(b"\n")
+    note.write_bytes(before)
+    assert refresh(tmp_path, [event("1", "New")])
+    assert note.read_bytes().endswith(before.split(b"### Events\n")[1])
+    assert refresh(tmp_path, [])
+    assert note.read_bytes() == before

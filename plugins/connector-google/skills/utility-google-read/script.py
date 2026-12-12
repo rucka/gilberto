@@ -70,6 +70,7 @@ def _throttled(content):
 
 
 def _occurrence(event, lower, upper):
+    zone = lower.tzinfo
     start, end = event["start"], event["end"]
     all_day = "date" in start
     if all_day:
@@ -84,11 +85,13 @@ def _occurrence(event, lower, upper):
     if start >= upper or end <= lower:
         return None
     if not all_day:
-        start, end = start.astimezone(lower.tzinfo), end.astimezone(lower.tzinfo)
+        start, end = start.astimezone(zone), end.astimezone(zone)
     title = event.get("summary", "")
     if not isinstance(title, str):
         raise ValueError
-    return dict(title=title.strip() or "Busy", all_day=all_day, start=start.isoformat(), end=end.isoformat())
+    instant = datetime.combine(start, time.min, zone) if all_day else start
+    return instant.timestamp(), dict(title=" ".join(title.split()) or "Busy", all_day=all_day,
+                                     start=start.isoformat(), end=end.isoformat())
 
 
 def read_day(profile, calendar, day, zone):
@@ -117,10 +120,16 @@ def read_day(profile, calendar, day, zone):
                     continue
                 occurrence = _occurrence(event, lower, upper)
                 if occurrence is not None:
-                    md = frontmatter.dump(dict(calendar=calendar, **occurrence), "")
-                    items[uid] = dict(id=uid, markdown=connector.normalize_item(md, "google-calendar", profile))
+                    instant, fields = occurrence
+                    md = frontmatter.dump(dict(calendar=calendar, **fields), fields["title"])
+                    items[uid] = instant, connector.normalize_item(
+                        md, calendar, profile, type="calendar-event", created=day.isoformat()
+                    )
             if "nextPageToken" not in page:
-                return list(items.values())
+                return [
+                    {"id": uid, "markdown": items[uid][1]}
+                    for uid in sorted(items, key=lambda uid: (items[uid][0], uid))
+                ]
             token = page["nextPageToken"]
             if not isinstance(token, str) or not token or token in tokens:
                 raise ValueError
@@ -179,7 +188,7 @@ def _refresh(argv, env):
         raise ConnectorError(error.code, reason=error.extra.get("fix", "Check calendar access and retry.")) from None
     try:
         reconcile = runpy.run_path(str(CORE / "gilberto-capability-journey-agenda/script.py"))["reconcile"]
-        changed = reconcile(root, profile, calendar, day, zone, items)
+        changed = reconcile(root, day, calendar, profile, items)
     except Exception:
         raise ConnectorError("provider", reason="Check the Journey day template, agenda markers and vault permissions.") from None
     return ([note], []) if changed else ([], [note])
