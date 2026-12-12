@@ -45,6 +45,8 @@ def _request(endpoint):
 
 
 def _literal(text):
+    if re.search(r"[\ud800-\udfff]", text):
+        raise ConnectorError("provider", reason="invalid GitHub text, retry later")
     longest = max(map(len, re.findall(r"`+", text)), default=0)
     fence = "`" * max(3, longest + 1)
     return f"{fence}\n{text}\n{fence}\n"
