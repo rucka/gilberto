@@ -267,3 +267,30 @@ def test_short_reference_keeps_a_partial_decision(cli, lines, keep, omit):
         paragraph["paragraph"]["rich_text"][0]["plain_text"] = line
     summary = invoke(PAGE, batch(*paragraphs))["markdown"].split("](" + URL + ")")[1]
     assert keep in summary and omit not in summary
+
+
+def table_row(cells):
+    return dict(block(2, "table_row"), table_row={"cells": cells})
+
+
+def test_table_only_page_uses_visible_cell_text(cli):
+    invoke, *_ = cli
+    table = dict(block(1, "table", True), table={"table_width": 2})
+    row = table_row([[{"plain_text": "Launch"}], [{"plain_text": "Fri"}, {"plain_text": "day"}]])
+    markdown = invoke(PAGE, batch(table), batch(row))["markdown"]
+    assert "Friday" in markdown and "Launch Friday" not in markdown
+
+
+@pytest.mark.parametrize("cells", [
+    {}, [{}], [[{}]], [[{"plain_text": TOKEN[:8]}, {"plain_text": TOKEN[8:]}]],
+])
+def test_bad_table_discards_otherwise_readable_page(cli, cells):
+    invoke, *_ = cli
+    invoke(PAGE, batch(block(1), table_row(cells)), error="provider")
+
+
+def test_table_cells_keep_order_and_skip_empty_cells(notion):
+    invoke, *_ = notion
+    row = table_row([[{"plain_text": "Launch"}], [], [{"plain_text": "Friday"}]])
+    _, blocks = invoke(PAGE, batch(row))
+    assert blocks == [{"id": row["id"], "text": "Launch Friday"}]
