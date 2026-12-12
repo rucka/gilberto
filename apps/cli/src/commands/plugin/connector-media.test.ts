@@ -14,6 +14,7 @@ const CONNECTORS = [
   'connector-google',
   'connector-substack',
   'connector-slack',
+  'connector-social',
 ]
 
 describe.each(CONNECTORS)('install shipped %s', plugin => {

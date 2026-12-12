@@ -51,6 +51,11 @@
       "description": "Read one Slack channel thread from its permalink"
     },
     {
+      "name": "connector-social",
+      "source": "./plugins/connector-social",
+      "description": "Capture published posts from a managed Facebook Page"
+    },
+    {
       "name": "projects-editorial",
       "source": "./plugins/projects-editorial",
       "description": "Gilberto editorial project workflows (LinkedIn engagement ingest)"
