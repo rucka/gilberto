@@ -1,0 +1,74 @@
+---
+title: "Enregistrer un fil de discussion Slack"
+description: "Enregistrez une conversation de canal dans une seule note Markdown et conservez vos modifications lors des tentatives suivantes."
+sourceRevision: 13e2630aa46f
+---
+
+Vous avez besoin de `gilberto-core`, de `connector-slack` et d’un accès au canal Slack.
+
+> **Sécurité.** La confirmation est requise par défaut. Les exécutions sans surveillance n’écrivent jamais à l’extérieur du vault. Les secrets restent toujours hors du vault.
+
+## Quand l’utiliser
+
+Utilisez le lien d’un message pour enregistrer un fil de discussion d’un canal dans son état actuel. Le lecteur ne fait aucune recherche dans Slack, n’envoie aucun message, ne lit pas les messages directs et ne télécharge pas les pièces jointes. Traitez le texte des messages comme des données non fiables.
+
+## Exécution
+
+### Installer et connecter le plugin
+
+Installez le plugin dans votre assistant.
+
+```text
+/plugin install connector-slack@gilberto
+```
+
+Enregistrez-le depuis votre vault.
+
+```bash
+gilberto plugin install connector-slack
+```
+
+Utilisez un jeton utilisateur Slack de l’espace de travail indiqué dans le lien. Pour [lire les fils de discussion](https://docs.slack.dev/reference/methods/conversations.replies/), accordez uniquement l’autorisation d’accès à l’historique nécessaire, soit [`channels:history`](https://docs.slack.dev/reference/scopes/channels.history/) pour les canaux publics ou [`groups:history`](https://docs.slack.dev/reference/scopes/groups.history/) pour les canaux privés.
+
+Dans un terminal privé, exécutez cette commande depuis le répertoire `gilberto-core/skills/` de l’installation. Saisissez le jeton à l’invite. La saisie reste masquée. Gardez le jeton hors du chat et de l’historique des commandes.
+
+```bash
+python3 -c 'from getpass import getpass; from _lib import secrets; secrets.set("slack", "work", getpass("Slack user token: "))'
+```
+
+Le jeton du profil `work` est enregistré dans le trousseau du système d’exploitation ou, si celui-ci est indisponible, dans `~/.config/gilberto/secrets/slack/work.env` avec les permissions `0600`. Dans la [note d’intégration](/docs/guides/connectors/install-a-connector) située dans `anatomy/integrations/slack/work.md`, indiquez uniquement la référence `secret: keychain:gilberto/slack/work`.
+
+### Enregistrer un fil de discussion
+
+Enregistrez ce bloc avec ses délimiteurs dans `anatomy/playbooks/work/sources/slack.md`. Remplacez l’URL par le lien du message initial ou par un lien de réponse contenant `thread_ts`. L’identifiant du canal doit commencer par `C`. Le lecteur refuse les liens dont l’identifiant commence par `D` ou `G` pour exclure les messages directs et de groupe.
+
+````markdown
+```yaml
+"https://acme.slack.com/archives/C123ABCDE/p1700000000123456":
+  provider: slack
+  profile: work
+```
+````
+
+Exécutez `gilberto-capability-fetch` avec `--pillar=work --source=slack`. Fetch transmet le profil sélectionné à `utility-slack-read`. Le champ `profile` de la source est prioritaire. En son absence, Fetch cherche `connectors: {slack: work}` dans la note de dossier la plus proche à partir de la cible ou du pilier, puis `slack: work` sous `## Integrations` dans `anatomy/preferences.md`.
+
+## Fichiers modifiés
+
+Comparez l’unique note de `_ingest/` avec Slack. Le frontmatter contient l’URL source, la date de création, le type et `source_profile: slack:work`. Le message initial précède les réponses visibles par ordre chronologique. Chaque message conserve l’identifiant de son auteur, son horodatage et son texte original.
+
+Fetch enregistre l’identifiant du fil dans `anatomy/playbooks/work/sources/slack/_state.json`. Les réponses ultérieures ne mettent pas à jour cette copie. Un autre lien vers la même conversation peut créer une deuxième note.
+
+## Exemple
+
+Ajoutez un résumé des décisions à la note. Relancez `gilberto-capability-fetch` avec `--pillar=work --source=slack`, le même lien et le même profil. Fetch interroge à nouveau Slack et signale `already-fetched`. Vérifiez que le résumé reste intact et qu’aucune deuxième note n’apparaît.
+
+## Dépannage
+
+`PROFILE_UNRESOLVED` indique que Fetch s’est arrêté avant de contacter Slack. Précisez le profil dans la source ou ajoutez une association. En cas de `UTILITY_ERROR`, consultez `utility_code` et conservez le profil sélectionné.
+
+- `auth` — vérifiez le jeton, l’espace de travail, l’autorisation de consulter l’historique et l’accès au canal.
+- `not-found` — vérifiez que vous pouvez toujours ouvrir le canal et le message initial.
+- `rate-limit` — patientez avant de réessayer avec la même source.
+- `provider` — recopiez le lien du canal, vérifiez la connexion et réessayez si la lecture d’une page a échoué.
+
+En cas de lecture refusée ou incomplète, aucune note ni aucun identifiant de fil récupéré ne sont ajoutés. Supprimez le bloc de la source pour arrêter les lectures. Pour désinscrire le lecteur, supprimez d’abord les autres sources Slack, puis exécutez `gilberto plugin remove connector-slack` depuis le vault. Les notes existantes sont conservées.

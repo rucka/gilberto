@@ -1,0 +1,74 @@
+---
+title: "Einen Slack-Thread erfassen"
+description: "Speichere einen Gesprächsverlauf aus einem Channel in einer einzigen Markdown-Notiz. Deine Änderungen bleiben bei erneuter Erfassung erhalten."
+sourceRevision: 13e2630aa46f
+---
+
+Du benötigst `gilberto-core`, `connector-slack` und Zugriff auf den Slack-Channel.
+
+> **Sicherheit.** Standardmäßig ist eine Bestätigung erforderlich. Unbeaufsichtigte Läufe schreiben nie in externe Dienste. Zugangsdaten gehören nie in den Vault.
+
+## Wann du das brauchst
+
+Über den Link zu einer Nachricht kannst du den aktuellen Stand eines Threads in einem Channel speichern. Der Konnektor durchsucht Slack nicht, sendet keine Nachrichten, liest keine Direktnachrichten und lädt keine Anhänge herunter. Behandle den Nachrichtentext als nicht vertrauenswürdige Daten.
+
+## Ausführen
+
+### Plugin installieren und verbinden
+
+Installiere das Plugin in deinem Assistenten.
+
+```text
+/plugin install connector-slack@gilberto
+```
+
+Registriere es dann aus deinem Vault heraus.
+
+```bash
+gilberto plugin install connector-slack
+```
+
+Verwende ein Slack-Benutzertoken für den im Link angegebenen Workspace. Erteile zum [Lesen von Threads](https://docs.slack.dev/reference/methods/conversations.replies/) nur die nötige Berechtigung für den Nachrichtenverlauf, also [`channels:history`](https://docs.slack.dev/reference/scopes/channels.history/) für öffentliche oder [`groups:history`](https://docs.slack.dev/reference/scopes/groups.history/) für private Channels.
+
+Öffne ein privates Terminal und führe diesen Befehl im Installationsverzeichnis `gilberto-core/skills/` aus. Gib das Token erst auf Aufforderung ein. Die Eingabe bleibt unsichtbar. Halte das Token aus dem Chat und dem Befehlsverlauf heraus.
+
+```bash
+python3 -c 'from getpass import getpass; from _lib import secrets; secrets.set("slack", "work", getpass("Slack user token: "))'
+```
+
+Das Token für das Profil `work` wird im Schlüsselbund des Betriebssystems gespeichert. Ist dieser nicht verfügbar, landet es in `~/.config/gilberto/secrets/slack/work.env` mit den Zugriffsrechten `0600`. Trage in die [Integrationsnotiz](/docs/guides/connectors/install-a-connector) unter `anatomy/integrations/slack/work.md` nur den Verweis `secret: keychain:gilberto/slack/work` ein.
+
+### Einen Thread erfassen
+
+Speichere diesen Block samt Begrenzungszeichen in `anatomy/playbooks/work/sources/slack.md`. Ersetze die URL durch den Link zur ersten Nachricht oder einen Antwortlink mit `thread_ts`. Die Channel-ID muss mit `C` beginnen. Der Konnektor lehnt Links mit den Präfixen `D` und `G` ab, um Direkt- und Gruppennachrichten auszuschließen.
+
+````markdown
+```yaml
+"https://acme.slack.com/archives/C123ABCDE/p1700000000123456":
+  provider: slack
+  profile: work
+```
+````
+
+Führe `gilberto-capability-fetch` mit `--pillar=work --source=slack` aus. Fetch übergibt das ausgewählte Profil an `utility-slack-read`. Das Feld `profile` der Quelle hat Vorrang. Fehlt es, sucht Fetch vom Ziel oder vom Pillar aus in der nächstgelegenen Ordnernotiz nach `connectors: {slack: work}` und dann in `anatomy/preferences.md` unter `## Integrations` nach `slack: work`.
+
+## Was geschrieben wird
+
+Vergleiche die einzelne Notiz in `_ingest/` mit Slack. Im Frontmatter stehen die Quell-URL, das Erstellungsdatum, der Typ und `source_profile: slack:work`. Auf die erste Nachricht folgen alle sichtbaren Antworten in zeitlicher Reihenfolge, jeweils mit Autoren-ID, Zeitstempel und Originaltext.
+
+Fetch speichert die Thread-ID in `anatomy/playbooks/work/sources/slack/_state.json`. Spätere Antworten ändern die gespeicherte Momentaufnahme nicht. Ein anderer Link zum selben Gespräch kann eine zweite Notiz erzeugen.
+
+## Beispiel
+
+Fasse die Entscheidungen in der Notiz zusammen. Führe `gilberto-capability-fetch` erneut mit `--pillar=work --source=slack`, demselben Link und demselben Profil aus. Fetch fragt Slack erneut ab und meldet `already-fetched`. Prüfe, ob deine Zusammenfassung unverändert ist und keine zweite Notiz vorliegt.
+
+## Fehlerbehebung
+
+Bei `PROFILE_UNRESOLVED` hat Fetch vor der Verbindung zu Slack abgebrochen. Gib das Profil in der Quelle an oder füge eine Zuordnung hinzu. Prüfe bei `UTILITY_ERROR` den Wert von `utility_code` und behalte das gewählte Profil bei.
+
+- `auth` — prüfe Token, Workspace, Berechtigung für den Nachrichtenverlauf und Zugriff auf den Channel.
+- `not-found` — prüfe, ob du den Channel und die erste Nachricht noch öffnen kannst.
+- `rate-limit` — warte, bevor du es mit derselben Quelle erneut versuchst.
+- `provider` — kopiere den Channel-Link erneut, prüfe die Verbindung und wiederhole den Abruf, falls eine Seite fehlt.
+
+Bei verweigertem oder unvollständigem Abruf entstehen weder eine Notiz noch ein Eintrag für die abgerufene ID. Entferne den Quellenblock, um weitere Abrufe zu stoppen. Um den Konnektor abzumelden, entferne zuerst alle übrigen Slack-Quellen und führe dann im Vault `gilberto plugin remove connector-slack` aus. Vorhandene Notizen bleiben erhalten.

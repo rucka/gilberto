@@ -1,7 +1,7 @@
 ---
 title: "Conectores"
 description: "Conecta servicios multimedia, navegadores, Slack y Google."
-sourceRevision: 2faa45798ef7
+sourceRevision: 8fa70a30008e
 ---
 
 > **Seguridad.** Se pide confirmación por defecto. Las ejecuciones sin supervisión nunca escriben fuera. Los secretos quedan fuera del vault.
@@ -15,6 +15,7 @@ Para entender cómo funciona un conector, consulta el [concepto](/docs/concepts/
 - [Importar un documento de Internxt Drive](/docs/guides/connectors/internxt)
 - [Actualizar la agenda de Journey desde CalDAV](https://github.com/rucka/gilberto/blob/main/plugins/connector-caldav/skills/utility-caldav-read/SKILL.md)
 - [Capturar publicaciones públicas de Substack](/docs/guides/connectors/substack)
+- [Capturar un hilo de Slack](/docs/guides/connectors/slack)
 
 ## Estado
 
@@ -27,10 +28,10 @@ Para entender cómo funciona un conector, consulta el [concepto](/docs/concepts/
 | `connector-substack` | Disponible, consulta [configuración](/docs/guides/connectors/substack) |
 | `connector-github` | Disponible (`utility-github-read`) |
 | `connector-google` | Disponible — [Google Calendar](/docs/guides/connectors/google-calendar) |
+| `connector-slack` | Disponible, consulta [configuración](/docs/guides/connectors/slack) |
 | Gmail | **Previsto** ([#5](https://github.com/rucka/gilberto/issues/5)) |
 | Google Drive | **Previsto** |
-| `connector-slack` (lectura y envío) | **Previsto** ([#64](https://github.com/rucka/gilberto/issues/64)) |
 | `connector-notion` | **Previsto** ([#65](https://github.com/rucka/gilberto/issues/65)) |
 | `connector-messaging` (Telegram, WhatsApp Business) | **Previsto** ([#67](https://github.com/rucka/gilberto/issues/67)) |
 
-Los conectores previstos aún no tienen guía de configuración. El flujo ACT para [Slack](/docs/guides/act/send-a-slack-message) y [Gmail](/docs/guides/act/draft-a-gmail) está disponible a la espera de sus utilidades.
+ACT puede planificar [mensajes de Slack](/docs/guides/act/send-a-slack-message) y [borradores de Gmail](/docs/guides/act/draft-a-gmail). Las utilidades que ejecutan estas acciones están **previstas**.

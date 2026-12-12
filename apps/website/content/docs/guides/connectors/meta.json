@@ -1,4 +1,12 @@
 {
   "title": "Connectors",
-  "pages": ["install-a-connector", "media", "browser", "internxt", "substack", "google-calendar"]
+  "pages": [
+    "install-a-connector",
+    "media",
+    "browser",
+    "internxt",
+    "substack",
+    "slack",
+    "google-calendar"
+  ]
 }

@@ -17,6 +17,7 @@ const CONNECTORS = [
   'browser',
   'internxt',
   'substack',
+  'slack',
   'google-calendar',
 ]
 const OPERATIONS = ['cadences-and-hooks', 'scopes', 'secrets-migration']
@@ -24,7 +25,6 @@ const OPERATIONS = ['cadences-and-hooks', 'scopes', 'secrets-migration']
 const PLANNED: Record<string, number> = { 'utility-slack-send': 64, 'utility-gmail-write': 5 }
 /** connector plugins documented as Planned (issue per plugin); absent from plugins/ today */
 const PLANNED_PLUGINS: Record<string, number> = {
-  'connector-slack': 64,
   'connector-notion': 65,
   'connector-messaging': 67,
 }
@@ -147,6 +147,15 @@ describe('act, connectors and operations guides: content (AC-3, AC-4, AC-5, AC-6
     for (const c of Object.keys(PLANNED_PLUGINS)) expect(plugins(), c).not.toContain(c)
   })
 
+  it('ships Slack thread capture through the registered reader', () => {
+    expect(pluginOf('utility-slack-read')).toBe('connector-slack')
+    const slack = page('connectors', 'slack')
+    expect(slack).toMatch(/^Requires: .*`connector-slack`/m)
+    expect(slack).toContain('utility-slack-read')
+    expect(slack).toContain('gilberto-capability-fetch')
+    expect(index('connectors')).toMatch(/^\| `connector-slack`.*\| Shipped/m)
+  })
+
   it('every mention of a planned utility sits in a paragraph with its Planned flag, anywhere in these guides', () => {
     for (const [g, p] of NEW_PAGES)
       for (const block of page(g, p).split(/\n\s*\n/))
@@ -201,6 +210,7 @@ describe('act, connectors and operations guides: content (AC-3, AC-4, AC-5, AC-6
       ['connectors', 'browser'],
       ['connectors', 'internxt'],
       ['connectors', 'substack'],
+      ['connectors', 'slack'],
       ['connectors', 'google-calendar'],
       ['capture', 'browse-a-site'],
       ['capture', 'youtube-and-video'],

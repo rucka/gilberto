@@ -11,7 +11,7 @@ Requires: `gilberto-core`.
 
 - You want gilberto to post a message to a channel or thread after you approve the exact text, through `gilberto-process-act`.
 
-**Planned**: the sending utility `utility-slack-send` ships with `connector-slack` ([#64](https://github.com/rucka/gilberto/issues/64)). The ACT flow below is shipped and tested; until the plugin exists, `UTILITY_NOT_FOUND` is the expected result of a run.
+**Planned** — `utility-slack-send` is unavailable. The shipped `connector-slack` supports [thread capture](/docs/guides/connectors/slack) only ([#64](https://github.com/rucka/gilberto/issues/64)). ACT can plan a send, but a confirmed run returns `UTILITY_NOT_FOUND`.
 
 ## Run
 
