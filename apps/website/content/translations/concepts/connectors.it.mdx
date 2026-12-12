@@ -1,12 +1,12 @@
 ---
 title: "Connettori"
 description: "Plugin facoltativi per famiglia di fornitori, con un contratto comune per le utility."
-sourceRevision: 306370b98afe
+sourceRevision: 30a29cacca60
 ---
 
 I connettori collegano Gilberto ai servizi esterni tramite plugin facoltativi. Installa quello del fornitore e configura un account per dare al vault accesso al servizio.
 
-- **Plugin per famiglia di fornitori** con autenticazione condivisa. Sono disponibili `connector-media` (lettura e trascrizione da YouTube) e `connector-browser`. Sono **previsti** `connector-google` ([#27](https://github.com/rucka/gilberto/issues/27)) e `connector-slack` ([#64](https://github.com/rucka/gilberto/issues/64)). Notion, GitHub, messaggistica e social arriveranno dopo la v1.
+- **Plugin per famiglia di fornitori** con autenticazione condivisa. Sono disponibili `connector-media` (lettura e trascrizione da YouTube), `connector-browser` e `connector-internxt`. Sono **previsti** `connector-google` ([#27](https://github.com/rucka/gilberto/issues/27)) e `connector-slack` ([#64](https://github.com/rucka/gilberto/issues/64)). Notion, GitHub, messaggistica e social arriveranno dopo la v1.
 - **Contratto uniforme** per le skill `utility-<provider>-<op>`.
 - **Priorità alle API** ufficiali con script deterministici. I connettori MCP dell’assistente sono una soluzione di riserva.
 - **Configurazione** in `anatomy/integrations/<provider>.md`. Ogni account dichiara il proprio ambito.

@@ -1,11 +1,35 @@
 ---
-title: Documentazione
-description: Scopri il tuo secondo cervello, sul tuo filesystem.
+title: "Cos’è gilberto"
+description: "Un secondo cervello personale per l’IA, con un vault Markdown sul tuo filesystem e skill portabili."
 sourceRevision: fcca9b14870c
 ---
 
-Gilberto è un vault personale di file Markdown e JSON, gestito da skill che funzionano con il tuo assistente AI.
+gilberto è un **secondo cervello di tua proprietà**. Comprende una cartella di file Markdown e JSON (il *vault*) e una serie di skill che qualsiasi assistente IA (Claude Code, Codex, …) può eseguire con qualsiasi modello per acquisire, organizzare, recuperare e riesaminare le informazioni. Nessun backend cloud o vincolo a un fornitore.
 
-- [Per iniziare](/docs/getting-started)
+> **Stato attuale: alfa.** Sono disponibili l’installazione, le mechanic del vault, gli ambiti, il framework dei connettori e il ciclo operativo (capture, structure, surface, act, reflect, next). Sono **previsti** i processi del ciclo di vita successivi all’inizializzazione ([#25](https://github.com/rucka/gilberto/issues/25)). Ogni pagina collega le funzioni previste alla relativa issue.
+
+Inizia dalla [filosofia](/docs/concepts) per capire le ragioni e dall’[architettura](/docs/concepts/architecture) per capire il funzionamento.
+
+## Repository e vault
+
+| | Contenuto | Esecuzione |
+| --- | --- | --- |
+| **Repository** `rucka/gilberto` | solo sorgenti, CLI, pacchetto di contenuti del vault e plugin | non viene mai eseguito come istanza |
+| **Vault** `$GILBERTO_ROOT` | i tuoi dati, anatomia e `.claude/skills/` | autonomo |
+
+La CLI di `gilberto` serve solo per installare e aggiornare. Dopo l’installazione tutto funziona dal vault.
+
+## Componenti principali
+
+- **Pilastri** — `me/`, `pulse/` (salute e segnali di vita quotidiana), `projects/`, `intelligence/` (conoscenze), `journey/` (giornate e attività), più la rete trasversale `network/` (persone e aziende). Vedi [Vault](/docs/concepts/vault).
+- **Anatomia** — `anatomy/`, il manuale operativo del vault con regole di struttura, temi, tipi, modelli, playbook e preferenze. Vedi [Skill e anatomia](/docs/concepts/skills-and-anatomy).
+- **Temi** — argomenti orizzontali (`ai`, `health`, …) registrati in `anatomy/topics.md`.
+- **Ambiti** — contesti verticali facoltativi (un datore di lavoro, un’impresa). Vedi [Ambiti e temi](/docs/concepts/scopes-and-topics).
+- **Skill** — process · capability · utility · mechanic. Vedi [Catalogo delle skill](/docs/reference/skills) e [Cicli](/docs/concepts/cycles).
+- **Connettori** — plugin facoltativi per famiglia di fornitori. Sono disponibili media e browser. Sono **previsti** Google e Slack ([#27](https://github.com/rucka/gilberto/issues/27), [#64](https://github.com/rucka/gilberto/issues/64)). Vedi [Connettori](/docs/concepts/connectors).
+
+## Passi successivi
+
 - [Installazione](/docs/getting-started/install)
-- [Avvio rapido](/docs/getting-started/quickstart)
+- [Guide](/docs/guides)
+- [Una giornata con gilberto](/docs/tutorials/a-day-with-gilberto)
