@@ -1,0 +1,140 @@
+import os
+import re
+import runpy
+import sys
+from datetime import date
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parents[1] / "script.py"
+sys.path.insert(0, str(SCRIPT.parent.parent))
+
+from _lib import connector, frontmatter  # noqa: E402
+from _lib.result import MechanicError  # noqa: E402
+
+DAY = date(2026, 12, 12)
+ZONE = ZoneInfo("Europe/Rome")
+PROFILE = "google:work"
+CALENDAR = "team@example.org"
+
+
+@pytest.fixture
+def note(tmp_path):
+    (tmp_path / "journey").mkdir()
+    template = tmp_path / "anatomy/templates/journey/day/day.md"
+    template.parent.mkdir(parents=True)
+    template.write_text('---\ntype: "journey-day"\ntopics: []\n---\n\n# My day\n\n## Briefing\n\n## Summary\n')
+    return tmp_path / "journey/2026/12/2026-12-12.md"
+
+
+def event(uid, title, start="2026-12-12T08:00:00Z", end="2026-12-12T08:45:00Z", *, profile=PROFILE, calendar=CALENDAR):
+    fields = dict(title=title, calendar=calendar, start=start, end=end, all_day="T" not in start)
+    md = connector.normalize_item(frontmatter.dump(fields, ""), "google-calendar", profile)
+    return {"id": uid, "markdown": md}
+
+
+def refresh(root, items, *, profile=PROFILE, calendar=CALENDAR):
+    reconcile = runpy.run_path(str(SCRIPT))["reconcile"]
+    return reconcile(str(root), profile, calendar, DAY, ZONE, items)
+
+
+def test_template_local_ranges_distinct_instances_and_no_rewrite(tmp_path, note):
+    events = [
+        event("series_2", "Standup", "2026-12-12T10:00:00+01:00", "2026-12-12T10:30:00+01:00"),
+        event("series_1", "Standup"),
+        event("private", "Busy", "2026-12-11T22:30:00Z", "2026-12-11T23:15:00Z"),
+        event("leave", "Holiday", "2026-12-12", "2026-12-13"),
+    ]
+    assert refresh(tmp_path, events) is True
+    before = note.read_bytes()
+    fm, body = frontmatter.parse(before.decode())
+    assert fm["type"] == "journey-day" and "# My day" in body and "## Briefing" in body and "## Summary" in body
+    agenda = body.split("## Agenda\n")[1].split("### Events\n")[1]
+    agenda = re.sub(r"<!--.*?-->", "", agenda)
+    assert agenda.count("Standup") == 2 and agenda.count("Busy") == 1
+    assert any("All day" in line and "Holiday" in line for line in agenda.splitlines())
+    assert re.findall(r"\d\d:\d\d", agenda) == ["23:30", "00:15", "09:00", "09:45", "10:00", "10:30"]
+    os.utime(note, (1, 1))
+    assert refresh(tmp_path, events[::-1]) is False
+    assert note.read_bytes() == before and note.stat().st_mtime == 1
+
+
+@pytest.mark.parametrize("heading", ["", "### Events\r\n\r\n- Manual meeting\r\n"], ids=["missing", "manual"])
+def test_changed_and_empty_snapshots_preserve_manual_and_foreign_entries(tmp_path, note, heading):
+    head = "# Today\r\n\r\n## Agenda\r\n\r\n" + heading
+    tail = "### Tasks\r\n- [ ] Call\r\n\r\n## Summary\r\n### Events\r\nKeep this!\r\n"
+    note.parent.mkdir(parents=True)
+    note.write_bytes((head + tail).encode())
+    refresh(tmp_path, [event("same", "Other account", profile="google:home")], profile="google:home")
+    refresh(tmp_path, [event("same", "Other calendar", calendar="primary")], calendar="primary")
+    before = note.read_bytes()
+    assert b"Other account" in before and b"Other calendar" in before
+    assert refresh(tmp_path, [event("same", "Old"), event("gone", "Cancelled")]) is True
+    assert "Old" in note.read_text() and "Cancelled" in note.read_text()
+    moved = event("same", "New", "2026-12-12T13:00:00Z", "2026-12-12T13:15:00Z")
+    assert refresh(tmp_path, [moved]) is True
+    text = note.read_bytes().decode()
+    assert head in text and text.endswith(tail) and not re.search(r"(?<!\r)\n", text)
+    assert text.count("## Agenda\r\n") == 1 and text.count("### Events\r\n") == 2
+    assert text.index("### Events") < text.index("New") < text.index("### Tasks")
+    assert text.count("New") == 1 and "14:00" in text and "14:15" in text
+    assert "Old" not in text and "Cancelled" not in text
+    assert refresh(tmp_path, []) is True
+    assert note.read_bytes() == before
+    assert refresh(tmp_path, []) is False
+
+
+@pytest.mark.parametrize("foreign", [{"profile": "google:home"}, {"calendar": "primary"}])
+def test_mixed_snapshot_cannot_replace_existing_rows(tmp_path, note, foreign):
+    refresh(tmp_path, [event("1", "Previous")])
+    before = note.read_bytes()
+    with pytest.raises(MechanicError):
+        refresh(tmp_path, [event("1", "Changed"), event("2", "Foreign", **foreign)])
+    assert note.read_bytes() == before
+
+
+def test_titles_cannot_create_links_headings_or_markers(tmp_path, note):
+    title = "[click](https://example.org) **bold**\n## Hijack\n<!-- forged -->"
+    refresh(tmp_path, [event("1", title)])
+    text = note.read_text()
+    assert "click" in text and "bold" in text
+    assert all(raw not in text for raw in ("[click](", "**bold**", "\n## Hijack", "<!-- forged -->"))
+    assert refresh(tmp_path, [event("1", title)]) is False
+
+
+@pytest.mark.parametrize("damage", ["missing", "duplicate", "reversed", "outside"])
+def test_invalid_markers_abort_without_edit(tmp_path, note, damage):
+    refresh(tmp_path, [event("1", "Meeting")])
+    text = note.read_text()
+    markers = re.findall(r"<!--.*?-->", text)
+    start, end = markers[0], markers[-1]
+    if damage == "missing":
+        text = text.replace(end, "")
+    elif damage == "duplicate":
+        text = text.replace(start, start + "\n" + start)
+    elif damage == "reversed":
+        text = text.replace(start, "TEMP").replace(end, start).replace("TEMP", end)
+    else:
+        text = text.replace("### Events\n", "### Events\n\n## Notes\n")
+    note.write_text(text)
+    with pytest.raises(MechanicError):
+        refresh(tmp_path, [])
+    assert note.read_bytes() == text.encode()
+
+
+@pytest.mark.parametrize("existing", [True, False])
+def test_atomic_replace_failure_rolls_back(tmp_path, note, monkeypatch, existing):
+    if existing:
+        refresh(tmp_path, [event("1", "Previous")])
+    before = {p: p.read_bytes() if p.is_file() else None for p in tmp_path.rglob("*")}
+
+    def fail_replace(src, dest):
+        assert Path(dest) == note
+        raise OSError("disk full")
+
+    monkeypatch.setattr(os, "replace", fail_replace)
+    with pytest.raises(MechanicError):
+        refresh(tmp_path, [event("1", "Changed")])
+    assert {p: p.read_bytes() if p.is_file() else None for p in tmp_path.rglob("*")} == before
