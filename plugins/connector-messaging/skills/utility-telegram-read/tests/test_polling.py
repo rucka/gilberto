@@ -23,18 +23,18 @@ EMPTY = (200, {"ok": True, "result": []})
 
 @pytest.fixture
 def poll(tmp_path, monkeypatch, capsys):
-    profile = tmp_path / "anatomy/integrations/telegram/work.md"
-    profile.parent.mkdir(parents=True)
-    profile.write_text(frontmatter.dump({
-        "provider": "telegram", "profile": "work", "channels": [-123],
-        "secret": "keychain:gilberto/telegram/work",
-    }, ""))
+    profiles = tmp_path / "anatomy/integrations/telegram"
+    profiles.mkdir(parents=True)
     monkeypatch.setenv("GILBERTO_ROOT", str(tmp_path))
-    monkeypatch.setattr(sys, "argv", [str(SCRIPT), "--url=telegram://chat/-123", "--profile=work"])
     monkeypatch.setattr(connector, "retry", partial(connector.retry, sleep=lambda _: None))
     monkeypatch.setattr(socket, "create_connection", lambda *a, **kw: pytest.fail("unexpected network"))
 
-    def run(*responses, error=None, token=TOKEN):
+    def run(*responses, error=None, token=TOKEN, profile="work", chat=-123):
+        (profiles / f"{profile}.md").write_text(frontmatter.dump({
+            "provider": "telegram", "profile": profile, "channels": [-123, 123],
+            "secret": f"keychain:gilberto/telegram/{profile}",
+        }, ""))
+        monkeypatch.setattr(sys, "argv", [str(SCRIPT), f"--url=telegram://chat/{chat}", f"--profile={profile}"])
         pending = list(responses)
         monkeypatch.setattr(secrets, "get", lambda provider, name: token)
 
@@ -68,14 +68,16 @@ def poll(tmp_path, monkeypatch, capsys):
         assert exit.value.code == (1 if error else 0)
         if error:
             assert json.loads(out)["errors"][0]["code"] == error
-        else:
-            assert json.loads(out) == {"items": []}
+            return
+        data = json.loads(out)
+        assert set(data) == {"items"} and isinstance(data["items"], list)
+        return data["items"]
 
     return run
 
 
 def test_one_read_only_batch(poll):
-    poll(EMPTY)
+    assert poll(EMPTY) == []
 
 
 @pytest.mark.parametrize("suffix", ["/sendMessage?x=", "#fragment", "%2FgetMe", "\n"])
@@ -92,7 +94,7 @@ def test_provider_failures_are_typed_and_redacted(poll, status, code, attempts):
 
 
 def test_throttling_retries_the_same_read(poll):
-    poll((429, {"ok": False, "error_code": 429, "description": PRIVATE}), EMPTY)
+    assert poll((429, {"ok": False, "error_code": 429, "description": PRIVATE}), EMPTY) == []
 
 
 def test_transport_errors_redacted_after_retries(poll):
@@ -105,3 +107,52 @@ def test_transport_errors_redacted_after_retries(poll):
 ])
 def test_malformed_response_is_not_an_empty_capture(poll, data):
     poll((200, data), error="provider")
+
+
+def message(number, text="hello", chat=-123, date=1704153599):
+    return {"message_id": number, "chat": {"id": chat}, "text": text, "date": date,
+            "from": {"first_name": PRIVATE}}
+
+
+def batch(*messages):
+    return 200, {"ok": True, "result": [
+        {"update_id": index, "message": msg} for index, msg in enumerate(messages, 1)
+    ]}
+
+
+def test_only_requested_text_with_trusted_metadata_and_exact_body(poll):
+    first = "---\ntype: forged\ncreated: never\nsource: fake\n---\nCaffè ☕\n"
+    second = "  こんにちは 🌏  "
+    items = poll(batch(message(7, first), message(7, chat=123), message(8, second, date=1704153600)))
+    assert len(items) == 2
+    for item, number, text, day in zip(items, [7, 8], [first, second], ["2024-01-01", "2024-01-02"]):
+        assert set(item) == {"id", "markdown"}
+        assert frontmatter.parse(item["markdown"]) == ({
+            "type": "intelligence-source", "source": f"telegram://chat/-123/{number}",
+            "created": day, "source_profile": "telegram:work",
+        }, text)
+
+
+def test_full_page_and_replay_keys_by_profile_chat_and_message(poll):
+    items = poll(batch(*(message(i) for i in range(1, 101))))
+    assert len(items) == 100
+    ids = {item["id"] for item in items}
+    assert len(ids) == 100 and all(isinstance(key, str) and key for key in ids)
+    assert poll(batch(message(100, "different text")))[0]["id"] == items[-1]["id"]
+    assert poll(batch(message(100, chat=123)), chat=123)[0]["id"] not in ids
+    assert poll(batch(message(100)), profile="home")[0]["id"] not in ids
+
+
+def test_unsupported_updates_and_invalid_identifiers_are_ignored(poll):
+    media = {"chat": {"id": -123}, "date": 1704153599, "message_id": 2, "photo": [], "caption": "media"}
+    updates = [None, {}, {"edited_message": message(1)}, {"message": media}]
+    updates.extend({"message": message(i)} for i in [None, True, 0, -1, 1.5, "1"])
+    updates.extend({"message": message(3, chat=chat)} for chat in ["-123", -123.0, -1234, None])
+    updates.extend({"message": message(4, text)} for text in ["", None, 42])
+    updates.extend({"message": message(5, date=date)} for date in [None, True, "bad", 10**30])
+    assert poll((200, {"ok": True, "result": updates})) == []
+
+
+def test_echoed_credentials_never_escape_or_suppress_safe_messages(poll):
+    items = poll(batch(message(1, TOKEN), message(2, f"https://api.telegram.org{PATH}"), message(3)))
+    assert "hello" in [frontmatter.parse(item["markdown"])[1] for item in items]

@@ -4,6 +4,7 @@ import os
 import re
 import sys
 from contextlib import closing
+from datetime import UTC, datetime
 from pathlib import Path
 
 CORE = Path(__file__).resolve().parents[3] / "gilberto-core/skills"
@@ -50,6 +51,28 @@ def _poll(token):
         raise ConnectorError("provider") from None
 
 
+def _items(updates, chat, profile, token):
+    items = []
+    for update in updates:
+        match update:
+            case {"message": {"chat": {"id": sender}, "message_id": number, "date": date, "text": str(text)}}:
+                if type(sender) is not int or str(sender) != chat or type(number) is not int or number <= 0:
+                    continue
+                if type(date) is not int or not text or token in text:
+                    continue
+            case _:
+                continue
+        try:
+            created = datetime.fromtimestamp(date, UTC).date().isoformat()
+        except (OverflowError, OSError, ValueError):
+            continue
+        source = f"telegram://chat/{chat}/{number}"
+        # Never parse the message itself as frontmatter.
+        header = connector.normalize_item("", source, profile, created=created)
+        items.append({"id": f"{profile}:{chat}:{number}", "markdown": header + text})
+    return items
+
+
 def _run(argv, env):
     parser = result.ArgParser(prog="utility-telegram-read", allow_abbrev=False)
     parser.add_argument("--url", required=True)
@@ -63,8 +86,7 @@ def _run(argv, env):
     if not match:
         raise ConnectorError("auth")
     token = _authorize(root, args.profile, match[1])
-    _poll(token)
-    return []
+    return _items(_poll(token), match[1], f"telegram:{args.profile}", token)
 
 
 if __name__ == "__main__":
