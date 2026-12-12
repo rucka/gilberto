@@ -1,5 +1,6 @@
 import json
 import re
+import shutil
 import subprocess
 import sys
 from datetime import datetime
@@ -83,6 +84,15 @@ def vault(tmp_path):
         key = secrets / f"{name}.env"
         key.write_text(f'GILBERTO_SECRET="rk_test_{name}"\n')
         key.chmod(0o600)
+    # Separate installs force Fetch to locate Stripe through the plugin registry.
+    ignore = shutil.ignore_patterns("tests", "__pycache__")
+    for skill in ("_lib", FETCH.name):
+        shutil.copytree(FETCH.parent / skill, tmp_path / "core/skills" / skill, ignore=ignore)
+    plugin = tmp_path / "stripe"
+    shutil.copytree(PLUGINS / "connector-stripe", plugin, ignore=ignore)
+    registry = tmp_path / ".claude/plugins/installed_plugins.json"
+    registry.parent.mkdir(parents=True)
+    registry.write_text(json.dumps({"plugins": {"connector-stripe@gilberto": [{"installPath": str(plugin)}]}}))
     (tmp_path / "sitecustomize.py").write_text(STUB)
     return root
 
@@ -99,7 +109,7 @@ def fetch(vault, *replies, account="work", now=START + WEEK, error=None):
            "GILBERTO_UNATTENDED": "1", "REPLIES": json.dumps(replies), "ACCOUNT": account, "NOW": str(now)}
     before = snapshot(vault)
     result = subprocess.run(
-        [sys.executable, FETCH / "script.py", "--source=stripe"],
+        [sys.executable, home / "core/skills" / FETCH.name / "script.py", "--pillar=projects", "--source=stripe"],
         env=env, text=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=15,
     )
     after = snapshot(vault)

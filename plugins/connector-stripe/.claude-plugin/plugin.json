@@ -1,0 +1,7 @@
+{
+  "name": "connector-stripe",
+  "description": "Read weekly net payment proceeds by currency from Stripe through Fetch.",
+  "author": { "name": "rucka" },
+  "skills": ["./skills/utility-stripe-read"],
+  "gilberto": { "kind": "connector" }
+}
