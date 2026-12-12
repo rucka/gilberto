@@ -15,6 +15,7 @@ ITEM = {"id": "page", "markdown": "---\ntype: reference\n---\nSummary\n"}
 def capture(fetch, source, utility):
     source("intelligence", "core", block(URL, provider="wiki"))
     utility(READER, [ITEM])
+    (Path(utility.path) / READER / "SKILL.md").write_text('---\nmetadata: {"scoped-markdown": "true"}\n---\n')
     anatomy = fetch.root / "anatomy"
     profiles = anatomy / "integrations/wiki"
     profiles.mkdir(parents=True)

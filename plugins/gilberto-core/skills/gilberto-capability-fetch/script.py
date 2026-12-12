@@ -145,6 +145,15 @@ def _fallback(entry, integration):
     return value
 
 
+def _supports_scoped_markdown(path):
+    try:
+        with open(os.path.join(os.path.dirname(path), "SKILL.md"), encoding="utf-8") as f:
+            metadata = frontmatter.parse(f.read())[0].get("metadata")
+    except (OSError, UnicodeError):
+        return False
+    return isinstance(metadata, dict) and metadata.get("scoped-markdown") == "true"
+
+
 def _run_utility(name, path, root, entry, env, profile):
     argv = [sys.executable, path, f"--url={entry['url']}"] + ([f"--profile={profile}"] if profile else [])
     bad = lambda **x: MechanicError("UTILITY_ERROR", utility=name, **x)
@@ -196,6 +205,8 @@ def dispatch(root, entry, env):
             raise unresolved
         binding = integrations.resolve_scope(root, key, profile) if profile and integration else None
         entry["_scope"] = binding["scope"] if binding else None
+        if binding and not _supports_scoped_markdown(path):
+            raise MechanicError("UTILITY_ERROR", utility=name, reason="install a scoped Markdown reader")
         items = _run_utility(name, path, root, entry, env, profile)
         for item in items:
             if binding:

@@ -1,5 +1,6 @@
 ---
 name: utility-notion-read
+metadata: {"scoped-markdown": "true"}
 description: Read one shared Notion page by URL for gilberto-capability-fetch. Return a short Markdown reference for the selected profile and scope.
 ---
 
