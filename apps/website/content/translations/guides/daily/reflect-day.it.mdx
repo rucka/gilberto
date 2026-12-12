@@ -1,0 +1,68 @@
+---
+title: "Riflessione sulla giornata"
+description: "Riassumi la giornata nella nota giornaliera e valuta le proposte di evoluzione del vault."
+sourceRevision: 04213ecf8ff8
+---
+
+## Quando usarlo
+
+- A fine giornata trasforma quanto acquisito in un breve racconto.
+- Valuta le proposte EVOLVE di gilberto basate su schemi ricorrenti nel vault.
+
+## Esecuzione
+
+L’hook SessionEnd esegue `/gilberto-process-reflect day` alla prima chiusura di sessione della giornata, una volta al giorno. Su macOS il job `com.foomakers.gilberto.reflect-day` delle 22:00 si carica solo quando esegui `activate.py` della skill reflect. Per l’avvio manuale usa questo comando.
+
+```text
+/gilberto-process-reflect day
+```
+
+Opzione `--date=YYYY-MM-DD` (oggi per impostazione predefinita). Vedi [Frequenze e hook](/docs/guides/operations/cadences-and-hooks).
+
+## Dati scritti
+
+- La nota di oggi `journey/YYYY/MM/YYYY-MM-DD.md`.
+- Nella sezione `## Summary` il testo tra i marcatori `<!-- gilberto:day-summary -->` cita ogni entità con un wikilink. Se mancano entità, riporta `_no activity_`.
+- Controllo EVOLVE. Dopo il riepilogo `gilberto-capability-anatomy-evolution-check` scrive un blocco tra i marcatori `<!-- gilberto:evolve -->` sotto `### Evolution proposals`. Propone un nuovo tema, una fonte o un playbook se uno schema ricorre almeno 3 volte negli ultimi 7 giorni (soglie in `anatomy/preferences.md` sotto `## Thresholds`).
+- Con input invariati restituisce `skipped (idempotent)`. Se è in corso un’altra esecuzione, restituisce `skipped (locked)`.
+
+## Accettare o rifiutare una proposta
+
+Ogni proposta ha due caselle nella nota giornaliera.
+
+```markdown
+- topic `vector-search` — 4 <!-- gilberto:evolve-item {...} -->
+  - [ ] accept
+  - [ ] reject
+```
+
+- Seleziona `- [x] accept`. Alla prossima esecuzione reflect crea il tema, la fonte o il playbook e sostituisce la riga con `accepted <date>`.
+- Seleziona `- [x] reject`. Alla prossima esecuzione viene aggiunta una riga `evolve-reject` sotto `## Silence` in `anatomy/preferences.md` e la proposta non si ripeterà.
+- Ignorala per lasciarla in sospeso e visibile in [Prossimo passo](/docs/guides/daily/next-step). Le selezioni vengono lette per 7 giorni.
+- Selezionando entrambe non cambia nulla.
+
+## Esempio
+
+```markdown
+## Summary
+
+<!-- gilberto:day-summary -->
+Filed two articles under [[intelligence/ai/example-feed/agents-in-the-loop|Agents in the loop]] and drafted notes for [[projects/website/website|Website]].
+<!-- /gilberto:day-summary -->
+
+<!-- gilberto:evolve -->
+### Evolution proposals
+
+- topic `vector-search` — 4
+  - [ ] accept
+  - [ ] reject
+<!-- /gilberto:evolve -->
+```
+
+## Risoluzione dei problemi
+
+- **Nessun riepilogo dopo le 22:00**. Il job non è caricato o il Mac era in stop. Esegui il comando sopra.
+- **`skipped (locked)`**. Hook e job sono partiti insieme. L’altra esecuzione completa il lavoro.
+- **`INVALID_NARRATIVE`**. Un’entità non è citata come wikilink. Riprova.
+- **`INVALID_INDEX`**. Marcatori spaiati nella nota giornaliera. Correggili a mano.
+- **L’accettazione mostra `error: <CODE>`**. La riga resta e verrà riprovata alla prossima esecuzione.
