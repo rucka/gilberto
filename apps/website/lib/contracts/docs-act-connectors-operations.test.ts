@@ -11,7 +11,14 @@ const ACT = [
   'translate-and-humanize',
   'follow-ups',
 ]
-const CONNECTORS = ['install-a-connector', 'media', 'browser', 'internxt', 'google-calendar']
+const CONNECTORS = [
+  'install-a-connector',
+  'media',
+  'browser',
+  'internxt',
+  'substack',
+  'google-calendar',
+]
 const OPERATIONS = ['cadences-and-hooks', 'scopes', 'secrets-migration']
 /** utilities documented as Planned: absent from plugins/ today; when one ships this contract flips */
 const PLANNED: Record<string, number> = { 'utility-slack-send': 64, 'utility-gmail-write': 5 }
@@ -189,6 +196,7 @@ describe('act, connectors and operations guides: content (AC-3, AC-4, AC-5, AC-6
       ['connectors', 'media'],
       ['connectors', 'browser'],
       ['connectors', 'internxt'],
+      ['connectors', 'substack'],
       ['connectors', 'google-calendar'],
       ['capture', 'browse-a-site'],
       ['capture', 'youtube-and-video'],
