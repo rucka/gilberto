@@ -1,4 +1,5 @@
 import json
+import runpy
 from pathlib import Path
 
 import pytest
@@ -122,3 +123,18 @@ def test_scoped_path_writer_rejected_before_launch(capture, fetch, utility, tree
     assert error["code"] == "UTILITY_ERROR" and error["profile"] == "team"
     assert tree(fetch.root) == before
     assert not (reader / "args.json").exists()
+
+
+@pytest.mark.parametrize("layout, target", [("tag", "folder"), ("folder", "tag")])
+def test_replay_reports_edited_ingest_after_scope_move(capture, fetch, tree, layout, target):
+    capture.configure(layout=layout)
+    [rel] = capture()[1]["written"]
+    path = fetch.root / rel
+    path.write_bytes(path.read_bytes() + b"Local edits\r\n")
+    move = Path(__file__).resolve().parents[2] / "mechanic-scope-move/script.py"
+    runpy.run_path(str(move))["_run"](["--slug=work", f"--to={target}"], {"GILBERTO_ROOT": str(fetch.root)})
+    before = tree(fetch.root)
+    code, out, _ = capture()
+    assert code == 0 and out["written"] == []
+    assert out["skipped"] == [{"path": rel, "reason": "already-fetched"}]
+    assert path.read_bytes().endswith(b"Local edits\r\n") and tree(fetch.root) == before
