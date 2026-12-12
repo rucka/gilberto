@@ -137,13 +137,14 @@ def _partial_point(text):
     if len(words) == 1:
         return text[:len(text) * 2 // 3] + "…" if len(text) > 1 else "Single character"
 
-    # Abbreviate context without dropping short modifiers or the conclusion.
+    # Shorten context before the conclusion, sparing negations and numeric values.
     context = [
         i for i, word in enumerate(words[:-1])
-        if len(word) > 3 and not re.fullmatch(r"never|cannot|\w+n['’]t", word, re.IGNORECASE)
+        if not re.search(r"\d", word)
+        and not re.fullmatch(r"no|not|non|never|cannot|\w+n['’]t", word, re.IGNORECASE)
     ]
     conclusion = words[-1].rstrip(".!?")
-    if context or len(conclusion) < 2:
+    if context or len(conclusion) < 2 or re.search(r"\d", conclusion):
         i = max(context or range(len(words) - 1), key=lambda i: len(words[i]))
         words[i] = words[i][:len(words[i]) * 2 // 3] + "…"
     else:
