@@ -102,6 +102,8 @@ First & last
 @pytest.mark.parametrize("html, expected", [
     ("<p></p>", "Summary excerpt"),
     ("<table><tr><th>A</th><th>B</th></tr><tr><td>12</td><td>34</td></tr></table>", "A\tB\n12\t34"),
+    ("<table><tr><td>12<td>34</tr></table>", "12\t34"),
+    ("<table><tr><th>A<th>B<tr><td>12<td>34</table>", "A\tB\n12\t34"),
 ])
 def test_post_text(feed, html, expected):
     run, _, _ = feed

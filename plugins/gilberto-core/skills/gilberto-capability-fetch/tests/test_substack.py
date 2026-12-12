@@ -77,6 +77,16 @@ def serve(tmp_path, *posts, host="news.substack.com", published="Mon, 02 Nov 202
     (tmp_path / host).write_text(f'<rss version="2.0"><channel>{items}</channel></rss>')
 
 
+def test_implicit_table_cells(fetch, capture, tmp_path):
+    (tmp_path / "news.substack.com").write_text("""<rss version="2.0"><channel><item>
+    <link>https://news.substack.com/p/A</link><pubDate>Mon, 02 Nov 2026 10:00:00 GMT</pubDate>
+    <description><![CDATA[<table><tr><td>12<td>34</tr></table>]]></description>
+    </item></channel></rss>""")
+    path, = capture(block(NEWS, provider="substack", profile="news"))["written"]
+    _, body = frontmatter.parse((fetch.root / path).read_text())
+    assert body.strip() == "12\t34"
+
+
 @pytest.mark.parametrize("published", ["unknown", None])
 def test_retry_after_unavailable_date(fetch, capture, tmp_path, published):
     news = block(NEWS, provider="substack", profile="news")
