@@ -77,7 +77,8 @@ def test_citations(feed):
     <item><guid isPermaLink="false">a</guid><title>Fish &amp; Chips</title><link>{POST}</link>
     <pubDate>Mon, 02 Nov 2026 10:00:00 GMT</pubDate><description>Summary</description>
     <content:encoded><![CDATA[<p>First &amp; <strong>last</strong></p>]]></content:encoded></item>
-    <item><title>Two</title><link>{POST}2</link><description>Excerpt…</description></item>
+    <item><title>Two</title><link>{POST}2</link><pubDate>Tue, 03 Nov 2026 10:00:00 GMT</pubDate>
+    <description>Excerpt…</description></item>
     <item><guid>https://news.substack.com/p/no-link</guid></item>
     <item><link>javascript:void(0)</link></item><item><link>relative</link></item>
     </channel></rss>""".encode()

@@ -67,13 +67,31 @@ def capture(fetch, source, tmp_path):
     return run
 
 
-def serve(tmp_path, *posts, host="news.substack.com"):
+def serve(tmp_path, *posts, host="news.substack.com", published="Mon, 02 Nov 2026 10:00:00 GMT"):
+    date = f"<pubDate>{published}</pubDate>" if published else ""
     items = "".join(
         f'<item><guid isPermaLink="false">{title[0]}</guid><title>{title}</title>'
-        f'<link>https://{host}/p/{title[0]}</link><pubDate>Mon, 02 Nov 2026 10:00:00 GMT</pubDate>'
+        f'<link>https://{host}/p/{title[0]}</link>{date}'
         '<description>&lt;p&gt;Excerpt&lt;/p&gt;</description></item>' for title in posts
     )
     (tmp_path / host).write_text(f'<rss version="2.0"><channel>{items}</channel></rss>')
+
+
+@pytest.mark.parametrize("published", ["unknown", None])
+def test_retry_after_unavailable_date(fetch, capture, tmp_path, published):
+    news = block(NEWS, provider="substack", profile="news")
+    state = fetch.root / "anatomy/playbooks/intelligence/sources/newsletter/_state.json"
+    serve(tmp_path, "A", published=published)
+    result = capture(news)
+    assert not result["written"] and not state.exists()
+    error, = result["errors"]
+    assert (error["code"], error["utility_code"]) == ("UTILITY_ERROR", "provider")
+
+    serve(tmp_path, "A")
+    path, = capture(news)["written"]
+    assert frontmatter.parse((fetch.root / path).read_text())[0]["created"] == "2026-11-02"
+    assert json.loads(state.read_text()) == {NEWS: {"fetched": ["A"]}}
+    assert not capture(news)["written"]
 
 
 def test_replay_and_recovery(fetch, capture, tmp_path):
