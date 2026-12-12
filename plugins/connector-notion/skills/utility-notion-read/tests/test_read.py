@@ -280,6 +280,7 @@ def test_short_reference_keeps_a_partial_decision(cli, lines, keep, omit):
     (("Use v1.2!", "v1.2"), ("Use v1.3!", "v1.3")),
     (("Pay €0.01", "€0.01"), ("Pay €0.02", "€0.02")),
     (("Pay $100 today.", "$100"), ("Pay $105 today.", "$105")),
+    (("A wins.", "A win"), ("B wins.", "B win")),
     (("Set AB?", "AB"), ("Set AC?", "AC")),
     (("Not approved.", "Not approv"), ("Budget approved.", "approved")),
     (("Non approvato.", "Non approv"), ("Budget approvato.", "approvato")),
