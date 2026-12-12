@@ -134,7 +134,9 @@ def _items(raw, profile):
             continue
         key = item.findtext("guid", "").strip() or link
         published = entry.get("published_parsed")
-        created = time.strftime("%Y-%m-%d", published) if published else None
+        if not published:
+            raise ConnectorError("provider", reason="missing or invalid publication date")
+        created = time.strftime("%Y-%m-%d", published)
         content = (entry.get("content") or [{}])[0].get("value", "")
         body = _visible_text(content) or _visible_text(entry.get("summary", ""))
         md = frontmatter.dump({"title": entry.get("title") or link}, body + "\n")
