@@ -37,6 +37,14 @@ def ranges(items):
     return [(title.strip(), fm["start"], fm["end"], fm["all_day"]) for fm, title in entries]
 
 
+@pytest.mark.parametrize("visibility", ["PRIVATE", "CONFIDENTIAL"])
+def test_hidden_title_is_never_exported(visibility):
+    items = read(calendar(event("hidden", "DTSTART:20261212T090000", "DURATION:PT1H",
+                                f"CLASS:{visibility}", "SUMMARY:Hidden title")))
+    assert ranges(items)[0][0] == "Busy"
+    assert "Hidden title" not in str(items)
+
+
 def test_local_overlap_provenance_and_order():
     from _lib.frontmatter import parse
 

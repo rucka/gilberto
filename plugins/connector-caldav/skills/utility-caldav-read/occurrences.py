@@ -51,7 +51,8 @@ def normalize(resources, day, zone, calendar, source_profile):
                 end = _local(event.end, zone)
                 all_day = not isinstance(start, datetime)
                 instant = datetime.combine(start, time.min, zone) if all_day else start
-                title = " ".join(str(event.get("SUMMARY", "")).split()) or "Busy"
+                hidden = event.get("CLASS", "").upper() in ("PRIVATE", "CONFIDENTIAL")
+                title = "Busy" if hidden else " ".join(str(event.get("SUMMARY", "")).split()) or "Busy"
                 markdown = dump({
                     "type": "calendar-event",
                     "created": day.isoformat(),

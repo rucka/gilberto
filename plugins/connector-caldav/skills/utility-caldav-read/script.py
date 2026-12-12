@@ -3,16 +3,23 @@ import base64
 import http.client
 import os
 import re
+import runpy
 import sys
 import xml.etree.ElementTree as ET
-from datetime import UTC
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
 
-CORE = Path(__file__).resolve().parents[3] / "gilberto-core/skills"
-sys.path.insert(0, os.environ.get("GILBERTO_CORE_SKILLS") or str(CORE))
-from _lib import connector, secrets
-from _lib.connector import ConnectorError
+SKILL = Path(__file__).resolve().parent
+CORE = Path(os.environ.get("GILBERTO_CORE_SKILLS") or SKILL.parents[2] / "gilberto-core/skills")
+sys.path[:0] = [str(CORE), str(SKILL)]
+try:
+    from _lib import connector, integrations, plugins, result, secrets, vault_io
+    from _lib.connector import ConnectorError
+except ImportError:
+    print('{"errors":[{"code":"provider","fix":"Set GILBERTO_CORE_SKILLS to the core skills directory."}]}')
+    sys.exit(1)
 
 LIMIT = 16 * 1024 * 1024
 DAV = "{DAV:}"
@@ -100,3 +107,60 @@ def read_calendar(url, secret_ref, start, end):
         return _snapshot(connector.retry(lambda: _report(target, headers, body)))
     except (OSError, http.client.HTTPException, ValueError, ET.ParseError, LookupError):
         raise ConnectorError("provider", fix=PROVIDER_FIX) from None
+
+
+def _configuration(root, args):
+    if any(row["plugin"] == "connector-caldav" and not row["enabled"] for row in plugins.rows(root)):
+        raise ConnectorError("provider", fix="Enable connector-caldav before reading.")
+    try:
+        profile = integrations.resolve_profile(root, args.target, "caldav", args.profile)
+        path = integrations.integration_path(root, "caldav", profile)
+        if not path:
+            raise ValueError
+    except (result.MechanicError, ValueError):
+        raise ConnectorError("profile-unresolved", fix="Select a configured CalDAV profile with --profile.") from None
+    config = integrations.validate_integration(path)
+    channels = config.get("channels")
+    ref = f"keychain:gilberto/caldav/{profile}"
+    if (config.get("provider") != "caldav" or config.get("profile") != profile
+            or config.get("secret") != ref or not isinstance(channels, list)
+            or len(channels) != 1 or not isinstance(channels[0], str)):
+        raise ConnectorError("provider", fix="Check the profile, keychain reference and single calendar URL.")
+    if args.url is not None and args.url != channels[0]:
+        raise ConnectorError("provider", fix="Use the calendar URL configured for this profile.")
+    return f"caldav:{profile}", channels[0], ref
+
+
+def _run(argv, env):
+    parser = result.ArgParser(prog="utility-caldav-read", allow_abbrev=False)
+    parser.add_argument("--refresh", action="store_true")
+    parser.add_argument("--date")
+    parser.add_argument("--timezone", default=env.get("TZ") or "UTC")
+    parser.add_argument("--target", default="journey")
+    parser.add_argument("--profile")
+    parser.add_argument("--url")
+    try:
+        from occurrences import normalize
+
+        args = parser.parse_args(argv)
+        zone = ZoneInfo(args.timezone)
+        day = date.fromisoformat(args.date) if args.date is not None else datetime.now(zone).date()
+        start = datetime.combine(day, time.min, zone)
+        root = vault_io.vault_root(env)
+        source, url, ref = _configuration(root, args)
+        resources = read_calendar(url, ref, start, start + timedelta(days=1))
+        items = normalize(resources, day, zone, url, source)
+        if args.refresh:
+            agenda = runpy.run_path(str(CORE / "gilberto-capability-journey-agenda/script.py"))
+            agenda["reconcile"](root, day, url, source, items)
+        return items
+    except ConnectorError:
+        raise
+    except ImportError:
+        raise ConnectorError("provider", fix="Install icalendar and recurring-ical-events.") from None
+    except (result.MechanicError, OSError, ValueError, LookupError, OverflowError):
+        raise ConnectorError("provider", fix="Check the date, IANA time zone, vault and integration settings.") from None
+
+
+if __name__ == "__main__":
+    sys.exit(connector.run_utility(_run, sys.argv[1:], os.environ))
