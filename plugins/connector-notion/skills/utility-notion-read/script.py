@@ -3,6 +3,7 @@ import json
 import os
 import re
 import sys
+import textwrap
 import time
 from pathlib import Path
 from urllib.parse import urlencode
@@ -11,7 +12,7 @@ from uuid import UUID
 CORE = Path(__file__).resolve().parents[3] / "gilberto-core/skills"
 sys.path.insert(0, os.environ.get("GILBERTO_CORE_SKILLS") or str(CORE))
 try:
-    from _lib import secrets
+    from _lib import connector, integrations, result, secrets, vault_io
     from _lib.connector import ConnectorError
 except ImportError:
     print(json.dumps({"errors": [{"code": "provider", "reason": "set GILBERTO_CORE_SKILLS"}]}))
@@ -27,6 +28,10 @@ PAGE_LINK = re.compile(
 SKIP = {
     "child_page", "child_database", "link_to_page", "link_preview", "bookmark",
     "file", "image", "audio", "video", "pdf", "embed",
+}
+TEXT = {
+    "paragraph", "heading_1", "heading_2", "heading_3", "bulleted_list_item",
+    "numbered_list_item", "to_do", "toggle", "quote", "callout",
 }
 
 
@@ -77,7 +82,14 @@ def _blocks(parent, token, deadline, seen):
                 continue
             if not isinstance(block[kind], dict):
                 raise ValueError
-            yield block
+            if kind in TEXT:
+                spans = block[kind]["rich_text"]
+                if not isinstance(spans, list):
+                    raise ValueError
+                text = "".join(span["plain_text"] for span in spans)
+                if token in text:
+                    raise ConnectorError("provider", reason="remove the exposed Notion token and rotate it")
+                yield {"id": block["id"], "text": text}
             if block["has_children"]:
                 yield from _blocks(key, token, deadline, seen)
         cursor = batch["next_cursor"]
@@ -89,11 +101,15 @@ def _blocks(parent, token, deadline, seen):
         query = "?" + urlencode({"start_cursor": cursor})
 
 
-def _read(url, profile):
+def _page_id(url):
     match = PAGE_LINK.fullmatch(url)
     if not match:
         raise ConnectorError("provider", reason="copy the HTTPS link to one Notion page")
-    key = UUID(match[1]).hex
+    return UUID(match[1]).hex
+
+
+def _read(url, profile):
+    key = _page_id(url)
     deadline = time.monotonic() + 115  # Fetch terminates utilities after 120 seconds.
     try:
         token = secrets.get("notion", profile)
@@ -108,3 +124,41 @@ def _read(url, profile):
         return page, list(_blocks(key, token, deadline, {key}))
     except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError, AttributeError, RecursionError):
         raise ConnectorError("provider", reason="incomplete Notion page, check the connection and retry") from None
+
+
+def _summary(blocks):
+    points = []
+    for block in blocks:
+        lead = re.split(r"(?<=[.!?])\s+|[\r\n]", block["text"].strip(), maxsplit=1)[0]
+        point = textwrap.shorten(lead, width=160, placeholder="…")
+        if point and point not in points:
+            points.append(point)
+        if len(points) == 4:
+            break
+    if not points:
+        raise ConnectorError("provider", reason="check the page contains readable text and retry")
+    # Keep page excerpts literal, even if they contain Markdown or HTML.
+    return "\n".join(f"    • {point}" for point in points)
+
+
+def _run(argv, env):
+    parser = result.ArgParser(prog="utility-notion-read", allow_abbrev=False)
+    parser.add_argument("--url", required=True)
+    parser.add_argument("--profile", required=True)
+    try:
+        args = parser.parse_args(argv)
+    except result.MechanicError:
+        raise ConnectorError("provider", reason="supply --url and --profile") from None
+    key = _page_id(args.url)
+    try:
+        root = vault_io.vault_root(env)
+        integrations.resolve_scope(root, "notion", args.profile, required=True)
+    except (result.MechanicError, OSError, ValueError):
+        raise ConnectorError("provider", reason="check GILBERTO_ROOT and bind the Notion profile to one reference scope") from None
+    _, blocks = _read(args.url, args.profile)
+    body = f"[Open in Notion]({args.url})\n\n{_summary(blocks)}\n"
+    return [{"id": key, "markdown": connector.normalize_item(body, args.url, f"notion:{args.profile}")}]
+
+
+if __name__ == "__main__":
+    sys.exit(connector.run_utility(_run, sys.argv[1:], os.environ))
