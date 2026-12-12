@@ -48,12 +48,29 @@ def _section(lines, start, stop, heading, eol):
     """Find a heading within its parent or insert it before the next section."""
     boundary = re.compile(r"^#{1,%d}[ \t]" % heading.index(" "))
     at = stop
-    for i in range(start, stop):
-        if lines[i].rstrip() == heading:
-            end = next((j for j in range(i + 1, stop) if boundary.match(lines[j])), stop)
-            return i + 1, end
-        if heading == "### Events" and boundary.match(lines[i]):
-            at = min(at, i)
+    found = None
+    i = start
+    while i < stop:
+        line = lines[i].rstrip()
+        fence = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)", line)
+        if fence and (fence[1][0] == "~" or "`" not in fence[2]):
+            close = re.compile(r" {0,3}" + fence[1] + fence[1][0] + "*")
+            end = next((j for j in range(i + 1, stop) if close.fullmatch(lines[j].rstrip())), None)
+            if end is None:  # Never append inside an unterminated example.
+                at = min(at, i)
+                break
+            i = end + 1
+            continue
+        if boundary.match(line):
+            if found is not None:
+                break
+            if line == heading:
+                found = i + 1
+            elif heading == "### Events":
+                at = min(at, i)
+        i += 1
+    if found is not None:
+        return found, i
     if at and not lines[at - 1].endswith("\n"):
         lines[at - 1] += eol
     lines[at:at] = [heading + eol, eol]
