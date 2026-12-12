@@ -328,3 +328,13 @@ def test_standalone_finds_sibling_core(vault):
                             capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=10)
     assert result.returncode == 1
     assert json.loads(result.stdout)["errors"][0]["code"] == "profile-unresolved"
+
+
+def test_quota_exhaustion_preserves_agenda_without_reauthorization(vault, calendar, monkeypatch, capsys):
+    calendar.pages = [{"items": [event("old")]}] + [HttpError(403, "quotaExceeded")] * 3
+    invoke(monkeypatch, capsys, *ARGS)
+    before = snapshot(vault)
+    result = invoke(monkeypatch, capsys, *ARGS, error="rate-limit")
+    reason = result["errors"][0]["reason"].lower()
+    assert "quota" in reason and "wait" in reason and "reauthorize" not in reason
+    assert snapshot(vault) == before
