@@ -140,3 +140,43 @@ def test_failed_atomic_commit_leaves_vault_intact(vault, existing, monkeypatch):
     with pytest.raises(ConnectorError) as err:
         refresh(vault, [event("a", "Replacement")])
     assert err.value.code == "provider" and snapshot() == before
+
+
+@pytest.mark.parametrize("opening, closing", [
+    (b"```markdown", b"```"),
+    (b"  ~~~~md", b"  ~~~~~  "),
+])
+def test_fenced_example_is_preserved_when_adding_real_headings(vault, opening, closing):
+    note = vault / NOTE
+    note.parent.mkdir(parents=True)
+    example = opening + b"\r\n## Agenda\r\n### Events\r\n" + closing + b"\r\n"
+    note.write_bytes(example)
+    items = [event("a", "Workshop")]
+    assert refresh(vault, items)
+    assert note.read_bytes().startswith(example + b"## Agenda\r\n### Events\r\n<!-- gilberto:agenda ")
+    assert refresh(vault, items) is False
+
+
+def test_fenced_boundaries_and_managed_examples_are_ignored(vault):
+    note = vault / NOTE
+    note.parent.mkdir(parents=True)
+    intro = b"## Agenda\n````md\n```\n## Notes\n````\n### Events\n"
+    note.write_bytes(intro)
+    refresh(vault, [event("a", "Original")])
+    block = note.read_bytes().removeprefix(intro)
+    assert block.startswith(b"<!-- gilberto:agenda ")
+    example = b"~~~\n### Tasks\n" + block + b"~~~\n"
+    note.write_bytes(intro + example + block)
+    refresh(vault, [event("a", "Updated")])
+    assert note.read_bytes().startswith(intro + example)
+    assert note.read_text().count("Original") == note.read_text().count("Updated") == 1
+
+
+def test_unclosed_fence_cannot_swallow_new_headings(vault):
+    note = vault / NOTE
+    note.parent.mkdir(parents=True)
+    example = b"```markdown\n## Agenda\n### Events\n"
+    note.write_bytes(example)
+    with pytest.raises(ConnectorError):
+        refresh(vault, [event("a", "Workshop")])
+    assert note.read_bytes() == example
