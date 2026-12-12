@@ -61,6 +61,11 @@
       "description": "Read issue status for a configured Linear project"
     },
     {
+      "name": "connector-email-marketing",
+      "source": "./plugins/connector-email-marketing",
+      "description": "Read lifetime performance for one completed ActiveCampaign campaign"
+    },
+    {
       "name": "projects-editorial",
       "source": "./plugins/projects-editorial",
       "description": "Gilberto editorial project workflows (LinkedIn engagement ingest)"

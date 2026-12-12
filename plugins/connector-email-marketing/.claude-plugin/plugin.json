@@ -1,0 +1,7 @@
+{
+  "name": "connector-email-marketing",
+  "description": "Read lifetime performance for one completed ActiveCampaign campaign.",
+  "author": { "name": "rucka" },
+  "skills": ["./skills/utility-email-marketing-read"],
+  "gilberto": { "kind": "connector" }
+}
