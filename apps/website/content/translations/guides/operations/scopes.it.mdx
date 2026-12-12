@@ -1,0 +1,59 @@
+---
+title: "Ambiti"
+description: "Crea un ambito, scegli cartella o tag, impostalo come privato, associa account e scegli tra riferimento e copia."
+sourceRevision: 34a0dfbee78f
+---
+
+È richiesto `gilberto-core`.
+
+> **Sicurezza.** La conferma è predefinita. Le esecuzioni senza supervisione non scrivono mai all’esterno. I segreti restano fuori dal vault.
+
+## Quando usarlo
+
+- Vuoi tenere separati i contesti (lavoro, impresa, vita privata) mantenendo unici il profilo personale, le giornate e i dati di salute.
+- Gli ambiti sono facoltativi. Senza ambiti il vault conserva tutto nei pilastri alla radice.
+
+## Esecuzione
+
+Crea l’ambito con `mechanic-forge-scope`.
+
+```bash
+python3 script.py --slug=acme --layout=folder --private --storage=reference --accounts=work
+```
+
+- Con `layout: folder` il contenuto è separato in `scopes/<slug>/` per facilitarne archiviazione ed esportazione.
+- Con `layout: tag` il contenuto resta nei pilastri alla radice con `scope: <slug>` nel frontmatter (separazione logica).
+- `--private` imposta il flag `private` nel registro per escludere l’ambito dal contesto degli altri, salvo collegamento esplicito. Il filtro a livello di processo è ancora in fase di introduzione.
+- Per `--storage`, `reference` (predefinito) conserva un riepilogo e un link alla fonte originale. `copy` salva il contenuto.
+- Associa gli account con `--accounts=<a>,<b>` e `scopes: [<slug>]` in ogni `anatomy/integrations/<provider>/<profile>.md` ([Installare un connettore](/docs/guides/connectors/install-a-connector)). L’instradamento dei contenuti recuperati verso l’ambito non è ancora disponibile.
+
+Per cambiare struttura in seguito usa `mechanic-scope-move`. L’operazione è atomica.
+
+```bash
+python3 script.py --slug=acme --to=tag
+```
+
+I wikilink funzionano tra ambiti. I link con percorso ai file spostati vengono riscritti.
+
+## Dati scritti
+
+- Una riga nella tabella `anatomy/scopes.md` (`Scope | Layout | Private | Storage mode | Accounts`), scritta per ultima.
+- Con `folder` vengono creati `scopes/<slug>/<slug>.md`, `projects/`, `intelligence/`, `journal/` e `_ingest/`.
+- `scope-move` sposta i file tra i pilastri alla radice e `scopes/<slug>/`, aggiorna `scope` nel frontmatter e riscrive i wikilink con percorso.
+- I dati personali (`me`, `network`, `pulse`, `journey`) non si spostano mai.
+
+## Esempio
+
+```text
+anatomy/scopes.md   | acme | folder | yes | reference | work |
+scopes/acme/acme.md
+scopes/acme/_ingest/
+```
+
+## Risoluzione dei problemi
+
+- **`SCOPE_EXISTS`**. Slug già registrato.
+- **`INVALID_SLUG`**, **`RESERVED_NAME`**. Usa minuscole, cifre e trattini. I nomi dei pilastri, `anatomy` e `scopes` sono riservati.
+- **`REGISTRY_NOT_FOUND`**. Manca `anatomy/scopes.md`. Inizializza prima il vault.
+- **`MOVE_CONFLICT`**. Un percorso di destinazione esiste già. Nessuno spostamento. Risolvi il conflitto e riprova.
+- **`SCOPE_NOT_FOUND`**. Registra l’ambito prima di spostarlo.

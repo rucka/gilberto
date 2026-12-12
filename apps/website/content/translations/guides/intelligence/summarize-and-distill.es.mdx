@@ -1,0 +1,62 @@
+---
+title: "Resumir y extraer"
+description: "Lee lo que entró en el vault durante un periodo y extrae afirmaciones, contradicciones y tareas."
+sourceRevision: f008ed09836a
+---
+
+Se requiere `gilberto-core`.
+
+## Cuándo usarlo
+
+- Summarize resume las novedades de intelligence de hoy, de la semana o desde una fecha. El informe y reflect lo invocan por ti.
+- Distill extrae afirmaciones y contradicciones de las notas del día y añade las tareas explícitas a tu lista.
+
+## Ejecución
+
+```text
+/gilberto-capability-intelligence-summarize
+> what did I collect since Monday?
+```
+
+```bash
+python3 script.py --since=2026-03-02 --until=2026-03-06
+```
+
+Sin fechas se usa hoy. El script selecciona las entidades creadas o actualizadas en el intervalo. La skill las lee y escribe un párrafo por tema citando cada entidad con un wikienlace.
+
+```text
+/gilberto-capability-intelligence-distill
+```
+
+```bash
+python3 script.py scan --date=2026-03-06
+python3 script.py apply --date=2026-03-06 < result.json
+```
+
+`scan` devuelve las entidades del día. La skill extrae afirmaciones, contradicciones y tareas. `apply` valida y escribe las tareas.
+
+## Datos escritos
+
+- Summarize solo devuelve texto. `gilberto-process-surface` y `gilberto-process-reflect` gestionan `## Briefing` y `## Summary`.
+- Distill solo escribe en `journey/tasks.md`, una línea por tarea `- [ ] <todo> — [[<link>|<entity>]]` (crea el archivo con `type: tasks` si falta). Devuelve afirmaciones y contradicciones a quien lo invoca.
+
+## Ejemplo
+
+```markdown
+### ai
+
+Two notes on small models: [[intelligence/ai/example-feed/small-models|small-models]] argues they win on cost,
+[[intelligence/ai/example-feed/agents-in-the-loop|agents-in-the-loop]] adds a person to confirm each step.
+```
+
+```markdown
+- [ ] Try the evaluation checklist on one agent — [[intelligence/ai/example-feed/agents-in-the-loop|agents-in-the-loop]]
+```
+
+## Solución de problemas
+
+- **`_no new intelligence_`**. Sin altas ni cambios en el intervalo. Amplíalo.
+- **Falta una entidad en el resumen**. `created`/`updated` ausentes o no válidos. Aparece en `skipped` (`INVALID_DATES`).
+- **`INVALID_ARGS`**. Fecha sin formato `YYYY-MM-DD` o `since` posterior a `until`.
+- **`INVALID_RESULT`** / **`INVALID_LINK`**. El resultado de distill incluye una clave desconocida, una tarea de varias líneas o de más de 200 caracteres, o un enlace a una entidad ausente del análisis. No se escribe nada.
+- **La tarea solo aparece una vez**. Una línea idéntica figura como `skipped (idempotent)`.

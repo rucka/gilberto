@@ -1,0 +1,65 @@
+---
+title: "Definir un tipo"
+description: "Asigna un esquema a un tipo de entidad y añade niveles de relación para las personas."
+sourceRevision: 693782f165fe
+---
+
+Se requiere `gilberto-core`.
+
+## Cuándo usarlo
+
+- Para exigir ciertas claves de un tipo (como el autor de un libro), el esquema hace que `mechanic-vault-new` las compruebe.
+- Quieres que los procesos puedan leer el grado de cercanía con las personas.
+
+## Ejecución
+
+Esquema del tipo
+
+```text
+/mechanic-forge-type
+> type "book" in intelligence: required author, optional isbn
+```
+
+```bash
+python3 script.py --name=book --scope=intelligence --schema='{"required":["author"],"optional":["isbn"]}'
+```
+
+`--merge` amplía un esquema existente. `person` y `company` no aceptan `--scope`.
+
+Nivel de relación
+
+```text
+/mechanic-forge-relationship-level
+> level "inner-circle": talk weekly, trusted with personal matters
+```
+
+```bash
+python3 script.py --name=inner-circle --criteria="talk weekly, trusted with personal matters"
+```
+
+## Datos escritos
+
+- Para el tipo, `### intelligence-book` y un bloque YAML añadidos bajo `anatomy/anatomy.md > ## Types`.
+- Para el nivel, `inner-circle` bajo `anatomy/anatomy.md > ## Relationship levels` como elemento de lista o fila de tabla según la sección.
+- El contenido existente permanece idéntico byte por byte.
+
+## Ejemplo
+
+````markdown
+### intelligence-book
+
+```yaml
+required:
+  - author
+optional:
+  - isbn
+```
+````
+
+## Solución de problemas
+
+- **`skipped (idempotent)`**. Ya existe el mismo esquema o un nivel con ese nombre. Los criterios no cambian.
+- **`TYPE_CONFLICT`**. Existe otro esquema. Repite con `--merge` para unir las claves. Una clave que pasa a ser obligatoria se elimina de `optional`.
+- **`INVALID_SCOPE`**, **`INVALID_SCHEMA`**. Ámbito no admitido o claves del esquema distintas de `required`/`optional`.
+- **`INVALID_CRITERIA`**. Criterios vacíos.
+- **`REGISTRY_NOT_FOUND`**. Falta `anatomy/anatomy.md` o su sección.

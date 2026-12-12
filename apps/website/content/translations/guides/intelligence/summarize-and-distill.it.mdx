@@ -1,0 +1,62 @@
+---
+title: "Riassumere ed estrarre"
+description: "Leggi cosa è entrato nel vault in un periodo ed estrai affermazioni, contraddizioni e attività."
+sourceRevision: f008ed09836a
+---
+
+È richiesto `gilberto-core`.
+
+## Quando usarlo
+
+- Summarize riepiloga le novità di intelligence di oggi, della settimana o da una data. Briefing e reflect lo richiamano per te.
+- Distill estrae affermazioni e contraddizioni dalle note di una giornata e aggiunge le attività esplicite al tuo elenco.
+
+## Esecuzione
+
+```text
+/gilberto-capability-intelligence-summarize
+> what did I collect since Monday?
+```
+
+```bash
+python3 script.py --since=2026-03-02 --until=2026-03-06
+```
+
+Senza date si usa oggi. Lo script seleziona le entità create o aggiornate nell’intervallo. La skill le legge e scrive un paragrafo per tema citando ogni entità con un wikilink.
+
+```text
+/gilberto-capability-intelligence-distill
+```
+
+```bash
+python3 script.py scan --date=2026-03-06
+python3 script.py apply --date=2026-03-06 < result.json
+```
+
+`scan` restituisce le entità del giorno. La skill ne ricava affermazioni, contraddizioni e attività. `apply` verifica e scrive le attività.
+
+## Dati scritti
+
+- Summarize restituisce solo testo. `gilberto-process-surface` e `gilberto-process-reflect` gestiscono `## Briefing` e `## Summary`.
+- Distill scrive solo in `journey/tasks.md`, una riga per attività `- [ ] <todo> — [[<link>|<entity>]]` (crea il file con `type: tasks` se manca). Restituisce affermazioni e contraddizioni al chiamante.
+
+## Esempio
+
+```markdown
+### ai
+
+Two notes on small models: [[intelligence/ai/example-feed/small-models|small-models]] argues they win on cost,
+[[intelligence/ai/example-feed/agents-in-the-loop|agents-in-the-loop]] adds a person to confirm each step.
+```
+
+```markdown
+- [ ] Try the evaluation checklist on one agent — [[intelligence/ai/example-feed/agents-in-the-loop|agents-in-the-loop]]
+```
+
+## Risoluzione dei problemi
+
+- **`_no new intelligence_`**. Nessuna creazione o modifica nell’intervallo. Amplialo.
+- **Entità assente dal riepilogo**. `created`/`updated` mancanti o non validi. Compare in `skipped` (`INVALID_DATES`).
+- **`INVALID_ARGS`**. Data fuori dal formato `YYYY-MM-DD` o `since` successiva a `until`.
+- **`INVALID_RESULT`** / **`INVALID_LINK`**. Il risultato di distill contiene una chiave sconosciuta, un’attività su più righe o oltre 200 caratteri oppure un link a un’entità assente dalla scansione. Nessuna scrittura.
+- **Attività presente una sola volta**. Una riga identica risulta `skipped (idempotent)`.
