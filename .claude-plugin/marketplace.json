@@ -51,6 +51,11 @@
       "description": "Read one Slack channel thread from its permalink"
     },
     {
+      "name": "connector-messaging",
+      "source": "./plugins/connector-messaging",
+      "description": "Capture text messages from an authorized Telegram chat"
+    },
+    {
       "name": "projects-editorial",
       "source": "./plugins/projects-editorial",
       "description": "Gilberto editorial project workflows (LinkedIn engagement ingest)"

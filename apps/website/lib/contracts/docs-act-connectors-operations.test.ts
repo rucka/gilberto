@@ -26,7 +26,6 @@ const PLANNED: Record<string, number> = { 'utility-slack-send': 64, 'utility-gma
 /** connector plugins documented as Planned (issue per plugin); absent from plugins/ today */
 const PLANNED_PLUGINS: Record<string, number> = {
   'connector-notion': 65,
-  'connector-messaging': 67,
 }
 const SAFETY = [
   /confirmation is the default/i,
@@ -145,6 +144,34 @@ describe('act, connectors and operations guides: content (AC-3, AC-4, AC-5, AC-6
   it('planned utilities are really absent from plugins/ (flip this contract when they ship)', () => {
     for (const u of Object.keys(PLANNED)) expect(pluginOf(u), u).toBeUndefined()
     for (const c of Object.keys(PLANNED_PLUGINS)) expect(plugins(), c).not.toContain(c)
+  })
+
+  it('the marketplace exposes the Telegram reader through connector-messaging', () => {
+    const name = 'connector-messaging'
+    const source = `./plugins/${name}`
+    const marketplace = JSON.parse(read(join(REPO, '.claude-plugin/marketplace.json')))
+    expect(marketplace.plugins).toContainEqual(expect.objectContaining({ name, source }))
+    const manifest = JSON.parse(read(join(REPO, source, '.claude-plugin/plugin.json')))
+    expect(manifest.skills).toContain('./skills/utility-telegram-read')
+    expect(pluginOf('utility-telegram-read')).toBe(name)
+  })
+
+  it('the connectors index ships Telegram and keeps WhatsApp Business planned', () => {
+    const t = index('connectors')
+    expect(t).toMatch(/^\| .*Telegram.*\| Shipped/m)
+    expect(t).toMatch(/^\| .*WhatsApp Business.*\| \*\*Planned\*\*/m)
+  })
+
+  it('both connector guides link to Telegram setup and show how to configure capture', () => {
+    const setup = '/plugins/connector-messaging/skills/utility-telegram-read/SKILL.md)'
+    const install = page('connectors', 'install-a-connector')
+    for (const guide of [index('connectors'), install]) expect(guide).toContain(setup)
+    for (const t of [install, skillDoc('utility-telegram-read')]) {
+      expect(t).toContain('gilberto plugin install connector-messaging')
+      expect(t).toContain('keychain:gilberto/telegram/')
+      expect(t).toContain('channels:')
+      expect(t).toMatch(/["']telegram:\/\/chat\/-?\d+["']/)
+    }
   })
 
   it('ships Slack thread capture through the registered reader', () => {
