@@ -159,7 +159,11 @@ def _summary(blocks):
             else:
                 points.pop(0)
         elif first.count(" ") == 1:
-            points[0] = "… " + first.split()[1]
+            lead, action = first.split()
+            if re.fullmatch(r"no|not|never|cannot|\w+n['’]t", lead, re.IGNORECASE):
+                points[0] = lead + " " + action.rstrip(".!?")[:-1] + "…"
+            else:
+                points[0] = "… " + action
         elif " " not in first:
             points[0] = first[:len(first) * 2 // 3] + "…" if len(first) > 1 else "Single character"
         else:
