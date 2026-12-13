@@ -1,0 +1,7 @@
+{
+  "name": "connector-internxt",
+  "description": "Read one Internxt Drive document for capture through the local CLI WebDAV server.",
+  "author": { "name": "rucka" },
+  "skills": ["./skills/utility-internxt-read"],
+  "gilberto": { "kind": "connector" }
+}

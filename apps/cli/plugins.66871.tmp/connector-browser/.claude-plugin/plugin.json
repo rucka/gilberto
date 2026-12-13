@@ -1,0 +1,11 @@
+{
+  "name": "connector-browser",
+  "description": "Browser connectors for Gilberto: fetch JS-rendered and login-gated pages into the ingest inbox (agent-browser default, BrowserOS opt-in).",
+  "author": {
+    "name": "rucka"
+  },
+  "skills": ["./skills/utility-browse"],
+  "gilberto": {
+    "kind": "connector"
+  }
+}
