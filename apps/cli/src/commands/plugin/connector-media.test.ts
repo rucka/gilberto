@@ -10,12 +10,18 @@ const PLUGINS = resolve(__dirname, '../../../../../plugins')
 const CONNECTORS = [
   'connector-media',
   'connector-internxt',
+  'connector-dropbox',
   'connector-caldav',
   'connector-google',
   'connector-search-console',
   'connector-substack',
   'connector-slack',
   'connector-messaging',
+  'connector-linear',
+  'connector-email-marketing',
+  'connector-stripe',
+  'connector-notion',
+  'connector-social',
 ]
 
 describe.each(CONNECTORS)('install shipped %s', plugin => {
@@ -43,7 +49,7 @@ describe.each(CONNECTORS)('install shipped %s', plugin => {
   })
 })
 
-it.each(['substack', 'search-console'])('discovers the shipped %s reader', provider => {
+it.each(['substack', 'stripe', 'search-console'])('discovers the %s reader via the marketplace', provider => {
   const name = `connector-${provider}`
   const marketplace = JSON.parse(
     readFileSync(join(PLUGINS, '../.claude-plugin/marketplace.json'), 'utf8'),

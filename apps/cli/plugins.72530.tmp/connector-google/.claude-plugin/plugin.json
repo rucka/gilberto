@@ -1,0 +1,7 @@
+{
+  "name": "connector-google",
+  "description": "Refresh the Journey agenda from one Google Calendar.",
+  "author": { "name": "rucka" },
+  "skills": ["./skills/utility-google-read"],
+  "gilberto": { "kind": "connector" }
+}

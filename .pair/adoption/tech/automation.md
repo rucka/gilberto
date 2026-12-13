@@ -17,3 +17,7 @@ risk:red: frontier
 ## Working Cleanup
 
 cleanup: after 7d
+
+## Max Parallelism
+
+2
