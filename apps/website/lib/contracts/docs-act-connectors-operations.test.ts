@@ -19,6 +19,7 @@ const CONNECTORS = [
   'substack',
   'slack',
   'linear',
+  'stripe',
   'google-calendar',
 ]
 const OPERATIONS = ['cadences-and-hooks', 'scopes', 'secrets-migration']
@@ -181,6 +182,21 @@ describe('act, connectors and operations guides: content (AC-3, AC-4, AC-5, AC-6
       expect(text).toContain('accounts: ["workspace:')
       expect(text).toContain('channels: ["project:')
       expect(text).toContain('gilberto-capability-fetch --pillar=projects --source=linear')
+    }
+  })
+
+  it('documents how to configure, verify and remove the weekly Stripe reader', () => {
+    expect(pluginOf('utility-stripe-read')).toBe('connector-stripe')
+    for (const text of [page('connectors', 'stripe'), skillDoc('utility-stripe-read')]) {
+      expect(text).toContain('/plugin install connector-stripe@gilberto')
+      expect(text).toContain('gilberto plugin install connector-stripe')
+      expect(text).toContain('keychain:gilberto/stripe/work')
+      expect(text).toContain('https://api.stripe.com/v1/balance_transactions')
+      expect(text).toContain('gilberto-capability-fetch --pillar=projects --source=stripe')
+      expect(text).toContain('Net payment proceeds')
+      expect(text).toContain('already-fetched')
+      expect(text).toContain('utility_code')
+      expect(text).toContain('gilberto plugin remove connector-stripe')
     }
   })
 
