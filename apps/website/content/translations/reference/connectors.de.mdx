@@ -1,7 +1,7 @@
 ---
 title: "Konnektor-Schnittstelle"
 description: "Utility-Schnittstelle, Profilermittlung und Integrationskonfiguration aller Konnektor-Plugins."
-sourceRevision: 607a0c951e9b
+sourceRevision: b0768a9fc597
 ---
 
 Gemeinsame Hilfsfunktionen liegen in `plugins/gilberto-core/skills/_lib/` (`connector.py`, `integrations.py`).
@@ -27,6 +27,7 @@ Gemeinsame Hilfsfunktionen liegen in `plugins/gilberto-core/skills/_lib/` (`conn
 | Schlüssel | Wert |
 | --- | --- |
 | `type` `provider` `profile` `cadence` `created` `updated` | Skalar |
+| `scope` | Slug eines registrierten Referenz-Scopes |
 | `accounts` `scopes` `channels` | Liste im Flow-Stil |
 | `fallback` | `mcp` oder `none` |
 | `auto_write` | Liste ausdrücklich erlaubter Aktionen, etwa `["calendar:create-event"]`. Eine Aktion mit dem Segment `send` wird abgelehnt |

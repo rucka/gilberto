@@ -1,11 +1,11 @@
 import os
 import re
 
-from . import frontmatter, tasks, vault_io
+from . import frontmatter, scopes, tasks, vault_io
 from .connector import ConnectorError
 from .result import MechanicError
 
-KEYS = ("type", "provider", "profile", "accounts", "scopes", "channels", "cadence", "fallback", "auto_write", "secret", "created", "updated")
+KEYS = ("type", "provider", "profile", "accounts", "scope", "scopes", "channels", "cadence", "fallback", "auto_write", "secret", "created", "updated")
 FALLBACKS = ("mcp", "none")
 OPS = ("read", "search", "write", "send", "delete")
 TASKS = tasks.TASKS
@@ -47,6 +47,10 @@ def validate_integration(path):
     unknown = [k for k in fm if k not in KEYS]
     if unknown:
         raise bad("unknown keys", keys=unknown)
+    if "scope" in fm:
+        scope = fm["scope"]
+        if not isinstance(scope, str) or not _SLUG.fullmatch(scope) or len(re.findall(r"^scope[ \t]*:", block, re.M)) != 1:
+            raise bad("scope must be one slug", keys=["scope"])
     for k, v in fm.items():
         for s in v if isinstance(v, list) else [v]:
             s = str(s)
@@ -72,6 +76,28 @@ def integration_path(root, provider, profile=None):
         path = vault_io.resolve(root, f"anatomy/integrations/{rel}")
         if os.path.isfile(path):
             return path
+
+
+def resolve_scope(root, provider, profile, required=False):
+    """Return the unique reference scope bound to this profile, or None if optional and unscoped."""
+    path = integration_path(root, provider, profile)
+    fm = validate_integration(path) if path else {}
+    scope = fm.get("scope")
+    if scope is None and not required:
+        return None
+    bad = lambda reason: MechanicError("INVALID_SCOPE", provider=provider, profile=profile, reason=reason)
+    if scope is None:
+        raise bad("set scope in the integration profile")
+    if fm.get("provider", provider) != provider or fm.get("profile", profile) != profile:
+        raise bad("integration metadata must match the selected provider and profile")
+    account = f"{provider}:{profile}"
+    rows = [r for r in scopes.registry(root) if r["scope"] == scope or account in r["accounts"]]
+    if len(rows) != 1 or rows[0]["scope"] != scope or account not in rows[0]["accounts"]:
+        raise bad("bind the profile to exactly one matching scope in anatomy/scopes.md")
+    row = rows[0]
+    if row["layout"] not in scopes.LAYOUTS or row["storage"] != "reference":
+        raise bad("use folder or tag layout with reference storage")
+    return row
 
 
 def _unq(s):

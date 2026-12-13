@@ -1,7 +1,7 @@
 ---
 title: "Contrato de conectores"
 description: "Contrato de utilidades, resolución de perfiles y configuración de integraciones comunes a todos los conectores."
-sourceRevision: 607a0c951e9b
+sourceRevision: b0768a9fc597
 ---
 
 Las funciones compartidas están en `plugins/gilberto-core/skills/_lib/` (`connector.py`, `integrations.py`).
@@ -27,6 +27,7 @@ Las funciones compartidas están en `plugins/gilberto-core/skills/_lib/` (`conne
 | Clave | Valor |
 | --- | --- |
 | `type` `provider` `profile` `cadence` `created` `updated` | escalar |
+| `scope` | slug de un ámbito registrado en modo reference |
 | `accounts` `scopes` `channels` | lista en línea |
 | `fallback` | `mcp` o `none` |
 | `auto_write` | lista de acciones permitidas, por ejemplo `["calendar:create-event"]`. Se rechazan las acciones con el segmento `send` |

@@ -1,0 +1,75 @@
+---
+title: "Enregistrer les recettes hebdomadaires de Stripe"
+description: "Comparez les recettes nettes par devise pour la dernière semaine UTC complète."
+sourceRevision: 0b87d6010a7c
+---
+
+Prérequis: `gilberto-core`, `connector-stripe`, Python 3.11+.
+
+> **Sécurité.** La confirmation est activée par défaut. Les exécutions sans surveillance n’écrivent jamais dans des services externes. Les secrets restent hors du coffre.
+
+## Quand l’utiliser
+
+Examinez un compte Stripe à la fois. Fetch additionne les montants `net` avec leur signe pour les paiements, remboursements, litiges et annulations. Les frais sont déjà inclus. Les virements, transferts et ajustements sans rapport avec les paiements sont exclus. Les devises restent séparées.
+
+## Exécution
+
+Installez le plugin dans l’assistant, puis enregistrez-le depuis le coffre.
+
+```text
+/plugin install connector-stripe@gilberto
+```
+
+```bash
+gilberto plugin install connector-stripe
+```
+
+Créez une [clé restreinte](https://docs.stripe.com/keys) pour un compte. Accordez uniquement le droit de consulter la [liste des opérations sur le solde](https://docs.stripe.com/api/balance_transactions/list). Utilisez un profil distinct par compte et par mode. Dans un terminal privé, exécutez la commande depuis le répertoire installé `gilberto-core/skills/`. Collez la clé uniquement à l’invite de saisie masquée.
+
+```bash
+python3 -c 'from getpass import getpass; from _lib import secrets; secrets.set("stripe", "work", getpass("Stripe API key: "))'
+```
+
+L’outil utilise le trousseau du système ou `~/.config/gilberto/secrets/stripe/work.env` avec les permissions `0600`. Gardez la clé hors des conversations et des commandes.
+
+Créez `anatomy/integrations/stripe/work.md`.
+
+```yaml
+---
+provider: stripe
+profile: work
+secret: keychain:gilberto/stripe/work
+fallback: none
+---
+```
+
+Enregistrez ce bloc avec ses délimiteurs dans `anatomy/playbooks/projects/sources/stripe.md`.
+
+````markdown
+```yaml
+"https://api.stripe.com/v1/balance_transactions":
+  provider: stripe
+  profile: work
+```
+````
+
+Exécutez `gilberto-capability-fetch --pillar=projects --source=stripe`. Fetch appelle `utility-stripe-read` avec le profil sélectionné.
+
+## Écritures
+
+Après lecture de toutes les pages, Fetch enregistre une note **Net payment proceeds** dans `_ingest/` et consigne le profil et la semaine dans `anatomy/playbooks/projects/sources/stripe/_state.json`. Une semaine sans activité affiche « No matching transactions ».
+
+## Exemple
+
+Vérifiez `source_profile: "stripe:work"` et les deux bornes UTC. Comparez les opérations selon `created` du lundi à 00:00 inclus au lundi suivant à 00:00 exclu. Un paiement de USD +97.00 et un remboursement de USD -20.00 donnent USD +77.00. Relancez pour le même profil et la même semaine et vérifiez `already-fetched`. La première note reste inchangée.
+
+## Dépannage
+
+Pour `PROFILE_UNRESOLVED` ou `profile-unresolved`, vérifiez le profil et le nom du fichier. Pour `UTILITY_ERROR`, consultez `utility_code`.
+
+- `auth` — Vérifiez la clé enregistrée et le droit de lecture du profil.
+- `not-found` — Vérifiez l’accès au compte Stripe sélectionné.
+- `rate-limit` — Attendez avant de réessayer.
+- `provider` — Vérifiez l’URL et la connexion. Si une page échoue, les notes et l’état restent intacts.
+
+Pour arrêter la capture, supprimez le bloc de la source. Pour désenregistrer le plugin, exécutez `gilberto plugin remove connector-stripe` dans le coffre. Les notes et l’état existants sont conservés.

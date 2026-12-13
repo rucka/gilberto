@@ -1,0 +1,12 @@
+{
+  "name": "projects-editorial",
+  "description": "Editorial project workflows for the Projects pillar: LinkedIn engagement data ingest (official API via connector-social, or manual export).",
+  "author": {
+    "name": "rucka"
+  },
+  "skills": ["./skills/projects-editorial-capability-linkedin-ingest"],
+  "gilberto": {
+    "kind": "pillar",
+    "pillar": "projects"
+  }
+}

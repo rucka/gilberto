@@ -1,7 +1,7 @@
 ---
-title: "Konnektoren"
-description: "Binde Medien, einen Browser, Slack oder Google an."
-sourceRevision: 2deaa2163253
+title: 'Konnektoren'
+description: 'Binde Medien, einen Browser, Slack oder Google an.'
+sourceRevision: 4106f6c009a7
 ---
 
 > **Sicherheit.** Standardmäßig ist eine Bestätigung erforderlich. Unbeaufsichtigte Läufe schreiben nie in externe Dienste. Zugangsdaten gehören nie in den Vault.
@@ -9,6 +9,7 @@ sourceRevision: 2deaa2163253
 Wie Konnektoren funktionieren, erklären das [Konzept](/docs/concepts/connectors) und die [Konnektor-Schnittstelle](/docs/reference/connectors).
 
 - [Termine aus Google Kalender übernehmen](/docs/guides/connectors/google-calendar)
+- [Wöchentliche Klicks und Impressionen der Websuche speichern](https://github.com/rucka/gilberto/blob/main/plugins/connector-search-console/skills/utility-search-console-read/SKILL.md)
 - [Konnektor installieren](/docs/guides/connectors/install-a-connector) – Plugin, Integrationsnotiz, Zugangsdaten und Scope
 - [connector-media einrichten](/docs/guides/connectors/media) – YouTube und lokale Transkripte
 - [connector-browser einrichten](/docs/guides/connectors/browser) – gerenderte Seiten und Seiten mit Anmeldung
@@ -16,8 +17,10 @@ Wie Konnektoren funktionieren, erklären das [Konzept](/docs/concepts/connectors
 - [Journey-Tagesplan aus CalDAV aktualisieren](https://github.com/rucka/gilberto/blob/main/plugins/connector-caldav/skills/utility-caldav-read/SKILL.md)
 - [Öffentliche Substack-Beiträge erfassen](/docs/guides/connectors/substack)
 - [Einen Slack-Thread erfassen](/docs/guides/connectors/slack)
+- [Eine freigegebene Dropbox-Datei erfassen](/docs/guides/connectors/dropbox)
 - [Projektstatus aus Linear erfassen](/docs/guides/connectors/linear)
 - [Link zu einem veröffentlichten LinkedIn-Beitrag speichern](/docs/guides/connectors/linkedin)
+- [Wöchentliche Stripe-Erlöse speichern](/docs/guides/connectors/stripe)
 - [Kampagnenergebnisse aus ActiveCampaign erfassen](https://github.com/rucka/gilberto/blob/main/plugins/connector-email-marketing/skills/utility-email-marketing-read/SKILL.md)
 - [Text aus einem Telegram-Chat erfassen](https://github.com/rucka/gilberto/blob/main/plugins/connector-messaging/skills/utility-telegram-read/SKILL.md)
 
@@ -33,13 +36,16 @@ Wie Konnektoren funktionieren, erklären das [Konzept](/docs/concepts/connectors
 | `connector-github` | Verfügbar (`utility-github-read`) |
 | `connector-messaging` (Telegram) | Verfügbar über [Einrichtung](https://github.com/rucka/gilberto/blob/main/plugins/connector-messaging/skills/utility-telegram-read/SKILL.md) |
 | `connector-google` | Verfügbar — [Google Kalender](/docs/guides/connectors/google-calendar) |
+| `connector-search-console` | Verfügbar — [Google Search Console](https://github.com/rucka/gilberto/blob/main/plugins/connector-search-console/skills/utility-search-console-read/SKILL.md) |
 | `connector-slack` | Verfügbar über [Einrichtung](/docs/guides/connectors/slack) |
+| `connector-social` | Verfügbar über [Beiträge einer Facebook-Seite](https://github.com/rucka/gilberto/blob/main/plugins/connector-social/skills/utility-meta-read/SKILL.md) und [LinkedIn](/docs/guides/connectors/linkedin) |
+| `connector-dropbox` | Verfügbar über [Einrichtung](/docs/guides/connectors/dropbox) |
 | `connector-linear` | Verfügbar über [Einrichtung](/docs/guides/connectors/linear) |
-| `connector-social` | Verfügbar über [Einrichtung](/docs/guides/connectors/linkedin) |
+| `connector-stripe` | Verfügbar über [Einrichtung](/docs/guides/connectors/stripe) |
 | `connector-email-marketing` | Verfügbar über [Einrichtung](https://github.com/rucka/gilberto/blob/main/plugins/connector-email-marketing/skills/utility-email-marketing-read/SKILL.md) |
 | Gmail | **Geplant** ([#5](https://github.com/rucka/gilberto/issues/5)) |
 | Google Drive | **Geplant** |
-| `connector-notion` | **Geplant** ([#65](https://github.com/rucka/gilberto/issues/65)) |
+| `connector-notion` | Verfügbar ([`utility-notion-read`](https://github.com/rucka/gilberto/blob/main/plugins/connector-notion/skills/utility-notion-read/SKILL.md)) |
 | `connector-messaging` (WhatsApp Business) | **Geplant** |
 
 Mit ACT kannst du [Slack-Nachrichten](/docs/guides/act/send-a-slack-message) und [Gmail-Entwürfe](/docs/guides/act/draft-a-gmail) planen. Die Hilfsfunktionen zur Ausführung sind **geplant**.
