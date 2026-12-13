@@ -4,9 +4,12 @@
     "install-a-connector",
     "media",
     "browser",
+    "dropbox",
     "internxt",
     "substack",
     "slack",
+    "linear",
+    "stripe",
     "google-calendar"
   ]
 }
