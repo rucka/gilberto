@@ -71,6 +71,11 @@
       "description": "Read issue status for a configured Linear project"
     },
     {
+      "name": "connector-analytics",
+      "source": "./plugins/connector-analytics",
+      "description": "Read a weekly KPI digest from one saved PostHog insight"
+    },
+    {
       "name": "connector-stripe",
       "source": "./plugins/connector-stripe",
       "description": "Read weekly net payment proceeds by currency from Stripe"

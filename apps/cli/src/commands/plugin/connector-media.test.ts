@@ -19,6 +19,7 @@ const CONNECTORS = [
   'connector-messaging',
   'connector-linear',
   'connector-email-marketing',
+  'connector-analytics',
   'connector-stripe',
   'connector-notion',
   'connector-social',
