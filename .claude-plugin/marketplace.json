@@ -81,6 +81,11 @@
       "description": "Capture a shared Notion page as a scoped Markdown reference"
     },
     {
+      "name": "connector-social",
+      "source": "./plugins/connector-social",
+      "description": "Capture published posts from a managed Facebook Page"
+    },
+    {
       "name": "projects-editorial",
       "source": "./plugins/projects-editorial",
       "description": "Gilberto editorial project workflows (LinkedIn engagement ingest)"

@@ -4,7 +4,7 @@ description: "Tutte le skill dei plugin disponibili, per categoria."
 sourceRevision: 49032c529a2d
 ---
 
-Le skill sono distribuite nei plugin `gilberto-core`, `connector-media`, `connector-browser`, `connector-internxt`, `connector-messaging`, `connector-caldav`, `connector-google`, `connector-dropbox`, `connector-linear`, `connector-stripe`, `connector-email-marketing`, `connector-substack`, `connector-github`, `connector-slack` e `projects-editorial`. Installa il plugin (vedi [Installazione](/docs/getting-started/install)), poi in Claude Code invoca la skill con `/<skill-name>` o a parole («aggiungi un tema chiamato ai»). Ogni mechanic esegue uno script deterministico `script.py` in `$GILBERTO_ROOT` e restituisce `{status, written, skipped, errors}` in JSON. Le mechanic sono idempotenti, atomiche (tmp + fsync + rename, ripristino in caso di errore), offline e limitate al vault. Gli slug rispettano `^[a-z0-9][a-z0-9-]{0,63}$`.
+Le skill sono distribuite nei plugin `gilberto-core`, `connector-media`, `connector-browser`, `connector-internxt`, `connector-messaging`, `connector-caldav`, `connector-google`, `connector-dropbox`, `connector-linear`, `connector-stripe`, `connector-email-marketing`, `connector-substack`, `connector-github`, `connector-social`, `connector-slack` e `projects-editorial`. Installa il plugin (vedi [Installazione](/docs/getting-started/install)), poi in Claude Code invoca la skill con `/<skill-name>` o a parole («aggiungi un tema chiamato ai»). Ogni mechanic esegue uno script deterministico `script.py` in `$GILBERTO_ROOT` e restituisce `{status, written, skipped, errors}` in JSON. Le mechanic sono idempotenti, atomiche (tmp + fsync + rename, ripristino in caso di errore), offline e limitate al vault. Gli slug rispettano `^[a-z0-9][a-z0-9-]{0,63}$`.
 
 ## Processi
 
@@ -84,6 +84,7 @@ Le skill sono distribuite nei plugin `gilberto-core`, `connector-media`, `connec
 | `utility-github-read` | `connector-github` | legge una issue o una pull request di GitHub con l’account attivo in `gh` | `--url` `--profile=default` |
 | `utility-notion-read` | `connector-notion` | salva il riferimento a una pagina Notion nel suo ambito | `--url` `--profile` |
 | `utility-slack-read` | `connector-slack` | legge [un thread di Slack](/docs/guides/connectors/slack) | `--url` `--profile` |
+| `utility-meta-read` | `connector-social` | [legge i post pubblicati da una Pagina Facebook che gestisci](https://github.com/rucka/gilberto/blob/main/plugins/connector-social/skills/utility-meta-read/SKILL.md) | `--url` `--profile` |
 | `utility-dropbox-read` | `connector-dropbox` | [Acquisire un file condiviso su Dropbox](/docs/guides/connectors/dropbox) | `--url` `--profile` |
 | `utility-linear-read` | `connector-linear` | [Acquisire lo stato di un progetto Linear](/docs/guides/connectors/linear) | `--url` `--profile` |
 | `utility-stripe-read` | `connector-stripe` | [Salvare gli incassi settimanali di Stripe](/docs/guides/connectors/stripe) | `--url` `--profile` |

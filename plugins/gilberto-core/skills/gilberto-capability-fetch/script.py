@@ -169,10 +169,14 @@ def _run_utility(name, path, root, entry, env, profile):
         raise bad(exit=p.returncode, reason="stdout is not JSON")
     if p.returncode:
         errs = out.get("errors") if isinstance(out, dict) else None
-        code = errs[0].get("code") if isinstance(errs, list) and errs and isinstance(errs[0], dict) else None
+        error = errs[0] if isinstance(errs, list) and errs and isinstance(errs[0], dict) else {}
+        code = error.get("code")
         if entry.get("_scope") and code not in CODES:
             code = "provider"
-        raise bad(exit=p.returncode, utility_code=code)
+        failure = bad(exit=p.returncode, utility_code=code)
+        if code == "auth" and isinstance(error.get("fix"), str):
+            failure.extra["fix"] = error["fix"]
+        raise failure
     items = out.get("items") if isinstance(out, dict) else None
     ok = isinstance(items, list) and all(isinstance(i, dict) and isinstance(i.get("id"), str) and (isinstance(i.get("markdown"), str) or isinstance(i.get("path"), str)) for i in items)
     if not ok:

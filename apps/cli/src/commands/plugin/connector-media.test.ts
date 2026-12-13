@@ -20,6 +20,7 @@ const CONNECTORS = [
   'connector-email-marketing',
   'connector-stripe',
   'connector-notion',
+  'connector-social',
 ]
 
 describe.each(CONNECTORS)('install shipped %s', plugin => {
