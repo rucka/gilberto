@@ -14,11 +14,11 @@ Process Decision
 
 ## Context
 
-Google Calendar #27 and Slack #64 have reproducible connector and vault tests. Their live smoke checks require a Calendar API project with a read-only OAuth grant and an authorized Slack profile and thread.
+Connectors have reproducible connector and vault tests. Their live smoke checks need authenticated provider accounts: Google Calendar #27 (read-only OAuth grant), Slack #64 (authorized profile and thread), Meta #134 (authorized Facebook Page and Page token), Dropbox #136 (disposable file and two credentialed profiles) and Search Console #140 (live OAuth grant).
 
 ## Decision
 
-Complete delivery testing with isolated fixtures and the existing CI and PR gates. Run the authenticated provider checks from [prerelease QA #255](https://github.com/rucka/gilberto/issues/255) against the prerelease artifact. Record each result when executed.
+Complete delivery testing with isolated fixtures and the existing CI and PR gates. Run every authenticated provider check (#27, #64, #134, #136, #140) from [prerelease QA #255](https://github.com/rucka/gilberto/issues/255) against the prerelease artifact. Record each result when executed.
 
 ## Alternatives Considered
 
