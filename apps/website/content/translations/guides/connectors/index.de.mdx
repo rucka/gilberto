@@ -1,7 +1,7 @@
 ---
 title: "Konnektoren"
 description: "Binde Medien, einen Browser, Slack oder Google an."
-sourceRevision: 02e8f3b0d7cb
+sourceRevision: 30b04eba074e
 ---
 
 > **Sicherheit.** Standardmäßig ist eine Bestätigung erforderlich. Unbeaufsichtigte Läufe schreiben nie in externe Dienste. Zugangsdaten gehören nie in den Vault.
@@ -18,6 +18,8 @@ Wie Konnektoren funktionieren, erklären das [Konzept](/docs/concepts/connectors
 - [Einen Slack-Thread erfassen](/docs/guides/connectors/slack)
 - [Eine freigegebene Dropbox-Datei erfassen](/docs/guides/connectors/dropbox)
 - [Projektstatus aus Linear erfassen](/docs/guides/connectors/linear)
+- [Wöchentliche Stripe-Erlöse speichern](/docs/guides/connectors/stripe)
+- [Kampagnenergebnisse aus ActiveCampaign erfassen](https://github.com/rucka/gilberto/blob/main/plugins/connector-email-marketing/skills/utility-email-marketing-read/SKILL.md)
 - [Text aus einem Telegram-Chat erfassen](https://github.com/rucka/gilberto/blob/main/plugins/connector-messaging/skills/utility-telegram-read/SKILL.md)
 
 ## Status
@@ -35,9 +37,11 @@ Wie Konnektoren funktionieren, erklären das [Konzept](/docs/concepts/connectors
 | `connector-slack` | Verfügbar über [Einrichtung](/docs/guides/connectors/slack) |
 | `connector-dropbox` | Verfügbar über [Einrichtung](/docs/guides/connectors/dropbox) |
 | `connector-linear` | Verfügbar über [Einrichtung](/docs/guides/connectors/linear) |
+| `connector-stripe` | Verfügbar über [Einrichtung](/docs/guides/connectors/stripe) |
+| `connector-email-marketing` | Verfügbar über [Einrichtung](https://github.com/rucka/gilberto/blob/main/plugins/connector-email-marketing/skills/utility-email-marketing-read/SKILL.md) |
 | Gmail | **Geplant** ([#5](https://github.com/rucka/gilberto/issues/5)) |
 | Google Drive | **Geplant** |
-| `connector-notion` | **Geplant** ([#65](https://github.com/rucka/gilberto/issues/65)) |
+| `connector-notion` | Verfügbar ([`utility-notion-read`](https://github.com/rucka/gilberto/blob/main/plugins/connector-notion/skills/utility-notion-read/SKILL.md)) |
 | `connector-messaging` (WhatsApp Business) | **Geplant** |
 
 Mit ACT kannst du [Slack-Nachrichten](/docs/guides/act/send-a-slack-message) und [Gmail-Entwürfe](/docs/guides/act/draft-a-gmail) planen. Die Hilfsfunktionen zur Ausführung sind **geplant**.

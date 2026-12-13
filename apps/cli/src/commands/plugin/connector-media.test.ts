@@ -17,6 +17,9 @@ const CONNECTORS = [
   'connector-slack',
   'connector-messaging',
   'connector-linear',
+  'connector-email-marketing',
+  'connector-stripe',
+  'connector-notion',
 ]
 
 describe.each(CONNECTORS)('install shipped %s', plugin => {
@@ -44,20 +47,21 @@ describe.each(CONNECTORS)('install shipped %s', plugin => {
   })
 })
 
-it('discovers the shipped Substack reader through the marketplace manifest', () => {
+it.each(['substack', 'stripe'])('discovers the %s reader via the marketplace', provider => {
+  const name = `connector-${provider}`
   const marketplace = JSON.parse(
     readFileSync(join(PLUGINS, '../.claude-plugin/marketplace.json'), 'utf8'),
   ) as { plugins: { name: string; source: string }[] }
-  const entries = marketplace.plugins.filter(entry => entry.name === 'connector-substack')
-  expect(entries).toMatchObject([{ source: './plugins/connector-substack' }])
+  const entries = marketplace.plugins.filter(entry => entry.name === name)
+  expect(entries).toMatchObject([{ source: `./plugins/${name}` }])
 
   const pluginDir = resolve(PLUGINS, '..', entries[0]!.source)
   const manifest: unknown = JSON.parse(
     readFileSync(join(pluginDir, '.claude-plugin/plugin.json'), 'utf8'),
   )
-  const skill = './skills/utility-substack-read'
+  const skill = `./skills/utility-${provider}-read`
   expect(manifest).toMatchObject({
-    name: 'connector-substack',
+    name,
     skills: [skill],
     gilberto: { kind: 'connector' },
   })

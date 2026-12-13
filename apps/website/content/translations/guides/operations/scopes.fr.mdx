@@ -1,7 +1,7 @@
 ---
 title: "Périmètres"
 description: "Créez un périmètre, choisissez des dossiers ou des étiquettes, protégez sa confidentialité, associez des comptes et optez pour une référence ou une copie."
-sourceRevision: 34a0dfbee78f
+sourceRevision: 02d319a16e85
 ---
 
 Prérequis — `gilberto-core`.
@@ -18,14 +18,14 @@ Prérequis — `gilberto-core`.
 Création (`mechanic-forge-scope`)
 
 ```bash
-python3 script.py --slug=acme --layout=folder --private --storage=reference --accounts=work
+python3 script.py --slug=acme --layout=folder --private --storage=reference --accounts=notion:work
 ```
 
 - `layout: folder` place le contenu dans `scopes/<slug>/` pour isoler les données et faciliter leur archivage ou leur export.
 - `layout: tag` conserve le contenu dans les piliers racine avec le champ `scope: <slug>` pour une séparation logique.
 - `--private` marque le périmètre à l’aide du champ `private` du registre pour l’exclure des autres contextes sauf lien explicite. Le filtrage par processus se déploie progressivement.
 - Pour `--storage`, `reference` (par défaut) conserve un résumé et un lien vers la source de référence, tandis que `copy` stocke le contenu.
-- Associez les comptes avec `--accounts=<a>,<b>` et `scopes: [<slug>]` dans chaque `anatomy/integrations/<provider>/<profile>.md` ([Installer un connecteur](/docs/guides/connectors/install-a-connector)). Le classement automatique du contenu récupéré dans ce périmètre n’est pas encore disponible.
+- Associez `notion:work` avec `--accounts=notion:work` à un seul périmètre en mode `reference`. Indiquez `scope: acme` dans `anatomy/integrations/<provider>/<profile>.md` ([Installer un connecteur](/docs/guides/connectors/install-a-connector)). Indiquez les autorisations dans `scopes`. Fetch enregistre la référence dans `scopes/acme/_ingest/` (folder) ou lui ajoute une étiquette dans `_ingest/` (tag).
 
 Changement de disposition ultérieur (`mechanic-scope-move`, opération atomique)
 
@@ -45,7 +45,7 @@ Les liens wiki fonctionnent entre périmètres. Les liens contenant un chemin ve
 ## Exemple
 
 ```text
-anatomy/scopes.md   | acme | folder | yes | reference | work |
+anatomy/scopes.md   | acme | folder | yes | reference | notion:work |
 scopes/acme/acme.md
 scopes/acme/_ingest/
 ```

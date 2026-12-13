@@ -1,7 +1,7 @@
 ---
 title: "Conectores"
 description: "Conecta servicios multimedia, navegadores, Slack y Google."
-sourceRevision: 02e8f3b0d7cb
+sourceRevision: 30b04eba074e
 ---
 
 > **Seguridad.** Se pide confirmación por defecto. Las ejecuciones sin supervisión nunca escriben fuera. Los secretos quedan fuera del vault.
@@ -18,6 +18,8 @@ Para entender cómo funciona un conector, consulta el [concepto](/docs/concepts/
 - [Capturar un hilo de Slack](/docs/guides/connectors/slack)
 - [Capturar un archivo compartido de Dropbox](/docs/guides/connectors/dropbox)
 - [Capturar el estado de un proyecto de Linear](/docs/guides/connectors/linear)
+- [Guardar los ingresos semanales de Stripe](/docs/guides/connectors/stripe)
+- [Guardar los resultados de una campaña de ActiveCampaign](https://github.com/rucka/gilberto/blob/main/plugins/connector-email-marketing/skills/utility-email-marketing-read/SKILL.md)
 - [Capturar texto de un chat de Telegram](https://github.com/rucka/gilberto/blob/main/plugins/connector-messaging/skills/utility-telegram-read/SKILL.md)
 
 ## Estado
@@ -35,9 +37,11 @@ Para entender cómo funciona un conector, consulta el [concepto](/docs/concepts/
 | `connector-slack` | Disponible, consulta [configuración](/docs/guides/connectors/slack) |
 | `connector-dropbox` | Disponible, consulta [configuración](/docs/guides/connectors/dropbox) |
 | `connector-linear` | Disponible, consulta [configuración](/docs/guides/connectors/linear) |
+| `connector-stripe` | Disponible, consulta [configuración](/docs/guides/connectors/stripe) |
+| `connector-email-marketing` | Disponible, consulta [configuración](https://github.com/rucka/gilberto/blob/main/plugins/connector-email-marketing/skills/utility-email-marketing-read/SKILL.md) |
 | Gmail | **Previsto** ([#5](https://github.com/rucka/gilberto/issues/5)) |
 | Google Drive | **Previsto** |
-| `connector-notion` | **Previsto** ([#65](https://github.com/rucka/gilberto/issues/65)) |
+| `connector-notion` | Disponible ([`utility-notion-read`](https://github.com/rucka/gilberto/blob/main/plugins/connector-notion/skills/utility-notion-read/SKILL.md)) |
 | `connector-messaging` (WhatsApp Business) | **Previsto** |
 
 ACT puede planificar [mensajes de Slack](/docs/guides/act/send-a-slack-message) y [borradores de Gmail](/docs/guides/act/draft-a-gmail). Las utilidades que ejecutan estas acciones están **previstas**.

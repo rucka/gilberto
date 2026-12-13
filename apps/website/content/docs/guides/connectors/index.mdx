@@ -17,6 +17,8 @@ How a connector works: the [concept](/docs/concepts/connectors) and the [connect
 - [Capture a Slack thread](/docs/guides/connectors/slack)
 - [Capture a shared Dropbox file](/docs/guides/connectors/dropbox)
 - [Capture Linear project status](/docs/guides/connectors/linear)
+- [Save weekly Stripe proceeds](/docs/guides/connectors/stripe)
+- [Capture ActiveCampaign campaign results](https://github.com/rucka/gilberto/blob/main/plugins/connector-email-marketing/skills/utility-email-marketing-read/SKILL.md)
 - [Capture text from a Telegram chat](https://github.com/rucka/gilberto/blob/main/plugins/connector-messaging/skills/utility-telegram-read/SKILL.md)
 
 ## Status
@@ -34,9 +36,11 @@ How a connector works: the [concept](/docs/concepts/connectors) and the [connect
 | `connector-slack` | Shipped: [thread capture](/docs/guides/connectors/slack) |
 | `connector-dropbox` | Shipped: [setup](/docs/guides/connectors/dropbox) |
 | `connector-linear` | Shipped: [project status](/docs/guides/connectors/linear) |
+| `connector-stripe` | Shipped: [weekly proceeds](/docs/guides/connectors/stripe) |
+| `connector-email-marketing` | Shipped ([setup](https://github.com/rucka/gilberto/blob/main/plugins/connector-email-marketing/skills/utility-email-marketing-read/SKILL.md)) |
 | Gmail | **Planned** ([#5](https://github.com/rucka/gilberto/issues/5)) |
 | Google Drive | **Planned** |
-| `connector-notion` | **Planned** ([#65](https://github.com/rucka/gilberto/issues/65)) |
+| `connector-notion` | Shipped ([`utility-notion-read`](https://github.com/rucka/gilberto/blob/main/plugins/connector-notion/skills/utility-notion-read/SKILL.md)) |
 | `connector-messaging` (WhatsApp Business) | **Planned** |
 
 ACT can plan [Slack messages](/docs/guides/act/send-a-slack-message) and [Gmail drafts](/docs/guides/act/draft-a-gmail). The utilities that perform those actions are **Planned**.

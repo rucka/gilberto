@@ -1,7 +1,7 @@
 ---
 title: "Ambiti"
 description: "Crea un ambito, scegli cartella o tag, impostalo come privato, associa account e scegli tra riferimento e copia."
-sourceRevision: 34a0dfbee78f
+sourceRevision: 02d319a16e85
 ---
 
 È richiesto `gilberto-core`.
@@ -18,14 +18,14 @@ sourceRevision: 34a0dfbee78f
 Crea l’ambito con `mechanic-forge-scope`.
 
 ```bash
-python3 script.py --slug=acme --layout=folder --private --storage=reference --accounts=work
+python3 script.py --slug=acme --layout=folder --private --storage=reference --accounts=notion:work
 ```
 
 - Con `layout: folder` il contenuto è separato in `scopes/<slug>/` per facilitarne archiviazione ed esportazione.
 - Con `layout: tag` il contenuto resta nei pilastri alla radice con `scope: <slug>` nel frontmatter (separazione logica).
 - `--private` imposta il flag `private` nel registro per escludere l’ambito dal contesto degli altri, salvo collegamento esplicito. Il filtro a livello di processo è ancora in fase di introduzione.
 - Per `--storage`, `reference` (predefinito) conserva un riepilogo e un link alla fonte originale. `copy` salva il contenuto.
-- Associa gli account con `--accounts=<a>,<b>` e `scopes: [<slug>]` in ogni `anatomy/integrations/<provider>/<profile>.md` ([Installare un connettore](/docs/guides/connectors/install-a-connector)). L’instradamento dei contenuti recuperati verso l’ambito non è ancora disponibile.
+- Associa `notion:work` con `--accounts=notion:work` a un solo ambito in modalità `reference`. Imposta `scope: acme` in `anatomy/integrations/<provider>/<profile>.md` ([Installare un connettore](/docs/guides/connectors/install-a-connector)). Elenca i permessi in `scopes`. Fetch salva il riferimento in `scopes/acme/_ingest/` (folder) o lo contrassegna in `_ingest/` (tag).
 
 Per cambiare struttura in seguito usa `mechanic-scope-move`. L’operazione è atomica.
 
@@ -45,7 +45,7 @@ I wikilink funzionano tra ambiti. I link con percorso ai file spostati vengono r
 ## Esempio
 
 ```text
-anatomy/scopes.md   | acme | folder | yes | reference | work |
+anatomy/scopes.md   | acme | folder | yes | reference | notion:work |
 scopes/acme/acme.md
 scopes/acme/_ingest/
 ```
