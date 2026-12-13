@@ -21,3 +21,14 @@ Vault root: `$GILBERTO_ROOT`. Surface the stdout JSON `{status, written, skipped
 - Status: `ok`; `skipped` (nothing new); `partial` (some errors); `error` (only errors).
 - Per-source errors (exit 1, others continue): `MALFORMED_ENTRY`, `INVALID_PROVIDER`, `INVALID_TYPE` (key not a slug), `UNKNOWN_PROVIDER`, `UNKNOWN_TYPE`, `INVALID_FALLBACK`, `UTILITY_ERROR` (+ `utility`, `utility_code`), `STATE_CORRUPT`, `PROFILE_UNRESOLVED`, `WRITE_FAILED`. Global (exit 1): `INVALID_ARGS`, `INVALID_PATH`.
 - Never contacts a source itself; only utilities do.
+
+## Recovery
+
+Keep the JSON unchanged. Explain the next step separately using `code` or, for `UTILITY_ERROR`, `utility_code`. Never switch accounts or request secret values.
+
+- `PROFILE_UNRESOLVED` — Set the intended `profile:` on the source entry.
+- `profile-unresolved` — Check the profile name and its integration file.
+- `auth` — Check the stored credential and read access for that profile.
+- `not-found` — Verify the source exists and the configured account can read it.
+- `rate-limit` — Wait for the provider's retry interval before rerunning Fetch.
+- `provider` — Check the source URL and service availability, then retry Fetch.
