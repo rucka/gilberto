@@ -1,10 +1,10 @@
 ---
 title: "Catálogo de skills"
 description: "Todas las skills de los plugins disponibles, por categoría."
-sourceRevision: 6bebd6d2015a
+sourceRevision: daa93b49aea9
 ---
 
-Las skills se distribuyen en los plugins `gilberto-core`, `connector-media`, `connector-browser`, `connector-internxt`, `connector-messaging`, `connector-caldav`, `connector-google`, `connector-linear`, `connector-email-marketing`, `connector-analytics`, `connector-substack`, `connector-github`, `connector-slack` y `projects-editorial`. Instala el plugin (consulta [Instalación](/docs/getting-started/install)) e invoca la skill en Claude Code con `/<skill-name>` o en lenguaje natural («añade un tema llamado ai»). Cada mechanic ejecuta un script determinista `script.py` en `$GILBERTO_ROOT` y devuelve `{status, written, skipped, errors}` en JSON. Las mechanics son idempotentes, atómicas (tmp + fsync + rename, reversión en caso de fallo), sin conexión y limitadas al vault. Los slugs cumplen `^[a-z0-9][a-z0-9-]{0,63}$`.
+Las skills se distribuyen en los plugins `gilberto-core`, `connector-media`, `connector-browser`, `connector-internxt`, `connector-messaging`, `connector-caldav`, `connector-google`, `connector-dropbox`, `connector-linear`, `connector-stripe`, `connector-email-marketing`, `connector-analytics`, `connector-substack`, `connector-github`, `connector-social`, `connector-slack` y `projects-editorial`. Instala el plugin (consulta [Instalación](/docs/getting-started/install)) e invoca la skill en Claude Code con `/<skill-name>` o en lenguaje natural («añade un tema llamado ai»). Cada mechanic ejecuta un script determinista `script.py` en `$GILBERTO_ROOT` y devuelve `{status, written, skipped, errors}` en JSON. Las mechanics son idempotentes, atómicas (tmp + fsync + rename, reversión en caso de fallo), sin conexión y limitadas al vault. Los slugs cumplen `^[a-z0-9][a-z0-9-]{0,63}$`.
 
 ## Procesos
 
@@ -82,8 +82,13 @@ Las skills se distribuyen en los plugins `gilberto-core`, `connector-media`, `co
 | `utility-internxt-read` | `connector-internxt` | lee un [documento de Internxt Drive](/docs/guides/connectors/internxt) para la captura | `--url` `--profile=default` |
 | `utility-substack-read` | `connector-substack` | lee [publicaciones públicas de Substack](/docs/guides/connectors/substack) para su captura | `--url` `--profile` |
 | `utility-github-read` | `connector-github` | lee una incidencia o una solicitud de incorporación de cambios de GitHub con la cuenta activa de `gh` | `--url` `--profile=default` |
+| `utility-search-console-read` | `connector-search-console` | [Guardar clics e impresiones semanales de la búsqueda web](https://github.com/rucka/gilberto/blob/main/plugins/connector-search-console/skills/utility-search-console-read/SKILL.md) | `--url` `--profile` |
+| `utility-notion-read` | `connector-notion` | guardar una referencia a una página de Notion en su ámbito | `--url` `--profile` |
 | `utility-slack-read` | `connector-slack` | lee [un hilo de Slack](/docs/guides/connectors/slack) | `--url` `--profile` |
+| `utility-meta-read` | `connector-social` | [lee las publicaciones de una página de Facebook que administras](https://github.com/rucka/gilberto/blob/main/plugins/connector-social/skills/utility-meta-read/SKILL.md) | `--url` `--profile` |
+| `utility-dropbox-read` | `connector-dropbox` | [Capturar un archivo compartido de Dropbox](/docs/guides/connectors/dropbox) | `--url` `--profile` |
 | `utility-linear-read` | `connector-linear` | [Capturar el estado de un proyecto de Linear](/docs/guides/connectors/linear) | `--url` `--profile` |
+| `utility-stripe-read` | `connector-stripe` | [Guardar los ingresos semanales de Stripe](/docs/guides/connectors/stripe) | `--url` `--profile` |
 | `utility-email-marketing-read` | `connector-email-marketing` | [Guardar los resultados de una campaña de ActiveCampaign](https://github.com/rucka/gilberto/blob/main/plugins/connector-email-marketing/skills/utility-email-marketing-read/SKILL.md) | `--url` `--profile` |
 | `utility-analytics-read` | `connector-analytics` | [PostHog weekly KPI digest](https://github.com/rucka/gilberto/blob/main/plugins/connector-analytics/skills/utility-analytics-read/SKILL.md) | `--url` `--profile` |
 | `utility-telegram-read` | `connector-messaging` | lee mensajes de texto pendientes de un chat autorizado de Telegram | `--url` `--profile` |

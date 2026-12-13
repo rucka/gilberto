@@ -1,0 +1,7 @@
+{
+  "name": "connector-social",
+  "description": "Capture published posts from a managed Facebook Page through Fetch.",
+  "author": { "name": "rucka" },
+  "skills": ["./skills/utility-meta-read"],
+  "gilberto": { "kind": "connector" }
+}

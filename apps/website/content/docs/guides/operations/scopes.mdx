@@ -17,14 +17,14 @@ Requires: `gilberto-core`.
 Create (`mechanic-forge-scope`):
 
 ```bash
-python3 script.py --slug=acme --layout=folder --private --storage=reference --accounts=work
+python3 script.py --slug=acme --layout=folder --private --storage=reference --accounts=notion:work
 ```
 
 - `layout: folder`: content lives under `scopes/<slug>/` (segregated: easy to archive or export).
 - `layout: tag`: content stays in root pillars with frontmatter `scope: <slug>` (logical only).
 - `--private`: set the registry's `private` flag to mark the scope for exclusion from other scopes' context unless explicitly linked. Process-level filtering is still rolling out.
 - `--storage`: `reference` (default) keeps a summary and a link to the source of truth; `copy` stores the content.
-- Bind accounts: `--accounts=<a>,<b>`, and `scopes: [<slug>]` in each `anatomy/integrations/<provider>/<profile>.md` ([Install a connector](/docs/guides/connectors/install-a-connector)). Routing fetched content into the scope is not shipped yet.
+- Bind `notion:work` to one `reference` scope using `--accounts=notion:work`. Set `scope: acme` in `anatomy/integrations/<provider>/<profile>.md` ([Install a connector](/docs/guides/connectors/install-a-connector)). Permission names belong in `scopes`. Fetch saves the reference in `scopes/acme/_ingest/` (folder) or tags it in `_ingest/` (tag).
 
 Switch layout later (`mechanic-scope-move`, all-or-nothing):
 
@@ -44,7 +44,7 @@ Wikilinks work across scopes; path-form links to moved files are rewritten.
 ## Example
 
 ```text
-anatomy/scopes.md   | acme | folder | yes | reference | work |
+anatomy/scopes.md   | acme | folder | yes | reference | notion:work |
 scopes/acme/acme.md
 scopes/acme/_ingest/
 ```

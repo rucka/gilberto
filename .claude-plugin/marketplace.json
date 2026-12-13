@@ -31,6 +31,16 @@
       "description": "Refresh the Journey agenda from one Google Calendar"
     },
     {
+      "name": "connector-dropbox",
+      "source": "./plugins/connector-dropbox",
+      "description": "Capture one shared Dropbox Markdown or text file"
+    },
+    {
+      "name": "connector-search-console",
+      "source": "./plugins/connector-search-console",
+      "description": "Read weekly Web search clicks and impressions from Google Search Console"
+    },
+    {
       "name": "connector-internxt",
       "source": "./plugins/connector-internxt",
       "description": "Read a Markdown or text document from Internxt Drive"
@@ -66,9 +76,24 @@
       "description": "Read a weekly KPI digest from one saved PostHog insight"
     },
     {
+      "name": "connector-stripe",
+      "source": "./plugins/connector-stripe",
+      "description": "Read weekly net payment proceeds by currency from Stripe"
+    },
+    {
       "name": "connector-email-marketing",
       "source": "./plugins/connector-email-marketing",
       "description": "Read lifetime performance for one completed ActiveCampaign campaign"
+    },
+    {
+      "name": "connector-notion",
+      "source": "./plugins/connector-notion",
+      "description": "Capture a shared Notion page as a scoped Markdown reference"
+    },
+    {
+      "name": "connector-social",
+      "source": "./plugins/connector-social",
+      "description": "Capture published posts from a managed Facebook Page"
     },
     {
       "name": "projects-editorial",

@@ -43,7 +43,7 @@ Save the fenced block in `anatomy/playbooks/intelligence/sources/kpis.md`. Repla
 
 ````markdown
 ```yaml
-"https://eu.posthog.com/project/42/insights/123?date_from=2026-03-23&date_to=2026-03-29":
+'https://eu.posthog.com/project/42/insights/123?date_from=2026-03-23&date_to=2026-03-29':
   provider: analytics
   profile: work
 ```

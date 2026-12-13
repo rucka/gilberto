@@ -15,19 +15,17 @@ const CONNECTORS = [
   'install-a-connector',
   'media',
   'browser',
+  'dropbox',
   'internxt',
   'substack',
   'slack',
   'linear',
+  'stripe',
   'google-calendar',
 ]
 const OPERATIONS = ['cadences-and-hooks', 'scopes', 'secrets-migration']
 /** utilities documented as Planned: absent from plugins/ today; when one ships this contract flips */
 const PLANNED: Record<string, number> = { 'utility-slack-send': 64, 'utility-gmail-write': 5 }
-/** connector plugins documented as Planned (issue per plugin); absent from plugins/ today */
-const PLANNED_PLUGINS: Record<string, number> = {
-  'connector-notion': 65,
-}
 const SAFETY = [
   /confirmation is the default/i,
   /unattended runs never write externally/i,
@@ -83,12 +81,14 @@ describe('act, connectors and operations guides: pages (AC-1, AC-2, AC-3, AC-4)'
     expect(index('connectors')).toMatch(/^\| `connector-github` \| Shipped.*`utility-github-read`/m)
   })
 
+  it('lists the Notion reader as shipped', () => {
+    expect(pluginOf('utility-notion-read')).toBe('connector-notion')
+    expect(index('connectors')).toMatch(/^\| `connector-notion` \| Shipped.*`utility-notion-read`/m)
+  })
+
   it('connectors index has a planned-connector table with issue links', () => {
     const t = index('connectors')
-    for (const [c, n] of Object.entries(PLANNED_PLUGINS)) {
-      expect(t, c).toContain(`\`${c}\``)
-      expect(t, `#${n}`).toContain(`/issues/${n})`)
-    }
+    expect(t).toMatch(/^\| Gmail .*\*\*Planned\*\*.*\/issues\/5\)/m)
     expect(t).toMatch(/^\| Connector \| Status \|/m)
     expect(t).toMatch(/\*\*Planned\*\*/)
   })
@@ -144,7 +144,6 @@ describe('act, connectors and operations guides: content (AC-3, AC-4, AC-5, AC-6
 
   it('planned utilities are really absent from plugins/ (flip this contract when they ship)', () => {
     for (const u of Object.keys(PLANNED)) expect(pluginOf(u), u).toBeUndefined()
-    for (const c of Object.keys(PLANNED_PLUGINS)) expect(plugins(), c).not.toContain(c)
   })
 
   it('the marketplace exposes the Telegram reader through connector-messaging', () => {
@@ -184,6 +183,21 @@ describe('act, connectors and operations guides: content (AC-3, AC-4, AC-5, AC-6
       expect(text).toContain('accounts: ["workspace:')
       expect(text).toContain('channels: ["project:')
       expect(text).toContain('gilberto-capability-fetch --pillar=projects --source=linear')
+    }
+  })
+
+  it('documents how to configure, verify and remove the weekly Stripe reader', () => {
+    expect(pluginOf('utility-stripe-read')).toBe('connector-stripe')
+    for (const text of [page('connectors', 'stripe'), skillDoc('utility-stripe-read')]) {
+      expect(text).toContain('/plugin install connector-stripe@gilberto')
+      expect(text).toContain('gilberto plugin install connector-stripe')
+      expect(text).toContain('keychain:gilberto/stripe/work')
+      expect(text).toContain('https://api.stripe.com/v1/balance_transactions')
+      expect(text).toContain('gilberto-capability-fetch --pillar=projects --source=stripe')
+      expect(text).toContain('Net payment proceeds')
+      expect(text).toContain('already-fetched')
+      expect(text).toContain('utility_code')
+      expect(text).toContain('gilberto plugin remove connector-stripe')
     }
   })
 
@@ -275,7 +289,7 @@ describe('act, connectors and operations guides: content (AC-3, AC-4, AC-5, AC-6
       expect(t, s).toContain(s)
   })
 
-  it('integration-note keys match the parser; no scope-routing claim (ADR-0004 open)', () => {
+  it('integration keys match the parser and distinguish scope from permissions', () => {
     const src = /KEYS = \(([^)]*)\)/.exec(read(INTEGRATIONS))?.[1] ?? ''
     const keys = [...src.matchAll(/"(\w+)"/g)].map(m => m[1])
     expect(keys).toContain('scopes')
@@ -284,7 +298,7 @@ describe('act, connectors and operations guides: content (AC-3, AC-4, AC-5, AC-6
     const bound = pages.flatMap(t => t.split('\n').filter(l => /^(4\. |- )Bind/.test(l)))
     const listed = /Frontmatter keys only: ([^\n]*)/.exec(install)?.[1] ?? ''
     expect(bound).toHaveLength(2)
-    for (const [, k] of [...bound, listed].join('\n').matchAll(/`(\w+)(?::|`,)/g))
+    for (const [, k] of [...bound, listed].join('\n').matchAll(/`(\w+)(?::\s|`,)/g))
       expect(keys, k).toContain(k)
     expect(
       [...listed.matchAll(/`(\w+)`/g)]
@@ -292,9 +306,12 @@ describe('act, connectors and operations guides: content (AC-3, AC-4, AC-5, AC-6
         .filter(k => keys.includes(k))
         .sort(),
     ).toEqual([...keys].sort())
-    const routing = /\blands?\b|\brouted? into\b|\bgoes (in|into) (the|that) scope/i
-    for (const s of pages.join('\n').split(/(?<=[.!?])\s+|\n/))
-      if (routing.test(s)) expect(s).toMatch(/not shipped|not yet/i)
+    for (const line of bound) {
+      expect(line).toContain('`scope: acme`')
+      expect(line).toContain('notion:work')
+      expect(line).toContain('`reference`')
+      expect(line).toContain('_ingest/')
+    }
   })
 
   it('secrets-migration: export/import, passphrase, vault refusal, conflicts, force, profile, keychain fallback', () => {
@@ -327,12 +344,7 @@ describe('act, connectors and operations guides: parity', () => {
   it.each(NEW_PAGES)(
     'guides/%s/%s names only existing skills, plugins or planned utilities',
     (g, p) => {
-      const known = new Set([
-        ...skillNames(),
-        ...plugins(),
-        ...Object.keys(PLANNED),
-        ...Object.keys(PLANNED_PLUGINS),
-      ])
+      const known = new Set([...skillNames(), ...plugins(), ...Object.keys(PLANNED)])
       expect(named(page(g, p)).filter(s => !known.has(s))).toEqual([])
     },
   )

@@ -1,7 +1,7 @@
 ---
 title: "Connettori"
 description: "Collega servizi multimediali, browser, Slack e Google."
-sourceRevision: 83bfcfbe10d9
+sourceRevision: 1d3896a33202
 ---
 
 > **Sicurezza.** La conferma è predefinita. Le esecuzioni senza supervisione non scrivono mai all’esterno. I segreti restano fuori dal vault.
@@ -9,6 +9,7 @@ sourceRevision: 83bfcfbe10d9
 Per capire il funzionamento di un connettore leggi il [concetto](/docs/concepts/connectors) e il [contratto dei connettori](/docs/reference/connectors).
 
 - [Aggiornare l’agenda da Google Calendar](/docs/guides/connectors/google-calendar)
+- [Salvare clic e impressioni settimanali della ricerca web](https://github.com/rucka/gilberto/blob/main/plugins/connector-search-console/skills/utility-search-console-read/SKILL.md)
 - [Installare un connettore](/docs/guides/connectors/install-a-connector) — plugin, nota di integrazione, segreto e ambito
 - [Configurare connector-media](/docs/guides/connectors/media) — YouTube e trascrizioni locali
 - [Configurare connector-browser](/docs/guides/connectors/browser) — pagine dinamiche e con accesso riservato
@@ -16,9 +17,10 @@ Per capire il funzionamento di un connettore leggi il [concetto](/docs/concepts/
 - [Aggiornare l’agenda di Journey da CalDAV](https://github.com/rucka/gilberto/blob/main/plugins/connector-caldav/skills/utility-caldav-read/SKILL.md)
 - [Acquisire post pubblici di Substack](/docs/guides/connectors/substack)
 - [Acquisire un thread di Slack](/docs/guides/connectors/slack)
+- [Acquisire un file condiviso su Dropbox](/docs/guides/connectors/dropbox)
 - [Acquisire lo stato di un progetto Linear](/docs/guides/connectors/linear)
+- [Salvare gli incassi settimanali di Stripe](/docs/guides/connectors/stripe)
 - [Acquisire i risultati di una campagna ActiveCampaign](https://github.com/rucka/gilberto/blob/main/plugins/connector-email-marketing/skills/utility-email-marketing-read/SKILL.md)
-- [PostHog weekly KPI digest](https://github.com/rucka/gilberto/blob/main/plugins/connector-analytics/skills/utility-analytics-read/SKILL.md)
 - [Acquisire il testo di una chat Telegram](https://github.com/rucka/gilberto/blob/main/plugins/connector-messaging/skills/utility-telegram-read/SKILL.md)
 
 ## Stato
@@ -33,13 +35,17 @@ Per capire il funzionamento di un connettore leggi il [concetto](/docs/concepts/
 | `connector-github` | Disponibile (`utility-github-read`) |
 | `connector-messaging` (Telegram) | Disponibile, vedi [configurazione](https://github.com/rucka/gilberto/blob/main/plugins/connector-messaging/skills/utility-telegram-read/SKILL.md) |
 | `connector-google` | Disponibile — [Google Calendar](/docs/guides/connectors/google-calendar) |
+| `connector-search-console` | Disponibile — [Google Search Console](https://github.com/rucka/gilberto/blob/main/plugins/connector-search-console/skills/utility-search-console-read/SKILL.md) |
 | `connector-slack` | Disponibile, vedi [configurazione](/docs/guides/connectors/slack) |
+| `connector-social` | Disponibile, vedi [post di una Pagina Facebook](https://github.com/rucka/gilberto/blob/main/plugins/connector-social/skills/utility-meta-read/SKILL.md) |
+| `connector-dropbox` | Disponibile, vedi [configurazione](/docs/guides/connectors/dropbox) |
 | `connector-linear` | Disponibile, vedi [configurazione](/docs/guides/connectors/linear) |
+| `connector-stripe` | Disponibile, vedi [configurazione](/docs/guides/connectors/stripe) |
 | `connector-email-marketing` | Disponibile, vedi [configurazione](https://github.com/rucka/gilberto/blob/main/plugins/connector-email-marketing/skills/utility-email-marketing-read/SKILL.md) |
 | `connector-analytics` | Disponibile, vedi [configurazione](https://github.com/rucka/gilberto/blob/main/plugins/connector-analytics/skills/utility-analytics-read/SKILL.md) |
 | Gmail | **Previsto** ([#5](https://github.com/rucka/gilberto/issues/5)) |
 | Google Drive | **Previsto** |
-| `connector-notion` | **Previsto** ([#65](https://github.com/rucka/gilberto/issues/65)) |
+| `connector-notion` | Disponibile ([`utility-notion-read`](https://github.com/rucka/gilberto/blob/main/plugins/connector-notion/skills/utility-notion-read/SKILL.md)) |
 | `connector-messaging` (WhatsApp Business) | **Previsto** |
 
 ACT può pianificare [messaggi Slack](/docs/guides/act/send-a-slack-message) e [bozze Gmail](/docs/guides/act/draft-a-gmail). Le utility che eseguono queste azioni sono **previste**.
