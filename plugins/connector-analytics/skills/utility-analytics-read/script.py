@@ -1,5 +1,7 @@
 import http.client
+import hashlib
 import json
+import math
 import os
 import re
 import sys
@@ -109,3 +111,82 @@ def read_insight(root, url, profile):
         raise ConnectorError("provider")
     _verify_period(report, first, last)
     return report
+
+
+_AXIS = {"percentage": "%", "percentage_scaled": "%", "duration": " s", "duration_ms": " ms"}
+
+
+def _number(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ConnectorError("provider")
+    return str(int(value)) if value == int(value) else repr(value)
+
+
+def _text(value):
+    if not isinstance(value, str) or not value.strip():
+        raise ConnectorError("provider")
+    return value.strip()
+
+
+def _kpis(report):
+    query = report.get("query")
+    source = query.get("source") if isinstance(query, dict) and query.get("kind") == "InsightVizNode" else None
+    if not isinstance(source, dict) or source.get("kind") != "TrendsQuery" or source.get("breakdownFilter"):
+        raise ConnectorError("provider")
+    compare = source.get("compareFilter")
+    if compare and (not isinstance(compare, dict) or compare.get("compare")):
+        raise ConnectorError("provider")
+    series, rows = source.get("series"), report.get("result")
+    if rows == []:
+        return []
+    if not isinstance(series, list) or not isinstance(rows, list) or len(rows) != len(series):
+        raise ConnectorError("provider")
+    settings = source.get("trendsFilter") or {}
+    if not isinstance(settings, dict):
+        raise ConnectorError("provider")
+    axis = settings.get("aggregationAxisFormat")
+    prefix, postfix = (settings.get(k) or "" for k in ("aggregationAxisPrefix", "aggregationAxisPostfix"))
+    if not isinstance(prefix, str) or not isinstance(postfix, str):
+        raise ConnectorError("provider")
+    lines = []
+    for row in rows:
+        if not isinstance(row, dict):
+            raise ConnectorError("provider")
+        label = _text(row.get("custom_name") or row.get("label"))
+        raw = row["aggregated_value"] if "aggregated_value" in row else row.get("count")
+        if axis == "percentage_scaled" and isinstance(raw, (int, float)) and not isinstance(raw, bool):
+            raw = round(raw * 100, 10)
+        value = _number(raw) + _AXIS.get(axis, "")
+        if axis not in _AXIS and row.get("unit"):
+            value += f" {_text(row['unit'])}"
+        lines.append(f"- {label}: {prefix}{value}{postfix}\n")
+    return lines
+
+
+def _run(argv, env):
+    parser = result.ArgParser(prog="utility-analytics-read", allow_abbrev=False)
+    parser.add_argument("--url", required=True)
+    parser.add_argument("--profile", required=True)
+    try:
+        args = parser.parse_args(argv)
+    except result.MechanicError:
+        raise ConnectorError("provider", reason="expected --url and --profile") from None
+    host, project, insight, first, last = _source(args.url)
+    report = read_insight(env.get("GILBERTO_ROOT") or os.getcwd(), args.url, args.profile)
+    short_id = report.get("short_id")
+    if not isinstance(short_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", short_id):
+        raise ConnectorError("provider")
+    lines = _kpis(report)
+    if not lines:
+        return []
+    body = (
+        f"# PostHog weekly KPIs\n\nProject: {project}\n"
+        f"Report: <https://{host}/project/{project}/insights/{short_id}>\n"
+        f"Week: {first} to {last} (inclusive)\n\n" + "".join(lines)
+    )
+    ident = hashlib.sha256(f"{PROVIDER}:{args.profile}:{host}:{project}:{insight}:{first}".encode()).hexdigest()
+    return [{"id": ident, "markdown": connector.normalize_item(body, args.url, f"{PROVIDER}:{args.profile}")}]
+
+
+if __name__ == "__main__":
+    sys.exit(connector.run_utility(_run, sys.argv[1:], os.environ))
