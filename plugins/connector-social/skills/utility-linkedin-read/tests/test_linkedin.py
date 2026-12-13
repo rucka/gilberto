@@ -1,3 +1,5 @@
+import http.client
+import json
 import runpy
 import socket
 import sys
@@ -10,7 +12,8 @@ sys.path.insert(0, str(SCRIPT.parents[3] / "gilberto-core/skills"))
 from _lib import connector, frontmatter, integrations, secrets
 
 BASE = "https://www.linkedin.com/feed/update/"
-URL = BASE + "urn:li:share:123"
+URN = "urn:li:share:123"
+URL = BASE + URN
 PAGE = "urn:li:organization:456"
 TOKEN = "synthetic-private-token"
 CONFIG = {
@@ -106,3 +109,95 @@ def test_missing_secret_reference_stops_before_credentials(local, profile):
 def test_empty_token_is_not_authorized(local, monkeypatch):
     monkeypatch.setattr(secrets, "get", lambda provider, name: "")
     local(error="auth")
+
+
+PRIVATE = "synthetic-private-commentary"
+POST = {"id": URN, "author": PAGE, "lifecycleState": "PUBLISHED", "commentary": PRIVATE}
+
+
+@pytest.fixture
+def confirm(monkeypatch, capsys):
+    replies, requests, delays = [], [], []
+    retry = connector.retry
+    monkeypatch.setattr(connector, "retry", lambda fn: retry(fn, sleep=delays.append))
+
+    class Connection:
+        def __init__(self, host, timeout):
+            assert host == "api.linkedin.com" and 0 < timeout < 120
+
+        def request(self, method, url, body=None, headers=None):
+            assert method == "GET" and body is None
+            assert headers["Authorization"] == f"Bearer {TOKEN}"
+            assert headers["LinkedIn-Version"] == "202611"
+            assert headers["X-Restli-Protocol-Version"] == "2.0.0"
+            requests.append(url)
+
+        def getresponse(self):
+            reply = replies.pop(0)
+            if isinstance(reply, Exception):
+                raise reply
+            self.status, self.data = reply
+            return self
+
+        def getheader(self, name, default=None):
+            return "https://example.org/" if name.lower() == "location" else default
+
+        def read(self):
+            return self.data if isinstance(self.data, bytes) else json.dumps(self.data).encode()
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(http.client, "HTTPSConnection", Connection)
+
+    def invoke(*responses, urn=URN, error=None):
+        replies.extend(responses)
+        check = runpy.run_path(str(SCRIPT))["_confirm_publication"]
+        if error:
+            with pytest.raises(connector.ConnectorError) as failure:
+                check(urn, PAGE, TOKEN)
+            assert failure.value.code == error
+            if error == "auth":
+                assert failure.value.extra["reason"].strip()
+            assert PRIVATE not in str(failure.value.as_dict())
+            assert TOKEN not in str(failure.value.as_dict())
+        else:
+            assert check(urn, PAGE, TOKEN) is None
+        out, err = capsys.readouterr()
+        assert PRIVATE not in out + err and TOKEN not in out + err
+        assert requests == ["/rest/posts/" + urn.replace(":", "%3A")] * len(responses)
+        assert not replies
+        return delays
+
+    return invoke
+
+
+@pytest.mark.parametrize("urn", [URN, "urn:li:ugcPost:789"])
+def test_confirms_published_page_post_and_discards_payload(confirm, urn):
+    assert confirm((200, {**POST, "id": urn}), urn=urn) == []
+
+
+@pytest.mark.parametrize("data", [
+    {**POST, "id": "urn:li:ugcPost:123"}, {**POST, "author": "urn:li:person:456"},
+    {**POST, "author": "urn:li:organization:789"}, {**POST, "lifecycleState": "DRAFT"},
+    {"id": URN, "author": PAGE}, [], b"bad json", b"\xff",
+])
+def test_rejects_unconfirmed_publication(confirm, data):
+    assert confirm((200, data), error="provider") == []
+
+
+@pytest.mark.parametrize("status,error", [
+    (401, "auth"), (403, "auth"), (404, "not-found"), (302, "provider"), (500, "provider"),
+])
+def test_failed_read_stops_after_one_request(confirm, status, error):
+    assert confirm((status, POST), error=error) == []
+
+
+@pytest.mark.parametrize("transient", [(429, POST), TimeoutError(TOKEN)])
+def test_retries_transient_read(confirm, transient):
+    assert confirm(transient, (200, POST)) == [0.5]
+
+
+@pytest.mark.parametrize("transient,error", [((429, POST), "rate-limit"), (TimeoutError(TOKEN), "provider")])
+def test_stops_after_three_attempts(confirm, transient, error):
+    assert confirm(transient, transient, transient, error=error) == [0.5, 1.0]
