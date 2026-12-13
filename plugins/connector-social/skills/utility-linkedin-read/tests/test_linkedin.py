@@ -201,3 +201,39 @@ def test_retries_transient_read(confirm, transient):
 @pytest.mark.parametrize("transient,error", [((429, POST), "rate-limit"), (TimeoutError(TOKEN), "provider")])
 def test_stops_after_three_attempts(confirm, transient, error):
     assert confirm(transient, transient, transient, error=error) == [0.5, 1.0]
+
+
+@pytest.fixture
+def run(profile, tmp_path, monkeypatch):
+    monkeypatch.setattr(secrets, "get", lambda provider, name: TOKEN)
+
+    def invoke(*argv, error=None):
+        module = runpy.run_path(str(SCRIPT))
+        env = {"GILBERTO_ROOT": str(tmp_path)}
+        monkeypatch.setitem(module["_run"].__globals__, "_confirm_publication", lambda *a: None)
+        if error:
+            with pytest.raises(connector.ConnectorError) as failure:
+                module["_run"](list(argv), env)
+            assert failure.value.code == error
+            return None
+        return module["_run"](list(argv), env)
+
+    return invoke
+
+
+def test_returns_one_link_only_item(run):
+    [item] = run("--url", URL, "--profile", "work")
+    fm, body = frontmatter.parse(item["markdown"])
+    assert item["id"] == f"linkedin:work:{URN}"
+    assert (fm["type"], fm["source"], fm["source_profile"]) == (connector.TYPE, URL, "linkedin:work")
+    assert f"<{URL}>" in body and "## Notes" in body
+    assert PRIVATE not in item["markdown"] and TOKEN not in item["markdown"]
+
+
+@pytest.mark.parametrize("argv,error", [
+    (["--profile", "work"], "provider"), (["--url", URL, "--bogus"], "provider"),
+    (["--url", "https://example.org/x", "--profile", "work"], "provider"),
+    (["--url", URL], "profile-unresolved"),
+])
+def test_rejects_bad_invocation(run, argv, error):
+    run(*argv, error=error)

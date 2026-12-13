@@ -9,7 +9,7 @@ from urllib.parse import quote
 
 CORE = Path(__file__).resolve().parents[3] / "gilberto-core/skills"
 sys.path.insert(0, os.environ.get("GILBERTO_CORE_SKILLS") or str(CORE))
-from _lib import connector, integrations, result, secrets
+from _lib import connector, integrations, result, secrets, vault_io
 from _lib.connector import ConnectorError
 
 PERMALINK = re.compile(r"https://www\.linkedin\.com/feed/update/(urn:li:(?:share|ugcPost):[0-9]+)/?")
@@ -69,3 +69,23 @@ def _confirm_publication(urn, page, token):
     if (not isinstance(post, dict) or post.get("id") != urn
             or post.get("author") != page or post.get("lifecycleState") != "PUBLISHED"):
         raise ConnectorError("provider")
+
+
+def _run(argv, env):
+    parser = result.ArgParser(prog="utility-linkedin-read", allow_abbrev=False)
+    parser.add_argument("--url", required=True)
+    parser.add_argument("--profile")
+    try:
+        args = parser.parse_args(argv)
+        root = vault_io.vault_root(env)
+    except result.MechanicError:
+        raise ConnectorError("provider", reason="Expected --url and --profile in a vault") from None
+    urn, page, token = _authorize(root, args.url, args.profile)
+    _confirm_publication(urn, page, token)
+    body = f"# LinkedIn post\n\n<{args.url}>\n\n## Notes\n\n"
+    return [{"id": f"linkedin:{args.profile}:{urn}",
+             "markdown": connector.normalize_item(body, args.url, f"linkedin:{args.profile}")}]
+
+
+if __name__ == "__main__":
+    sys.exit(connector.run_utility(_run, sys.argv[1:], os.environ))

@@ -66,6 +66,11 @@
       "description": "Read lifetime performance for one completed ActiveCampaign campaign"
     },
     {
+      "name": "connector-social",
+      "source": "./plugins/connector-social",
+      "description": "Validate a published LinkedIn Page post and keep its link"
+    },
+    {
       "name": "projects-editorial",
       "source": "./plugins/projects-editorial",
       "description": "Gilberto editorial project workflows (LinkedIn engagement ingest)"
