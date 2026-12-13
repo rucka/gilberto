@@ -93,7 +93,7 @@
     {
       "name": "connector-social",
       "source": "./plugins/connector-social",
-      "description": "Capture Facebook Page posts and keep LinkedIn Page post links"
+      "description": "Capture Facebook Page posts and keep LinkedIn Page post and Reddit thread links"
     },
     {
       "name": "projects-editorial",

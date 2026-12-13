@@ -1,0 +1,77 @@
+---
+title: "Guardar el enlace de un hilo de Reddit"
+description: "Confirma un hilo público de Reddit con la API oficial y guarda su enlace con espacio para tus notas."
+sourceRevision: 88a3d0c5d6c4
+---
+
+Necesitas `gilberto-core`, `connector-social` y Python 3.11 o posterior.
+
+> **Seguridad.** La confirmación es la opción predeterminada. Las ejecuciones desatendidas nunca escriben en el exterior. Los secretos nunca viven en el vault. Fetch conserva el enlace y tus notas, nunca el contenido del hilo, los autores, las respuestas ni los tokens.
+
+## Cuándo usarlo
+
+Conserva un hilo público útil con una fuente trazable. Quedan fuera las comunidades privadas, los comentarios, los votos, las publicaciones y el scraping.
+
+## Ejecutar
+
+Instala el plugin en el asistente y regístralo después desde el vault.
+
+```text
+/plugin install connector-social@gilberto
+```
+
+```bash
+gilberto plugin install connector-social
+```
+
+Registra una app de tipo **script** en [reddit.com/prefs/apps](https://www.reddit.com/prefs/apps) según los [Términos para desarrolladores](https://redditinc.com/policies/developer-terms) y espera la aprobación de la API. Anota el ID de cliente, que aparece bajo el nombre de la app, y el client secret. Ejecuta el comando desde el directorio `gilberto-core/skills/` instalado, en una terminal privada. Pega `client_id:client_secret` solo en el aviso oculto.
+
+```bash
+python3 -c 'from getpass import getpass; from _lib import secrets; secrets.set("reddit", "research", getpass("client_id:client_secret: "))'
+```
+
+El helper usa el llavero del sistema o `~/.config/gilberto/secrets/reddit/research.env` con modo `0600`. Mantén el secreto fuera del chat y de los comandos.
+
+Crea `anatomy/integrations/reddit/research.md`. Sustituye el ejemplo por tu nombre de usuario de Reddit, que se usa en el User-Agent.
+
+```yaml
+---
+provider: reddit
+profile: research
+accounts: [your_username]
+scopes: [read]
+secret: keychain:gilberto/reddit/research
+fallback: none
+---
+```
+
+Guarda este bloque de código en `anatomy/playbooks/work/sources/reddit.md`. Los enlaces admitidos usan HTTPS con `reddit.com`, `www.`, `old.` o `new.` y `/r/<community>/comments/<id>`, o bien `redd.it/<id>`. Los enlaces para compartir (`/s/`), las credenciales en la URL, los puertos y otros hosts se rechazan localmente.
+
+````markdown
+```yaml
+"https://www.reddit.com/r/python/comments/1abc2d/title/":
+  provider: reddit
+  profile: research
+```
+````
+
+Ejecuta `gilberto-capability-fetch --pillar=work --source=reddit`. Fetch llama a `utility-reddit-read` con el perfil seleccionado.
+
+## Qué escribe
+
+Reddit debe confirmar el mismo ID de publicación y la misma comunidad. Después Fetch escribe una nota en `_ingest/` con el enlace original y una sección `## Notes`, y la registra en `anatomy/playbooks/work/sources/reddit/_state.json`. El título de la nota sale del enlace, no de Reddit.
+
+## Ejemplo
+
+Abre el enlace guardado y comprueba que muestra el hilo previsto. Revisa `source_profile: "reddit:research"`. Añade tus notas a la nota y ejecuta Fetch de nuevo. Debe aparecer `already-fetched`, sin duplicados y con tus ediciones intactas.
+
+## Solución de problemas
+
+Con `PROFILE_UNRESOLVED` o `profile-unresolved`, revisa el archivo del perfil y el secreto guardado. Con `UTILITY_ERROR`, consulta `utility_code`.
+
+- `auth` — Revisa el ID de cliente, el secreto, el nombre de usuario y la aprobación de la API. Mantén el mismo perfil.
+- `not-found` — El hilo no existe, se eliminó, es privado o está en una comunidad restringida.
+- `rate-limit` — Espera antes de reintentar. Los reintentos están acotados.
+- `provider` — Revisa el formato del enlace, la conexión y que el enlace coincida con el hilo y la comunidad.
+
+Una lectura fallida deja las notas y el estado sin cambios. Para detener la captura, elimina el bloque de la fuente. Para quitar las credenciales, borra la entrada del llavero o el archivo `0600` y revoca la app. Para dar de baja el plugin, ejecuta `gilberto plugin remove connector-social` en el vault. Las notas y el estado existentes se conservan.

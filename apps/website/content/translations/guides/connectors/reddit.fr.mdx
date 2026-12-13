@@ -1,0 +1,77 @@
+---
+title: "Conserver le lien d’un fil Reddit"
+description: "Confirmez un fil Reddit public avec l’API officielle, puis enregistrez son lien avec de l’espace pour vos notes."
+sourceRevision: 88a3d0c5d6c4
+---
+
+Il faut `gilberto-core`, `connector-social` et Python 3.11 ou version ultérieure.
+
+> **Sécurité.** La confirmation est activée par défaut. Les exécutions sans supervision n’écrivent jamais à l’extérieur. Les secrets ne sont jamais stockés dans le vault. Fetch conserve le lien et vos notes, jamais le contenu du fil, les auteurs, les réponses ni les jetons.
+
+## Quand l’utiliser
+
+Conservez un fil public utile avec une source traçable. Les communautés privées, les commentaires, les votes, les publications et le scraping sont hors périmètre.
+
+## Exécution
+
+Installez le plugin dans l’assistant, puis enregistrez-le depuis le vault.
+
+```text
+/plugin install connector-social@gilberto
+```
+
+```bash
+gilberto plugin install connector-social
+```
+
+Enregistrez une application de type **script** sur [reddit.com/prefs/apps](https://www.reddit.com/prefs/apps) selon les [Conditions pour développeurs](https://redditinc.com/policies/developer-terms) et attendez l’approbation de l’API. Notez l’identifiant client, affiché sous le nom de l’application, et le client secret. Lancez la commande depuis le dossier `gilberto-core/skills/` installé, dans un terminal privé. Collez `client_id:client_secret` uniquement à l’invite masquée.
+
+```bash
+python3 -c 'from getpass import getpass; from _lib import secrets; secrets.set("reddit", "research", getpass("client_id:client_secret: "))'
+```
+
+L’assistant utilise le trousseau du système ou `~/.config/gilberto/secrets/reddit/research.env` avec le mode `0600`. Gardez le secret hors du chat et des commandes.
+
+Créez `anatomy/integrations/reddit/research.md`. Remplacez l’exemple par votre nom d’utilisateur Reddit, utilisé dans le User-Agent.
+
+```yaml
+---
+provider: reddit
+profile: research
+accounts: [your_username]
+scopes: [read]
+secret: keychain:gilberto/reddit/research
+fallback: none
+---
+```
+
+Enregistrez ce bloc de code dans `anatomy/playbooks/work/sources/reddit.md`. Les liens pris en charge utilisent HTTPS avec `reddit.com`, `www.`, `old.` ou `new.` et `/r/<community>/comments/<id>`, ou `redd.it/<id>`. Les liens de partage (`/s/`), les identifiants dans l’URL, les ports et les autres hôtes sont refusés en local.
+
+````markdown
+```yaml
+"https://www.reddit.com/r/python/comments/1abc2d/title/":
+  provider: reddit
+  profile: research
+```
+````
+
+Lancez `gilberto-capability-fetch --pillar=work --source=reddit`. Fetch appelle `utility-reddit-read` avec le profil sélectionné.
+
+## Ce qui est écrit
+
+Reddit doit confirmer le même identifiant de publication et la même communauté. Fetch écrit ensuite une note dans `_ingest/` avec le lien d’origine et une section `## Notes`, puis l’enregistre dans `anatomy/playbooks/work/sources/reddit/_state.json`. Le titre de la note vient du lien, pas de Reddit.
+
+## Exemple
+
+Ouvrez le lien enregistré et vérifiez qu’il affiche le fil attendu. Contrôlez `source_profile: "reddit:research"`. Ajoutez vos notes à la note, puis relancez Fetch. Attendez-vous à `already-fetched`, sans doublon et avec vos modifications intactes.
+
+## Dépannage
+
+Pour `PROFILE_UNRESOLVED` ou `profile-unresolved`, vérifiez le fichier du profil et le secret enregistré. Pour `UTILITY_ERROR`, consultez `utility_code`.
+
+- `auth` — Vérifiez l’identifiant client, le secret, le nom d’utilisateur et l’approbation de l’API. Restez sur le même profil.
+- `not-found` — Le fil est introuvable, supprimé, privé ou dans une communauté restreinte.
+- `rate-limit` — Attendez avant de réessayer. Les nouvelles tentatives sont limitées.
+- `provider` — Vérifiez le format du lien, la connexion et que le lien correspond au fil et à la communauté.
+
+Une lecture en échec laisse les notes et l’état inchangés. Pour arrêter la capture, supprimez le bloc de la source. Pour retirer les identifiants, supprimez l’entrée du trousseau ou le fichier `0600` et révoquez l’application. Pour désinscrire le plugin, lancez `gilberto plugin remove connector-social` dans le vault. Les notes et l’état existants restent.

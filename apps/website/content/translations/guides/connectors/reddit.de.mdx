@@ -1,0 +1,77 @@
+---
+title: "Link zu einem Reddit-Thread speichern"
+description: "Bestätige einen öffentlichen Reddit-Thread über die offizielle API und speichere dann den Link mit Platz für deine Notizen."
+sourceRevision: 88a3d0c5d6c4
+---
+
+Du benötigst `gilberto-core`, `connector-social` und Python 3.11 oder neuer.
+
+> **Sicherheit.** Bestätigung ist der Standard. Unbeaufsichtigte Läufe schreiben nie nach außen. Geheimnisse liegen nie im Vault. Fetch behält den Link und deine Notizen, nie Thread-Inhalt, Autoren, Antworten oder Tokens.
+
+## Wann verwenden
+
+Behalte einen nützlichen öffentlichen Thread mit nachvollziehbarer Quelle. Private Communities, Kommentare, Abstimmen, Posten und Scraping sind nicht abgedeckt.
+
+## Ausführen
+
+Installiere das Plugin im Assistenten und registriere es dann im Vault.
+
+```text
+/plugin install connector-social@gilberto
+```
+
+```bash
+gilberto plugin install connector-social
+```
+
+Registriere eine **Script**-App unter [reddit.com/prefs/apps](https://www.reddit.com/prefs/apps) gemäß den [Developer Terms](https://redditinc.com/policies/developer-terms) und warte auf die API-Freigabe. Notiere die Client-ID, die unter dem App-Namen steht, und das Client-Secret. Führe den Befehl im installierten Verzeichnis `gilberto-core/skills/` in einem privaten Terminal aus. Füge `client_id:client_secret` nur an der verdeckten Eingabeaufforderung ein.
+
+```bash
+python3 -c 'from getpass import getpass; from _lib import secrets; secrets.set("reddit", "research", getpass("client_id:client_secret: "))'
+```
+
+Der Helper nutzt den Schlüsselbund des Systems oder `~/.config/gilberto/secrets/reddit/research.env` mit Modus `0600`. Halte das Geheimnis aus Chat und Befehlen heraus.
+
+Lege `anatomy/integrations/reddit/research.md` an. Ersetze das Beispiel durch deinen Reddit-Benutzernamen, der im User-Agent steht.
+
+```yaml
+---
+provider: reddit
+profile: research
+accounts: [your_username]
+scopes: [read]
+secret: keychain:gilberto/reddit/research
+fallback: none
+---
+```
+
+Speichere diesen Codeblock in `anatomy/playbooks/work/sources/reddit.md`. Unterstützt werden HTTPS-Links mit `reddit.com`, `www.`, `old.` oder `new.` und `/r/<community>/comments/<id>` sowie `redd.it/<id>`. Teilen-Links (`/s/`), Zugangsdaten in der URL, Ports und fremde Hosts werden lokal abgelehnt.
+
+````markdown
+```yaml
+"https://www.reddit.com/r/python/comments/1abc2d/title/":
+  provider: reddit
+  profile: research
+```
+````
+
+Führe `gilberto-capability-fetch --pillar=work --source=reddit` aus. Fetch ruft `utility-reddit-read` mit dem gewählten Profil auf.
+
+## Was geschrieben wird
+
+Reddit muss dieselbe Beitrags-ID und dieselbe Community bestätigen. Dann schreibt Fetch eine Notiz nach `_ingest/` mit dem ursprünglichen Link und einem Abschnitt `## Notes` und erfasst sie in `anatomy/playbooks/work/sources/reddit/_state.json`. Der Titel der Notiz stammt aus dem Link, nicht von Reddit.
+
+## Beispiel
+
+Öffne den gespeicherten Link und prüfe, ob er den gewünschten Thread zeigt. Prüfe `source_profile: "reddit:research"`. Ergänze deine Notizen und führe Fetch erneut aus. Erwartet werden `already-fetched`, kein Duplikat und unveränderte Änderungen von dir.
+
+## Fehlerbehebung
+
+Bei `PROFILE_UNRESOLVED` oder `profile-unresolved` prüfe die Profildatei und das gespeicherte Geheimnis. Bei `UTILITY_ERROR` prüfe `utility_code`.
+
+- `auth` — Prüfe Client-ID, Secret, Benutzername und API-Freigabe. Bleibe beim selben Profil.
+- `not-found` — Der Thread fehlt, wurde entfernt, ist privat oder liegt in einer eingeschränkten Community.
+- `rate-limit` — Warte vor dem nächsten Versuch. Wiederholungen sind begrenzt.
+- `provider` — Prüfe das Linkformat, die Verbindung und ob der Link zu Thread und Community passt.
+
+Ein fehlgeschlagener Lesevorgang lässt Notizen und Zustand unverändert. Entferne den Quellblock, um die Erfassung zu beenden. Lösche zum Entfernen der Zugangsdaten den Schlüsselbund-Eintrag oder die `0600`-Datei und widerrufe die App. Führe zum Abmelden des Plugins `gilberto plugin remove connector-social` im Vault aus. Vorhandene Notizen und der Zustand bleiben erhalten.
