@@ -1,7 +1,7 @@
 {
   "name": "connector-social",
-  "description": "Capture published posts from a managed Facebook Page and keep published LinkedIn Page post links through Fetch.",
+  "description": "Capture published posts from a managed Facebook Page and keep LinkedIn Page post links and Reddit thread links through Fetch.",
   "author": { "name": "rucka" },
-  "skills": ["./skills/utility-meta-read", "./skills/utility-linkedin-read"],
+  "skills": ["./skills/utility-meta-read", "./skills/utility-linkedin-read", "./skills/utility-reddit-read"],
   "gilberto": { "kind": "connector" }
 }
