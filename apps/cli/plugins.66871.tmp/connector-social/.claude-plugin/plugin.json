@@ -1,7 +1,0 @@
-{
-  "name": "connector-social",
-  "description": "Validate a published LinkedIn Page post and keep its link through Fetch.",
-  "author": { "name": "rucka" },
-  "skills": ["./skills/utility-linkedin-read"],
-  "gilberto": { "kind": "connector" }
-}
