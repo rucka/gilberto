@@ -17,6 +17,7 @@ const CONNECTORS = [
   'connector-messaging',
   'connector-linear',
   'connector-email-marketing',
+  'connector-analytics',
 ]
 
 describe.each(CONNECTORS)('install shipped %s', plugin => {

@@ -1,0 +1,7 @@
+{
+  "name": "connector-analytics",
+  "description": "Read a weekly KPI digest from one saved PostHog insight.",
+  "author": { "name": "rucka" },
+  "skills": ["./skills/utility-analytics-read"],
+  "gilberto": { "kind": "connector" }
+}
