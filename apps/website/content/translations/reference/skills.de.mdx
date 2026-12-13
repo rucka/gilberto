@@ -1,7 +1,7 @@
 ---
 title: "Skill-Katalog"
 description: "Alle Skills der mitgelieferten Plugins nach Kategorien."
-sourceRevision: daa93b49aea9
+sourceRevision: 1c1692dc4be4
 ---
 
 Skills werden mit den Plugins `gilberto-core`, `connector-media`, `connector-browser`, `connector-internxt`, `connector-messaging`, `connector-caldav`, `connector-google`, `connector-dropbox`, `connector-linear`, `connector-stripe`, `connector-email-marketing`, `connector-analytics`, `connector-substack`, `connector-github`, `connector-social`, `connector-slack` und `projects-editorial` ausgeliefert. Installiere das Plugin (siehe [Installation](/docs/getting-started/install)) und rufe dann in Claude Code einen Skill mit `/<skill-name>` oder in natürlicher Sprache auf („Füge ein Thema namens KI hinzu“). Jeder Mechanik-Skill führt ein deterministisches `script.py` in `$GILBERTO_ROOT` aus und gibt `{status, written, skipped, errors}` als JSON aus. Alle Mechanik-Skills arbeiten idempotent, atomar (tmp + fsync + rename, bei Fehlern Rollback) und offline. Sie ändern ausschließlich Dateien im Vault. Slugs müssen `^[a-z0-9][a-z0-9-]{0,63}$` entsprechen.
@@ -86,9 +86,10 @@ Details zu `gilberto-process-next`. Nur Lesezugriff. Quellen sind offene `- [ ]`
 | `utility-notion-read` | `connector-notion` | eine Notion-Seite als Referenz im Scope erfassen | `--url` `--profile` |
 | `utility-slack-read` | `connector-slack` | liest [einen Slack-Thread](/docs/guides/connectors/slack) | `--url` `--profile` |
 | `utility-meta-read` | `connector-social` | [liest veröffentlichte Beiträge einer verwalteten Facebook-Seite](https://github.com/rucka/gilberto/blob/main/plugins/connector-social/skills/utility-meta-read/SKILL.md) | `--url` `--profile` |
+| `utility-stripe-read` | `connector-stripe` | [Wöchentliche Stripe-Erlöse speichern](/docs/guides/connectors/stripe) | `--url` `--profile` |
+| `utility-linkedin-read` | `connector-social` | [Link zu einem veröffentlichten LinkedIn-Beitrag speichern](/docs/guides/connectors/linkedin) | `--url` `--profile` |
 | `utility-dropbox-read` | `connector-dropbox` | [Eine freigegebene Dropbox-Datei erfassen](/docs/guides/connectors/dropbox) | `--url` `--profile` |
 | `utility-linear-read` | `connector-linear` | [Projektstatus aus Linear erfassen](/docs/guides/connectors/linear) | `--url` `--profile` |
-| `utility-stripe-read` | `connector-stripe` | [Wöchentliche Stripe-Erlöse speichern](/docs/guides/connectors/stripe) | `--url` `--profile` |
 | `utility-email-marketing-read` | `connector-email-marketing` | [Kampagnenergebnisse aus ActiveCampaign erfassen](https://github.com/rucka/gilberto/blob/main/plugins/connector-email-marketing/skills/utility-email-marketing-read/SKILL.md) | `--url` `--profile` |
 | `utility-analytics-read` | `connector-analytics` | [PostHog weekly KPI digest](https://github.com/rucka/gilberto/blob/main/plugins/connector-analytics/skills/utility-analytics-read/SKILL.md) | `--url` `--profile` |
 | `utility-telegram-read` | `connector-messaging` | liest ausstehende Textnachrichten aus einem autorisierten Telegram-Chat | `--url` `--profile` |

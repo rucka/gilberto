@@ -93,7 +93,7 @@
     {
       "name": "connector-social",
       "source": "./plugins/connector-social",
-      "description": "Capture published posts from a managed Facebook Page"
+      "description": "Capture Facebook Page posts and keep LinkedIn Page post links"
     },
     {
       "name": "projects-editorial",

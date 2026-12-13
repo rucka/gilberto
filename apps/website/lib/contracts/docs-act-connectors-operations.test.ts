@@ -20,6 +20,7 @@ const CONNECTORS = [
   'substack',
   'slack',
   'linear',
+  'linkedin',
   'stripe',
   'google-calendar',
 ]
@@ -183,6 +184,17 @@ describe('act, connectors and operations guides: content (AC-3, AC-4, AC-5, AC-6
       expect(text).toContain('accounts: ["workspace:')
       expect(text).toContain('channels: ["project:')
       expect(text).toContain('gilberto-capability-fetch --pillar=projects --source=linear')
+    }
+  })
+
+  it('documents the registered LinkedIn reader and its Page profile', () => {
+    expect(pluginOf('utility-linkedin-read')).toBe('connector-social')
+    for (const text of [page('connectors', 'linkedin'), skillDoc('utility-linkedin-read')]) {
+      expect(text).toContain('/plugin install connector-social@gilberto')
+      expect(text).toContain('gilberto plugin install connector-social')
+      expect(text).toContain('keychain:gilberto/linkedin/work')
+      expect(text).toContain('scopes: ["r_organization_social"]')
+      expect(text).toContain('gilberto-capability-fetch --pillar=projects --source=linkedin')
     }
   })
 

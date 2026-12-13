@@ -64,3 +64,4 @@ apps/cli/plugins/
 apps/cli/plugins.*.tmp/
 .pytest_cache/
 
+apps/cli/plugins.*.tmp/

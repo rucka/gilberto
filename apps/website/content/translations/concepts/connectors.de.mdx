@@ -1,16 +1,16 @@
 ---
 title: "Konnektoren"
 description: "Optionale Plugins pro Anbieterfamilie mit einheitlicher Utility-Schnittstelle."
-sourceRevision: a6768865b79f
+sourceRevision: 6beeacf952b6
 ---
 
 Über optionale Konnektoren arbeitet Gilberto mit externen Diensten zusammen. Installiere das Plugin eines Anbieters und richte ein Konto ein, um dem Vault Zugriff auf den Dienst zu geben.
 
-- **Plugins pro Anbieterfamilie** mit gemeinsamer Authentifizierung. Verfügbar sind `connector-media` (Lesen und Transkription auf YouTube), `connector-browser`, `connector-internxt`, `connector-messaging` (Telegram), `connector-caldav`, `connector-search-console`, `connector-dropbox`, `connector-linear`, `connector-stripe`, `connector-email-marketing`, `connector-analytics`, `connector-substack`, `connector-notion`, `connector-github`, `connector-social` ([Beiträge einer Facebook-Seite](https://github.com/rucka/gilberto/blob/main/plugins/connector-social/skills/utility-meta-read/SKILL.md)), `connector-google` ([Google Kalender](/docs/guides/connectors/google-calendar)) und `connector-slack` ([Threads erfassen](/docs/guides/connectors/slack)). Notion, WhatsApp Business und soziale Netzwerke folgen nach v1.
+- **Plugins pro Anbieterfamilie** mit gemeinsamer Authentifizierung. Verfügbar sind `connector-media` (Lesen und Transkription auf YouTube), `connector-browser`, `connector-internxt`, `connector-messaging` (Telegram), `connector-caldav`, `connector-search-console`, `connector-dropbox`, `connector-linear`, `connector-stripe`, `connector-email-marketing`, `connector-analytics`, `connector-substack`, `connector-notion`, `connector-github`, `connector-social` ([Beiträge einer Facebook-Seite](https://github.com/rucka/gilberto/blob/main/plugins/connector-social/skills/utility-meta-read/SKILL.md) und [Links zu LinkedIn-Beiträgen](/docs/guides/connectors/linkedin)), `connector-google` ([Google Kalender](/docs/guides/connectors/google-calendar)) und `connector-slack` ([Threads erfassen](/docs/guides/connectors/slack)). Notion und WhatsApp Business folgen nach v1.
 - **Einheitliche Schnittstelle** mit Skills nach dem Muster `utility-<provider>-<op>`.
 - **Vorrang für APIs** durch deterministische Skripte für offizielle APIs. Die MCP-Konnektoren des Assistenten dienen nur als Ausweichlösung.
 - **Konfiguration** in `anatomy/integrations/<provider>.md`. Jedes Konto gibt seinen Scope an.
 - **Zugangsdaten** liegen im Schlüsselbund des Betriebssystems, ersatzweise in der Konfiguration, nie im Vault.
 - **Unbeaufsichtigte Läufe schreiben nie in externe Dienste.** Aktionen mit Außenwirkung erfordern [ACT](/docs/concepts/cycles) und eine ausdrückliche Bestätigung.
 
-Mit [`mechanic-forge-source`](/docs/guides/capture/capture-a-source) kannst du auch Quellen *registrieren*.
+Mit [`mechanic-forge-source`](/docs/guides/capture/capture-a-source) kannst du auch Quellen _registrieren_.
