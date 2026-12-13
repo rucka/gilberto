@@ -1,7 +1,7 @@
 ---
 title: "Contrat des connecteurs"
 description: "Contrat des utilitaires, sélection des profils et configuration des intégrations communs à tous les connecteurs."
-sourceRevision: 607a0c951e9b
+sourceRevision: b0768a9fc597
 ---
 
 Les fonctions communes se trouvent dans `plugins/gilberto-core/skills/_lib/` (`connector.py`, `integrations.py`).
@@ -27,6 +27,7 @@ Les fonctions communes se trouvent dans `plugins/gilberto-core/skills/_lib/` (`c
 | Clé | Valeur |
 | --- | --- |
 | `type` `provider` `profile` `cadence` `created` `updated` | scalaire |
+| `scope` | identifiant d’un périmètre enregistré en mode reference |
 | `accounts` `scopes` `channels` | liste en ligne |
 | `fallback` | `mcp` ou `none` |
 | `auto_write` | liste des actions autorisées, par exemple `["calendar:create-event"]`. Toute action contenant le segment `send` est rejetée |

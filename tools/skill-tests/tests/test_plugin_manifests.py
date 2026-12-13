@@ -22,7 +22,7 @@ def test_plugin_json_fields():
     assert p["description"].strip()
 
 
-@pytest.mark.parametrize("name", ["gilberto-core", "connector-slack"])
+@pytest.mark.parametrize("name", ["gilberto-core", "connector-slack", "connector-notion"])
 def test_marketplace_json_fields(name):
     m = load(MARKETPLACE_JSON)
     assert m["name"].strip()
@@ -32,14 +32,16 @@ def test_marketplace_json_fields(name):
     assert entries[0]["source"] == f"./plugins/{name}"
 
 
-def test_slack_connector_exposes_only_the_reader():
-    plugin = ROOT / "plugins" / "connector-slack"
+@pytest.mark.parametrize("provider", ["slack", "notion"])
+def test_connector_exposes_only_the_reader(provider):
+    plugin = ROOT / "plugins" / f"connector-{provider}"
     manifest = load(plugin / ".claude-plugin" / "plugin.json")
-    assert manifest["name"] == "connector-slack"
+    assert manifest["name"] == f"connector-{provider}"
     assert "version" not in manifest
     assert manifest["gilberto"] == {"kind": "connector"}
-    assert manifest["skills"] == ["./skills/utility-slack-read"]
+    assert manifest["skills"] == [f"./skills/utility-{provider}-read"]
     assert (plugin / manifest["skills"][0] / "SKILL.md").is_file()
+    assert (plugin / manifest["skills"][0] / "script.py").is_file()
     assert unlisted_skills(plugin) == []
 
 

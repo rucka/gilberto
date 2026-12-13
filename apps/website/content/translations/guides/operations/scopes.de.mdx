@@ -1,7 +1,7 @@
 ---
 title: "Scopes"
 description: "Erstelle einen Scope, wähle Ordner oder Tags, markiere ihn als privat, verknüpfe Konten und entscheide dich für Verweise oder Kopien."
-sourceRevision: 34a0dfbee78f
+sourceRevision: 02d319a16e85
 ---
 
 Voraussetzung ist `gilberto-core`.
@@ -18,14 +18,14 @@ Voraussetzung ist `gilberto-core`.
 Scope anlegen mit `mechanic-forge-scope`
 
 ```bash
-python3 script.py --slug=acme --layout=folder --private --storage=reference --accounts=work
+python3 script.py --slug=acme --layout=folder --private --storage=reference --accounts=notion:work
 ```
 
 - Bei `layout: folder` liegen Inhalte getrennt unter `scopes/<slug>/`. Das erleichtert Archivierung und Export.
 - Bei `layout: tag` bleiben Inhalte in den Stammsäulen mit dem Frontmatter `scope: <slug>`. Die Trennung ist rein logisch.
 - `--private` setzt im Verzeichnis das Flag `private`. Es kennzeichnet den Scope für den Ausschluss aus dem Kontext anderer Scopes, sofern er nicht ausdrücklich verlinkt ist. Die Filterung auf Prozessebene wird noch schrittweise eingeführt.
 - Bei `--storage` speichert `reference` (Standard) eine Zusammenfassung und einen Link zur maßgeblichen Quelle. `copy` speichert den Inhalt selbst.
-- Verknüpfe Konten mit `--accounts=<a>,<b>` und `scopes: [<slug>]` in jeder Datei `anatomy/integrations/<provider>/<profile>.md` ([Konnektor installieren](/docs/guides/connectors/install-a-connector)). Die automatische Zuordnung abgerufener Inhalte zum Scope ist noch nicht verfügbar.
+- Binde `notion:work` mit `--accounts=notion:work` an genau einen Scope im Modus `reference`. Setze `scope: acme` in `anatomy/integrations/<provider>/<profile>.md` ([Konnektor installieren](/docs/guides/connectors/install-a-connector)). Berechtigungen stehen in `scopes`. Fetch speichert die Referenz in `scopes/acme/_ingest/` (folder) oder markiert sie in `_ingest/` (tag).
 
 Die Struktur kannst du später mit `mechanic-scope-move` wechseln. Entweder werden alle Änderungen übernommen oder keine.
 
@@ -45,7 +45,7 @@ Wikilinks funktionieren über Scope-Grenzen hinweg. Pfadbasierte Links zu versch
 ## Beispiel
 
 ```text
-anatomy/scopes.md   | acme | folder | yes | reference | work |
+anatomy/scopes.md   | acme | folder | yes | reference | notion:work |
 scopes/acme/acme.md
 scopes/acme/_ingest/
 ```
