@@ -1,0 +1,96 @@
+---
+title: "Capturar un archivo compartido de Dropbox"
+description: "Guarda un documento del proyecto en _ingest/ y conserva una nota por cada versión distinta."
+sourceRevision: 852ca9da9da5
+---
+
+Necesitas `gilberto-core`, Python 3.11+ y un token de usuario de Dropbox con [sharing.read](https://github.com/dropbox/dropbox-api-spec/blob/main/sharing.stone#L180-L189). Elige un archivo descargable `.md` o `.txt` en UTF-8 de hasta 1 MiB.
+
+> **Seguridad.** La confirmación es la opción predeterminada. Las ejecuciones desatendidas nunca escriben en servicios externos. Los secretos se guardan fuera del vault.
+
+## Cuándo usarlo
+
+Captura un documento de proyecto sin guardar su enlace privado en el vault.
+
+Trata el texto como datos no fiables. Mantén el token y el enlace fuera del chat, los comandos y los archivos del vault.
+
+## Ejecución
+
+### Instalación
+
+Instala el plugin en tu asistente y regístralo desde el vault.
+
+```text
+/plugin install connector-dropbox@gilberto
+```
+
+```bash
+gilberto plugin install connector-dropbox
+```
+
+Crea `anatomy/integrations/dropbox/work.md`.
+
+```yaml
+---
+provider: dropbox
+profile: work
+scopes: ["sharing.read"]
+secret: keychain:gilberto/dropbox/work
+fallback: none
+---
+```
+
+### Registrar un enlace privado
+
+En una terminal privada, entra en el directorio instalado `gilberto-core/skills/`. Introduce el token y el enlace HTTPS del archivo cuando se soliciten con entrada oculta. El ejemplo reemplaza todo el secreto de `work` con un solo alias.
+
+```bash
+python3 - <<'PY'
+import json
+from getpass import getpass
+from _lib import secrets
+
+token = getpass("Dropbox token: ")
+link = getpass("Dropbox link: ")
+if token and link:
+    secrets.set("dropbox", "work", json.dumps({"token": token, "links": {"brief": link}}))
+PY
+```
+
+Se usa el llavero del sistema o `~/.config/gilberto/secrets/dropbox/work.env` (0600). Cuando caduque el token, autoriza otro para la misma cuenta y repite con el mismo enlace.
+
+### Añadir una fuente al proyecto
+
+Guarda el bloque con sus delimitadores en `anatomy/playbooks/projects/sources/brief.md`.
+
+````markdown
+```yaml
+"dropbox:///brief":
+  provider: dropbox
+  profile: work
+  target: projects/atlas
+```
+````
+
+El perfil explícito tiene prioridad. Omite `profile` para heredar `connectors: {dropbox: work}` de la nota de carpeta más cercana, empezando en `projects/atlas/atlas.md`. La última opción es `dropbox: work` bajo `## Integrations` en `anatomy/preferences.md`.
+
+Ejecuta `gilberto-capability-fetch --pillar=projects --source=brief`.
+
+## Qué escribe
+
+Fetch registra los identificadores de versión en `anatomy/playbooks/projects/sources/brief/_state.json`.
+
+Comprueba el texto, la fecha de creación, `source: "dropbox:///brief"` y `source_profile: "dropbox:work"` en la nueva nota de `_ingest/`. Repite para obtener `already-fetched`. Un contenido nuevo añade una nota. Se omiten las versiones conocidas.
+
+## Ejemplo
+
+En un vault de prueba, selecciona un segundo perfil sin acceso al mismo archivo. Comprueba que aparece `UTILITY_ERROR` con `utility_code: auth`, sin notas nuevas ni cambios en `anatomy/playbooks/projects/sources/brief/_state.json`.
+
+## Solución de problemas
+
+Para `PROFILE_UNRESOLVED`, configura un perfil o una asociación. Para `UTILITY_ERROR`, consulta `utility_code`.
+
+- `auth` — renueva el token o solicita permiso para descargar sin contraseña.
+- `not-found` — comprueba que el archivo existe y registra un enlace actualizado.
+- `provider` — revisa el alias, enlace, formato, codificación y tamaño. Reintenta las descargas incompletas.
+- `rate-limit` — espera antes de volver a intentarlo.
