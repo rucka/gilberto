@@ -21,6 +21,7 @@ const CONNECTORS = [
   'slack',
   'linear',
   'linkedin',
+  'reddit',
   'stripe',
   'google-calendar',
 ]
@@ -195,6 +196,17 @@ describe('act, connectors and operations guides: content (AC-3, AC-4, AC-5, AC-6
       expect(text).toContain('keychain:gilberto/linkedin/work')
       expect(text).toContain('scopes: ["r_organization_social"]')
       expect(text).toContain('gilberto-capability-fetch --pillar=projects --source=linkedin')
+    }
+  })
+
+  it('documents the registered Reddit reader and its app profile', () => {
+    expect(pluginOf('utility-reddit-read')).toBe('connector-social')
+    for (const text of [page('connectors', 'reddit'), skillDoc('utility-reddit-read')]) {
+      expect(text).toContain('/plugin install connector-social@gilberto')
+      expect(text).toContain('gilberto plugin install connector-social')
+      expect(text).toContain('keychain:gilberto/reddit/research')
+      expect(text).toContain('scopes: [read]')
+      expect(text).toContain('gilberto-capability-fetch --pillar=work --source=reddit')
     }
   })
 

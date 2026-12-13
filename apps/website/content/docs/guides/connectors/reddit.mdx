@@ -1,0 +1,76 @@
+---
+title: "Keep a link to a Reddit thread"
+description: "Confirm one public Reddit thread through the official API, then save its link with space for your notes."
+---
+
+Requires: `gilberto-core`, `connector-social`, Python 3.11+.
+
+> **Safety.** Confirmation is the default. Unattended runs never write externally. Secrets never live in the vault. Fetch keeps the link and your notes, never the thread content, authors, replies or tokens.
+
+## When to use
+
+Keep a useful public thread with a traceable source. Private communities, comments, voting, posting and scraping are out of scope.
+
+## Run
+
+Install in your assistant, then register the plugin from the vault.
+
+```text
+/plugin install connector-social@gilberto
+```
+
+```bash
+gilberto plugin install connector-social
+```
+
+Register a **script** app at [reddit.com/prefs/apps](https://www.reddit.com/prefs/apps) under the [Developer Terms](https://redditinc.com/policies/developer-terms) and wait for API approval. Note the client ID, shown under the app name, and the client secret. Run this from the installed `gilberto-core/skills/` directory in a private terminal. Paste `client_id:client_secret` only at the hidden prompt.
+
+```bash
+python3 -c 'from getpass import getpass; from _lib import secrets; secrets.set("reddit", "research", getpass("client_id:client_secret: "))'
+```
+
+The helper uses the OS keychain or `~/.config/gilberto/secrets/reddit/research.env` with mode `0600`. Keep the secret out of chat and commands.
+
+Create `anatomy/integrations/reddit/research.md`. Replace the example with your Reddit username, used in the User-Agent.
+
+```yaml
+---
+provider: reddit
+profile: research
+accounts: [your_username]
+scopes: [read]
+secret: keychain:gilberto/reddit/research
+fallback: none
+---
+```
+
+Save this fenced block in `anatomy/playbooks/work/sources/reddit.md`. Supported links are HTTPS `reddit.com`, `www.`, `old.` or `new.` `/r/<community>/comments/<id>` and `redd.it/<id>`. Share links (`/s/`), userinfo, ports and other hosts are rejected locally.
+
+````markdown
+```yaml
+"https://www.reddit.com/r/python/comments/1abc2d/title/":
+  provider: reddit
+  profile: research
+```
+````
+
+Run `gilberto-capability-fetch --pillar=work --source=reddit`. Fetch calls `utility-reddit-read` with the selected profile.
+
+## What it writes
+
+Reddit must confirm the same post ID and community. Then Fetch writes one note to `_ingest/` with the original link and a `## Notes` section, and records it in `anatomy/playbooks/work/sources/reddit/_state.json`. The note title comes from the link, not from Reddit.
+
+## Example
+
+Open the saved link and check it shows the intended thread. Check `source_profile: "reddit:research"`. Add your notes to the note, then run Fetch again. Expect `already-fetched`, no duplicate and your edits intact.
+
+## Troubleshooting
+
+For `PROFILE_UNRESOLVED` or `profile-unresolved`, check the profile file and the stored secret. For `UTILITY_ERROR`, inspect `utility_code`.
+
+- `auth` — Check the client ID, secret, username and API approval. Stay on the same profile.
+- `not-found` — The thread is missing, removed, private or in a restricted community.
+- `rate-limit` — Wait before retrying. Retries are bounded.
+- `provider` — Check the link format, connection and that the link matches the thread and community.
+
+A failed read leaves notes and state unchanged. To stop capture, remove the source block. To remove the credentials, delete the keychain entry or the `0600` file and revoke the app. To unregister the plugin, run `gilberto plugin remove connector-social` in the vault. Existing notes and state remain.

@@ -1,0 +1,77 @@
+---
+title: "Conservare il link di un thread Reddit"
+description: "Conferma un thread Reddit pubblico tramite l’API ufficiale, poi salva il link con uno spazio per le tue note."
+sourceRevision: 88a3d0c5d6c4
+---
+
+Servono `gilberto-core`, `connector-social` e Python 3.11 o successivo.
+
+> **Sicurezza.** La conferma è predefinita. Le esecuzioni senza supervisione non scrivono mai all’esterno. I segreti restano fuori dal vault. Il recupero conserva il link e le tue note, mai il contenuto del thread, gli autori, le risposte o i token.
+
+## Quando usarlo
+
+Conserva un thread pubblico utile con una fonte tracciabile. Community private, commenti, voti, pubblicazione e scraping sono fuori ambito.
+
+## Esecuzione
+
+Installa il plugin nell’assistente, poi registralo dal vault.
+
+```text
+/plugin install connector-social@gilberto
+```
+
+```bash
+gilberto plugin install connector-social
+```
+
+Registra un’app di tipo **script** su [reddit.com/prefs/apps](https://www.reddit.com/prefs/apps) secondo i [Termini per sviluppatori](https://redditinc.com/policies/developer-terms) e attendi l’approvazione dell’API. Annota l’ID client, mostrato sotto il nome dell’app, e il client secret. Esegui il comando dalla cartella `gilberto-core/skills/` installata, in un terminale privato. Incolla `client_id:client_secret` solo al prompt nascosto.
+
+```bash
+python3 -c 'from getpass import getpass; from _lib import secrets; secrets.set("reddit", "research", getpass("client_id:client_secret: "))'
+```
+
+L’helper usa il portachiavi del sistema oppure `~/.config/gilberto/secrets/reddit/research.env` con modalità `0600`. Tieni il segreto fuori da chat e comandi.
+
+Crea `anatomy/integrations/reddit/research.md`. Sostituisci l’esempio con il tuo nome utente Reddit, usato nello User-Agent.
+
+```yaml
+---
+provider: reddit
+profile: research
+accounts: [your_username]
+scopes: [read]
+secret: keychain:gilberto/reddit/research
+fallback: none
+---
+```
+
+Salva questo blocco di codice in `anatomy/playbooks/work/sources/reddit.md`. I link supportati usano HTTPS con `reddit.com`, `www.`, `old.` o `new.` e `/r/<community>/comments/<id>`, oppure `redd.it/<id>`. I link di condivisione (`/s/`), le credenziali nell’URL, le porte e gli altri host vengono rifiutati in locale.
+
+````markdown
+```yaml
+"https://www.reddit.com/r/python/comments/1abc2d/title/":
+  provider: reddit
+  profile: research
+```
+````
+
+Esegui `gilberto-capability-fetch --pillar=work --source=reddit`. Il recupero richiama `utility-reddit-read` con il profilo selezionato.
+
+## Dati scritti
+
+Reddit deve confermare lo stesso ID del post e la stessa community. Poi il recupero scrive una nota in `_ingest/` con il link originale e una sezione `## Notes`, e la registra in `anatomy/playbooks/work/sources/reddit/_state.json`. Il titolo della nota deriva dal link, non da Reddit.
+
+## Esempio
+
+Apri il link salvato e verifica che mostri il thread previsto. Controlla `source_profile: "reddit:research"`. Aggiungi le tue note alla nota, poi esegui di nuovo il recupero. Il risultato atteso è `already-fetched`, nessun duplicato e le tue modifiche intatte.
+
+## Risoluzione dei problemi
+
+Per `PROFILE_UNRESOLVED` o `profile-unresolved`, controlla il file del profilo e il segreto salvato. Per `UTILITY_ERROR`, controlla `utility_code`.
+
+- `auth` — controlla ID client, segreto, nome utente e approvazione dell’API. Resta sullo stesso profilo.
+- `not-found` — il thread manca, è stato rimosso, è privato o appartiene a una community con accesso limitato.
+- `rate-limit` — attendi prima di riprovare. I tentativi sono limitati.
+- `provider` — controlla il formato del link, la connessione e che il link corrisponda a thread e community.
+
+Una lettura non riuscita lascia invariati note e stato. Per interrompere l’acquisizione, rimuovi il blocco della fonte. Per eliminare le credenziali, cancella la voce del portachiavi o il file `0600` e revoca l’app. Per annullare la registrazione del plugin, esegui `gilberto plugin remove connector-social` nel vault. Note e stato esistenti restano.
