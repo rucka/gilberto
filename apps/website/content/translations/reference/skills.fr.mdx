@@ -1,7 +1,7 @@
 ---
 title: "Catalogue des compétences"
 description: "Toutes les compétences des plugins disponibles, classées par catégorie."
-sourceRevision: 49032c529a2d
+sourceRevision: f8de03a9de67
 ---
 
 Les plugins `gilberto-core`, `connector-media`, `connector-browser`, `connector-internxt`, `connector-messaging`, `connector-caldav`, `connector-google`, `connector-dropbox`, `connector-linear`, `connector-stripe`, `connector-email-marketing`, `connector-substack`, `connector-github`, `connector-social`, `connector-slack` et `projects-editorial` fournissent les compétences. Installez le plugin (voir [Installation](/docs/getting-started/install)) puis appelez une compétence dans Claude Code avec `/<skill-name>` ou en langage naturel (« ajoute un thème nommé ai »). Chaque mécanisme exécute un script déterministe `script.py` sur `$GILBERTO_ROOT` et produit `{status, written, skipped, errors}` au format JSON. Ces opérations idempotentes et atomiques (fichier temporaire, fsync, renommage et annulation en cas d’échec) fonctionnent hors ligne sans toucher aux fichiers extérieurs au vault. Les identifiants respectent `^[a-z0-9][a-z0-9-]{0,63}$`.
@@ -82,6 +82,7 @@ Avec `gilberto-process-structure`, un pilier sans procédure comme pulse reste i
 | `utility-internxt-read` | `connector-internxt` | Lire un [document Internxt Drive](/docs/guides/connectors/internxt) pour le capturer. | `--url` `--profile=default` |
 | `utility-substack-read` | `connector-substack` | lit les [articles publics de Substack](/docs/guides/connectors/substack) à importer | `--url` `--profile` |
 | `utility-github-read` | `connector-github` | Lit une issue ou une pull request GitHub avec le compte actif de `gh`. | `--url` `--profile=default` |
+| `utility-search-console-read` | `connector-search-console` | [Enregistrer les clics et impressions hebdomadaires de la recherche Web](https://github.com/rucka/gilberto/blob/main/plugins/connector-search-console/skills/utility-search-console-read/SKILL.md) | `--url` `--profile` |
 | `utility-notion-read` | `connector-notion` | enregistrer une référence à une page Notion dans son périmètre | `--url` `--profile` |
 | `utility-slack-read` | `connector-slack` | lit [un fil de discussion Slack](/docs/guides/connectors/slack) | `--url` `--profile` |
 | `utility-meta-read` | `connector-social` | [lit les publications d’une Page Facebook que vous gérez](https://github.com/rucka/gilberto/blob/main/plugins/connector-social/skills/utility-meta-read/SKILL.md) | `--url` `--profile` |

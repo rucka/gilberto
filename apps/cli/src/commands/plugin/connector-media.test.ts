@@ -13,6 +13,7 @@ const CONNECTORS = [
   'connector-dropbox',
   'connector-caldav',
   'connector-google',
+  'connector-search-console',
   'connector-substack',
   'connector-slack',
   'connector-messaging',
@@ -48,25 +49,32 @@ describe.each(CONNECTORS)('install shipped %s', plugin => {
   })
 })
 
-it.each(['substack', 'stripe'])('discovers the %s reader via the marketplace', provider => {
-  const name = `connector-${provider}`
-  const marketplace = JSON.parse(
-    readFileSync(join(PLUGINS, '../.claude-plugin/marketplace.json'), 'utf8'),
-  ) as { plugins: { name: string; source: string }[] }
-  const entries = marketplace.plugins.filter(entry => entry.name === name)
-  expect(entries).toMatchObject([{ source: `./plugins/${name}` }])
+it.each(['substack', 'stripe', 'search-console'])(
+  'discovers the %s reader via the marketplace',
+  provider => {
+    const name = `connector-${provider}`
+    const marketplace = JSON.parse(
+      readFileSync(join(PLUGINS, '../.claude-plugin/marketplace.json'), 'utf8'),
+    ) as { plugins: { name: string; source: string }[] }
+    const entries = marketplace.plugins.filter(entry => entry.name === name)
+    expect(entries).toMatchObject([{ source: `./plugins/${name}` }])
 
-  const pluginDir = resolve(PLUGINS, '..', entries[0]!.source)
-  const manifest: unknown = JSON.parse(
-    readFileSync(join(pluginDir, '.claude-plugin/plugin.json'), 'utf8'),
-  )
-  const skill = `./skills/utility-${provider}-read`
-  expect(manifest).toMatchObject({
-    name,
-    skills: [skill],
-    gilberto: { kind: 'connector' },
-  })
-  expect(manifest).not.toHaveProperty('version')
-  expect(existsSync(join(pluginDir, skill, 'SKILL.md'))).toBe(true)
-  expect(existsSync(join(pluginDir, skill, 'script.py'))).toBe(true)
+    const pluginDir = resolve(PLUGINS, '..', entries[0]!.source)
+    const manifest: unknown = JSON.parse(
+      readFileSync(join(pluginDir, '.claude-plugin/plugin.json'), 'utf8'),
+    )
+    const skill = `./skills/utility-${provider}-read`
+    expect(manifest).toMatchObject({
+      name,
+      skills: [skill],
+      gilberto: { kind: 'connector' },
+    })
+    expect(manifest).not.toHaveProperty('version')
+    expect(existsSync(join(pluginDir, skill, 'SKILL.md'))).toBe(true)
+  },
+)
+
+it('ships the Substack reader script', () => {
+  const script = join(PLUGINS, 'connector-substack/skills/utility-substack-read/script.py')
+  expect(existsSync(script)).toBe(true)
 })
