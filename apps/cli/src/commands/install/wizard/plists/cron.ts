@@ -6,7 +6,9 @@ export const cronBegin = (label: string): string => `# BEGIN gilberto ${label}`
 export const cronEnd = (label: string): string => `# END gilberto ${label}`
 
 export const renderCronBlock = (job: LinuxJob, { claude, root }: LinuxInput): string => {
-  const when = job.daily ? `${job.daily.minute} ${job.daily.hour} * * *` : `*/${job.pollMinutes ?? 5} * * * *`
+  const when = job.daily
+    ? `${job.daily.minute} ${job.daily.hour} * * *`
+    : `*/${job.pollMinutes ?? 5} * * * *`
   const guard = job.onlyIfIngest
     ? `[ -n "$(ls -A ${shq(`${root}/_ingest`)} 2>/dev/null | grep -vx .gitkeep)" ] && `
     : ''

@@ -27,7 +27,9 @@ export const renderSystemdUnits = (job: LinuxJob, { claude, root }: LinuxInput):
     `Environment=${word(`GILBERTO_ROOT=${root}`, false)}`,
     ...(job.unattended ? ['Environment="GILBERTO_UNATTENDED=1"'] : []),
     ...(job.onlyIfIngest
-      ? [`ExecCondition=/bin/sh -c ${word(INGEST_PENDING, true)} sh ${word(`${root}/_ingest`, true)}`]
+      ? [
+          `ExecCondition=/bin/sh -c ${word(INGEST_PENDING, true)} sh ${word(`${root}/_ingest`, true)}`,
+        ]
       : []),
     `ExecStart=${word(claude, true)} -p ${word(job.prompt, true)}`,
     '',
@@ -50,9 +52,13 @@ export const renderSystemdUnits = (job: LinuxJob, { claude, root }: LinuxInput):
   return [
     {
       name: `${job.label}.${trigger.ext}`,
-      content: [mark, '[Unit]', `Description=gilberto ${job.prompt} trigger`, ...trigger.body, ''].join(
-        '\n',
-      ),
+      content: [
+        mark,
+        '[Unit]',
+        `Description=gilberto ${job.prompt} trigger`,
+        ...trigger.body,
+        '',
+      ].join('\n'),
     },
     { name: `${job.label}.service`, content: service },
   ]
