@@ -52,10 +52,10 @@ describe('wizard steps 7-8 orchestration', () => {
     expect(await has(join(target, '.claude/settings.json'))).toBe(false)
   })
 
-  it('linux: stub, vault intact', async () => {
-    const { state, h, target } = await run({ launchd: true }, 'linux')
+  it('unsupported platform: stub, vault intact', async () => {
+    const { state, h, target } = await run({ launchd: true }, 'freebsd')
     expect(state.launchd).toBe('stubbed')
-    expect(h.out.at(-1)).toContain('linux scheduling stub')
+    expect(h.out.at(-1)).toContain('scheduling stub')
     expect(await readFile(join(target, '.claude/settings.json'), 'utf8')).toContain('SessionEnd')
   })
 })
