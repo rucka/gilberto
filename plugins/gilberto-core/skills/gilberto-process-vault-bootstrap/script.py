@@ -27,6 +27,9 @@ MESSAGES = {
 }
 
 
+CMD_META = re.compile(r"[&|^%<>]")
+
+
 def parse_version(text):
     m = SEMVER.search(text or "")
     return tuple(int(x) for x in m.groups()) if m else None
@@ -165,6 +168,9 @@ def main(argv, env=None, platform=None):
             return 64
 
     flags, notes = build_flags(a, platform)
+    if platform == "win32" and cli["argv"][0].lower().endswith((".cmd", ".bat")) and CMD_META.search(" ".join(flags)):
+        print("target path or seed topics contain cmd.exe metacharacters (& | ^ % < >); rename the path or run `gilberto install` manually", file=sys.stderr)
+        return 64
     code, out, err = spawn(cli["argv"] + flags, env)
     if code == 0:
         trace = out + err

@@ -222,3 +222,21 @@ def test_win32_summary_reports_scheduler_state(fake, capsys):
     fake(result=(0, STDOUT, TRACE.replace("decision=skipped", "decision=installed")))
     assert mod.main(["--target-path=C:\\My Vault"], {}, "win32") == 0
     assert "launchd: installed" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("bad", ["C:\\R&D", "C:\\a|b", "C:\\a^b", "C:\\%PATH%", "C:\\a<b"])
+def test_win32_cmd_shim_rejects_cmd_metachar_args(fake, capsys, bad):
+    spawned = fake(which="C:\\npm\\gilberto.cmd")
+    assert mod.main([f"--target-path={bad}"], {}, "win32") == 64
+    assert not [s for s in spawned if s[-1] != "--version"]
+    assert "cmd.exe metacharacters" in capsys.readouterr().err
+
+
+def test_win32_cmd_shim_rejects_seed_topics_metachar(fake):
+    fake(which="C:\\npm\\gilberto.cmd")
+    assert mod.main(["--seed-topics=a&b"], {}, "win32") == 64
+
+
+def test_win32_cmd_shim_allows_spaces(fake):
+    fake(which="C:\\npm\\gilberto.cmd")
+    assert mod.main(["--target-path=C:\\My Vault"], {}, "win32") == 0
