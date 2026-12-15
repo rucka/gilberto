@@ -53,6 +53,7 @@ def test_daily_none_root(capsys):
 
 @pytest.fixture
 def env(tmp_path, monkeypatch):
+    monkeypatch.setattr(cadences.sys, "platform", "darwin")
     home = tmp_path / "home"
     (home / "Library" / "LaunchAgents").mkdir(parents=True)
     root = tmp_path / "root"

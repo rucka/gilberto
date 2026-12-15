@@ -46,6 +46,7 @@ fi
 if [ "$mode" = linux ]; then
   # #302: Linux install writes inactive systemd user units (verified by systemd-analyze) or cron fragments, never enables/edits crontab.
   [ "$(uname)" = Linux ] || { echo "linux mode requires Linux" >&2; exit 2; }
+  unset XDG_CONFIG_HOME # runners preset it; units must land under the sandboxed HOME
   export HOME="$work/home"; mkdir -p "$HOME" "$work/bin"
   printf '#!/bin/sh\nexit 0\n' >"$work/bin/claude"
   printf '#!/bin/sh\necho "$@" >>"%s/calls"\nexit ${STUB_SYSTEMCTL:-0}\n' "$work" >"$work/bin/systemctl"
