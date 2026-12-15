@@ -36,7 +36,9 @@ describe('task scheduler renderers', () => {
   })
   it('ingest launches claude only when _ingest holds files other than .gitkeep', () => {
     const x = renderTaskIngest(input)
-    expect(x).toContain('dir /b &quot;C:\\Users\\Zoë &amp; Co\\My Vault\\_ingest&quot; 2&gt;nul | findstr /v /x /c:.gitkeep &gt;nul')
+    expect(x).toContain(
+      'dir /b &quot;C:\\Users\\Zoë &amp; Co\\My Vault\\_ingest&quot; 2&gt;nul | findstr /v /x /c:.gitkeep &gt;nul',
+    )
     expect(x.indexOf('findstr')).toBeLessThan(x.indexOf('claude.cmd'))
     expect(renderTaskMorningBriefing(input)).not.toContain('findstr')
   })
