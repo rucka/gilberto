@@ -74,6 +74,13 @@ Three plists in `~/Library/LaunchAgents/`, `RunAtLoad=false`, linted with `pluti
 
 On native Windows the same three jobs are written as Task Scheduler XML (UTF-16, `<Enabled>false</Enabled>`) in `%LOCALAPPDATA%\gilberto\tasks\<label>.xml`, each launched through `cmd.exe` with the vault path quoted. Ingest polls every 5 minutes (no file-watch trigger). A process skill registers a job with `schtasks /Create` on first run; re-running is a no-op.
 
-On Linux and WSL the same three jobs are written as systemd user units in `~/.config/systemd/user/` (`<label>.timer` or `.path`, plus `<label>.service`, each with a `# gilberto-owned: <label>` marker, `ExecStart` quoted, `%` doubled) when `systemctl --user` answers. Otherwise they are written as cron fragments in `~/.config/gilberto/scheduler/<label>.cron` (marked `# BEGIN/END gilberto <label>` block, paths shell-quoted, `%` escaped; ingest polls every 5 minutes). Neither backend: step 8 is `skipped`. Nothing is enabled or merged at install; a process skill does it on first run (enable and start the unit with `systemctl --user`, or a crontab merge). Details: [Linux and WSL](/docs/getting-started/install#linux-and-wsl).
+On Linux and WSL the same three jobs are written inactive, in whichever backend answers: systemd user units when `systemctl --user` responds, otherwise cron fragments.
+
+```text
+~/.config/systemd/user/<label>.timer | .path | .service
+~/.config/gilberto/scheduler/<label>.cron
+```
+
+Units carry a gilberto ownership marker, quoted `ExecStart` and doubled `%`. Cron fragments are marked blocks with shell-quoted paths and escaped `%`; ingest polls every 5 minutes. Neither backend: step 8 is `skipped`. Nothing is enabled or merged at install; a process skill does it on first run. Details: [Linux and WSL](/docs/getting-started/install#linux-and-wsl).
 
 Jobs run `claude -p` (resolved from `PATH` at install). Only ingest and surface load their job on first run; reflect loads its job only when its `activate.py` is run (the SessionEnd hook covers it meanwhile); structure and act have no job. Re-run install after moving `claude`.
