@@ -117,4 +117,20 @@ describe('step 7 hooks', () => {
       spawnSync('sh', [start], { encoding: 'utf8', env: { PATH: '/usr/bin:/bin' } }).stderr,
     ).toBe('')
   })
+
+  it('AC5: win32 → skipped with notice, no .sh written, never installed', async () => {
+    const { root, h } = await setup()
+    h.ctx.platform = 'win32'
+    const out = await hooksStep({ targetPath: root }, h.ctx)
+    expect(out.hooks).toBe('skipped')
+    expect(h.lines).toContain('step=hooks decision=skipped reason=windows')
+    expect(h.out.join('\n')).toContain('hooks skipped on Windows')
+    expect(await readdir(root)).toEqual([])
+  })
+
+  it('linux/darwin unchanged: installed', async () => {
+    const { root, h } = await setup()
+    h.ctx.platform = 'linux'
+    expect((await hooksStep({ targetPath: root }, h.ctx)).hooks).toBe('installed')
+  })
 })
