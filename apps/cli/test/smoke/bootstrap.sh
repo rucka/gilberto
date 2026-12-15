@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Smoke for `gilberto install` (Path B). Usage: bootstrap.sh [base|launchd|path-a]
+# Smoke for `gilberto install` (Path B). Usage: bootstrap.sh [base|launchd|path-a|windows]
 # Env: GILBERTO_BIN (default: gilberto), SMOKE_BUDGET_SECONDS (default 180).
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
@@ -16,6 +16,32 @@ cleanup() {
   rm -rf "$work"
 }
 trap cleanup EXIT
+
+if [ "$mode" = windows ]; then
+  # #301: native Windows (Git Bash on windows-latest): spaces in path, inactive Task Scheduler defs, hooks skipped, Path A shim.
+  command -v cygpath >/dev/null 2>&1 && work=$(cygpath -m "$work")
+  export LOCALAPPDATA="$work/local"; mkdir -p "$LOCALAPPDATA"
+  vault="$work/my vault"
+  "$BIN" install "$vault" --launchd-in-ci --non-interactive --no-banner --verbose >"$work/out" 2>&1
+  assert_exit 0 $? "windows install"
+  out=$(cat "$work/out")
+  assert_tree "$vault" me/me.md pulse/pulse.md anatomy/anatomy.md CLAUDE.md _ingest/.gitkeep
+  assert_absent "$vault/.claude/hooks"
+  assert_contains "$out" "hooks skipped on Windows" "hooks notice"
+  case "$out" in *merged-keys=*) _fail "hooks reported installed on Windows" ;; esac
+  for l in morning-briefing reflect-day ingest; do
+    f="$LOCALAPPDATA/gilberto/tasks/com.foomakers.gilberto.$l.xml"
+    assert_file "$f"
+    node -e 'const x=require("fs").readFileSync(process.argv[1]).subarray(2).toString("utf16le");if(!x.includes("<Enabled>false</Enabled>")||!x.includes("my vault"))process.exit(1)' "$f" || _fail "task not inactive/quoted: $f"
+  done
+  PY=$(command -v python3 || command -v python)
+  skill="$here/../../../../plugins/gilberto-core/skills/gilberto-process-vault-bootstrap/script.py"
+  "$PY" "$skill" --target-path="$work/skill vault" >"$work/out-a" 2>"$work/err-a"
+  assert_exit 0 $? "windows path A skill"
+  assert_contains "$(cat "$work/out-a")" "hooks: skipped" "skill summary"
+  assert_file "$work/skill vault/me/me.md"
+  finish; rc=$?; exit $rc
+fi
 
 pillars=(me pulse projects intelligence journey)
 core=(me/me.md pulse/pulse.md projects/projects.md intelligence/intelligence.md journey/journey.md

@@ -129,4 +129,72 @@ describe('step 8 launchd', () => {
     const e = await fail(launchdStep({ targetPath: vault }, h.ctx))
     expect(e?.code).toBe(13)
   })
+
+  describe('win32', () => {
+    const winSetup = async (over: Parameters<typeof setup>[0] = {}) => {
+      const local = await tmpRoot()
+      const r = await setup({
+        platform: 'win32',
+        ...over,
+        env: { LOCALAPPDATA: local, ...over.env },
+      })
+      return { ...r, local, tasks: join(local, 'gilberto', 'tasks') }
+    }
+    const utf16 = async (p: string) => (await readFile(p)).subarray(2).toString('utf16le')
+
+    it('AC3: writes 3 inactive UTF-16 task definitions, no schtasks/plutil, vault path quoted', async () => {
+      const { vault, h, calls, tasks, home } = await winSetup()
+      const out = await launchdStep({ targetPath: vault }, h.ctx)
+      expect(out.launchd).toBe('installed')
+      expect((await readdir(tasks)).sort()).toEqual([
+        'com.foomakers.gilberto.ingest.xml',
+        'com.foomakers.gilberto.morning-briefing.xml',
+        'com.foomakers.gilberto.reflect-day.xml',
+      ])
+      expect(calls).toEqual([])
+      const raw = await readFile(join(tasks, 'com.foomakers.gilberto.ingest.xml'))
+      expect([raw[0], raw[1]]).toEqual([0xff, 0xfe])
+      const x = await utf16(join(tasks, 'com.foomakers.gilberto.ingest.xml'))
+      expect(x).toContain('<Enabled>false</Enabled>')
+      expect(x).toContain(`GILBERTO_ROOT=${vault}`)
+      expect(h.out.join('\n')).toContain('inactive')
+      expect(await readdir(home)).toEqual([])
+    })
+
+    it('resolves claude.cmd shim from PATH', async () => {
+      const bin = await tmpRoot()
+      await writeFile(join(bin, 'claude.cmd'), '@echo off\n')
+      const { vault, h, tasks } = await winSetup({ env: { PATH: bin } })
+      await launchdStep({ targetPath: vault }, h.ctx)
+      expect(await utf16(join(tasks, 'com.foomakers.gilberto.reflect-day.xml'))).toContain(
+        join(bin, 'claude.cmd'),
+      )
+    })
+
+    it('CI=true skips unless --launchd-in-ci', async () => {
+      const a = await winSetup({ env: { CI: 'true' } })
+      expect((await launchdStep({ targetPath: a.vault }, a.h.ctx)).launchd).toBe('skipped')
+      const b = await winSetup({ env: { CI: 'true' }, flags: { launchdInCi: true } })
+      expect((await launchdStep({ targetPath: b.vault }, b.h.ctx)).launchd).toBe('installed')
+    })
+
+    it('non-owned existing definition → exit 1; owned re-run is idempotent', async () => {
+      const { vault, h, tasks } = await winSetup()
+      await mkdir(tasks, { recursive: true })
+      const p = join(tasks, 'com.foomakers.gilberto.ingest.xml')
+      await writeFile(p, 'foreign')
+      const e = await fail(launchdStep({ targetPath: vault }, h.ctx))
+      expect(e?.code).toBe(1)
+      expect(await readFile(p, 'utf8')).toBe('foreign')
+      const w = await winSetup()
+      await launchdStep({ targetPath: w.vault }, w.h.ctx)
+      expect((await launchdStep({ targetPath: w.vault }, w.h.ctx)).launchd).toBe('installed')
+    })
+
+    it('--no-launchd skips', async () => {
+      const { vault, h, tasks } = await winSetup({ flags: { launchd: false } })
+      expect((await launchdStep({ targetPath: vault }, h.ctx)).launchd).toBe('skipped')
+      expect(await readdir(tasks).catch(() => [])).toEqual([])
+    })
+  })
 })

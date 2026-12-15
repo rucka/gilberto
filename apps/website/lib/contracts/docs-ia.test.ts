@@ -105,7 +105,6 @@ describe('docs information architecture', () => {
     expect(home).toContain('(/docs/concepts/architecture)')
   })
 
-
   it('moved pages live in their new sections', () => {
     for (const f of [
       'guides/capture/capture-a-source.mdx',

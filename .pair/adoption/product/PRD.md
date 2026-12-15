@@ -195,7 +195,7 @@ Monorepo (`rucka/gilberto`) using pnpm + turbo (pair-aligned). Top-level workspa
 ### Constraints
 
 - **AI runtime:** Assistant-agnostic and model-agnostic. Works with Claude Code, OpenAI Codex, Cowork, and any AI assistant supporting markdown-based skills, on any underlying model. No lock-in to a specific AI provider. Skill format is portable; conventions follow common patterns (frontmatter + markdown body + optional scripts).
-- **Platform:** macOS first (launchd, native scheduling). Linux supported. Windows not in v1 scope.
+- **Platform:** macOS first (launchd, native scheduling). Linux supported. Windows 10 22H2+/11 supported (Task Scheduler, inactive until a process skill activates it; hooks skipped); WSL behaves as Linux (scheduling owned by #302).
 - **Single contributor:** One developer (Gianluca) initially; framework must remain comprehensible to a second contributor without long onboarding.
 - **Time budget:** Estimated 220-260 dev-days from start to v1.0 (5 initiatives × ~5 epics × ~5 user stories each).
 - **No external paid services:** Project must run end-to-end on free tiers / user-owned tooling for v1.

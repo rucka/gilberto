@@ -110,7 +110,6 @@ describe('daily loop guides: content (AC-2, AC-3, AC-4)', () => {
 })
 
 describe('daily loop guides: claims (AC-5, AC-6)', () => {
-
   it('only the day cadence is shipped; calendar agenda is marked Planned', () => {
     expect(ops()).toMatch(/only the `day` cadence[^\n]*(weekly|monthly)/i)
     expect(daily('pre-meeting')).toMatch(/\*\*Planned\*\*[^\n]*calendar/i)

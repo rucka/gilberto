@@ -8,6 +8,13 @@ import { INGEST_LABEL, renderIngest } from '../plists/ingest.js'
 import { MORNING_BRIEFING_LABEL, renderMorningBriefing } from '../plists/morning-briefing.js'
 import { REFLECT_DAY_LABEL, renderReflectDay } from '../plists/reflect-day.js'
 import {
+  renderTaskIngest,
+  renderTaskMorningBriefing,
+  renderTaskReflectDay,
+  TASK_ID,
+  toUtf16,
+} from '../plists/task-scheduler.js'
+import {
   quote,
   type RunResult,
   type StepContext,
@@ -22,16 +29,20 @@ const defaultRun = (cmd: string, args: string[]): RunResult => {
   return { status: r.status, stderr: r.stderr ?? '', ...(r.error ? { error: r.error } : {}) }
 }
 
-const findClaude = async (env: NodeJS.ProcessEnv): Promise<string | undefined> => {
+const WIN_EXT = ['.cmd', '.exe', '.bat']
+
+const findClaude = async (env: NodeJS.ProcessEnv, win = false): Promise<string | undefined> => {
   for (const dir of (env['PATH'] ?? '').split(delimiter).filter(Boolean)) {
-    const p = join(dir, 'claude')
-    if (
-      await access(p, constants.X_OK).then(
-        () => true,
-        () => false,
+    for (const name of win ? WIN_EXT.map(e => `claude${e}`) : ['claude']) {
+      const p = join(dir, name)
+      if (
+        await access(p, win ? constants.F_OK : constants.X_OK).then(
+          () => true,
+          () => false,
+        )
       )
-    )
-      return p
+        return p
+    }
   }
   return undefined
 }
@@ -105,6 +116,42 @@ const write = async (ctx: StepContext, targetPath: string): Promise<void> => {
   )
 }
 
+const assertTaskOwnable = async (path: string, label: string): Promise<void> => {
+  const prev = await exists(path)
+  if (prev !== undefined && !prev.replaceAll('\0', '').includes(`<URI>\\${label}</URI>`))
+    throw new WizardExit(1, `task definition already exists and is not owned by gilberto: ${path}`)
+}
+
+const writeWindows = async (ctx: StepContext, targetPath: string): Promise<void> => {
+  const local = ctx.env['LOCALAPPDATA'] ?? join(ctx.env['HOME'] ?? homedir(), 'AppData', 'Local')
+  const dir = join(local, 'gilberto', 'tasks')
+  const found = await findClaude(ctx.env, true)
+  if (found === undefined)
+    ctx.print(
+      'warning: claude not found on PATH; scheduled tasks will fail to start. install claude, then re-run, or use --no-launchd to skip',
+    )
+  const input = { claude: found ?? 'claude', root: targetPath }
+  const tasks = [
+    [TASK_ID.morningBriefing, renderTaskMorningBriefing(input)],
+    [TASK_ID.reflectDay, renderTaskReflectDay(input)],
+    [TASK_ID.ingest, renderTaskIngest(input)],
+  ] as const
+  const paths = tasks.map(([label]) => join(dir, `${label}.xml`))
+  for (const [i, [label]] of tasks.entries()) await assertTaskOwnable(paths[i]!, label)
+  try {
+    await mkdir(dir, { recursive: true })
+    for (const [i, [, xml]] of tasks.entries()) await writeFile(paths[i]!, toUtf16(xml))
+  } catch (e) {
+    throw denied(e, dir)
+  }
+  for (const p of paths) ctx.trace(`wrote file=${quote(p)}`)
+  ctx.print('task scheduler definitions written (inactive, not registered):')
+  for (const p of paths) ctx.print(`  ${p}`)
+  ctx.print(
+    'each job stays inactive until its process skill is installed and activates it; ingest polls every 5 minutes',
+  )
+}
+
 export const launchdStep: WizardStep = async (draft, ctx) => {
   const { flags, env, trace, print } = ctx
   const skip = (reason: string): WizardDraft => {
@@ -112,12 +159,13 @@ export const launchdStep: WizardStep = async (draft, ctx) => {
     return { ...draft, launchd: 'skipped' }
   }
   if (!flags.launchd) return skip('--no-launchd')
-  if ((ctx.platform ?? process.platform) !== 'darwin') {
+  const platform = ctx.platform ?? process.platform
+  if (platform !== 'darwin' && platform !== 'win32') {
     print(STUB)
     return { ...draft, launchd: 'stubbed' }
   }
   if (env['CI'] === 'true' && !flags.launchdInCi) return skip('ci')
   if (draft.targetPath === undefined) throw new Error('launchd step requires targetPath')
-  await write(ctx, draft.targetPath)
+  await (platform === 'win32' ? writeWindows : write)(ctx, draft.targetPath)
   return { ...draft, launchd: 'installed' }
 }

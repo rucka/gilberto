@@ -50,6 +50,8 @@ Copies `seed/anatomy/` from the vault-bootstrap package into `anatomy/`. In `.md
 
 ## Step 7 — Claude Code hooks
 
+Skipped on native Windows with a notice (the dispatchers are POSIX `sh`).
+
 JSON-merges three hooks into `.claude/settings.json` (atomic), dispatchers in `.claude/hooks/`. Your keys and hooks are preserved; a gilberto hook already pointing elsewhere triggers a `settings.json.bak-<ISO8601>` backup, then overwrite.
 
 | Hook id | Event | Runs |
@@ -60,7 +62,7 @@ JSON-merges three hooks into `.claude/settings.json` (atomic), dispatchers in `.
 
 The capture, reflect and next skills are available. Dispatchers invoke Claude asynchronously from the vault root, allowing marketplace skill discovery. They exit 0 and suppress Claude output, including failures or missing-skill errors.
 
-## Step 8 — launchd (macOS)
+## Step 8 — launchd (macOS) / Task Scheduler (Windows)
 
 Three plists in `~/Library/LaunchAgents/`, `RunAtLoad=false`, linted with `plutil`, never loaded:
 
@@ -69,5 +71,7 @@ Three plists in `~/Library/LaunchAgents/`, `RunAtLoad=false`, linted with `pluti
 | `com.foomakers.gilberto.morning-briefing` | 07:00 | `/gilberto-process-surface morning-briefing` |
 | `com.foomakers.gilberto.reflect-day` | 22:00 | `/gilberto-process-reflect day` |
 | `com.foomakers.gilberto.ingest` | on change in `<vault>/_ingest/` | `/gilberto-process-ingest` |
+
+On native Windows the same three jobs are written as Task Scheduler XML (UTF-16, `<Enabled>false</Enabled>`) in `%LOCALAPPDATA%\gilberto\tasks\<label>.xml`, each launched through `cmd.exe` with the vault path quoted. Ingest polls every 5 minutes (no file-watch trigger). A process skill registers a job with `schtasks /Create` on first run; re-running is a no-op.
 
 Jobs run `claude -p` (resolved from `PATH` at install). Only ingest and surface load their job on first run; reflect loads its job only when its `activate.py` is run (the SessionEnd hook covers it meanwhile); structure and act have no job. Re-run install after moving `claude`.

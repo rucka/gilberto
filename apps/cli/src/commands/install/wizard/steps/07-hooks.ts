@@ -73,9 +73,14 @@ const readSettings = async (path: string): Promise<Record<string, unknown> | und
   }
 }
 
-export const hooksStep: WizardStep = async (draft, { flags, trace, now }) => {
+export const hooksStep: WizardStep = async (draft, { flags, trace, now, platform, print }) => {
   if (!flags.hooks) {
     trace('step=hooks decision=skipped reason=--no-hooks')
+    return { ...draft, hooks: 'skipped' }
+  }
+  if ((platform ?? process.platform) === 'win32') {
+    trace('step=hooks decision=skipped reason=windows')
+    print('hooks skipped on Windows: dispatchers are POSIX sh scripts')
     return { ...draft, hooks: 'skipped' }
   }
   const { targetPath } = draft

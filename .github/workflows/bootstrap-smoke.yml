@@ -70,6 +70,49 @@ jobs:
           rm -f "$HOME/Library/LaunchAgents/com.foomakers.gilberto.morning-briefing.plist" \
                 "$HOME/Library/LaunchAgents/com.foomakers.gilberto.reflect-day.plist"
 
+  windows-smoke:
+    name: smoke (windows-latest, node 22)
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: '10.33.2'
+          run_install: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Pack and install globally
+        run: |
+          pack="$RUNNER_TEMP/pack"; prefix="$RUNNER_TEMP/npm-prefix"
+          mkdir -p "$pack" "$prefix"
+          (cd apps/cli && pnpm pack --pack-destination "$pack")
+          (cd packages/vault-bootstrap && pnpm pack --pack-destination "$pack")
+          npm i -g --prefix "$prefix" "$pack"/*.tgz
+          # workspace CLI is 0.0.0; stamp an in-range version so the #48 skill accepts it
+          (cd "$prefix/node_modules/gilberto" && npm pkg set version=0.1.0-smoke)
+          echo "$prefix" >> "$GITHUB_PATH"
+
+      - name: Smoke (Windows install + bootstrap skill)
+        run: bash apps/cli/test/smoke/bootstrap.sh windows
+
   docker-smoke:
     name: docker smoke (path A/B parity, npx fallback)
     runs-on: ubuntu-latest
