@@ -1,7 +1,7 @@
 ---
 title: "Installation"
 description: "Les deux méthodes d’installation exécutent `gilberto install`."
-sourceRevision: c518a966b1e5
+sourceRevision: ff78127b7425
 ---
 
 Les deux méthodes lancent `gilberto install`, la seule commande qui modifie le système de fichiers. macOS est la plateforme principale. Linux est pris en charge sans les tâches launchd. Windows reste hors du périmètre de la v1.
@@ -73,7 +73,7 @@ Toutes les commandes acceptent `--log-level <debug|info|warn|error>`, `--no-bann
 | 7 | Hooks `.claude` | `.claude/hooks/*.sh` et fusion dans `.claude/settings.json` |
 | 8 | fichiers plist de launchd | `~/Library/LaunchAgents/com.foomakers.gilberto.{ingest,morning-briefing,reflect-day}.plist` |
 
-L’étape 8 ne s’exécute que sous macOS (aucune opération sous Linux, prise en charge de cron et systemd **prévue** dans [#5](https://github.com/rucka/gilberto/issues/5)). Elle est ignorée si `CI=true` sauf avec `--launchd-in-ci`. Les fichiers plist sont créés sans être chargés (aucun `launchctl`). Voir [Fichiers créés à l’installation](/docs/getting-started/what-install-writes).
+L’étape 8 ne s’exécute que sous macOS (aucune opération sous Linux, prise en charge de cron et systemd **prévue**). Elle est ignorée si `CI=true` sauf avec `--launchd-in-ci`. Les fichiers plist sont créés sans être chargés (aucun `launchctl`). Voir [Fichiers créés à l’installation](/docs/getting-started/what-install-writes).
 
 ## Codes de sortie
 

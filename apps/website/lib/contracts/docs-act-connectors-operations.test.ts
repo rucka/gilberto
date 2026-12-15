@@ -88,9 +88,9 @@ describe('act, connectors and operations guides: pages (AC-1, AC-2, AC-3, AC-4)'
     expect(index('connectors')).toMatch(/^\| `connector-notion` \| Shipped.*`utility-notion-read`/m)
   })
 
-  it('connectors index has a planned-connector table with issue links', () => {
+  it('connectors index has a planned-connector table', () => {
     const t = index('connectors')
-    expect(t).toMatch(/^\| Gmail .*\*\*Planned\*\*.*\/issues\/5\)/m)
+    expect(t).toMatch(/^\| Gmail .*\*\*Planned\*\*/m)
     expect(t).toMatch(/^\| Connector \| Status \|/m)
     expect(t).toMatch(/\*\*Planned\*\*/)
   })
@@ -132,7 +132,6 @@ describe('act, connectors and operations guides: content (AC-3, AC-4, AC-5, AC-6
       expect(t).toContain(u)
       const block = t.split(/\n\s*\n/).find(b => b.includes(u) && b.includes('**Planned**'))
       expect(block, 'Planned block').toBeDefined()
-      expect(block).toContain(`/issues/${PLANNED[u]})`)
     },
   )
 

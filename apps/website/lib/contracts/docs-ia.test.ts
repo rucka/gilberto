@@ -105,12 +105,6 @@ describe('docs information architecture', () => {
     expect(home).toContain('(/docs/concepts/architecture)')
   })
 
-  it('every **Planned** mention carries its issue link', () => {
-    for (const f of mdxFiles(join(DOCS, 'concepts')))
-      for (const block of readFileSync(f, 'utf8').split(/\n\s*\n/))
-        if (block.includes('**Planned**'))
-          expect(block, `${f}: ${block.slice(0, 60)}`).toMatch(/\/issues\/\d+/)
-  })
 
   it('moved pages live in their new sections', () => {
     for (const f of [

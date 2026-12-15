@@ -110,11 +110,6 @@ describe('daily loop guides: content (AC-2, AC-3, AC-4)', () => {
 })
 
 describe('daily loop guides: claims (AC-5, AC-6)', () => {
-  it('every Planned mention carries its issue link', () => {
-    for (const f of mine())
-      for (const block of read(f).split(/\n\s*\n/))
-        if (block.includes('**Planned**')) expect(block, f).toMatch(/\/issues\/\d+/)
-  })
 
   it('only the day cadence is shipped; calendar agenda is marked Planned', () => {
     expect(ops()).toMatch(/only the `day` cadence[^\n]*(weekly|monthly)/i)

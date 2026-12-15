@@ -1,7 +1,7 @@
 ---
 title: "Skill-Katalog"
 description: "Alle Skills der mitgelieferten Plugins nach Kategorien."
-sourceRevision: d340266b3aba
+sourceRevision: 6cf6b4f06db1
 ---
 
 Skills werden mit den Plugins `gilberto-core`, `connector-media`, `connector-browser`, `connector-internxt`, `connector-messaging`, `connector-caldav`, `connector-google`, `connector-dropbox`, `connector-linear`, `connector-stripe`, `connector-email-marketing`, `connector-analytics`, `connector-substack`, `connector-github`, `connector-social`, `connector-slack` und `projects-editorial` ausgeliefert. Installiere das Plugin (siehe [Installation](/docs/getting-started/install)) und rufe dann in Claude Code einen Skill mit `/<skill-name>` oder in natürlicher Sprache auf („Füge ein Thema namens KI hinzu“). Jeder Mechanik-Skill führt ein deterministisches `script.py` in `$GILBERTO_ROOT` aus und gibt `{status, written, skipped, errors}` als JSON aus. Alle Mechanik-Skills arbeiten idempotent, atomar (tmp + fsync + rename, bei Fehlern Rollback) und offline. Sie ändern ausschließlich Dateien im Vault. Slugs müssen `^[a-z0-9][a-z0-9-]{0,63}$` entsprechen.
@@ -33,7 +33,7 @@ Details zu `gilberto-process-next`. Nur Lesezugriff. Quellen sind offene `- [ ]`
 
 | Skill | Zyklusschritt | Zugehöriges Issue |
 | --- | --- | --- |
-| upgrade · migrate · export · archive | Lebenszyklus | [#25](https://github.com/rucka/gilberto/issues/25) |
+| upgrade · migrate · export · archive | Lebenszyklus | Geplant |
 
 ## Capabilities
 
@@ -56,7 +56,7 @@ Details zu `gilberto-process-next`. Nur Lesezugriff. Quellen sind offene `- [ ]`
 | `gilberto-capability-pulse-summarize` | fasst im Zeitraum erstellte oder aktualisierte pulse-Entitäten zusammen. `script.py` wählt deterministisch aus (JSON nach Untergruppe und Entitäten gruppiert, `_uncategorized` als `Uncategorized`, unlesbare Entitäten in `skipped`). Der Agent schreibt je Untergruppe einen Abschnitt und zitiert jede Entität als `[[pulse/<s>/<e>\|<e>]]`. Für die Untergruppe `medical` und Entitäten mit dem Tag `sensitive` gilt `redacted`. Das Skript zeigt nur Titel, Typ, Datumsangaben und Link, keinen Text und keine Ratschläge. Ohne Treffer erscheint `_no new pulse_`. Nur Lesezugriff | `[--since=YYYY-MM-DD] [--until=YYYY-MM-DD]` (Standard ist heute) |
 | `gilberto-capability-projects-summarize` | fasst im Zeitraum erstellte oder aktualisierte projects-Entitäten zusammen. `script.py` wählt deterministisch aus (JSON nach Untergruppe und Entitäten mit `status` gruppiert, `_uncategorized` als `Uncategorized`, unlesbare Entitäten in `skipped`). Der Agent schreibt pro Untergruppe einen Abschnitt und zitiert jede Entität als `[[projects/<s>/<e>\|<e>]]` mit ihrem Status. Keine Schwärzung. Ohne Treffer erscheint `_no new projects_`. Nur Lesezugriff | `[--since=YYYY-MM-DD] [--until=YYYY-MM-DD]` (Standard ist heute) |
 
-`gilberto-capability-fetch` (anbieterabhängiger Abruf nach `_ingest/` für capture) ist unten bei den Konnektor-Hilfsfunktionen aufgeführt. Weitere Capabilities sind **Geplant** ([#26](https://github.com/rucka/gilberto/issues/26)).
+`gilberto-capability-fetch` (anbieterabhängiger Abruf nach `_ingest/` für capture) ist unten bei den Konnektor-Hilfsfunktionen aufgeführt. Weitere Capabilities sind **Geplant**.
 
 ## Hilfsfunktionen
 

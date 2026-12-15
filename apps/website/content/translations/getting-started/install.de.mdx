@@ -1,7 +1,7 @@
 ---
 title: "Installation"
 description: "Zwei Einstiege, derselbe Ablauf. Beide führen `gilberto install` aus."
-sourceRevision: c518a966b1e5
+sourceRevision: ff78127b7425
 ---
 
 Beide Wege führen zu `gilberto install`. Nur dieser Befehl verändert das Dateisystem. Die primäre Plattform ist macOS. Linux wird ohne Jobs von launchd unterstützt. Windows ist für v1 nicht vorgesehen.
@@ -73,7 +73,7 @@ Für alle Befehle gelten `--log-level <debug|info|warn|error>`, `--no-banner`, `
 | 7 | Hooks von `.claude` | `.claude/hooks/*.sh` und Zusammenführung mit `.claude/settings.json` |
 | 8 | plist-Dateien für launchd | `~/Library/LaunchAgents/com.foomakers.gilberto.{ingest,morning-briefing,reflect-day}.plist` |
 
-Schritt 8 läuft nur unter macOS (unter Linux ein Platzhalter, cron/systemd **Geplant** in [#5](https://github.com/rucka/gilberto/issues/5)). Bei `CI=true` entfällt er, außer mit `--launchd-in-ci`. Die plist-Dateien werden geschrieben, aber nicht geladen (kein `launchctl`). Siehe [Was die Installation schreibt](/docs/getting-started/what-install-writes).
+Schritt 8 läuft nur unter macOS (unter Linux ein Platzhalter, cron/systemd **Geplant**). Bei `CI=true` entfällt er, außer mit `--launchd-in-ci`. Die plist-Dateien werden geschrieben, aber nicht geladen (kein `launchctl`). Siehe [Was die Installation schreibt](/docs/getting-started/what-install-writes).
 
 ## Exit-Codes
 

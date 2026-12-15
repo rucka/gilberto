@@ -1,7 +1,7 @@
 ---
 title: "Catálogo de skills"
 description: "Todas las skills de los plugins disponibles, por categoría."
-sourceRevision: d340266b3aba
+sourceRevision: 6cf6b4f06db1
 ---
 
 Las skills se distribuyen en los plugins `gilberto-core`, `connector-media`, `connector-browser`, `connector-internxt`, `connector-messaging`, `connector-caldav`, `connector-google`, `connector-dropbox`, `connector-linear`, `connector-stripe`, `connector-email-marketing`, `connector-analytics`, `connector-substack`, `connector-github`, `connector-social`, `connector-slack` y `projects-editorial`. Instala el plugin (consulta [Instalación](/docs/getting-started/install)) e invoca la skill en Claude Code con `/<skill-name>` o en lenguaje natural («añade un tema llamado ai»). Cada mechanic ejecuta un script determinista `script.py` en `$GILBERTO_ROOT` y devuelve `{status, written, skipped, errors}` en JSON. Las mechanics son idempotentes, atómicas (tmp + fsync + rename, reversión en caso de fallo), sin conexión y limitadas al vault. Los slugs cumplen `^[a-z0-9][a-z0-9-]{0,63}$`.
@@ -33,7 +33,7 @@ Las skills se distribuyen en los plugins `gilberto-core`, `connector-media`, `co
 
 | Skill | Fase del ciclo | Incidencia |
 | --- | --- | --- |
-| upgrade · migrate · export · archive | ciclo de vida | [#25](https://github.com/rucka/gilberto/issues/25) |
+| upgrade · migrate · export · archive | ciclo de vida | Previsto |
 
 ## Capabilities
 
@@ -56,7 +56,7 @@ Las skills se distribuyen en los plugins `gilberto-core`, `connector-media`, `co
 | `gilberto-capability-pulse-summarize` | resume entidades de pulse creadas o actualizadas en el intervalo. `script.py` selecciona de forma determinista (JSON por subcategoría → entidades, `_uncategorized` como `Uncategorized`, entidades ilegibles en `skipped`). El agente escribe una sección por subcategoría citando cada entidad como `[[pulse/<s>/<e>\|<e>]]`. Para la subcategoría `medical` y la etiqueta `sensitive` el script aplica `redacted` (solo título, tipo, fechas y enlace, sin cuerpo ni consejos). Si está vacío → `_no new pulse_`. Solo lectura | `[--since=YYYY-MM-DD] [--until=YYYY-MM-DD]` (hoy por defecto) |
 | `gilberto-capability-projects-summarize` | resume entidades de projects creadas o actualizadas en el intervalo. `script.py` selecciona de forma determinista (JSON por subcategoría → entidades con `status`, `_uncategorized` como `Uncategorized`, entidades ilegibles en `skipped`). El agente escribe una sección por subcategoría citando cada entidad como `[[projects/<s>/<e>\|<e>]]` con su estado. Sin ocultar datos. Si está vacío → `_no new projects_`. Solo lectura | `[--since=YYYY-MM-DD] [--until=YYYY-MM-DD]` (hoy por defecto) |
 
-`gilberto-capability-fetch` (descarga por proveedor en `_ingest/` usada por capture) aparece entre las utilidades de conectores siguientes. Hay más capabilities **previstas** ([#26](https://github.com/rucka/gilberto/issues/26)).
+`gilberto-capability-fetch` (descarga por proveedor en `_ingest/` usada por capture) aparece entre las utilidades de conectores siguientes. Hay más capabilities **previstas**.
 
 ## Utilidades
 

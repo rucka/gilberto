@@ -53,7 +53,7 @@ describe('reference, contributing, support, releases (AC-3..6)', () => {
     for (const k of ['Manifest', 'Skills', 'Playbooks', 'Templates', 'gilberto plugin install'])
       expect(pa, k).toContain(k)
     const docs = read('contributing', 'docs.mdx')
-    for (const k of ['Conventions', '**Planned**', '/issues/']) expect(docs, k).toContain(k)
+    for (const k of ['Conventions', '**Planned**']) expect(docs, k).toContain(k)
     const index = read('contributing', 'index.mdx')
     for (const s of ['development', 'plugin-authoring', 'docs'])
       expect(index, s).toContain(`/docs/contributing/${s}`)

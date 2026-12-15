@@ -1,7 +1,7 @@
 ---
 title: "Catalogue des compétences"
 description: "Toutes les compétences des plugins disponibles, classées par catégorie."
-sourceRevision: d340266b3aba
+sourceRevision: 6cf6b4f06db1
 ---
 
 Les plugins `gilberto-core`, `connector-media`, `connector-browser`, `connector-internxt`, `connector-messaging`, `connector-caldav`, `connector-google`, `connector-dropbox`, `connector-linear`, `connector-stripe`, `connector-email-marketing`, `connector-analytics`, `connector-substack`, `connector-github`, `connector-social`, `connector-slack` et `projects-editorial` fournissent les compétences. Installez le plugin (voir [Installation](/docs/getting-started/install)) puis appelez une compétence dans Claude Code avec `/<skill-name>` ou en langage naturel (« ajoute un thème nommé ai »). Chaque mécanisme exécute un script déterministe `script.py` sur `$GILBERTO_ROOT` et produit `{status, written, skipped, errors}` au format JSON. Ces opérations idempotentes et atomiques (fichier temporaire, fsync, renommage et annulation en cas d’échec) fonctionnent hors ligne sans toucher aux fichiers extérieurs au vault. Les identifiants respectent `^[a-z0-9][a-z0-9-]{0,63}$`.
@@ -33,7 +33,7 @@ Avec `gilberto-process-structure`, un pilier sans procédure comme pulse reste i
 
 | Compétence | Étape du cycle | Ticket de suivi |
 | --- | --- | --- |
-| mise à niveau · migration · export · archivage | cycle de vie | [#25](https://github.com/rucka/gilberto/issues/25) |
+| mise à niveau · migration · export · archivage | cycle de vie | Prévu |
 
 ## Capacités
 
@@ -56,7 +56,7 @@ Avec `gilberto-process-structure`, un pilier sans procédure comme pulse reste i
 | `gilberto-capability-pulse-summarize` | Résume en lecture seule les entités du pilier pulse créées ou modifiées pendant la période. `script.py` sélectionne les éléments de façon déterministe (JSON par rubrique puis entités, `_uncategorized` sous forme de `Uncategorized`, entités illisibles dans `skipped`). L’agent rédige une section par rubrique avec des liens `[[pulse/<s>/<e>\|<e>]]`. Le script applique `redacted` à la rubrique `medical` et aux entités marquées `sensitive` (titre, type, dates et lien uniquement, sans texte ni conseil). Sans résultat, renvoie `_no new pulse_`. | `[--since=YYYY-MM-DD] [--until=YYYY-MM-DD]` (aujourd’hui par défaut) |
 | `gilberto-capability-projects-summarize` | Résume en lecture seule les entités du pilier projects créées ou modifiées pendant la période. `script.py` sélectionne les éléments de façon déterministe (JSON par rubrique puis entités avec `status`, `_uncategorized` sous forme de `Uncategorized`, entités illisibles dans `skipped`). L’agent rédige une section par rubrique avec chaque entité sous forme de `[[projects/<s>/<e>\|<e>]]` et son état, sans masquage. Sans résultat, renvoie `_no new projects_`. | `[--since=YYYY-MM-DD] [--until=YYYY-MM-DD]` (aujourd’hui par défaut) |
 
-`gilberto-capability-fetch` (récupération par service dans `_ingest/` pour la capture) figure parmi les utilitaires de connexion ci-dessous. D’autres capacités sont **prévues** ([#26](https://github.com/rucka/gilberto/issues/26)).
+`gilberto-capability-fetch` (récupération par service dans `_ingest/` pour la capture) figure parmi les utilitaires de connexion ci-dessous. D’autres capacités sont **prévues**.
 
 ## Utilitaires
 
