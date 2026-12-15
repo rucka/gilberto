@@ -34,6 +34,12 @@ describe('task scheduler renderers', () => {
     expect(x).toContain('<Command>cmd.exe</Command>')
     expect(x).toContain('<URI>\\com.foomakers.gilberto.morning-briefing</URI>')
   })
+  it('ingest launches claude only when _ingest holds files other than .gitkeep', () => {
+    const x = renderTaskIngest(input)
+    expect(x).toContain('dir /b &quot;C:\\Users\\Zoë &amp; Co\\My Vault\\_ingest&quot; 2&gt;nul | findstr /v /x /c:.gitkeep &gt;nul')
+    expect(x.indexOf('findstr')).toBeLessThan(x.indexOf('claude.cmd'))
+    expect(renderTaskMorningBriefing(input)).not.toContain('findstr')
+  })
   it('ingest is attended-less env: no GILBERTO_UNATTENDED', () => {
     expect(renderTaskIngest(input)).not.toContain('GILBERTO_UNATTENDED')
   })

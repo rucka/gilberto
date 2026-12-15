@@ -14,14 +14,15 @@ type TaskSpec = {
   unattended?: boolean
   daily?: { hour: number; minute: number }
   pollMinutes?: number
+  onlyIfIngest?: boolean
 }
 
 const START = (h: number, m: number): string =>
   `2000-01-01T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`
 
 // cmd.exe /s /c strips the outer quotes; every path is quoted inside, so spaces survive.
-const cmdLine = ({ root, claude, prompt, unattended }: TaskSpec): string =>
-  `/d /s /c "set "GILBERTO_ROOT=${root}"${unattended ? ' && set "GILBERTO_UNATTENDED=1"' : ''} && "${claude}" -p "${prompt}""`
+const cmdLine = ({ root, claude, prompt, unattended, onlyIfIngest }: TaskSpec): string =>
+  `/d /s /c "set "GILBERTO_ROOT=${root}"${unattended ? ' && set "GILBERTO_UNATTENDED=1"' : ''}${onlyIfIngest ? ` && (dir /b "${root}\\_ingest" 2>nul | findstr /v /x /c:.gitkeep >nul)` : ''} && "${claude}" -p "${prompt}""`
 
 const trigger = (s: TaskSpec): string =>
   s.daily
@@ -68,6 +69,7 @@ export const renderTaskIngest = ({ claude, root }: PlistInput): string =>
     root,
     claude,
     pollMinutes: 5,
+    onlyIfIngest: true,
   })
 
 export const toUtf16 = (xml: string): Buffer =>
