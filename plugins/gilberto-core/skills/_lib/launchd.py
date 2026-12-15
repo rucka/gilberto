@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 
+from . import taskscheduler
 from .result import MechanicError
 
 
@@ -17,10 +18,12 @@ def _launchctl(env, *args):
 
 
 def activate(env, label, skill):
-    if sys.platform != "darwin":
+    if sys.platform not in ("darwin", "win32"):
         return {"status": "skipped", "reason": "not-macos"}
     if not _installed(env, skill):
         return {"status": "skipped", "reason": "skill-not-installed"}
+    if sys.platform == "win32":
+        return taskscheduler.activate(env, label)
     plist = os.path.join(env.get("HOME", os.path.expanduser("~")), "Library", "LaunchAgents", f"{label}.plist")
     if not os.path.isfile(plist):
         return {"status": "skipped", "reason": "plist-missing"}
