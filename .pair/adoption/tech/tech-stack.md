@@ -91,7 +91,7 @@
 
 - macOS: launchd (plists generated at install)
 - Linux: cron / systemd user timers
-- Windows: out of v1
+- Windows: Task Scheduler (`schtasks`, XML definitions prepared inactive, registered on first skill run; ingest polls every 5 min). WSL: Linux behavior (scheduling: #302)
 
 ## Filesystem Conventions
 

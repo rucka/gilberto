@@ -154,7 +154,7 @@ Claude Code marketplace (primary) · self-hosted `marketplace.json` · skills.sh
 - No cloud backend; data never leaves filesystem unless user-initiated
 - Single-user, single-vault
 - Skills idempotent; fork-on-write upgrades; snapshot before destructive ops
-- Platform: macOS first, Linux supported, Windows out of v1
+- Platform: macOS first, Linux supported, Windows supported (native: Task Scheduler jobs, hooks skipped; WSL = Linux)
 
 ## References
 

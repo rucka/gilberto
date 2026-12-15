@@ -58,7 +58,7 @@
 ## Device & Browser Support
 
 - Website: latest 2 majors of Chrome / Firefox / Safari / Edge; mobile-first responsive
-- CLI: macOS primary, Linux supported; Windows out of v1
+- CLI: macOS primary, Linux supported; Windows (PowerShell) and WSL supported
 - Obsidian: desktop official; mobile best-effort
 
 ## I18n

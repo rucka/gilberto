@@ -3,11 +3,12 @@ title: Install
 description: Two entry points, one engine — both run `gilberto install`.
 ---
 
-Both paths converge on `gilberto install`, the only filesystem mutator. Platform: macOS first, Linux supported (no launchd jobs), Windows out of v1.
+Both paths converge on `gilberto install`, the only filesystem mutator. Platforms: macOS first; Windows 10 22H2+/11 (native PowerShell) and WSL supported; Linux supported (no scheduled jobs).
 
 ## Prerequisites
 
 - Node ≥ 22.12 (`node -v`).
+- Python 3 on `PATH` for Path A (the skill script). On Windows install it from python.org or the Microsoft Store.
 - An AI assistant that runs skills. Claude Code is the one Path A and the scheduled jobs use.
 
 Then follow the [Quickstart](/docs/getting-started/quickstart) for a first capture and briefing.
@@ -26,7 +27,7 @@ The skill is a thin orchestrator. It never writes to the vault, `.claude/` or `~
 
 - detects the CLI: `which gilberto` → `npm ls -g gilberto --depth=0` → fallback `npx 'gilberto@>=0.1.0-0 <2'` (npm picks `latest` when it satisfies, else the newest matching pre/rc) (project-local `node_modules/.bin` ignored);
 - checks the version against `>=0.1.0-0 <2` (finals and the `0.1.0` pre/rc ladder); on mismatch asks `upgrade` or `npx`, never proceeds silently;
-- always runs `gilberto install <target> --non-interactive`; adds `--no-launchd` on non-macOS hosts;
+- always runs `gilberto install <target> --non-interactive`; adds `--no-launchd` on Linux and WSL (macOS and native Windows write their scheduled jobs);
 - reports a summary (target, pillars, anatomy seeds, hooks, launchd); `verbose` appends the CLI output.
 
 Skill arguments: `target_path`, `seed_topics`, `enable_plugins` (accepted, not forwarded yet; use `gilberto plugin install` after install), `disable_hooks`, `disable_launchd`, `verbose`.
@@ -52,8 +53,25 @@ Same command as `gilberto install <vault>`. Interactive by default; pass `--non-
 | `--non-interactive` | never prompt; use arguments and defaults (`target` required) |
 | `--no-hooks` | skip step 7 |
 | `--no-launchd` | skip step 8 |
-| `--launchd-in-ci` | write launchd plists even when `CI=true` (macOS) |
+| `--launchd-in-ci` | write launchd plists / task definitions even when `CI=true` (macOS, Windows) |
 | `-v`, `--verbose` | one line per wizard decision |
+
+## Windows and WSL
+
+Native Windows (PowerShell), Windows 10 22H2+ / 11, x64, Node ≥ 22.12 and Python 3:
+
+```powershell
+npx gilberto install "C:\Users\you\My Vault"
+# or, skill-led: /gilberto-process-vault-bootstrap in Claude Code
+```
+
+Paths may contain spaces, non-ASCII characters and a drive letter.
+
+- Step 7 (hooks) is **skipped** with a notice: the dispatchers are POSIX `sh` scripts, so no hook is reported `installed`.
+- Step 8 writes three **inactive** Task Scheduler definitions to `%LOCALAPPDATA%\gilberto\tasks\<label>.xml`. Nothing is registered at install. A process skill registers its job on first run (`schtasks /Create`), re-running is a no-op, and a changed `## Cadences` time updates the trigger. Ingest has no file-watch trigger on Windows: it polls every 5 minutes.
+- Connectors that need the macOS keychain are not claimed on Windows.
+
+WSL behaves like Linux: scheduling is a stub (planned, tracked separately). Keep the vault on one filesystem: a vault shared between WSL and Windows is **not supported**.
 
 ## Global options
 
@@ -69,10 +87,10 @@ Any command: `--log-level <debug|info|warn|error>`, `--no-banner`, `--json`, `-V
 | 4 | vault skeleton | pillars + `CLAUDE.md` into a temp dir |
 | 5 | plugins | nothing (lists bundled plugins) |
 | 6 | anatomy seeds | `anatomy/` seeds into the temp dir, then the temp dir moves atomically to the target |
-| 7 | `.claude` hooks | `.claude/hooks/*.sh` + merge into `.claude/settings.json` |
-| 8 | launchd plists | `~/Library/LaunchAgents/com.foomakers.gilberto.{ingest,morning-briefing,reflect-day}.plist` |
+| 7 | `.claude` hooks | `.claude/hooks/*.sh` + merge into `.claude/settings.json` (skipped on Windows) |
+| 8 | launchd plists / task definitions | macOS: `~/Library/LaunchAgents/com.foomakers.gilberto.{ingest,morning-briefing,reflect-day}.plist`; Windows: `%LOCALAPPDATA%\gilberto\tasks\*.xml` |
 
-Step 8 runs on macOS only (Linux: stub, cron/systemd **Planned**) and is skipped when `CI=true` unless `--launchd-in-ci`. Plists are written, never loaded (no `launchctl`). Details: [What install writes](/docs/getting-started/what-install-writes).
+Step 8 runs on macOS and native Windows (Linux and WSL: stub, cron/systemd **Planned**) and is skipped when `CI=true` unless `--launchd-in-ci`. Plists and task definitions are written, never loaded (no `launchctl`, no `schtasks`). Details: [What install writes](/docs/getting-started/what-install-writes).
 
 ## Exit codes
 
