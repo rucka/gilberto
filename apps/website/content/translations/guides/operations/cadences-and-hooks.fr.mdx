@@ -79,4 +79,4 @@ $ launchctl print gui/501/com.foomakers.gilberto.morning-briefing
 - **Hook silencieux** — les scripts masquent la sortie et renvoient le code 0. Lancez la compétence manuellement pour voir les erreurs.
 - **Tâche introuvable** — elle n’a jamais été chargée. Lancez sa compétence une fois ou utilisez `launchctl bootstrap`.
 - **Une tâche ne trouve pas `claude`** — son chemin provient de `PATH` lors de l’installation. Relancez l’installation après tout déplacement.
-- **Linux** — launchd n’est pas disponible. Utilisez cron ou un minuteur systemd pour lancer `claude -p "/gilberto-process-surface morning-briefing"` à la racine du vault. Les hooks fonctionnent sans changement.
+- **Linux / WSL** — les tâches sont des minuteurs systemd utilisateur (ou des lignes cron) préparés par l’installation et activés par chaque compétence de processus. Vérifiez avec `systemctl --user list-timers` ou `crontab -l` ; journaux via `journalctl --user -u <label>.service`. Sans lingering, les minuteurs ne tournent que session ouverte.

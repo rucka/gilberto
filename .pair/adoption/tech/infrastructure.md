@@ -39,7 +39,7 @@
 ## User-Side Scheduling
 
 - macOS: launchd plists (user-scope LaunchAgents)
-- Linux: cron / systemd user-units
+- Linux: systemd user units in `~/.config/systemd/user/` (primary), cron fragments in `~/.config/gilberto/scheduler/` merged into the user crontab on activation (fallback); backend detected, not configured (#302)
 - Cadences: 07:00 morning-briefing · 22:00 reflect-day · Sun 22:00 · 1st-of-month · Jan 1 · periodic `fetch`
 - Override via `anatomy/preferences.md > ## Cadences`
 

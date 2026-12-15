@@ -79,4 +79,4 @@ $ launchctl print gui/501/com.foomakers.gilberto.morning-briefing
 - **Hook scheint stumm**. Dispatcher blenden die Ausgabe aus und geben den Exit-Code 0 zurück. Starte den Skill manuell, um Fehler zu sehen.
 - **Job nicht gefunden**. Er wurde nie geladen. Führe den zugehörigen Skill einmal aus oder verwende `launchctl bootstrap`.
 - **Job findet `claude` nicht**. Die Installation ermittelt den Pfad aus `PATH`. Wiederhole die Installation nach dem Verschieben.
-- **Linux**. Hier gibt es kein launchd. Führe `claude -p "/gilberto-process-surface morning-briefing"` über cron oder einen systemd-Timer im Stammverzeichnis des Vaults aus. Die Hooks funktionieren unverändert.
+- **Linux / WSL**. Die Jobs sind systemd-User-Timer (oder cron-Zeilen), die die Installation vorbereitet und jeder Prozess-Skill aktiviert. Prüfen mit `systemctl --user list-timers` oder `crontab -l`; Logs mit `journalctl --user -u <label>.service`. Ohne Lingering laufen Timer nur bei aktiver Sitzung.

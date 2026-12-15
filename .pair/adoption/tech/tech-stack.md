@@ -90,7 +90,7 @@
 ## Scheduling
 
 - macOS: launchd (plists generated at install)
-- Linux: cron / systemd user timers
+- Linux: systemd user units (timers + `.path` for ingest), cron fallback when no user manager (#302)
 - Windows: Task Scheduler (`schtasks`, XML definitions prepared inactive, registered on first skill run; ingest polls every 5 min). WSL: Linux behavior (scheduling: #302)
 
 ## Filesystem Conventions

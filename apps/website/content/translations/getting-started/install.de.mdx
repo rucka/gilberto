@@ -4,7 +4,7 @@ description: "Zwei Einstiege, derselbe Ablauf. Beide führen `gilberto install` 
 sourceRevision: ff78127b7425
 ---
 
-Beide Wege führen zu `gilberto install`. Nur dieser Befehl verändert das Dateisystem. Die primäre Plattform ist macOS. Linux wird ohne Jobs von launchd unterstützt. Windows 10 22H2+/11 (PowerShell) und WSL werden unterstützt; unter Windows übernimmt der Aufgabenplaner die Jobs, WSL verhält sich wie Linux.
+Beide Wege führen zu `gilberto install`. Nur dieser Befehl verändert das Dateisystem. Die primäre Plattform ist macOS. Linux wird mit systemd-User-Units (oder cron) unterstützt. Windows 10 22H2+/11 (PowerShell) und WSL werden unterstützt; unter Windows übernimmt der Aufgabenplaner die Jobs, WSL verhält sich wie Linux.
 
 ## Voraussetzungen
 
@@ -73,7 +73,7 @@ Für alle Befehle gelten `--log-level <debug|info|warn|error>`, `--no-banner`, `
 | 7 | Hooks von `.claude` | `.claude/hooks/*.sh` und Zusammenführung mit `.claude/settings.json` |
 | 8 | plist-Dateien für launchd | `~/Library/LaunchAgents/com.foomakers.gilberto.{ingest,morning-briefing,reflect-day}.plist` |
 
-Schritt 8 läuft nur unter macOS (unter Linux ein Platzhalter, cron/systemd **Geplant**). Bei `CI=true` entfällt er, außer mit `--launchd-in-ci`. Die plist-Dateien werden geschrieben, aber nicht geladen (kein `launchctl`). Siehe [Was die Installation schreibt](/docs/getting-started/what-install-writes).
+Schritt 8 läuft unter macOS, Windows, Linux und WSL (unter Linux systemd-User-Units, sonst cron-Fragmente; `skipped`, wenn beides fehlt). Bei `CI=true` entfällt er, außer mit `--launchd-in-ci`. Plists, Units und Fragmente werden geschrieben, aber nicht aktiviert. Siehe [Was die Installation schreibt](/docs/getting-started/what-install-writes).
 
 ## Exit-Codes
 
