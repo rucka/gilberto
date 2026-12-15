@@ -4,7 +4,7 @@ import re
 import subprocess
 import sys
 
-from _lib import result, taskscheduler
+from _lib import linux, result, taskscheduler
 from _lib.atomic_write import atomic_write
 from _lib.result import MechanicError
 
@@ -44,9 +44,9 @@ def _launchctl(env, *args):
 
 def apply(env, label, key, default):
     """Set plist StartCalendarInterval to the cadence; reload when changed and safe. None = nothing to do."""
-    if sys.platform == "win32":
+    if sys.platform in ("win32", "linux"):
         h, m = daily(env.get("GILBERTO_ROOT"), key, default)
-        return taskscheduler.reschedule(env, label, h, m)
+        return (taskscheduler if sys.platform == "win32" else linux).reschedule(env, label, h, m)
     home = env.get("HOME", os.path.expanduser("~"))
     path = os.path.join(home, "Library", "LaunchAgents", f"{label}.plist")
     if not os.path.isfile(path):

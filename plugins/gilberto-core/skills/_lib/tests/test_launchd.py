@@ -36,7 +36,7 @@ def prep(env, skill=True, plist=True):
 
 def test_non_darwin(env, monkeypatch):
     prep(env)
-    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(sys, "platform", "freebsd")
     assert launchd.activate(env, LABEL, SKILL) == {"status": "skipped", "reason": "not-macos"}
     assert calls(env) == []
 

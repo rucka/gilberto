@@ -129,11 +129,17 @@ def test_unknown_exit(fake, capsys):
     assert "unexpected CLI failure (exit 7)" in capsys.readouterr().err
 
 
-def test_ac8_linux_injects(fake, capsys):
+def test_ac8_unsupported_host_injects(fake, capsys):
     sp = fake(which="/g")
-    mod.main([], {}, "linux")
+    mod.main([], {}, "freebsd")
     assert "--no-launchd" in sp[0]
     assert "auto-injected --no-launchd" in capsys.readouterr().out
+
+
+def test_linux_keeps_scheduler_step(fake, capsys):
+    sp = fake(which="/g")
+    mod.main([], {}, "linux")
+    assert "--no-launchd" not in sp[0] and "auto-injected" not in capsys.readouterr().out
 
 
 def test_ac8_explicit_no_note(fake, capsys):
@@ -186,9 +192,11 @@ def test_win32_does_not_inject_no_launchd():
     assert flags[:2] == ["install", "C:\\My Vault\\Zoë"]
 
 
-def test_linux_wsl_still_injects_no_launchd():
+def test_linux_wsl_does_not_inject_no_launchd():
     flags, notes = mod.build_flags(_args(), "linux")
-    assert "--no-launchd" in flags and notes == ["auto-injected --no-launchd (non-macOS host)"]
+    assert "--no-launchd" not in flags and notes == []
+    flags, notes = mod.build_flags(_args(), "freebsd")
+    assert "--no-launchd" in flags and notes == ["auto-injected --no-launchd (unsupported host)"]
 
 
 def test_win32_npx_fallback_resolves_cmd_shim(fake, monkeypatch):

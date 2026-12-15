@@ -59,7 +59,7 @@ def test_plist_missing_skipped(env, capsys):
 
 def test_non_macos_skipped(env, capsys, monkeypatch):
     install(env)
-    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(sys, "platform", "freebsd")
     assert act(env, capsys) == (0, {"status": "skipped", "reason": "not-macos"})
 
 

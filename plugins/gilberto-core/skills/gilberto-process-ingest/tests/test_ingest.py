@@ -275,7 +275,7 @@ def test_bootstrap_failure_reported(env, capsys, fake_launchctl):
 def test_non_darwin_skips(env, capsys, fake_launchctl, monkeypatch):
     install_skill(env)
     fake_launchctl.plist.write_text("<plist/>")
-    monkeypatch.setattr(activate.sys, "platform", "linux")
+    monkeypatch.setattr(activate.sys, "platform", "freebsd")
     code, out = act(env, capsys)
     assert code == 0 and out["reason"] == "not-macos" and fake_launchctl.calls() == []
 

@@ -226,7 +226,7 @@ def test_plist_missing_and_non_macos_unchanged(w, capsys, monkeypatch):
     prefs(root, f"- `{KEY}: {NEW}`")
     assert act(env, capsys) == (0, {"status": "skipped", "reason": "plist-missing"})
     plist(p)
-    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(sys, "platform", "freebsd")
     assert act(env, capsys) == (0, {"status": "skipped", "reason": "not-macos"})
     assert interval(p) == {"Hour": DH, "Minute": DM}
 
