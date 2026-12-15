@@ -46,20 +46,28 @@ def run(argv, **kw):
     return subprocess.run(argv, capture_output=True, text=True, **kw)
 
 
-def detect(env):
+def tool(name, env, platform):
+    """Windows ships npm/npx as .cmd shims that subprocess cannot find by bare name; resolve via PATH(EXT)."""
+    return (shutil.which(name, path=env.get("PATH")) or name) if platform == "win32" else name
+
+
+def detect(env, platform=None):
     """-> {'argv': [...], 'version': tuple|None, 'source': which|npm-global|npx}"""
+    platform = platform or sys.platform
     exe = shutil.which("gilberto", path=global_path(env))
     if exe:
         return {"argv": [exe], "version": parse_version(run([exe, "--version"], env=env).stdout), "source": "which"}
+    npm = tool("npm", env, platform)
     try:
-        r = run(["npm", "ls", "-g", "gilberto", "--depth=0", "--json"], env=env)
+        r = run([npm, "ls", "-g", "gilberto", "--depth=0", "--json"], env=env)
         ver = json.loads(r.stdout or "{}").get("dependencies", {}).get("gilberto", {}).get("version")
         if ver:
-            prefix = run(["npm", "prefix", "-g"], env=env).stdout.strip()
-            return {"argv": [os.path.join(prefix, "bin", "gilberto")], "version": parse_version(ver), "source": "npm-global"}
+            prefix = run([npm, "prefix", "-g"], env=env).stdout.strip()
+            shim = os.path.join(prefix, "gilberto.cmd") if platform == "win32" else os.path.join(prefix, "bin", "gilberto")
+            return {"argv": [shim], "version": parse_version(ver), "source": "npm-global"}
     except (OSError, ValueError):
         pass
-    return {"argv": ["npx", "-y", SPEC], "version": None, "source": "npx"}
+    return {"argv": [tool("npx", env, platform), "-y", SPEC], "version": None, "source": "npx"}
 
 
 def build_flags(a, platform):
@@ -72,7 +80,7 @@ def build_flags(a, platform):
     if a.disable_hooks:
         flags.append("--no-hooks")
     notes = []
-    if a.disable_launchd or platform != "darwin":
+    if a.disable_launchd or platform not in ("darwin", "win32"):
         flags.append("--no-launchd")
         if not a.disable_launchd:
             notes.append("auto-injected --no-launchd (non-macOS host)")
@@ -135,23 +143,23 @@ def main(argv, env=None, platform=None):
             if d and "node_modules/.bin" in d.replace("\\", "/") and shutil.which("gilberto", path=d):
                 print(f"ignored local gilberto at {d}", file=sys.stderr)
 
-    cli = detect(env)
+    cli = detect(env, platform)
     if cli["source"] != "npx" and not in_range(cli["version"]):
         got = ".".join(map(str, cli["version"])) if cli["version"] else "unknown"
         rel = "below" if cli["version"] and cli["version"] < (0, 1, 0) else "outside"
         c = choose(a, f"installed gilberto version {got} is {rel} required {REQUIRES}; upgrade with `npm i -g '{SPEC}'` or rerun via `npx '{SPEC}'`")
         if c == "upgrade":
-            r = run(["npm", "i", "-g", SPEC], env=env)
+            r = run([tool("npm", env, platform), "i", "-g", SPEC], env=env)
             if r.returncode:
                 print(r.stderr, file=sys.stderr)
                 return r.returncode
-            cli = detect(env)
+            cli = detect(env, platform)
             if cli["source"] == "npx" or not in_range(cli["version"]):
                 got = ".".join(map(str, cli["version"])) if cli["version"] else "unknown"
                 print(f"after upgrade gilberto version {got} is still outside required {REQUIRES}", file=sys.stderr)
                 return 64
         elif c == "npx":
-            cli = {"argv": ["npx", "-y", SPEC], "version": None, "source": "npx"}
+            cli = {"argv": [tool("npx", env, platform), "-y", SPEC], "version": None, "source": "npx"}
         else:
             print("re-run with --confirm=upgrade or --confirm=npx", file=sys.stderr)
             return 64

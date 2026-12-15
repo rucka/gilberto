@@ -172,3 +172,53 @@ def test_skill_frontmatter_and_manifest():
     assert f"./skills/{kv['name']}" in manifest["skills"]
     # no pinned version: Claude Code falls back to the git SHA (ADL 2026-11-02-release-process)
     assert "version" not in manifest
+
+
+# ---- Windows (#301) ----
+
+def _args(**kw):
+    return SimpleNamespace(**{"target_path": "C:\\My Vault\\Zoë", "seed_topics": None, "disable_hooks": False, "disable_launchd": False, **kw})
+
+
+def test_win32_does_not_inject_no_launchd():
+    flags, notes = mod.build_flags(_args(), "win32")
+    assert "--no-launchd" not in flags and notes == []
+    assert flags[:2] == ["install", "C:\\My Vault\\Zoë"]
+
+
+def test_linux_wsl_still_injects_no_launchd():
+    flags, notes = mod.build_flags(_args(), "linux")
+    assert "--no-launchd" in flags and notes == ["auto-injected --no-launchd (non-macOS host)"]
+
+
+def test_win32_npx_fallback_resolves_cmd_shim(fake, monkeypatch):
+    fake()
+    monkeypatch.setattr(mod.shutil, "which", lambda n, path=None: {"npx": "C:\\n\\npx.cmd"}.get(n))
+    cli = mod.detect({"PATH": ""}, "win32")
+    assert cli["argv"] == ["C:\\n\\npx.cmd", "-y", mod.SPEC] and cli["source"] == "npx"
+
+
+def test_posix_npx_fallback_unchanged(fake, monkeypatch):
+    fake()
+    monkeypatch.setattr(mod.shutil, "which", lambda n, path=None: None)
+    assert mod.detect({"PATH": ""}, "linux")["argv"] == ["npx", "-y", mod.SPEC]
+
+
+def test_win32_which_hit_runs_resolved_cmd(fake, monkeypatch):
+    fake(which="C:\\n\\gilberto.CMD")
+    cli = mod.detect({"PATH": ""}, "win32")
+    assert cli["argv"] == ["C:\\n\\gilberto.CMD"] and cli["source"] == "which"
+
+
+def test_win32_npm_global_uses_cmd_shim_at_prefix(fake, monkeypatch):
+    fake(npm_version="0.1.0")
+    monkeypatch.setattr(mod.shutil, "which", lambda n, path=None: None)
+    cli = mod.detect({"PATH": ""}, "win32")
+    assert cli["argv"] == [mod.os.path.join("/np", "gilberto.cmd")] and cli["source"] == "npm-global"
+    assert mod.detect({"PATH": ""}, "linux")["argv"] == [mod.os.path.join("/np", "bin", "gilberto")]
+
+
+def test_win32_summary_reports_scheduler_state(fake, capsys):
+    fake(result=(0, STDOUT, TRACE.replace("decision=skipped", "decision=installed")))
+    assert mod.main(["--target-path=C:\\My Vault"], {}, "win32") == 0
+    assert "launchd: installed" in capsys.readouterr().out
