@@ -271,3 +271,17 @@ def test_restore_refuses_excluded_and_reserved_paths(src, dest, tmp_path, bad):
     assert code(lambda: backup.apply_restore(dest, VID, name, target, now=T1)).code == "UNSAFE_PATH"
     assert not os.path.exists(os.path.join(target, ".git"))
     assert not os.path.exists(os.path.join(target, bad)) or read(target, bad) != b"payload"  # the live lock file may exist, never with the payload
+
+
+def test_colon_in_a_legit_filename_roundtrips(src, dest, tmp_path):
+    write(src, "notes/Meeting 10:30.md", "m")
+    r = backup.apply_restore(dest, VID, backup.run(src, dest, VID, now=T0)["snapshot"], str(tmp_path / "new"), now=T1)
+    assert "notes/Meeting 10:30.md" in r["restored"]
+
+
+def test_walk_vault_excludes_what_restore_refuses(tmp_path):
+    root = str(tmp_path / "v")
+    write(root, "GIT~1/config", "x")
+    write(root, "notes/a.md", "a")
+    files, excluded = backup.walk_vault(root)
+    assert files == ["notes/a.md"] and [e["path"] for e in excluded] == ["GIT~1"]
