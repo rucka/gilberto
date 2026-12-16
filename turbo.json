@@ -11,7 +11,7 @@
       "outputs": ["coverage/**"]
     },
     "@gilberto/website#test": {
-      "dependsOn": ["build"],
+      "dependsOn": ["build", "ts:check"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/plugins/**",
