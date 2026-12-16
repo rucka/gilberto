@@ -1,0 +1,82 @@
+---
+title: "Copia de seguridad del vault"
+description: "Copia el vault en una carpeta, Dropbox, Google Drive o Internxt, prográmala y restáurala en cualquier equipo."
+sourceRevision: 6a2d62b2c2b6
+---
+
+Requiere `gilberto-core`. Destinos en la nube: `connector-dropbox`, `connector-google` o `connector-internxt`.
+
+> **Seguridad.** Se pide confirmación por defecto. Las ejecuciones sin supervisión nunca escriben fuera. Los secretos quedan fuera del vault.
+
+## Cuándo usarlo
+
+- Quieres una copia del vault fuera de este equipo, o una forma de recuperarlo en uno nuevo.
+- Skill: `gilberto-process-vault-backup`. Pídeselo al asistente o ejecuta directamente su `script.py`.
+
+Qué se copia: todos los datos del usuario, incluidos `_ingest/` y el contenido pendiente. Siempre se informa, nunca en silencio: cachés, `.git`, copias previas a la restauración, enlaces simbólicos, bloqueo y estado de la copia, y archivos sensibles (`_secrets/`, `.env`, `*.pem`, `*.key`). Cada ejecución lista `excluded` y `sensitive_excluded`. Los secretos del llavero no van en la copia: muévelos con `utility-secrets-export`. La versión 1 no añade cifrado propio; se aplica el del proveedor (Internxt es de extremo a extremo).
+
+## Ejecución
+
+Añade un destino (antes se hace una escritura de prueba):
+
+```bash
+python3 script.py configure --kind local --target <folder>
+python3 script.py configure --kind dropbox --target <profile> --name offsite
+```
+
+`--kind` es `local`, `dropbox`, `google` o `internxt`. Un destino local es una carpeta absoluta, por ejemplo una carpeta sincronizada. Los destinos en la nube son un nombre de perfil: registra el perfil `<profile>-backup` con el conector (`utility-dropbox-backup`, `utility-google-backup`, `utility-internxt-backup`). Los tokens nunca van en el chat ni en el vault.
+
+Copiar, consultar, listar:
+
+```bash
+python3 script.py run [--destination <name>] [--include-sensitive]
+python3 script.py status
+python3 script.py list [--destination <name>]
+```
+
+Solo se sube el contenido nuevo. El manifiesto de la instantánea se escribe al final, así que una ejecución fallida deja como última la instantánea anterior. Los objetos existentes se verifican con hash antes de reutilizarlos y se reparan si están dañados. En el destino nunca se borra nada.
+
+Programa un trabajo diario del sistema operativo (launchd, temporizador de systemd o cron, Task Scheduler):
+
+```bash
+python3 script.py schedule --time 02:30
+python3 script.py schedule --time 02:30 --opt-in offsite
+python3 script.py unschedule
+```
+
+Un destino en la nube se rechaza con `AUTO_WRITE_REQUIRED` hasta que das tu consentimiento con `--opt-in <name>`: entonces el trabajo sube datos del vault sin supervisión. Sin consentimiento, una ejecución programada lo omite y añade una tarea pendiente.
+
+La restauración muestra una vista previa por defecto y solo aplica con `--confirm`:
+
+```bash
+python3 script.py restore [--destination <name>] [--snapshot <UTC>] [--into <dir>]
+python3 script.py restore [--destination <name>] [--snapshot <UTC>] [--into <dir>] --confirm
+```
+
+La vista previa muestra `new`, `overwrite`, `unchanged`, `local_only` y `excluded`. Al aplicar, cada archivo se prepara y se verifica con hash antes de escribir; una discrepancia aborta sin escribir nada. Los archivos sobrescritos van a `_pre-restore/<UTC>/`. Los archivos solo locales se conservan; no se borra nada.
+
+Equipo nuevo: ejecuta la configuración de `/gilberto`, elige restaurar, indica el destino (`--kind`, `--target`, `--into <vault path>`, `--vault-id <id>` si varios vaults comparten destino) y confirma una vez. Después reimporta las credenciales con `utility-secrets-import` y vuelve a ejecutar `schedule` en este equipo.
+
+## Datos escritos
+
+- Destino: `gilberto-backup/<vault-id>/objects/<sha256>` y `gilberto-backup/<vault-id>/snapshots/<UTC>.json`.
+- Vault: `anatomy/integrations/backup.md` (referencias y consentimientos, sin secretos) y `.gilberto-backup-state.json` (no se incluye en la copia).
+- Restauración: los archivos restaurados, más `_pre-restore/<UTC>/` para los sobrescritos.
+- Programación: un trabajo del sistema operativo; `unschedule` lo elimina.
+
+## Ejemplo
+
+```json
+{"status":"ok","destination":"offsite","uploaded":12,"reused":340,"repaired":0,"excluded":["cache/"],"sensitive_excluded":["_secrets/"]}
+```
+
+## Solución de problemas
+
+- **`auth`**: falta el perfil `<profile>-backup` o fue rechazado (Internxt: `internxt login`, luego `internxt webdav enable`). Regístralo y reintenta.
+- **`rate-limit`**, **`provider`**: transitorios. La siguiente ejecución reintenta y la última instantánea sigue vigente.
+- **`HASH_MISMATCH`**: un objeto no superó la verificación. La restauración se detiene sin escribir; haz una copia nueva para repararlo.
+- **`BACKUP_LOCKED`**: hay otra copia o restauración en curso. Espera y reintenta.
+- **`AUTO_WRITE_REQUIRED`**: programa con `--opt-in <name>` tras un consentimiento explícito.
+- **`RESTORE_TARGET_REFUSED`**: el destino no es un vault ni está vacío. Elige otro `--into`.
+- **`UNSAFE_PATH`**, **`INVALID_SNAPSHOT`**: ruta insegura o instantánea dañada; no se escribe nada.
+- **`VAULT_ID_REQUIRED`**: varios vaults en el destino; pasa `--vault-id`.

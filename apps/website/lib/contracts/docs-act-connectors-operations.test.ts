@@ -25,7 +25,7 @@ const CONNECTORS = [
   'stripe',
   'google-calendar',
 ]
-const OPERATIONS = ['cadences-and-hooks', 'scopes', 'secrets-migration']
+const OPERATIONS = ['cadences-and-hooks', 'scopes', 'secrets-migration', 'vault-backup']
 /** utilities documented as Planned: absent from plugins/ today; when one ships this contract flips */
 const PLANNED: Record<string, number> = { 'utility-slack-send': 64, 'utility-gmail-write': 5 }
 const SAFETY = [

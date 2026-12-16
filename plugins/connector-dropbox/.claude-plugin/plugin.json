@@ -4,10 +4,7 @@
   "author": {
     "name": "rucka"
   },
-  "skills": [
-    "./skills/utility-dropbox-read",
-    "./skills/utility-dropbox-backup"
-  ],
+  "skills": ["./skills/utility-dropbox-read", "./skills/utility-dropbox-backup"],
   "gilberto": {
     "kind": "connector"
   }

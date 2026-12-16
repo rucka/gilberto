@@ -40,7 +40,7 @@ describe('daily loop guides: pages (AC-1)', () => {
   })
 
   it('operations lists cadences-and-hooks and the index links it', () => {
-    expect(meta(OPS)).toEqual(['cadences-and-hooks', 'scopes', 'secrets-migration'])
+    expect(meta(OPS)).toEqual(['cadences-and-hooks', 'scopes', 'secrets-migration', 'vault-backup'])
     expect(read(join(OPS, 'index.mdx'))).toContain('/docs/guides/operations/cadences-and-hooks')
   })
 

@@ -1,0 +1,82 @@
+---
+title: "Backup del vault"
+description: "Copia il vault su una cartella, Dropbox, Google Drive o Internxt, pianificalo e ripristinalo su qualsiasi computer."
+sourceRevision: 6a2d62b2c2b6
+---
+
+È richiesto `gilberto-core`. Destinazioni cloud: `connector-dropbox`, `connector-google` o `connector-internxt`.
+
+> **Sicurezza.** La conferma è predefinita. Le esecuzioni senza supervisione non scrivono mai all’esterno. I segreti restano fuori dal vault.
+
+## Quando usarlo
+
+- Vuoi una copia del vault fuori da questo computer, o un modo per recuperarlo su uno nuovo.
+- Skill: `gilberto-process-vault-backup`. Chiedi all’assistente, o esegui direttamente il suo `script.py`.
+
+Cosa viene salvato: tutti i dati utente, inclusi `_ingest/` e i contenuti in sospeso. Sempre segnalati, mai in silenzio: cache, `.git`, copie di pre-ripristino, link simbolici, lock e stato del backup, file sensibili (`_secrets/`, `.env`, `*.pem`, `*.key`). Ogni esecuzione elenca `excluded` e `sensitive_excluded`. I segreti del portachiavi non sono nel backup: spostali con `utility-secrets-export`. La versione 1 non aggiunge cifratura propria; vale quella del provider (Internxt è end-to-end).
+
+## Esecuzione
+
+Aggiungi una destinazione (prima viene eseguita una scrittura di prova):
+
+```bash
+python3 script.py configure --kind local --target <folder>
+python3 script.py configure --kind dropbox --target <profile> --name offsite
+```
+
+`--kind` è `local`, `dropbox`, `google` o `internxt`. Un target locale è una cartella assoluta, ad esempio una cartella sincronizzata. I target cloud sono un nome di profilo: registra il profilo `<profile>-backup` con il connettore (`utility-dropbox-backup`, `utility-google-backup`, `utility-internxt-backup`). I token non vanno mai in chat né nel vault.
+
+Esegui, controlla, elenca:
+
+```bash
+python3 script.py run [--destination <name>] [--include-sensitive]
+python3 script.py status
+python3 script.py list [--destination <name>]
+```
+
+Viene caricato solo il contenuto nuovo. Il manifesto dello snapshot è scritto per ultimo, quindi un’esecuzione fallita lascia l’ultimo snapshot precedente. Gli oggetti esistenti sono verificati con hash prima del riuso e riparati se corrotti. Sulla destinazione non viene mai cancellato nulla.
+
+Pianifica un job giornaliero del sistema operativo (launchd, timer systemd o cron, Task Scheduler):
+
+```bash
+python3 script.py schedule --time 02:30
+python3 script.py schedule --time 02:30 --opt-in offsite
+python3 script.py unschedule
+```
+
+Una destinazione cloud è rifiutata con `AUTO_WRITE_REQUIRED` finché non dai il consenso con `--opt-in <name>`: il job allora carica dati del vault senza supervisione. Senza consenso un’esecuzione pianificata la salta e aggiunge un’attività in sospeso.
+
+Il ripristino mostra un’anteprima per impostazione predefinita e applica solo con `--confirm`:
+
+```bash
+python3 script.py restore [--destination <name>] [--snapshot <UTC>] [--into <dir>]
+python3 script.py restore [--destination <name>] [--snapshot <UTC>] [--into <dir>] --confirm
+```
+
+L’anteprima mostra `new`, `overwrite`, `unchanged`, `local_only` e `excluded`. L’applicazione prepara e verifica con hash ogni file prima di scrivere; una discrepanza interrompe tutto senza scrivere nulla. I file sovrascritti vanno in `_pre-restore/<UTC>/`. I file solo locali restano; non viene cancellato nulla.
+
+Nuovo computer: esegui il setup di `/gilberto`, scegli il ripristino, indica la destinazione (`--kind`, `--target`, `--into <vault path>`, `--vault-id <id>` se più vault condividono la destinazione) e conferma una volta. Poi reimporta le credenziali con `utility-secrets-import` ed esegui di nuovo `schedule` per questo computer.
+
+## Dati scritti
+
+- Destinazione: `gilberto-backup/<vault-id>/objects/<sha256>` e `gilberto-backup/<vault-id>/snapshots/<UTC>.json`.
+- Vault: `anatomy/integrations/backup.md` (riferimenti e consensi, nessun segreto) e `.gilberto-backup-state.json` (non incluso nel backup).
+- Ripristino: i file ripristinati, più `_pre-restore/<UTC>/` per quelli sovrascritti.
+- Pianificazione: un job del sistema operativo; `unschedule` lo rimuove.
+
+## Esempio
+
+```json
+{"status":"ok","destination":"offsite","uploaded":12,"reused":340,"repaired":0,"excluded":["cache/"],"sensitive_excluded":["_secrets/"]}
+```
+
+## Risoluzione dei problemi
+
+- **`auth`**: il profilo `<profile>-backup` manca o è rifiutato (Internxt: `internxt login`, poi `internxt webdav enable`). Registralo e riprova.
+- **`rate-limit`**, **`provider`**: transitori. La prossima esecuzione riprova e l’ultimo snapshot resta valido.
+- **`HASH_MISMATCH`**: un oggetto non ha superato la verifica. Il ripristino si ferma senza scrivere; esegui un nuovo backup per ripararlo.
+- **`BACKUP_LOCKED`**: un altro backup o ripristino è in corso. Attendi e riprova.
+- **`AUTO_WRITE_REQUIRED`**: pianifica con `--opt-in <name>` dopo consenso esplicito.
+- **`RESTORE_TARGET_REFUSED`**: la destinazione non è né un vault né vuota. Scegli un altro `--into`.
+- **`UNSAFE_PATH`**, **`INVALID_SNAPSHOT`**: percorso non sicuro o snapshot corrotto; non viene scritto nulla.
+- **`VAULT_ID_REQUIRED`**: più vault sulla destinazione; passa `--vault-id`.

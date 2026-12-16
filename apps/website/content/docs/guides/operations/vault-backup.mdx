@@ -1,0 +1,81 @@
+---
+title: Vault backup
+description: Back up the vault to a folder, Dropbox, Google Drive or Internxt, schedule it, and restore it on any machine.
+---
+
+Requires: `gilberto-core`. Cloud destinations: `connector-dropbox`, `connector-google` or `connector-internxt`.
+
+> **Safety.** Confirmation is the default. Unattended runs never write externally. Secrets never live in the vault.
+
+## When to use
+
+- You want a copy of the vault outside this machine, or a way to recover it on a new one.
+- Skill: `gilberto-process-vault-backup`. Ask the assistant, or run its `script.py` directly.
+
+What is backed up: all user data, including `_ingest/` and pending content. Always reported, never silent: caches, `.git`, pre-restore copies, symlinks, backup lock and state, and sensitive files (`_secrets/`, `.env`, `*.pem`, `*.key`). Every run lists `excluded` and `sensitive_excluded`. Keychain secrets are not in the backup: move them with `utility-secrets-export`. Version 1 adds no encryption of its own; the provider's applies (Internxt is end-to-end).
+
+## Run
+
+Add a destination (a write probe runs first):
+
+```bash
+python3 script.py configure --kind local --target <folder>
+python3 script.py configure --kind dropbox --target <profile> --name offsite
+```
+
+`--kind` is `local`, `dropbox`, `google` or `internxt`. A local target is an absolute folder, for example a sync folder. Cloud targets are a profile name: register the `<profile>-backup` profile with the connector (`utility-dropbox-backup`, `utility-google-backup`, `utility-internxt-backup`). Tokens never go in chat or in the vault.
+
+Back up, inspect, list:
+
+```bash
+python3 script.py run [--destination <name>] [--include-sensitive]
+python3 script.py status
+python3 script.py list [--destination <name>]
+```
+
+Only new content uploads. The snapshot manifest is written last, so a failed run leaves the previous snapshot latest. Existing objects are hash-checked before reuse and repaired when corrupt. Nothing is ever deleted at the destination.
+
+Schedule a daily OS job (launchd, systemd timer or cron, Task Scheduler):
+
+```bash
+python3 script.py schedule --time 02:30
+python3 script.py schedule --time 02:30 --opt-in offsite
+python3 script.py unschedule
+```
+
+A cloud destination is refused with `AUTO_WRITE_REQUIRED` until you opt in with `--opt-in <name>`: the job then uploads vault data unattended. Without opt-in a scheduled run skips it and adds a pending task.
+
+Restore previews by default and applies only with `--confirm`:
+
+```bash
+python3 script.py restore [--destination <name>] [--snapshot <UTC>] [--into <dir>]
+python3 script.py restore [--destination <name>] [--snapshot <UTC>] [--into <dir>] --confirm
+```
+
+The preview shows `new`, `overwrite`, `unchanged`, `local_only` and `excluded`. Apply stages and hash-verifies every file first; a mismatch aborts with nothing written. Overwritten files go to `_pre-restore/<UTC>/`. Local-only files stay; nothing is deleted.
+
+New machine: run the `/gilberto` setup, choose restore, point it at the destination (`--kind`, `--target`, `--into <vault path>`, `--vault-id <id>` when several vaults share it), confirm once. Then re-import credentials with `utility-secrets-import` and run `schedule` again for this machine.
+
+## What it writes
+
+- Destination: `gilberto-backup/<vault-id>/objects/<sha256>` and `gilberto-backup/<vault-id>/snapshots/<UTC>.json`.
+- Vault: `anatomy/integrations/backup.md` (destination references and opt-ins, no secrets) and `.gilberto-backup-state.json` (not backed up).
+- Restore: restored files, plus `_pre-restore/<UTC>/` for overwritten ones.
+- Schedule: one OS job; `unschedule` removes it.
+
+## Example
+
+```json
+{"status":"ok","destination":"offsite","uploaded":12,"reused":340,"repaired":0,"excluded":["cache/"],"sensitive_excluded":["_secrets/"]}
+```
+
+## Troubleshooting
+
+- **`auth`**: the `<profile>-backup` profile is missing or rejected (Internxt: `internxt login`, then `internxt webdav enable`). Register it and retry.
+- **`rate-limit`**, **`provider`**: transient. The next run retries and the previous snapshot stays latest.
+- **`HASH_MISMATCH`**: an object failed verification. Restore stops with nothing written; run a new backup to repair.
+- **`BACKUP_LOCKED`**: another backup or restore is active. Wait and retry.
+- **`AUTO_WRITE_REQUIRED`**: schedule with `--opt-in <name>` after explicit consent.
+- **`RESTORE_TARGET_REFUSED`**: the target is neither a vault nor empty. Pick another `--into`.
+- **`UNSAFE_PATH`**, **`INVALID_SNAPSHOT`**: unsafe path or corrupt snapshot; nothing is written.
+- **`VAULT_ID_REQUIRED`**: several vaults at the destination; pass `--vault-id`.
