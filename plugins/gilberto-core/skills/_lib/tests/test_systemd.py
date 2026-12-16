@@ -119,3 +119,13 @@ def test_xdg_config_home(env, tmp_path):
     (alt / "systemd" / "user").mkdir(parents=True)
     (alt / "systemd" / "user" / TIMER).write_text(UNIT)
     assert systemd.activate({**env, "XDG_CONFIG_HOME": str(alt)}, LABEL) == {"status": "loaded"}
+
+
+def test_real_mask_is_a_durable_opt_out(env):
+    masked = Path(env["_units"]) / TIMER
+    masked.symlink_to("/dev/null")
+    assert systemd.prepared(env, LABEL)
+    assert systemd.activate(env, LABEL) == {"status": "skipped", "reason": "disabled"}
+    assert systemd.reschedule(env, LABEL, 21, 30) is None
+    assert masked.is_symlink() and os.readlink(masked) == "/dev/null"
+    assert calls(env) == []

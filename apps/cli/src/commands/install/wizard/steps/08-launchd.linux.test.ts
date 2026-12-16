@@ -1,4 +1,4 @@
-import { chmod, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readdir, readFile, readlink, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { WizardExit } from '../exit.js'
@@ -108,6 +108,15 @@ describe('step 8 linux', () => {
     const w = await setup()
     await launchdStep({ targetPath: w.vault }, w.h.ctx)
     expect((await launchdStep({ targetPath: w.vault }, w.h.ctx)).launchd).toBe('installed')
+  })
+
+  it('keeps masked systemd units unchanged on reinstall', async () => {
+    const { vault, h, units } = await setup()
+    await mkdir(units, { recursive: true })
+    const masked = join(units, 'com.foomakers.gilberto.reflect-day.timer')
+    await symlink('/dev/null', masked)
+    expect((await launchdStep({ targetPath: vault }, h.ctx)).launchd).toBe('installed')
+    expect(await readlink(masked)).toBe('/dev/null')
   })
 
   it('foreign cron fragment → exit 1', async () => {
