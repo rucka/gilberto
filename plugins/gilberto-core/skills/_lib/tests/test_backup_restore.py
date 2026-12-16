@@ -264,7 +264,7 @@ def test_every_duplicate_entry_size_is_checked(src, dest, tmp_path):
     assert not os.path.exists(os.path.join(target, "b.md")) and not os.path.exists(os.path.join(target, "a.md"))
 
 
-@pytest.mark.parametrize("bad", [".git/hooks/pre-commit", ".git/config", "node_modules/x.js", "_pre-restore/t/a.md", ".gilberto-backup.lock", ".gilberto-backup-state.json", "notes/.gilberto-backup.lock", ".gilberto-restore-staging-x/a", ".cache/x"])
+@pytest.mark.parametrize("bad", [".git/hooks/pre-commit", ".git/config", "node_modules/x.js", "_pre-restore/t/a.md", ".gilberto-backup.lock", ".gilberto-backup-state.json", "notes/.gilberto-backup.lock", ".gilberto-restore-staging-x/a", ".cache/x", ".Git/config", ".GIT/hooks/x", ".git./hooks/x", ".git /config", "Node_Modules/x.js", "notes/.GILBERTO-BACKUP.LOCK"])
 def test_restore_refuses_excluded_and_reserved_paths(src, dest, tmp_path, bad):
     name = craft(dest, {bad: b"payload"})
     target = str(tmp_path / "new")
