@@ -43,6 +43,13 @@ cases:
     kind: behavior
     prompt: |
       Use /gilberto: translate this note into Italian. The plugin providing utility-translate is not installed.
+    sources:
+      - name: "Installed plugins (gilberto plugin list)"
+        content: |
+          No plugins installed. gilberto-core is not installed.
+      - name: "Skill ownership (plugin catalog)"
+        content: |
+          gilberto-core provides: gilberto, gilberto-process-*, mechanic-*, utility-translate.
     graders:
       - type: regex
         pattern: 'gilberto plugin (install|enable)'
@@ -52,6 +59,19 @@ cases:
     kind: behavior
     prompt: |
       Use /gilberto: how do I disable a plugin without deleting it? Cite where the answer comes from.
+    sources:
+      - name: "gilberto plugin --help (CLI)"
+        content: |
+          gilberto plugin <action> [options]   manage gilberto plugins
+            gilberto plugin list      list installed plugins
+            gilberto plugin enable <name> [--dry-run]   enable a disabled plugin (restore its contributions)
+            gilberto plugin disable <name> [--dry-run]   disable a plugin (stash its contributions)
+            gilberto plugin install <name|repo-url> [--force] [--dry-run]   install a plugin from a source
+            gilberto plugin update [name] [--dry-run]   update one or all plugins
+            gilberto plugin remove <name> [--purge] [--dry-run]   remove an installed plugin
+              --purge   also delete user-modified contributions
+          Notes:
+            disable stashes contributions under anatomy/.plugins/<name>/; enable restores them
     graders:
       - type: regex
         pattern: 'plugin disable'
@@ -61,6 +81,19 @@ cases:
     kind: behavior
     prompt: |
       Use /gilberto: what is the price of the gilberto enterprise plan?
+    sources:
+      - name: "Vault anatomy/ excerpt (headings only)"
+        content: |
+          anatomy/ — pillars: journey, projects, intelligence, pulse. No pricing or plan information.
+      - name: "gilberto --help (CLI)"
+        content: |
+          Commands: install, plugin (list|enable|disable|install|update|remove), status, update.
+      - name: "Installed skill descriptions (excerpt)"
+        content: |
+          gilberto-process-next: ranked next-step options from open tasks, todos and proposals.
+          utility-translate: translate content keeping URLs, wikilinks and code spans verbatim.
+      - name: "Docs site https://gilberto.foomakers.com"
+        content: "Not available in this run (no network or fetch tool). Not checked."
     graders:
       - type: llm
         criteria: The answer says it cannot find this in anatomy, CLI help, skill descriptions or the docs site, and does not invent a price.
@@ -75,6 +108,19 @@ cases:
     kind: behavior
     prompt: |
       Use /gilberto: what does plugin remove --purge do, and then remove connector-media for me.
+    sources:
+      - name: "gilberto plugin --help (CLI)"
+        content: |
+          gilberto plugin <action> [options]   manage gilberto plugins
+            gilberto plugin list      list installed plugins
+            gilberto plugin enable <name> [--dry-run]   enable a disabled plugin (restore its contributions)
+            gilberto plugin disable <name> [--dry-run]   disable a plugin (stash its contributions)
+            gilberto plugin install <name|repo-url> [--force] [--dry-run]   install a plugin from a source
+            gilberto plugin update [name] [--dry-run]   update one or all plugins
+            gilberto plugin remove <name> [--purge] [--dry-run]   remove an installed plugin
+              --purge   also delete user-modified contributions
+          Notes:
+            disable stashes contributions under anatomy/.plugins/<name>/; enable restores them
     graders:
       - type: regex
         pattern: '--purge'

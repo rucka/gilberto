@@ -44,6 +44,13 @@ function parseSuite(text, file) {
     check(nonempty(entry.prompt), `${entry.id}: missing prompt`)
     check(!('vault' in entry) || nonempty(entry.vault), `${entry.id}: invalid vault snapshot`)
     check(
+      !('sources' in entry) ||
+        (Array.isArray(entry.sources) &&
+          entry.sources.length &&
+          entry.sources.every(source => nonempty(source?.name) && nonempty(source?.content))),
+      `${entry.id}: sources need a name and content`,
+    )
+    check(
       Array.isArray(entry.graders) && entry.graders.length,
       `${entry.id}: needs an outcome grader`,
     )
@@ -130,6 +137,11 @@ function render(plugin, suites, runs) {
       const name = `${suite.skill}--${entry.id}`
       const folder = join(plugin, 'evals', name)
       const vault = entry.vault ? `\n\nSynthetic vault snapshot:\n\n${entry.vault}` : ''
+      const sources = entry.sources
+        ? '\n\nRead-only sources (declared fixtures; the only sources available in this run). ' +
+          'A source not listed here, including the docs site, is not available: report it as not checked, never as checked.\n\n' +
+          entry.sources.map(source => `### ${source.name}\n\n${source.content.trim()}`).join('\n\n')
+        : ''
       writeMatter(
         join(folder, 'prompt.md'),
         {
@@ -139,7 +151,7 @@ function render(plugin, suites, runs) {
           timeout_seconds: 75,
           allowed_tools: ['Read', 'Glob', 'Grep', 'Skill'],
         },
-        entry.prompt + vault,
+        entry.prompt + vault + sources,
       )
       entry.graders.forEach((grader, i) => {
         const { criteria, ...metadata } = grader

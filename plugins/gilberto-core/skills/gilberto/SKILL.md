@@ -25,6 +25,7 @@ Classify the request, then follow exactly one row.
 Rules:
 
 - Supported CLI list is only `install` and `plugin *`. Never invent commands or flags; check `gilberto <cmd> --help` when unsure.
+- Sources unavailable in this session (no shell, no fetch, no vault, not supplied) are reported as not checked, never as checked; answer from the ones you can read and cite those. Nothing found in them → say so, never guess.
 - Writes need explicit confirmation, unless the delegated skill rules otherwise.
 - Missing prerequisite (Python 3, Node/npx, npm registry, vault): report it with the docs link `https://gilberto.foomakers.com`, stop.
 - Owning skill not installed: name its plugin and suggest `gilberto plugin install <name>` or `gilberto plugin enable <name>`; never emulate the skill.
