@@ -201,3 +201,40 @@ def test_backup_engine_roundtrip_through_internxt(mod, dav, tmp_path):
     out = tmp_path / "restored"
     backup.apply_restore(t, "vid", backup.latest(t, "vid"), str(out))
     assert (out / "_ingest" / "p.md").read_text() == "pending"
+
+
+def test_independent_folders_share_nothing_and_default_is_unchanged(mod, dav):
+    env = {"HOME": str(dav.home), "GILBERTO_INTERNXT_PORT": str(dav.port)}
+    a = mod.InternxtTransport("default", env, sleep=lambda s: None, folder="team-a")
+    b = mod.InternxtTransport("default", env, sleep=lambda s: None, folder="team-b")
+    d = mod.make("default", env)
+    a.put("v/objects/x", b"A")
+    b.put("v/objects/x", b"B")
+    d.put("v/objects/x", b"D")
+    assert {"/team-a/v/objects/x", "/team-b/v/objects/x", "/gilberto-backup/v/objects/x"} <= set(dav.files)
+    assert (a.get("v/objects/x"), b.get("v/objects/x"), d.get("v/objects/x")) == (b"A", b"B", b"D")
+    assert a.list("") == b.list("") == d.list("") == ["v/objects/x"]
+
+
+@pytest.mark.parametrize("folder", ["../x", "a/b", "", "UP per"])
+def test_folder_name_is_validated(mod, dav, folder):
+    from _lib.connector import ConnectorError
+    from _lib.result import MechanicError
+
+    env = {"HOME": str(dav.home), "GILBERTO_INTERNXT_PORT": str(dav.port)}
+    with pytest.raises((ConnectorError, MechanicError)):
+        mod.InternxtTransport("default", env, sleep=lambda s: None, folder=folder)
+
+
+def test_certificate_is_found_through_userprofile_on_windows(mod, dav, monkeypatch):
+    env = {"USERPROFILE": str(dav.home), "GILBERTO_INTERNXT_PORT": str(dav.port)}  # no HOME, as on Windows
+    t = mod.InternxtTransport("default", env, sleep=lambda s: None)
+    t.put("v/a", b"x")
+    assert t.get("v/a") == b"x"
+
+
+def test_certificate_falls_back_to_the_user_home_when_env_has_neither(mod, dav, monkeypatch):
+    monkeypatch.setenv("HOME", str(dav.home))
+    t = mod.InternxtTransport("default", {"GILBERTO_INTERNXT_PORT": str(dav.port)}, sleep=lambda s: None)
+    t.put("v/a", b"x")
+    assert t.get("v/a") == b"x"
