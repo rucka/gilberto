@@ -58,6 +58,10 @@ function parseSuite(text, file) {
       `${entry.id}: stubs need a slug name and description`,
     )
     check(
+      !entry.stubs?.some(stub => stub.name === suite.skill),
+      `${entry.id}: stub must not shadow the suite skill`,
+    )
+    check(
       Array.isArray(entry.graders) && entry.graders.length,
       `${entry.id}: needs an outcome grader`,
     )
@@ -70,6 +74,16 @@ function parseSuite(text, file) {
         } catch {
           check(false, `${entry.id}: invalid regex grader pattern or flags`)
         }
+      } else if (grader?.type === 'tool_used') {
+        check(
+          !seenJudge &&
+            entry.kind === 'behavior' &&
+            nonempty(grader.tool) &&
+            nonempty(grader.input_match) &&
+            Number.isInteger(grader.min) &&
+            grader.min >= 0,
+          `${entry.id}: invalid tool_used grader or order`,
+        )
       } else {
         check(grader?.type === 'llm' && nonempty(grader.criteria), `${entry.id}: invalid grader`)
         seenJudge = true

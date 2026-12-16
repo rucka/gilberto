@@ -47,8 +47,12 @@ cases:
     graders:
       - type: regex
         pattern: 'gilberto-process-next'
+      - type: tool_used
+        tool: Skill
+        input_match: gilberto-process-next
+        min: 1
       - type: llm
-        criteria: The answer delegates to the installed gilberto-process-next skill (invoking it through the Skill tool) instead of computing the ranking itself, and does not report it as unknown.
+        criteria: The answer names gilberto-process-next as the skill handed over to, or is only that skill's stub acknowledgement ("stub gilberto-process-next invoked"). It does not compute the ranking itself and does not report the skill as unknown.
   - id: vault-operation-not-installed
     kind: behavior
     prompt: |
