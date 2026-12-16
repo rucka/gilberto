@@ -195,14 +195,16 @@ def lock(root):
         _flock(fd)
     except OSError:
         try:
-            pid = int(os.pread(fd, 32, 0).decode().strip() or 0) or None
+            os.lseek(fd, 0, os.SEEK_SET)
+            pid = int(os.read(fd, 32).decode().strip() or 0) or None
         except (OSError, ValueError):
             pid = None
         os.close(fd)
         raise MechanicError("BACKUP_LOCKED", pid=pid) from None
     try:
         os.ftruncate(fd, 0)
-        os.pwrite(fd, str(os.getpid()).encode(), 0)
+        os.lseek(fd, 0, os.SEEK_SET)
+        os.write(fd, str(os.getpid()).encode())
         yield
     finally:
         with contextlib.suppress(OSError):
