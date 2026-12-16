@@ -756,3 +756,10 @@ def test_f29_home_under_symlinked_ancestor_is_typed(src, dest, snap, tmp_path, m
     (real / 'h').mkdir()
     err = code(lambda: backup.apply_restore(dest, VID, snap, str(tmp_path / 'fresh'), now=T1))
     assert err.code == 'UNSAFE_PATH'
+
+
+def test_recovery_preserves_directory_created_by_user_after_crash(src):
+    backup._write_journal(src, [{'path': 'newdir/file.md', 'saved': None, 'mkdirs': ['newdir']}])
+    os.mkdir(os.path.join(src, 'newdir'))
+    backup.recover_restore(src)
+    assert os.path.isdir(os.path.join(src, 'newdir'))

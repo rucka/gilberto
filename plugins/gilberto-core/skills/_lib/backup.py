@@ -834,10 +834,8 @@ def _recover_locked(target):
             else:
                 _replace_posix(p, out, None, True)
     _rollback(done, [])
-    mkdirs = sorted({d for item in entries for d in item.get("mkdirs", [])}, key=lambda d: -d.count("/"))
-    for rel in mkdirs:
-        with contextlib.suppress(OSError):
-            os.rmdir(_dest(target, rel + "/x").rsplit(os.sep, 1)[0])
+    # Journal entries record planned directories before creation, so their presence
+    # after a crash does not prove that this restore created them. Preserve them.
     if stage is not None and os.path.isdir(stage_path):
         for base, dirs, _ in os.walk(stage_path, topdown=False):
             os.rmdir(base)
