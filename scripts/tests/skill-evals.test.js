@@ -89,11 +89,10 @@ test('declares per-case read-only sources and renders them into the eval prompt'
       'fs.writeFileSync(args[args.indexOf("--json")+1], JSON.stringify({ prompts: out, cases: [] }))\n',
     { mode: 0o755 },
   )
-  const result = spawnSync(
-    process.execPath,
-    [cli, '--skill', 'gilberto', '--out', work],
-    { encoding: 'utf8', env: { ...process.env, PATH: work + delimiter + process.env.PATH } },
-  )
+  const result = spawnSync(process.execPath, [cli, '--skill', 'gilberto', '--out', work], {
+    encoding: 'utf8',
+    env: { ...process.env, PATH: work + delimiter + process.env.PATH },
+  })
   assert.equal(result.status, 0, result.stderr)
   const { prompts } = JSON.parse(readFileSync(join(work, 'result.json'), 'utf8'))
   const cited = prompts['gilberto--question-cited-source']
