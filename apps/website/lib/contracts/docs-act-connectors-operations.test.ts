@@ -388,3 +388,20 @@ describe('act, connectors and operations guides: parity', () => {
     expect(section(page(g, p), 'What it writes'), `${g}/${p}`).toMatch(/`[^`]*\/[^`]*`|nothing/i)
   })
 })
+
+it('documents safe recovery of non-empty staging in every language', () => {
+  const phrases: Record<string, string> = {
+    en: 'move the entire directory named in the error outside the vault',
+    it: 'sposta l’intera cartella indicata nell’errore fuori dal vault',
+    es: 'mueve toda la carpeta indicada en el error fuera del vault',
+    fr: 'déplacez tout le dossier indiqué dans l’erreur hors du vault',
+    de: 'verschiebe den gesamten in der Fehlermeldung genannten Ordner sicher außerhalb des Vaults',
+  }
+  const root = join(REPO, 'apps/website/content')
+  for (const [locale, phrase] of Object.entries(phrases)) {
+    const path = locale === 'en'
+      ? join(root, 'docs/guides/operations/vault-backup.mdx')
+      : join(root, `translations/guides/operations/vault-backup.${locale}.mdx`)
+    expect(readFileSync(path, 'utf8')).toContain(phrase)
+  }
+})

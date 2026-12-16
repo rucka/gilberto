@@ -84,3 +84,5 @@ Nouvelle machine : lancez la configuration de `/gilberto`, choisissez la restaur
 - **`VAULT_ID_REQUIRED`** : plusieurs vaults sur la destination ; passez `--vault-id`.
 
 Après une interruption, l’aperçu et la restauration s’arrêtent avec `RESTORE_RECOVERY_REQUIRED`. Confirmez la récupération avec `recover --into <chemin du vault> --confirm` via la skill installée, puis demandez un nouvel aperçu. En cas de `RESTORE_RECOVERY_CONFLICT`, déplacez le fichier indiqué en lieu sûr hors du vault, conservez son contenu et réessayez sur le même ordinateur et compte. Ne modifiez ni ne supprimez le journal ou la clé dans `~/.gilberto/restore-keys`. La durabilité après coupure de courant sous Windows et les changements concurrents de chemins ne sont pas entièrement vérifiés.
+
+Après un arrêt brutal, un dossier temporaire non vide peut subsister. Si la récupération signale un conflit, déplacez tout le dossier indiqué dans l’erreur hors du vault, en lieu sûr, sans en supprimer le contenu. Conservez le journal et la clé, puis relancez la récupération confirmée sur le même ordinateur et compte ; elle n’est pas automatique.

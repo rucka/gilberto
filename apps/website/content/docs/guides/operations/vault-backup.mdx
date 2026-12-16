@@ -83,3 +83,5 @@ New machine: run the `/gilberto` setup, choose restore, point it at the destinat
 - **`VAULT_ID_REQUIRED`**: several vaults at the destination; pass `--vault-id`.
 
 After interruption, preview and restore stop with `RESTORE_RECOVERY_REQUIRED`. Confirm recovery by running `recover --into <vault path> --confirm` through the installed backup skill, then request a new preview. If `RESTORE_RECOVERY_CONFLICT` names a file, move it safely outside the vault, preserve its contents and retry recovery on the same machine and account. Do not edit or delete the journal or the key under `~/.gilberto/restore-keys`. Windows power-loss durability and concurrent path changes are not fully verified.
+
+A non-empty staging directory can remain after a crash. If recovery reports it as a conflict, move the entire directory named in the error outside the vault to a safe location, preserving all contents. Keep the journal and recovery key, then retry confirmed recovery on the same machine and account; recovery is not automatic.

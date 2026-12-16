@@ -63,3 +63,5 @@ Show the preview, ask once, rerun with `--snapshot <name> --plan-token <token> -
 ## Concurrency
 
 One backup or restore per vault at a time (OS lock, released if the process dies): `BACKUP_LOCKED` → another run is active; wait and retry.
+
+A non-empty staging directory may remain after a crash. On `RESTORE_RECOVERY_CONFLICT`, preserve the entire directory named in the error by moving it outside the vault, without deleting or editing its contents. Keep the journal and recovery key, then retry confirmed recovery on the same machine and account. Recovery is not automatic.

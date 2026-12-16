@@ -59,3 +59,10 @@ def test_real_process_backup_and_restore_roundtrip(tmp_path):
     assert code == 0 and done["status"] == "restored"
     assert (fresh / "_ingest/drop.pdf").read_bytes() == b"%PDF drop"
     assert (fresh / "notes/a.md").read_bytes() == b"alpha"
+
+
+def test_recovery_instructions_preserve_nonempty_staging():
+    text = (SKILL / 'SKILL.md').read_text()
+    assert 'non-empty staging directory' in text
+    assert 'outside the vault' in text
+    assert 'same machine and account' in text
