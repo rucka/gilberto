@@ -708,3 +708,52 @@ def test_recovery_preserves_user_files_added_to_original_staging(src):
     assert code(lambda: backup.recover_restore(src)).code == 'RESTORE_RECOVERY_CONFLICT'
     assert read(src, name + '/user') == b'preserve'
     assert os.path.exists(backup._journal_path(src))
+
+
+def _crash_after(dest, snap, target, count):
+    pid = os.fork()
+    if pid == 0:
+        real, seen = backup._replace_posix, []
+        def terminate(*args):
+            real(*args)
+            seen.append(1)
+            if len(seen) == count:
+                os._exit(73)
+        backup._replace_posix = terminate
+        backup.apply_restore(dest, VID, snap, target, now=T1)
+        os._exit(1)
+    _, status = os.waitpid(pid, 0)
+    assert os.waitstatus_to_exitcode(status) == 73
+
+
+@pytest.mark.skipif(not hasattr(os, 'fork'), reason='requires POSIX fork')
+def test_f25_fresh_target_crash_recovers_in_one_run_without_deleting(src, dest, snap, tmp_path):
+    target = str(tmp_path / 'fresh')
+    _crash_after(dest, snap, target, 3)
+    backup.recover_restore(target)
+    assert not os.path.exists(backup._journal_path(target))
+    kept = {k: v for k, v in tree(target).items() if k.startswith(backup.PRE_RESTORE + '/')}
+    assert sorted(v for v in kept.values()) and len(kept) == 4
+    assert not any(k.startswith(backup.STAGING) for k in tree(target))
+    assert not any(n.startswith(backup.STAGING) for n in os.listdir(target))
+    assert not [k for k in tree(target) if not k.startswith(backup.PRE_RESTORE + '/') and k != backup.LOCK_NAME]
+
+
+@pytest.mark.skipif(not hasattr(os, 'fork'), reason='requires POSIX fork')
+def test_f30_recovery_keeps_preexisting_empty_user_directories(src, dest, snap, tmp_path):
+    target = str(tmp_path / 'vault')
+    os.makedirs(os.path.join(target, 'notes', 'drafts'))
+    _crash_after(dest, snap, target, 1)
+    backup.recover_restore(target)
+    assert os.path.isdir(os.path.join(target, 'notes', 'drafts'))
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='POSIX symlink')
+def test_f29_home_under_symlinked_ancestor_is_typed(src, dest, snap, tmp_path, monkeypatch):
+    real = tmp_path / 'realhome'
+    real.mkdir()
+    (tmp_path / 'linkhome').symlink_to(real, target_is_directory=True)
+    monkeypatch.setenv('HOME', str(tmp_path / 'linkhome' / 'h'))
+    (real / 'h').mkdir()
+    err = code(lambda: backup.apply_restore(dest, VID, snap, str(tmp_path / 'fresh'), now=T1))
+    assert err.code == 'UNSAFE_PATH'
