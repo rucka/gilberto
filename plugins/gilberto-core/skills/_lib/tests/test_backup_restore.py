@@ -638,22 +638,23 @@ def test_restore_rejects_edit_during_staging(src, dest, snap, tmp_path, monkeypa
     assert read(target, 'notes/a.md') == b'new user edit'
 
 
-def test_recovery_removes_restored_new_file_staging_and_empty_dirs(src):
+def test_legacy_recovery_preserves_files_and_unidentified_staging(src):
     write(src, backup.STAGING + "x/notes/deep/n.md", "s")
     write(src, "deep/dir/n.md", "restored")
     backup._write_journal(src, [{"path": "deep/dir/n.md", "saved": None, "applied_sha256": backup.sha256(b"restored")}])
-    backup.recover_restore(src)
-    assert not os.path.exists(os.path.join(src, "deep"))
-    assert not os.path.exists(os.path.join(src, backup.STAGING + "x"))
-    assert not os.path.exists(backup._journal_path(src))
+    assert code(lambda: backup.recover_restore(src)).code == "RESTORE_RECOVERY_CONFLICT"
+    assert read(src, "deep/dir/n.md") == b"restored"
+    assert read(src, backup.STAGING + "x/notes/deep/n.md") == b"s"
+    assert os.path.exists(backup._journal_path(src))
 
 
-def test_preview_after_recovery_is_not_refused_by_staging(src, dest, snap, tmp_path):
+def test_legacy_recovery_preserves_unidentified_staging(src, dest, snap, tmp_path):
     target = str(tmp_path / "vault")
     write(target, backup.STAGING + "x/a", "s")
     backup._write_journal(target, [])
-    backup.recover_restore(target)
-    backup.restore_plan_token(dest, VID, snap, target)
+    assert code(lambda: backup.recover_restore(target)).code == "RESTORE_RECOVERY_CONFLICT"
+    assert read(target, backup.STAGING + "x/a") == b"s"
+    assert os.path.exists(backup._journal_path(target))
 
 
 @pytest.mark.skipif(os.name == "nt", reason="POSIX symlink")
@@ -667,3 +668,30 @@ def test_vault_under_symlinked_ancestor_is_typed_or_previewed(src, dest, snap, t
         backup.restore_plan_token(dest, VID, snap, target)
     except MechanicError as e:
         assert e.code == "UNSAFE_PATH"
+
+
+def test_recovery_preserves_unrelated_staging(src):
+    write(src, backup.STAGING + 'owned/a', 'owned')
+    write(src, backup.STAGING + 'other/user.txt', 'user')
+    backup._write_journal(src, [], stage=backup.STAGING + 'owned')
+    backup.recover_restore(src)
+    assert read(src, backup.STAGING + 'other/user.txt') == b'user'
+    assert not os.path.exists(os.path.join(src, backup.STAGING + 'owned'))
+
+
+def test_recovery_preserves_identical_new_user_file(src):
+    write(src, 'notes/new.md', 'same')
+    backup._write_journal(src, [{'path': 'notes/new.md', 'saved': None, 'applied_sha256': backup.sha256(b'same')}])
+    assert code(lambda: backup.recover_restore(src)).code == 'RESTORE_RECOVERY_CONFLICT'
+    assert read(src, 'notes/new.md') == b'same'
+
+
+def test_recovery_refuses_replaced_staging_directory(src):
+    name = backup.STAGING + 'owned'
+    write(src, name + '/a', 'original')
+    backup._write_journal(src, [], stage=name)
+    os.rename(os.path.join(src, name), os.path.join(src, name + '-old'))
+    write(src, name + '/user', 'preserve')
+    assert code(lambda: backup.recover_restore(src)).code == 'RESTORE_RECOVERY_CONFLICT'
+    assert read(src, name + '/user') == b'preserve'
+    assert os.path.exists(backup._journal_path(src))

@@ -736,11 +736,15 @@ def _recovery_key(target, create):
     return key
 
 
-def _write_journal(target, entries):
+def _write_journal(target, entries, stage=None):
     path = _journal_path(target)
     key = _recovery_key(target, True)
-    payload = json.dumps(entries, sort_keys=True, separators=(",", ":"))
-    data = json.dumps({"entries": entries, "mac": hmac.new(key, payload.encode(), hashlib.sha256).hexdigest()})
+    if stage is not None:
+        os.makedirs(os.path.join(target, stage), exist_ok=True)
+    info = os.stat(os.path.join(target, stage), follow_symlinks=False) if stage is not None else None
+    record = {"entries": entries, "stage": stage, "stage_identity": [info.st_dev, info.st_ino]} if stage is not None else entries
+    payload = json.dumps(record, sort_keys=True, separators=(",", ":"))
+    data = json.dumps({"entries": entries, **({"stage": stage, "stage_identity": record["stage_identity"]} if stage is not None else {}), "mac": hmac.new(key, payload.encode(), hashlib.sha256).hexdigest()})
     tmp = path + "." + _rand.token_hex(8) + ".tmp"
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
     try:
@@ -764,12 +768,26 @@ def _recover_locked(target):
     try:
         journal = json.loads(_secure_read(path).decode("utf-8"))
         entries = journal["entries"]
-        payload = json.dumps(entries, sort_keys=True, separators=(",", ":"))
+        record = {"entries": entries, "stage": journal["stage"], "stage_identity": journal["stage_identity"]} if "stage" in journal else entries
+        payload = json.dumps(record, sort_keys=True, separators=(",", ":"))
         mac = hmac.new(_recovery_key(target, False), payload.encode(), hashlib.sha256).hexdigest()
         if not hmac.compare_digest(mac, journal["mac"]):
             raise ValueError("bad signature")
     except (OSError, ValueError, TypeError, KeyError) as e:
         raise MechanicError("RESTORE_JOURNAL_INVALID", reason="invalid journal") from e
+    stage = journal.get("stage")
+    if stage is not None:
+        if not isinstance(stage, str) or not stage.startswith(STAGING) or "/" in stage or "\\" in stage or stage in (".", ".."):
+            raise MechanicError("RESTORE_JOURNAL_INVALID", reason="invalid staging directory")
+        stage_path = os.path.join(target, stage)
+        if os.path.islink(stage_path):
+            raise MechanicError("UNSAFE_PATH", input=stage_path)
+        if os.path.lexists(stage_path):
+            st = os.stat(stage_path, follow_symlinks=False)
+            if [st.st_dev, st.st_ino] != journal.get("stage_identity") or not st.st_ino:
+                raise MechanicError("RESTORE_RECOVERY_CONFLICT", path=stage_path, reason="staging directory identity changed; preserve it and resolve manually")
+    elif any(n.startswith(STAGING) and os.path.isdir(os.path.join(target, n)) for n in os.listdir(target)):
+        raise MechanicError("RESTORE_RECOVERY_CONFLICT", path=target, reason="legacy journal has no authenticated staging directory; preserve it and resolve manually")
     done = []
     for item in entries:
         rel = safe_rel(item["path"])
@@ -784,13 +802,7 @@ def _recover_locked(target):
                 if sha256(f.read()) != item.get("saved_sha256"):
                     raise MechanicError("HASH_MISMATCH", path=rel, reason="pre-restore copy corrupted")
         if saved is None and os.path.lexists(dest):
-            applied = item.get("applied_sha256")
-            if applied and os.path.isfile(dest) and not os.path.islink(dest):
-                with open(dest, "rb") as current:
-                    if sha256(current.read()) == applied:
-                        done.append((dest, None, None))
-                        continue
-            raise MechanicError("RESTORE_RECOVERY_CONFLICT", path=dest, reason="move this file safely outside the vault, preserve its contents, then retry confirmed recovery on the same machine and account")
+            raise MechanicError("RESTORE_RECOVERY_CONFLICT", path=dest, reason="preserve this file outside the vault, then retry confirmed recovery")
         if saved is not None and os.path.exists(dest) and item.get("applied_sha256"):
             with open(dest, "rb") as current:
                 current_hash = sha256(current.read())
@@ -807,9 +819,8 @@ def _recover_locked(target):
                 except OSError:
                     break
                 parent = os.path.dirname(parent)
-    for n in os.listdir(target):
-        if n.startswith(STAGING) and os.path.isdir(os.path.join(target, n)) and not os.path.islink(os.path.join(target, n)):
-            shutil.rmtree(os.path.join(target, n), ignore_errors=True)
+    if stage is not None and os.path.isdir(stage_path):
+        shutil.rmtree(stage_path)
     os.unlink(path)
     _sync_dir(target)
 
@@ -871,7 +882,7 @@ def apply_restore(transport, vault_id, name, target, now=None, expected_plan=Non
                             entry["saved_sha256"] = sha256(saved_file.read())
                             os.fsync(saved_file.fileno())
                         _sync_dir(os.path.dirname(saved_file.name))
-                _write_journal(target, entries)
+                _write_journal(target, entries, stage=os.path.basename(stage))
                 for f in incoming:
                     parts = f["path"].split("/")
                     _mkdirs(target, parts[:-1], made)
