@@ -221,3 +221,30 @@ def test_backup_engine_roundtrip_through_dropbox(mod, fake, tmp_path):
     out = tmp_path / "restored"
     backup.apply_restore(t, "vid", backup.latest(t, "vid"), str(out))
     assert (out / "_ingest" / "p.md").read_text() == "pending"
+
+
+def test_independent_folders_share_nothing_and_default_is_unchanged(mod, fake):
+    a = mod.DropboxTransport("work", mod.ENV, sleep=lambda s: None, folder="team-a")
+    b = mod.DropboxTransport("work", mod.ENV, sleep=lambda s: None, folder="team-b")
+    d = mod.DropboxTransport("work", mod.ENV, sleep=lambda s: None)
+    a.put("v/objects/x", b"A")
+    b.put("v/objects/x", b"B")
+    d.put("v/objects/x", b"D")
+    assert set(fake.files) == {"/team-a/v/objects/x", "/team-b/v/objects/x", "/gilberto-backup/v/objects/x"}
+    assert (a.get("v/objects/x"), b.get("v/objects/x"), d.get("v/objects/x")) == (b"A", b"B", b"D")
+    assert a.list("") == b.list("") == d.list("") == ["v/objects/x"]
+    assert not a.exists("v/objects/y")
+
+
+@pytest.mark.parametrize("folder", ["../x", "a/b", "", "UP per", "a\\b"])
+def test_folder_name_is_validated(mod, folder):
+    from _lib.connector import ConnectorError
+    from _lib.result import MechanicError
+
+    with pytest.raises((ConnectorError, MechanicError)):
+        mod.DropboxTransport("work", mod.ENV, sleep=lambda s: None, folder=folder)
+
+
+def test_make_passes_the_folder(mod, fake):
+    mod.make("work", mod.ENV, "team-a").put("v/k", b"1")
+    assert "/team-a/v/k" in fake.files
