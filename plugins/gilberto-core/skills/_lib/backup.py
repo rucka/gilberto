@@ -49,6 +49,19 @@ def _reserved(path):
     return any(d in EXCLUDED_DIRS or d.startswith(STAGING) for d in parts[:-1]) or parts[-1] in EXCLUDED_DIRS or parts[-1] in EXCLUDED_FILES or parts[-1].startswith(STAGING)
 
 
+DEFAULT_FOLDER = "gilberto-backup"
+_FOLDER = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
+
+
+def folder_name(folder):
+    """Provider folder (one path segment) that holds a destination's backups; default `gilberto-backup`."""
+    if folder is None:
+        return DEFAULT_FOLDER
+    if not isinstance(folder, str) or not _FOLDER.fullmatch(folder):
+        raise ConnectorError("provider", reason="backup folder must be a lowercase slug")
+    return folder
+
+
 def sha256(data):
     return hashlib.sha256(data).hexdigest()
 

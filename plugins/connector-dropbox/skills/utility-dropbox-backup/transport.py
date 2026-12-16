@@ -15,7 +15,6 @@ except ImportError:
     print(json.dumps({"errors": [{"code": "provider", "reason": "set GILBERTO_CORE_SKILLS"}]}))
     sys.exit(1)
 
-ROOT = "/gilberto-backup"
 ORIGIN = "https://api.dropboxapi.com"
 CONTENT = "https://content.dropboxapi.com"
 CHUNK = 64 * 1024 * 1024
@@ -34,8 +33,9 @@ def _not_found(body):
 
 
 class DropboxTransport:
-    def __init__(self, profile, env, sleep=time.sleep):
+    def __init__(self, profile, env, sleep=time.sleep, folder=None):
         self.sleep = sleep
+        self.root = "/" + backup.folder_name(folder)
         origin = backup_http.base_url("", env, "GILBERTO_DROPBOX_URL")
         self.api, self.content = (origin or ORIGIN), (origin or CONTENT)
         try:
@@ -84,9 +84,8 @@ class DropboxTransport:
                 return r
             backup_http.check(r.status)
 
-    @staticmethod
-    def _path(key):
-        return f"{ROOT}/{backup.safe_rel(key)}"
+    def _path(self, key):
+        return f"{self.root}/{backup.safe_rel(key)}"
 
     def put(self, key, data):
         path = self._path(key)
@@ -118,7 +117,7 @@ class DropboxTransport:
         return _json(r.body).get(".tag") == "file"
 
     def list(self, prefix):
-        folder = f"{ROOT}/{backup.safe_rel(prefix.rstrip('/'))}" if prefix.rstrip("/") else ROOT
+        folder = f"{self.root}/{backup.safe_rel(prefix.rstrip('/'))}" if prefix.rstrip("/") else self.root
         r = self._call(f"{self.api}/2/files/list_folder", json_body={"path": folder, "recursive": True, "limit": 2000}, allow=(409,))
         if r.status == 409:
             if _not_found(r.body):
@@ -127,11 +126,11 @@ class DropboxTransport:
         keys = []
         while True:
             page = _json(r.body)
-            keys += [e["path_display"][len(ROOT) + 1:] for e in page.get("entries", []) if e.get(".tag") == "file"]
+            keys += [e["path_display"][len(self.root) + 1:] for e in page.get("entries", []) if e.get(".tag") == "file"]
             if not page.get("has_more"):
                 return sorted(keys)
             r = self._call(f"{self.api}/2/files/list_folder/continue", json_body={"cursor": page["cursor"]})
 
 
-def make(profile, env):
-    return DropboxTransport(profile, env)
+def make(profile, env, folder=None):
+    return DropboxTransport(profile, env, folder=folder)

@@ -19,16 +19,16 @@ except ImportError:
     print(json.dumps({"errors": [{"code": "provider", "reason": "set GILBERTO_CORE_SKILLS"}]}))
     sys.exit(1)
 
-ROOT = "/gilberto-backup"
 DAV = "{DAV:}"
 LIMIT = 4 * 1024 * 1024 * 1024
 
 
 class InternxtTransport:
-    def __init__(self, profile, env, sleep=time.sleep):
+    def __init__(self, profile, env, sleep=time.sleep, folder=None):
         if profile != "default":
             raise ConnectorError("profile-unresolved", reason="use default for the active Internxt account")
         self.sleep = sleep
+        self.root = "/" + backup.folder_name(folder)
         try:
             self.port = int(env.get("GILBERTO_INTERNXT_PORT", "3005"))
             if not 1 <= self.port <= 65535:
@@ -36,8 +36,9 @@ class InternxtTransport:
         except ValueError:
             raise ConnectorError("provider", reason="invalid WebDAV port") from None
         try:
-            self.cert = (Path(env["HOME"]) / ".internxt-cli/certs/cert.crt").read_text(encoding="ascii")
-        except (OSError, KeyError, UnicodeError):
+            home = env.get("HOME") or env.get("USERPROFILE") or os.path.expanduser("~")
+            self.cert = (Path(home) / ".internxt-cli/certs/cert.crt").read_text(encoding="ascii")
+        except (OSError, UnicodeError):
             raise ConnectorError("auth", reason="run internxt login and internxt webdav enable") from None
         self._made = set()
 
@@ -71,13 +72,12 @@ class InternxtTransport:
 
         return backup_http.with_retry(go, self.sleep)
 
-    @staticmethod
-    def _path(key):
-        return f"{ROOT}/{backup.safe_rel(key)}"
+    def _path(self, key):
+        return f"{self.root}/{backup.safe_rel(key)}"
 
     def _mkcols(self, key):
         parts = backup.safe_rel(key).split("/")[:-1]
-        for path in [ROOT, *(f"{ROOT}/{'/'.join(parts[:i + 1])}" for i in range(len(parts)))]:
+        for path in [self.root, *(f"{self.root}/{'/'.join(parts[:i + 1])}" for i in range(len(parts)))]:
             if path not in self._made:
                 self._call("MKCOL", path, ok=(201,), allow=(405,))  # 405: already exists
                 self._made.add(path)
@@ -118,14 +118,14 @@ class InternxtTransport:
         return out
 
     def list(self, prefix):
-        top = f"{ROOT}/{backup.safe_rel(prefix.rstrip('/'))}" if prefix.rstrip("/") else ROOT
+        top = f"{self.root}/{backup.safe_rel(prefix.rstrip('/'))}" if prefix.rstrip("/") else self.root
         keys, todo = [], [top]
         while todo:
             kids = self._children(todo.pop())
             for href, is_dir in kids or ():
                 (todo if is_dir else keys).append(href)
-        return sorted(k[len(ROOT) + 1:] for k in keys)
+        return sorted(k[len(self.root) + 1:] for k in keys)
 
 
-def make(profile, env):
-    return InternxtTransport(profile, env)
+def make(profile, env, folder=None):
+    return InternxtTransport(profile, env, folder=folder)
