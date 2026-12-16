@@ -18,10 +18,12 @@ Suivez ensuite le guide [Démarrage rapide](/docs/getting-started/quickstart) po
 ```text
 /plugin marketplace add rucka/gilberto
 /plugin install gilberto-core@gilberto
-/gilberto-process-vault-bootstrap
+/gilberto
 ```
 
 Répondez aux questions dans la conversation (chemin cible, thèmes initiaux). La compétence ignore les questions déjà renseignées et applique les valeurs par défaut de la CLI aux arguments omis.
+
+Avec `/gilberto`, vous pouvez aussi poser des questions ou demander des actions avec vos mots : en plus de l’initialisation, il exécute les commandes CLI prises en charge (`install`, `plugin *`), confie les opérations sur le vault à la compétence responsable et répond à partir de `anatomy/`, de l’aide de la CLI, des descriptions des compétences et de ce site. `status` et `update` sont des espaces réservés, non pris en charge.
 
 La compétence coordonne l’installation sans jamais écrire elle-même dans le vault, `.claude/` ou `~/Library/LaunchAgents/`. Voici les étapes.
 
@@ -41,6 +43,8 @@ npx gilberto install ~/vault
 # or
 npm i -g gilberto && gilberto install ~/vault
 ```
+
+Équivalent avec la compétence : demandez à `/gilberto` « initialise un vault dans ~/vault ».
 
 La commande est identique à `gilberto install <vault>` et interactive par défaut. Pour les scripts, passez `--non-interactive`. Les versions finales sont publiées sur npm sous `latest`, les préversions (`X.Y.Z-pre.N` et `-rc.N`) sous `next`. Utilisez `gilberto@next` pour en essayer une.
 

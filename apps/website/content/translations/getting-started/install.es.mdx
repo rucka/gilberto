@@ -18,10 +18,12 @@ Después sigue el [Inicio rápido](/docs/getting-started/quickstart) para tu pri
 ```text
 /plugin marketplace add rucka/gilberto
 /plugin install gilberto-core@gilberto
-/gilberto-process-vault-bootstrap
+/gilberto
 ```
 
 Responde en el chat sobre la ruta de destino y los temas iniciales. Se omiten las preguntas de argumentos ya indicados. Para los demás se usan los valores predeterminados de la CLI.
+
+Con `/gilberto` también puedes hacer preguntas o pedir acciones con tus palabras: además de la inicialización, ejecuta los comandos de la CLI admitidos (`install`, `plugin *`), pasa las operaciones del vault a la skill responsable y responde desde `anatomy/`, la ayuda de la CLI, las descripciones de las skills y este sitio. `status` y `update` son marcadores de posición, no admitidos.
 
 La skill coordina la instalación sin escribir en el vault, en `.claude/` ni en `~/Library/LaunchAgents/`. Sigue estos pasos.
 
@@ -41,6 +43,8 @@ npx gilberto install ~/vault
 # or
 npm i -g gilberto && gilberto install ~/vault
 ```
+
+Equivalente con la skill: pide a `/gilberto` «inicializa un vault en ~/vault».
 
 Equivale a `gilberto install <vault>`. El modo predeterminado es interactivo. Para scripts pasa `--non-interactive`. En npm las versiones finales se publican en `latest` y las pre/rc (`X.Y.Z-pre.N`, `-rc.N`) en `next`. Usa `gilberto@next` para probar una.
 
