@@ -20,7 +20,7 @@ Classify the request, then follow exactly one row.
 | Vault operation (process, mechanic, utility) | Invoke the installed owning skill (`gilberto-process-*`, `mechanic-*`, `utility-*`). Its confirmations stay in force |
 | Question about vault, structure or usage | Answer from, in order: vault `anatomy/`, `gilberto <cmd> --help`, installed `SKILL.md` descriptions, docs site `https://gilberto.foomakers.com`. Cite the source. Unknown → say so, never guess |
 | Mixed | Answer first, then propose the action |
-| Ambiguous (no clear object, e.g. a bare "update it") | Ask one clarifying question, nothing else — before applying any other row, placeholders included |
+| Ambiguous (no clear object, e.g. a bare "update it") | Ask one clarifying question, nothing else: no support verdict, no command proposal, no run — before applying any other row, placeholders included |
 
 Rules:
 
