@@ -83,10 +83,10 @@ def build_flags(a, platform):
     if a.disable_hooks:
         flags.append("--no-hooks")
     notes = []
-    if a.disable_launchd or platform not in ("darwin", "win32"):
+    if a.disable_launchd or platform not in ("darwin", "win32", "linux"):
         flags.append("--no-launchd")
         if not a.disable_launchd:
-            notes.append("auto-injected --no-launchd (non-macOS host)")
+            notes.append("auto-injected --no-launchd (unsupported host)")
     return flags, notes
 
 

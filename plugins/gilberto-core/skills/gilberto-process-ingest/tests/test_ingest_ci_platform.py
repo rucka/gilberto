@@ -56,13 +56,13 @@ def test_non_darwin_skips_and_never_calls_launchctl(tmp_path, monkeypatch):
     agents.mkdir(parents=True)
     (agents / "com.foomakers.gilberto.ingest.plist").write_text("<plist/>")
     env = {"HOME": str(tmp_path / "home"), "GILBERTO_SKILLS_DIR": str(tmp_path / "plugins"), "PATH": f"{bindir}{os.pathsep}/usr/bin{os.pathsep}/bin"}
-    monkeypatch.setattr(activate.sys, "platform", "linux")
+    monkeypatch.setattr(activate.sys, "platform", "freebsd")
     out = activate.activate(env)
     assert json.dumps(out, sort_keys=True) == json.dumps({"reason": "not-macos", "status": "skipped"}, sort_keys=True)
     assert not log.exists()
 
 
-@pytest.mark.parametrize("platform", ("linux", "darwin"))
+@pytest.mark.parametrize("platform", ("freebsd", "darwin"))
 def test_suite_non_darwin_skips_passes_on_any_runner(platform):
     r = nested(platform, ["test_non_darwin_skips"])
     assert r.returncode == 0, r.stdout[-800:]

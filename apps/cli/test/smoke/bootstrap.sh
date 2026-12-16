@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Smoke for `gilberto install` (Path B). Usage: bootstrap.sh [base|launchd|path-a|windows]
+# Smoke for `gilberto install` (Path B). Usage: bootstrap.sh [base|launchd|path-a|windows|linux]
 # Env: GILBERTO_BIN (default: gilberto), SMOKE_BUDGET_SECONDS (default 180).
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
@@ -40,6 +40,35 @@ if [ "$mode" = windows ]; then
   assert_exit 0 $? "windows path A skill"
   assert_contains "$(cat "$work/out-a")" "hooks: skipped" "skill summary"
   assert_file "$work/skill vault/me/me.md"
+  finish; rc=$?; exit $rc
+fi
+
+if [ "$mode" = linux ]; then
+  # #302: Linux install writes inactive systemd user units (verified by systemd-analyze) or cron fragments, never enables/edits crontab.
+  [ "$(uname)" = Linux ] || { echo "linux mode requires Linux" >&2; exit 2; }
+  unset XDG_CONFIG_HOME # runners preset it; units must land under the sandboxed HOME
+  export HOME="$work/home"; mkdir -p "$HOME" "$work/bin"
+  printf '#!/bin/sh\nexit 0\n' >"$work/bin/claude"
+  printf '#!/bin/sh\necho "$@" >>"%s/calls"\nexit ${STUB_SYSTEMCTL:-0}\n' "$work" >"$work/bin/systemctl"
+  printf '#!/bin/sh\necho "$@" >>"%s/calls"\nexit 1\n' "$work" >"$work/bin/crontab"
+  chmod +x "$work/bin/"*
+  export PATH="$work/bin:$PATH"
+  vault="$work/my vault"
+  "$BIN" install "$vault" --no-hooks --launchd-in-ci --non-interactive --no-banner >"$work/out" 2>&1
+  assert_exit 0 $? "linux install (systemd)"
+  units="$HOME/.config/systemd/user"
+  for u in morning-briefing.timer morning-briefing.service reflect-day.timer reflect-day.service ingest.path ingest.service; do
+    assert_file "$units/com.foomakers.gilberto.$u"
+  done
+  assert_absent "$HOME/.config/gilberto/scheduler"
+  systemd-analyze --user verify "$units"/com.foomakers.gilberto.* >"$work/verify" 2>&1 || _fail "systemd-analyze verify: $(cat "$work/verify")"
+  grep -qE 'enable|daemon-reload|^-l' "$work/calls" && _fail "install enabled/loaded a job: $(cat "$work/calls")"
+  export HOME="$work/home-cron"; mkdir -p "$HOME"
+  STUB_SYSTEMCTL=1 "$BIN" install "$work/cron vault" --no-hooks --launchd-in-ci --non-interactive --no-banner >"$work/out-cron" 2>&1
+  assert_exit 0 $? "linux install (cron)"
+  assert_contains "$(cat "$work/out-cron")" "cron fragments written" "cron stdout"
+  for l in morning-briefing reflect-day ingest; do assert_file "$HOME/.config/gilberto/scheduler/com.foomakers.gilberto.$l.cron"; done
+  assert_absent "$HOME/.config/systemd"
   finish; rc=$?; exit $rc
 fi
 
@@ -118,24 +147,6 @@ done
 for n in "1 target path" "2 overwrite" "3 topic" "4 vault skeleton" "5 plugins" "6 anatomy" "7 .claude hooks" "8 launchd"; do
   assert_contains "$help" "$n" "help"
 done
-
-# AC-10: Linux scheduling stub, nothing written to $HOME/Library nor any cron/systemd location
-if [ "$(uname)" = Linux ]; then
-  marker="$work/before-stub"; : >"$marker"; cron0=$(crontab -l 2>/dev/null); sleep 1
-  "$BIN" install "$work/stub-vault" --no-hooks --non-interactive --no-banner >"$work/out3" 2>&1
-  assert_exit 0 $? "install (linux stub)"
-  assert_contains "$(cat "$work/out3")" "linux scheduling stub" "stdout"
-  assert_absent "$HOME/Library"
-  for d in "$HOME/.config/systemd" "$HOME/.local/share/systemd" /etc/systemd/system /etc/systemd/user \
-    /etc/cron.d /etc/cron.daily /etc/cron.hourly /var/spool/cron /var/spool/cron/crontabs; do
-    [ -d "$d" ] || continue
-    new=$(find "$d" -newer "$marker" 2>/dev/null)
-    [ -z "$new" ] || _fail "scheduler file written: $new"
-  done
-  [ "$(crontab -l 2>/dev/null)" = "$cron0" ] || _fail "user crontab changed by install"
-  new=$(find "$HOME" -newer "$marker" \( -name '*.service' -o -name '*.timer' -o -name '*cron*' \) 2>/dev/null)
-  [ -z "$new" ] || _fail "scheduler file written under HOME: $new"
-fi
 
 HOME=$real_home
 finish; rc=$?; exit $rc

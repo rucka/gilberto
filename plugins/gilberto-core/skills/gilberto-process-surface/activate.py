@@ -6,7 +6,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from _lib import cadences, launchd, result, taskscheduler  # noqa: E402
+from _lib import cadences, launchd, linux, result, taskscheduler  # noqa: E402
 from _lib.result import MechanicError  # noqa: E402
 
 LABEL = "com.foomakers.gilberto.morning-briefing"
@@ -16,7 +16,7 @@ DEFAULT = (7, 0)
 
 
 def activate(env):
-    if sys.platform not in ("darwin", "win32"):
+    if sys.platform not in ("darwin", "win32", "linux"):
         return {"status": "skipped", "reason": "not-macos"}
     if not launchd._installed(env, SKILL):
         return {"status": "skipped", "reason": "skill-not-installed"}
@@ -24,6 +24,8 @@ def activate(env):
         if not os.path.isfile(taskscheduler.task_path(env, LABEL)):
             return {"status": "skipped", "reason": "task-missing"}
         return taskscheduler.activate(env, LABEL, cadences.apply(env, LABEL, KEY, DEFAULT))
+    if sys.platform == "linux":
+        return linux.activate(env, LABEL, cadences.apply(env, LABEL, KEY, DEFAULT))
     plist = os.path.join(env.get("HOME", os.path.expanduser("~")), "Library", "LaunchAgents", f"{LABEL}.plist")
     if not os.path.isfile(plist):
         return {"status": "skipped", "reason": "plist-missing"}

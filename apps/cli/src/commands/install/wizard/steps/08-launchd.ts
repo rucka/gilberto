@@ -1,12 +1,15 @@
 import { spawnSync } from 'node:child_process'
 import { constants } from 'node:fs'
-import { access, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { access, mkdir, readFile, readlink, rm, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { WizardExit } from '../exit.js'
+import { cronBegin, renderCronBlock } from '../plists/cron.js'
 import { INGEST_LABEL, renderIngest } from '../plists/ingest.js'
+import { LINUX_JOBS } from '../plists/linux-jobs.js'
 import { MORNING_BRIEFING_LABEL, renderMorningBriefing } from '../plists/morning-briefing.js'
 import { REFLECT_DAY_LABEL, renderReflectDay } from '../plists/reflect-day.js'
+import { renderSystemdUnits } from '../plists/systemd.js'
 import {
   renderTaskIngest,
   renderTaskMorningBriefing,
@@ -22,7 +25,7 @@ import {
   type WizardStep,
 } from '../types.js'
 
-const STUB = 'linux scheduling stub: cron/systemd timers land in Initiative #5'
+const STUB = 'scheduling stub: no native scheduler support on this platform'
 
 const defaultRun = (cmd: string, args: string[]): RunResult => {
   const r = spawnSync(cmd, args, { encoding: 'utf8' })
@@ -31,9 +34,13 @@ const defaultRun = (cmd: string, args: string[]): RunResult => {
 
 const WIN_EXT = ['.cmd', '.exe', '.bat']
 
-const findClaude = async (env: NodeJS.ProcessEnv, win = false): Promise<string | undefined> => {
+const findBin = async (
+  env: NodeJS.ProcessEnv,
+  bin: string,
+  win = false,
+): Promise<string | undefined> => {
   for (const dir of (env['PATH'] ?? '').split(delimiter).filter(Boolean)) {
-    for (const name of win ? WIN_EXT.map(e => `claude${e}`) : ['claude']) {
+    for (const name of win ? WIN_EXT.map(e => `${bin}${e}`) : [bin]) {
       const p = join(dir, name)
       if (
         await access(p, win ? constants.F_OK : constants.X_OK).then(
@@ -46,6 +53,9 @@ const findClaude = async (env: NodeJS.ProcessEnv, win = false): Promise<string |
   }
   return undefined
 }
+
+const findClaude = (env: NodeJS.ProcessEnv, win = false): Promise<string | undefined> =>
+  findBin(env, 'claude', win)
 
 const exists = (p: string): Promise<string | undefined> =>
   readFile(p, 'utf8').then(
@@ -152,6 +162,99 @@ const writeWindows = async (ctx: StepContext, targetPath: string): Promise<void>
   )
 }
 
+type LinuxFile = { name: string; content: string; mark: string }
+
+const linuxFiles = (systemd: boolean, input: { claude: string; root: string }): LinuxFile[] =>
+  LINUX_JOBS.flatMap(job =>
+    systemd
+      ? renderSystemdUnits(job, input).map(f => ({ ...f, mark: `# gilberto-owned: ${job.label}` }))
+      : [
+          {
+            name: `${job.label}.cron`,
+            content: renderCronBlock(job, input),
+            mark: cronBegin(job.label),
+          },
+        ],
+  )
+
+const maskedUnit = async (path: string): Promise<boolean> =>
+  /\.(timer|path|service)$/.test(path) &&
+  (await readlink(path).then(
+    target => target === '/dev/null',
+    () => false,
+  ))
+
+const assertLinuxOwnable = async (dir: string, files: LinuxFile[]): Promise<void> => {
+  for (const f of files) {
+    if (await maskedUnit(join(dir, f.name))) continue
+    const prev = await exists(join(dir, f.name))
+    if (prev !== undefined && !prev.includes(f.mark))
+      throw new WizardExit(
+        1,
+        `scheduler file already exists and is not owned by gilberto: ${join(dir, f.name)}`,
+      )
+  }
+}
+
+const announceLinux = (ctx: StepContext, systemd: boolean, dir: string, files: LinuxFile[]) => {
+  for (const f of files) ctx.trace(`wrote file=${quote(join(dir, f.name))}`)
+  ctx.print(
+    systemd
+      ? 'systemd user units written (inactive, not enabled):'
+      : 'cron fragments written (inactive, crontab untouched):',
+  )
+  for (const f of files) ctx.print(`  ${join(dir, f.name)}`)
+  ctx.print(
+    'each job stays inactive until its process skill is installed and activates it; ingest ' +
+      (systemd ? 'watches _ingest' : 'polls every 5 minutes'),
+  )
+}
+
+// 'systemd' when the user manager answers, else 'cron' if crontab is on PATH, else undefined.
+const linuxBackend = async (ctx: StepContext): Promise<'systemd' | 'cron' | undefined> => {
+  const bus = (ctx.run ?? defaultRun)('systemctl', ['--user', 'show-environment'])
+  if (bus.error === undefined && bus.status === 0) return 'systemd'
+  return (await findBin(ctx.env, 'crontab')) === undefined ? undefined : 'cron'
+}
+
+const writeLinux = async (ctx: StepContext, targetPath: string): Promise<boolean> => {
+  const backend = await linuxBackend(ctx)
+  if (backend === undefined) {
+    ctx.print(
+      'linux scheduling skipped: needs a systemd user manager (systemctl --user) or crontab on PATH; install one, then re-run',
+    )
+    return false
+  }
+  const systemd = backend === 'systemd'
+  const cfg = ctx.env['XDG_CONFIG_HOME'] || join(ctx.env['HOME'] ?? homedir(), '.config')
+  const dir = systemd ? join(cfg, 'systemd', 'user') : join(cfg, 'gilberto', 'scheduler')
+  const found = await findClaude(ctx.env)
+  if (found === undefined)
+    ctx.print(
+      'warning: claude not found on PATH; scheduled jobs will fail to start. install claude, then re-run, or use --no-launchd to skip',
+    )
+  const files = linuxFiles(systemd, { claude: found ?? 'claude', root: targetPath })
+  await assertLinuxOwnable(dir, files)
+  try {
+    await mkdir(dir, { recursive: true })
+    for (const f of files) {
+      const path = join(dir, f.name)
+      if (!(await maskedUnit(path))) await writeFile(path, f.content)
+    }
+  } catch (e) {
+    throw denied(e, dir)
+  }
+  announceLinux(ctx, systemd, dir, files)
+  return true
+}
+
+type Writer = (ctx: StepContext, targetPath: string) => Promise<boolean>
+const WRITERS: Partial<Record<NodeJS.Platform, Writer>> = {
+  darwin: (c, t) => write(c, t).then(() => true),
+  win32: (c, t) => writeWindows(c, t).then(() => true),
+  linux: writeLinux,
+}
+
 export const launchdStep: WizardStep = async (draft, ctx) => {
   const { flags, env, trace, print } = ctx
   const skip = (reason: string): WizardDraft => {
@@ -160,12 +263,12 @@ export const launchdStep: WizardStep = async (draft, ctx) => {
   }
   if (!flags.launchd) return skip('--no-launchd')
   const platform = ctx.platform ?? process.platform
-  if (platform !== 'darwin' && platform !== 'win32') {
+  const writer = WRITERS[platform]
+  if (writer === undefined) {
     print(STUB)
     return { ...draft, launchd: 'stubbed' }
   }
   if (env['CI'] === 'true' && !flags.launchdInCi) return skip('ci')
   if (draft.targetPath === undefined) throw new Error('launchd step requires targetPath')
-  await (platform === 'win32' ? writeWindows : write)(ctx, draft.targetPath)
-  return { ...draft, launchd: 'installed' }
+  return { ...draft, launchd: (await writer(ctx, draft.targetPath)) ? 'installed' : 'skipped' }
 }

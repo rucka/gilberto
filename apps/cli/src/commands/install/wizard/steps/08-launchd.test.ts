@@ -64,11 +64,11 @@ describe('step 8 launchd', () => {
     ).toContain(join(bin, 'claude'))
   })
 
-  it('AC6: linux → stub, nothing written', async () => {
-    const { vault, h, home } = await setup({ platform: 'linux' })
+  it('AC6: unsupported platform → stub, nothing written', async () => {
+    const { vault, h, home } = await setup({ platform: 'freebsd' })
     const out = await launchdStep({ targetPath: vault }, h.ctx)
     expect(out.launchd).toBe('stubbed')
-    expect(h.out).toEqual(['linux scheduling stub: cron/systemd timers land in Initiative #5'])
+    expect(h.out).toEqual(['scheduling stub: no native scheduler support on this platform'])
     expect(await readdir(home)).toEqual([])
   })
 

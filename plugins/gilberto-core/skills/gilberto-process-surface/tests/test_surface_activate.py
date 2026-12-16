@@ -64,7 +64,7 @@ def test_skipped_reasons(tmp_path, capsys, monkeypatch):
     env, _ = mkenv(tmp_path / "b", OK, plist=False)
     assert act(mod, env, capsys, monkeypatch)[1] == {"status": "skipped", "reason": "plist-missing"}
     env, _ = mkenv(tmp_path / "c", OK)
-    assert act(mod, env, capsys, monkeypatch, "linux")[1] == {"status": "skipped", "reason": "not-macos"}
+    assert act(mod, env, capsys, monkeypatch, "freebsd")[1] == {"status": "skipped", "reason": "not-macos"}
 
 
 def test_launchctl_failure(tmp_path, capsys, monkeypatch):

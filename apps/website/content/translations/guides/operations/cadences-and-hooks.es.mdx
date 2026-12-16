@@ -79,4 +79,4 @@ $ launchctl print gui/501/com.foomakers.gilberto.morning-briefing
 - **Hook silencioso**. Los controladores ocultan la salida y devuelven 0. Ejecuta la skill a mano para ver los errores.
 - **Tarea no encontrada**. Nunca se cargó. Ejecuta una vez la skill o `launchctl bootstrap`.
 - **La tarea no encuentra `claude`**. La ruta procede de `PATH` durante la instalación. Si lo mueves, repite la instalación.
-- **Linux**. Sin launchd, usa cron o un temporizador de systemd para ejecutar `claude -p "/gilberto-process-surface morning-briefing"` desde la raíz del vault. Los hooks funcionan sin cambios.
+- **Linux / WSL**. Los trabajos son temporizadores systemd de usuario (o líneas cron) que prepara la instalación y activa cada skill de proceso. Comprueba con `systemctl --user list-timers` o `crontab -l`; logs con `journalctl --user -u <label>.service`. Sin lingering, los temporizadores solo corren con una sesión abierta.

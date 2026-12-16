@@ -106,10 +106,10 @@ def test_schtasks_failure_is_mechanic_error(env):
     assert not list(p.parent.glob("*.active*"))
 
 
-def test_linux_wsl_unchanged(env, monkeypatch):
+def test_unsupported_platform_unchanged(env, monkeypatch):
     install_skill(env)
     task(env)
-    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(sys, "platform", "freebsd")
     assert launchd.activate(env, LABEL, SKILL) == {"status": "skipped", "reason": "not-macos"}
     assert calls(env) == []
 

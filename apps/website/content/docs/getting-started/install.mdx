@@ -3,7 +3,7 @@ title: Install
 description: Two entry points, one engine — both run `gilberto install`.
 ---
 
-Both paths converge on `gilberto install`, the only filesystem mutator. Platforms: macOS first; Windows 10 22H2+/11 (native PowerShell) and WSL supported; Linux supported (no scheduled jobs).
+Both paths converge on `gilberto install`, the only filesystem mutator. Platforms: macOS first; Windows 10 22H2+/11 (native PowerShell) and WSL supported; Linux and WSL supported (systemd user units, cron fallback).
 
 ## Prerequisites
 
@@ -27,7 +27,7 @@ The skill is a thin orchestrator. It never writes to the vault, `.claude/` or `~
 
 - detects the CLI: `which gilberto` → `npm ls -g gilberto --depth=0` → fallback `npx 'gilberto@>=0.1.0-0 <2'` (npm picks `latest` when it satisfies, else the newest matching pre/rc) (project-local `node_modules/.bin` ignored);
 - checks the version against `>=0.1.0-0 <2` (finals and the `0.1.0` pre/rc ladder); on mismatch asks `upgrade` or `npx`, never proceeds silently;
-- always runs `gilberto install <target> --non-interactive`; adds `--no-launchd` on Linux and WSL (macOS and native Windows write their scheduled jobs);
+- always runs `gilberto install <target> --non-interactive`; adds `--no-launchd` only on hosts without a scheduler backend (macOS, Windows, Linux and WSL write their scheduled jobs);
 - reports a summary (target, pillars, anatomy seeds, hooks, launchd); `verbose` appends the CLI output.
 
 Skill arguments: `target_path`, `seed_topics`, `enable_plugins` (accepted, not forwarded yet; use `gilberto plugin install` after install), `disable_hooks`, `disable_launchd`, `verbose`.
@@ -53,7 +53,7 @@ Same command as `gilberto install <vault>`. Interactive by default; pass `--non-
 | `--non-interactive` | never prompt; use arguments and defaults (`target` required) |
 | `--no-hooks` | skip step 7 |
 | `--no-launchd` | skip step 8 |
-| `--launchd-in-ci` | write launchd plists / task definitions even when `CI=true` (macOS, Windows) |
+| `--launchd-in-ci` | write launchd plists / task definitions even when `CI=true` (macOS, Windows, Linux) |
 | `-v`, `--verbose` | one line per wizard decision |
 
 ## Windows and WSL
@@ -71,7 +71,45 @@ Paths may contain spaces, non-ASCII characters and a drive letter.
 - Step 8 writes three **inactive** Task Scheduler definitions to `%LOCALAPPDATA%\gilberto\tasks\<label>.xml`. Nothing is registered at install. A process skill registers its job on first run (`schtasks /Create`), re-running is a no-op, and a changed `## Cadences` time updates the trigger. Ingest has no file-watch trigger on Windows: it polls every 5 minutes.
 - Connectors that need the macOS keychain are not claimed on Windows.
 
-WSL behaves like Linux: scheduling is a stub (planned, tracked separately). Keep the vault on one filesystem: a vault shared between WSL and Windows is **not supported**.
+WSL behaves like Linux (next section). Keep the vault on one filesystem: a vault shared between WSL and Windows is **not supported**.
+
+## Linux and WSL
+
+Step 8 picks the backend by detection, never by configuration:
+
+1. **systemd user manager** (`systemctl --user show-environment` succeeds, systemd ≥ 243): writes `<unit>.timer` / `.path` + `.service` files to `~/.config/systemd/user/` (honours `XDG_CONFIG_HOME`). Morning briefing and reflection run on an `OnCalendar` timer; ingest uses a `.path` unit watching `<vault>/_ingest/`.
+2. **cron** (no user bus, `crontab` on `PATH`): writes one fragment per job to `~/.config/gilberto/scheduler/<label>.cron`. Your crontab is **not touched** at install. Ingest polls every 5 minutes.
+3. Neither: step 8 reports `skipped` and names the prerequisite. It is never reported `installed`.
+
+Nothing is enabled at install. A process skill activates its job on first run: systemd does `daemon-reload`, then enable and start the unit; cron merges a marked `# BEGIN gilberto <label>` block into your crontab. Re-running is a no-op, and a changed `## Cadences` time rewrites `OnCalendar` / the cron line. A job you masked as described below, or whose crontab block you removed, is reported `skipped` and never re-enabled. Files or blocks gilberto does not own make install exit 1.
+
+**Prerequisites**
+
+- WSL: enable systemd in `/etc/wsl.conf` (`[boot]` `systemd=true`), then terminate the distro from PowerShell (`wsl -t <distro>`). Without it WSL falls back to cron, which also needs its service running (`sudo service cron start`).
+- Lingering: user timers run only while you are logged in. To run them without a session: `loginctl enable-linger $USER` (gilberto never enables it).
+
+**Verify**
+
+```bash
+systemctl --user list-timers 'com.foomakers.gilberto.*'
+crontab -l | sed -n '/BEGIN gilberto/,/END gilberto/p'
+```
+
+**Logs**: `journalctl --user -u com.foomakers.gilberto.reflect-day.service`. Cron jobs log through the system mailer or syslog (`grep CRON /var/log/syslog`).
+
+**Recovery**: re-run install after moving `claude` or the vault (owned files are rewritten). To opt a systemd job out, disable and stop its timer or path unit, remove its gilberto-owned unit file from the directory above, then mask that unit. For cron, delete its crontab block. After unmasking a unit, re-run install to restore its definition. To remove everything, disable the units and delete the files listed above.
+
+For example, to opt out of daily reflection, verify that the timer file is gilberto-owned, then run:
+
+```bash
+unit=com.foomakers.gilberto.reflect-day.timer
+systemctl --user disable --now "$unit"
+rm -- "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$unit"
+systemctl --user mask "$unit"
+```
+
+
+**Limitations**: `gilberto status` does not report Linux jobs yet (use the commands above); a timer missed while the machine is off runs at the next start (`Persistent=true`), a cron job does not.
 
 ## Global options
 
@@ -88,9 +126,9 @@ Any command: `--log-level <debug|info|warn|error>`, `--no-banner`, `--json`, `-V
 | 5 | plugins | nothing (lists bundled plugins) |
 | 6 | anatomy seeds | `anatomy/` seeds into the temp dir, then the temp dir moves atomically to the target |
 | 7 | `.claude` hooks | `.claude/hooks/*.sh` + merge into `.claude/settings.json` (skipped on Windows) |
-| 8 | launchd plists / task definitions | macOS: `~/Library/LaunchAgents/com.foomakers.gilberto.{ingest,morning-briefing,reflect-day}.plist`; Windows: `%LOCALAPPDATA%\gilberto\tasks\*.xml` |
+| 8 | launchd plists / task definitions / systemd units / cron fragments | macOS: `~/Library/LaunchAgents/com.foomakers.gilberto.{ingest,morning-briefing,reflect-day}.plist`; Windows: `%LOCALAPPDATA%\gilberto\tasks\*.xml`; Linux/WSL: `~/.config/systemd/user/com.foomakers.gilberto.*` or `~/.config/gilberto/scheduler/*.cron` |
 
-Step 8 runs on macOS and native Windows (Linux and WSL: stub, cron/systemd **Planned**) and is skipped when `CI=true` unless `--launchd-in-ci`. Plists and task definitions are written, never loaded (no `launchctl`, no `schtasks`). Details: [What install writes](/docs/getting-started/what-install-writes).
+Step 8 runs on macOS, Windows, Linux and WSL and is skipped when `CI=true` unless `--launchd-in-ci`. Plists, task definitions, units and cron fragments are written, never loaded (no `launchctl`, `schtasks`, `systemctl enable` or `crontab`). Details: [What install writes](/docs/getting-started/what-install-writes).
 
 ## Exit codes
 

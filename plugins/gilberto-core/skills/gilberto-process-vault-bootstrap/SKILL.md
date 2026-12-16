@@ -19,7 +19,7 @@ Arguments: `target_path?` `seed_topics?` `enable_plugins?` `disable_hooks?` `dis
 
 - Detection: `which gilberto` → `npm ls -g gilberto --depth=0` → `npx 'gilberto@>=0.1.0-0 <2'`. Project-local `node_modules/.bin` ignored.
 - Version outside `>=0.1.0-0 <2`: print the mismatch message, ask `upgrade` or `npx` (pass as `--confirm`); never proceed silently.
-- Always `--non-interactive`; Linux/WSL hosts get `--no-launchd` (reported); native Windows keeps the scheduler step (inactive Task Scheduler definitions) and skips hooks. Windows needs Python 3 and resolves `npm`/`npx` `.cmd` shims.
+- Always `--non-interactive`; Linux/WSL keep the scheduler step (systemd user units, else cron fragments; inactive until each process skill activates its job; `skipped` when neither exists); unsupported hosts get `--no-launchd` (reported); native Windows keeps the scheduler step (inactive Task Scheduler definitions) and skips hooks. Windows needs Python 3 and resolves `npm`/`npx` `.cmd` shims.
 - Exit 0: summary (target, pillars, anatomy seeds, hooks, launchd); `--verbose` appends CLI output.
 - Exit 2 (vault exists): CLI stderr verbatim, no retry. Exits 1, 13, 28, 64, 65, 70, 130: friendly message + stderr; others: `unexpected CLI failure (exit N)`.
 - npx with registry unreachable: friendly message + docs link, non-zero exit.
