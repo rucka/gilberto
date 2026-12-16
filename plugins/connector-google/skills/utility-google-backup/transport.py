@@ -145,6 +145,16 @@ class DriveTransport:
         parents = self._folder(dirs, False)
         return bool(parents and self._find(name, parents, False))
 
+    def matches(self, key, data, digest):
+        dirs, name = self._split(key)
+        parents = self._folder(dirs, False)
+        found = parents and self._find(name, parents, False)
+        if not found:
+            return False
+        metadata = _json(self._call("GET", f"{self.api}/drive/v3/files/{found[0]}?fields=sha256Checksum").body)
+        remote = metadata.get("sha256Checksum")
+        return remote == digest if isinstance(remote, str) else None
+
     def _walk(self, folders, prefix, out):
         token = None
         while True:

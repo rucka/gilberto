@@ -418,3 +418,24 @@ def test_fresh_cached_object_corruption_is_repaired(vault, dest):
     result = backup.run(vault, dest, VID, now=T1, verified=verified)
     assert result['repaired'] == 1
     assert backup.fetch_verified(dest, VID, entry['sha256'])
+
+
+def test_provider_checksum_avoids_download_and_detects_corruption(vault, tmp_path):
+    class Checksummed(Counting):
+        def matches(self, key, data, digest):
+            import hashlib
+            try:
+                with open(self._path(key), 'rb') as f:
+                    return hashlib.sha256(f.read()).hexdigest() == digest
+            except FileNotFoundError:
+                return False
+
+    d = Checksummed(str(tmp_path / 'd'))
+    first = backup.run(vault, d, VID, now=T0)
+    f = backup.read_snapshot(d, VID, first['snapshot'])['files'][0]
+    d.gets = 0
+    assert backup.run(vault, d, VID, now=T1)['reused'] == 3
+    assert d.gets == 0
+    d.put(f"{VID}/objects/{f['sha256']}", b'corrupted')
+    assert backup.run(vault, d, VID, now=T1)['repaired'] == 1
+    assert backup.fetch_verified(d, VID, f['sha256'])

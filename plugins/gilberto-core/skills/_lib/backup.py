@@ -277,9 +277,13 @@ def _read_file(root, rel):
         raise MechanicError("BACKUP_READ_FAILED", path=rel, reason=e.strerror) from e
 
 
-def _intact(transport, key, digest):
+def _intact(transport, key, digest, data=None):
     """True iff the stored object exists and its bytes match its address; a damaged one is never trusted."""
     try:
+        if data is not None and callable(getattr(transport, "matches", None)):
+            matched = transport.matches(key, data, digest)
+            if matched is not None:
+                return matched
         return sha256(transport.get(key)) == digest
     except ConnectorError as e:
         if e.code == "not-found":
@@ -316,7 +320,7 @@ def run(root, transport, vault_id, now=None, include_sensitive=False, verified=N
                 continue
             seen.add(digest)
             key = f"{vault_id}/objects/{digest}"
-            if _intact(transport, key, digest):
+            if _intact(transport, key, digest, data):
                 reused += 1
                 if verified is not None:
                     verified[digest] = today
@@ -324,7 +328,7 @@ def run(root, transport, vault_id, now=None, include_sensitive=False, verified=N
             damaged = transport.exists(key)
             transport.put(key, data)
             if damaged:
-                if not _intact(transport, key, digest):
+                if not _intact(transport, key, digest, data):
                     raise MechanicError("HASH_MISMATCH", sha256=digest)
                 repaired += 1
             else:

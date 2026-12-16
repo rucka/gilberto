@@ -248,3 +248,24 @@ def test_folder_name_is_validated(mod, folder):
 def test_make_passes_the_folder(mod, fake):
     mod.make("work", mod.ENV, "team-a").put("v/k", b"1")
     assert "/team-a/v/k" in fake.files
+
+
+def test_metadata_checksum_matches_and_detects_corruption(t, monkeypatch):
+    import hashlib
+    from types import SimpleNamespace
+    data = b'backup content'
+    expected = hashlib.sha256(hashlib.sha256(data).digest()).hexdigest()
+    monkeypatch.setattr(t, '_call', lambda *a, **k: SimpleNamespace(status=200, body=json.dumps({'.tag': 'file', 'content_hash': expected}).encode()))
+    assert t.matches('a/b', data, 'unused') is True
+    assert t.matches('a/b', b'corrupt', 'unused') is False
+    monkeypatch.setattr(t, '_call', lambda *a, **k: SimpleNamespace(status=200, body=b'{".tag":"file"}'))
+    assert t.matches('a/b', data, 'unused') is None
+
+
+def test_dropbox_content_hash_uses_four_mebibyte_blocks(t, monkeypatch):
+    import hashlib
+    from types import SimpleNamespace
+    data = b'a' * (4194304 + 1)
+    expected = hashlib.sha256(hashlib.sha256(data[:4194304]).digest() + hashlib.sha256(data[4194304:]).digest()).hexdigest()
+    monkeypatch.setattr(t, '_call', lambda *a, **k: SimpleNamespace(status=200, body=json.dumps({'.tag': 'file', 'content_hash': expected}).encode()))
+    assert t.matches('a/b', data, 'unused') is True

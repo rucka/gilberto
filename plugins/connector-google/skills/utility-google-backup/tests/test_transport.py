@@ -105,6 +105,10 @@ def server(fake):
                 return self._json({"id": "x"})
             if self.command == "GET" and u.path.startswith("/drive/v3/files/") and qs.get("alt") == "media":
                 return self._send(200, fake.nodes[u.path.rsplit("/", 1)[1]]["data"])
+            if self.command == "GET" and u.path.startswith("/drive/v3/files/"):
+                import hashlib
+                data = fake.nodes[u.path.rsplit("/", 1)[1]]["data"]
+                return self._json({"sha256Checksum": hashlib.sha256(data).hexdigest()})
             self._send(404)
 
         do_GET = do_POST = do_PATCH = do_PUT = _handle
@@ -321,3 +325,14 @@ def test_storage_quota_exceeded_is_a_provider_error_not_auth(t, fake):
     fake.fail_body = b'{"error":{"errors":[{"reason":"storageQuotaExceeded"}]}}'
     e = err(lambda: t.put("v/a", b"x"))
     assert e.code == "provider" and "storage" in e.as_dict()["reason"].lower()
+
+
+def test_metadata_sha256_matches_and_missing_falls_back(t, monkeypatch):
+    from types import SimpleNamespace
+    monkeypatch.setattr(t, '_folder', lambda *a: ['folder'])
+    monkeypatch.setattr(t, '_find', lambda *a: ['id'])
+    monkeypatch.setattr(t, '_call', lambda *a, **k: SimpleNamespace(body=b'{"sha256Checksum":"good"}'))
+    assert t.matches('a/b', b'bytes', 'good') is True
+    assert t.matches('a/b', b'bytes', 'bad') is False
+    monkeypatch.setattr(t, '_call', lambda *a, **k: SimpleNamespace(body=b'{}'))
+    assert t.matches('a/b', b'bytes', 'good') is None

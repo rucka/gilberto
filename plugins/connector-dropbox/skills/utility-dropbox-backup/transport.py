@@ -1,6 +1,7 @@
 """Dropbox backup transport `put|get|exists|list` over the HTTP API, inside the app folder (scope files.content.write/read).
 The refresh token lives in the keychain profile `<profile>-backup`; access tokens stay in memory."""
 import json
+import hashlib
 import os
 import sys
 import time
@@ -115,6 +116,19 @@ class DropboxTransport:
                 return False
             raise ConnectorError("provider", reason="Dropbox could not read the object")
         return _json(r.body).get(".tag") == "file"
+
+    def matches(self, key, data, digest):
+        r = self._call(f"{self.api}/2/files/get_metadata", json_body={"path": self._path(key)}, allow=(409,))
+        if r.status == 409:
+            if _not_found(r.body):
+                return False
+            raise ConnectorError("provider", reason="Dropbox could not read the object")
+        metadata = _json(r.body)
+        remote = metadata.get("content_hash")
+        if metadata.get(".tag") != "file" or not isinstance(remote, str):
+            return None
+        hashes = b"".join(hashlib.sha256(data[i:i + 4194304]).digest() for i in range(0, len(data), 4194304))
+        return remote == hashlib.sha256(hashes).hexdigest()
 
     def list(self, prefix):
         folder = f"{self.root}/{backup.safe_rel(prefix.rstrip('/'))}" if prefix.rstrip("/") else self.root
