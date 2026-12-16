@@ -269,3 +269,26 @@ def test_second_run_downloads_no_object_and_status_stays_small(cli, vault, dest,
     assert out["uploaded"] == 0 and gets == []
     last = cli("status")[1]["destinations"][0]["last"]
     assert set(last) == {"status", "snapshot", "at"}
+
+
+def test_confirm_without_a_pinned_snapshot_writes_nothing(cli, vault, dest):
+    cli("configure", "--kind", "local", "--target", dest)
+    cli("run")
+    write(vault, "notes/a.md", "local edit")
+    code, out = cli("restore", "--confirm")
+    assert code == 1 and out["errors"][0]["code"] == "INVALID_ARGS" and "--snapshot" in out["errors"][0]["detail"]
+    assert open(os.path.join(vault, "notes/a.md")).read() == "local edit"
+    assert not os.path.exists(os.path.join(vault, "_pre-restore"))
+
+
+def test_confirm_applies_the_previewed_snapshot_even_when_a_newer_one_appears(cli, vault, dest):
+    cli("configure", "--kind", "local", "--target", dest)
+    first = cli("run")[1]["results"][0]["snapshot"]
+    write(vault, "notes/a.md", "local edit")
+    prev = cli("restore")[1]
+    assert prev["snapshot"] == first and f"--snapshot {first}" in prev["note"]
+    write(vault, "notes/a.md", "newer backed-up edit")
+    cli("run")  # a newer snapshot lands between preview and confirm
+    code, done = cli("restore", "--snapshot", prev["snapshot"], "--confirm")
+    assert code == 0 and done["snapshot"] == first
+    assert open(os.path.join(vault, "notes/a.md")).read() == "alpha"
