@@ -65,6 +65,17 @@ def _no_links(base, parts):
     return cur
 
 
+def _real_base(base):
+    """Absolute base; UNSAFE_PATH when the base or any existing ancestor is a symlink (configure the real folder)."""
+    base = os.path.abspath(base)
+    cur = os.path.splitdrive(base)[0] + os.sep
+    for p in os.path.relpath(base, cur).split(os.sep):
+        cur = os.path.join(cur, p)
+        if os.path.islink(cur):
+            raise MechanicError("UNSAFE_PATH", input=base, reason="symlinked destination; use the real folder")
+    return base
+
+
 class LocalTransport:
     """Transport contract `put|get|exists|list` over a local or sync-synced folder; symlinks are never followed."""
 
@@ -72,7 +83,7 @@ class LocalTransport:
         self.base = base
 
     def _path(self, key):
-        return _no_links(self.base, safe_rel(key).split("/"))
+        return _no_links(_real_base(self.base), safe_rel(key).split("/"))
 
     def put(self, key, data):
         path = self._path(key)
@@ -115,7 +126,7 @@ class LocalTransport:
         return os.path.isfile(p) and not os.path.islink(p)
 
     def list(self, prefix):
-        top = self._path(prefix.rstrip("/")) if prefix.rstrip("/") else self.base
+        top = self._path(prefix.rstrip("/")) if prefix.rstrip("/") else _real_base(self.base)
         keys = []
         for d, dirs, files in os.walk(top):
             dirs[:] = [x for x in dirs if not os.path.islink(os.path.join(d, x))]

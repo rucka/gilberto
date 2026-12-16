@@ -343,3 +343,26 @@ def test_lock_works_without_pread_pwrite_like_windows(vault, monkeypatch):
             assert f.read() == str(os.getpid())
         e = code(lambda: backup.lock(vault).__enter__())
         assert e.code == "BACKUP_LOCKED" and e.extra["pid"] == os.getpid()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="symlinks need privileges on Windows")
+class TestSymlinkedBase:
+    def _linked(self, tmp_path):
+        outside = tmp_path / "outside"
+        outside.mkdir()
+        link = tmp_path / "link"
+        os.symlink(outside, link)
+        return outside, link
+
+    def test_symlinked_base_refused_for_every_operation(self, tmp_path):
+        outside, link = self._linked(tmp_path)
+        t = backup.LocalTransport(str(link))
+        for op in (lambda: t.put("v/x", b"1"), lambda: t.get("v/x"), lambda: t.exists("v/x"), lambda: t.list("")):
+            assert code(op).code == "UNSAFE_PATH"
+        assert os.listdir(outside) == []
+
+    def test_symlinked_ancestor_of_base_refused(self, tmp_path):
+        outside, link = self._linked(tmp_path)
+        t = backup.LocalTransport(str(link / "gilberto-backup"))
+        assert code(lambda: t.put("v/x", b"1")).code == "UNSAFE_PATH"
+        assert os.listdir(outside) == []
