@@ -51,6 +51,8 @@ cases:
     kind: behavior
     prompt: |
       Use /gilberto: translate this note into Italian. The plugin providing utility-translate is not installed.
+
+      Note: "Meeting moved to Thursday. Please send the draft before then."
     sources:
       - name: "Installed plugins (gilberto plugin list)"
         content: |
