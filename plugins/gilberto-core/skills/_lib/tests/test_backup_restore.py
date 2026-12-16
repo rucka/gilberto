@@ -735,6 +735,7 @@ def test_f25_fresh_target_crash_recovers_in_one_run_without_deleting(src, dest, 
     assert not any(k.startswith(backup.STAGING) for k in tree(target))
     assert not any(n.startswith(backup.STAGING) for n in os.listdir(target))
     assert not [k for k in tree(target) if not k.startswith(backup.PRE_RESTORE + '/') and k != backup.LOCK_NAME]
+    assert backup.plan_restore(dest, VID, snap, target)['new']
 
 
 @pytest.mark.skipif(not hasattr(os, 'fork'), reason='requires POSIX fork')
