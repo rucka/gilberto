@@ -1,0 +1,203 @@
+import importlib.util
+import ssl
+import subprocess
+import threading
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+import pytest
+
+SKILL = Path(__file__).resolve().parents[1]
+CORE = SKILL.parents[2] / "gilberto-core/skills"
+
+
+def certificate(folder):
+    folder.mkdir(parents=True, exist_ok=True)
+    cert, key = folder / "cert.crt", folder / "key"
+    subprocess.run(
+        ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=127.0.0.1", "-keyout", key, "-out", cert],
+        capture_output=True, check=True,
+    )
+    return cert, key
+
+
+class Dav:
+    def __init__(self):
+        self.files, self.dirs, self.log = {}, {"/"}, []
+        self.fail = []
+        self.doctype = False
+
+
+@pytest.fixture
+def dav(tmp_path):
+    state = Dav()
+
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def _send(self, status, body=b""):
+            self.send_response(status)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _handle(self):
+            body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+            path = urllib.parse.unquote(self.path).rstrip("/") or "/"
+            state.log.append((self.command, path))
+            if state.fail:
+                return self._send(state.fail.pop(0))
+            parent = path.rsplit("/", 1)[0] or "/"
+            if self.command == "MKCOL":
+                if path in state.dirs:
+                    return self._send(405)
+                if parent not in state.dirs:
+                    return self._send(409)
+                state.dirs.add(path)
+                return self._send(201)
+            if self.command == "PUT":
+                if parent not in state.dirs:
+                    return self._send(409)
+                state.files[path] = body
+                return self._send(201)
+            if self.command == "GET":
+                return self._send(200, state.files[path]) if path in state.files else self._send(404)
+            if self.command == "PROPFIND":
+                if path not in state.files and path not in state.dirs:
+                    return self._send(404)
+                items = [(path, path in state.dirs)]
+                if self.headers.get("Depth") == "1":
+                    items += [(p, False) for p in state.files if p.rsplit("/", 1)[0] == path] + [(d, True) for d in state.dirs if d != "/" and d != path and d.rsplit("/", 1)[0] == path]
+                xml = "".join(f"<D:response><D:href>{escape(urllib.parse.quote(p))}{'/' if d else ''}</D:href><D:propstat><D:prop><D:resourcetype>{'<D:collection/>' if d else ''}</D:resourcetype></D:prop></D:propstat></D:response>" for p, d in items)
+                doc = ('<!DOCTYPE x [<!ENTITY a "b">]>' if state.doctype else "") + f'<?xml version="1.0"?><D:multistatus xmlns:D="DAV:">{xml}</D:multistatus>'
+                return self._send(207, doc.encode())
+            self._send(405)
+
+        do_GET = do_PUT = do_MKCOL = do_PROPFIND = _handle
+
+    cert, key = certificate(tmp_path / ".internxt-cli/certs")
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain(cert, key)
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    state.port = srv.server_address[1]
+    state.home = tmp_path
+    yield state
+    srv.shutdown()
+
+
+@pytest.fixture
+def mod(monkeypatch):
+    monkeypatch.syspath_prepend(str(CORE))
+    spec = importlib.util.spec_from_file_location("internxt_transport", SKILL / "transport.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+@pytest.fixture
+def t(mod, dav):
+    return mod.InternxtTransport("default", {"HOME": str(dav.home), "GILBERTO_INTERNXT_PORT": str(dav.port)}, sleep=lambda s: None)
+
+
+def err(fn):
+    from _lib.connector import ConnectorError
+
+    with pytest.raises(ConnectorError) as e:
+        fn()
+    return e.value
+
+
+def test_contract_roundtrip_creates_collections_once(t, dav):
+    assert not t.exists("v/objects/abc")
+    t.put("v/objects/abc", b"data")
+    t.put("v/objects/def", b"more")
+    assert t.exists("v/objects/abc") and t.get("v/objects/abc") == b"data"
+    assert dav.files["/gilberto-backup/v/objects/abc"] == b"data"
+    assert [c for c in dav.log if c[0] == "MKCOL"] == [("MKCOL", "/gilberto-backup"), ("MKCOL", "/gilberto-backup/v"), ("MKCOL", "/gilberto-backup/v/objects")]
+    assert err(lambda: t.get("v/objects/missing")).code == "not-found"
+
+
+def test_existing_collections_are_tolerated(mod, dav):
+    dav.dirs |= {"/gilberto-backup", "/gilberto-backup/v"}
+    t = mod.InternxtTransport("default", {"HOME": str(dav.home), "GILBERTO_INTERNXT_PORT": str(dav.port)}, sleep=lambda s: None)
+    t.put("v/a", b"x")
+    assert t.get("v/a") == b"x"
+
+
+def test_list_recurses_collections(t, dav):
+    for k in ("v/objects/a", "v/objects/b", "v/snapshots/s.json"):
+        t.put(k, b"1")
+    assert t.list("v/objects/") == ["v/objects/a", "v/objects/b"]
+    assert t.list("v/") == ["v/objects/a", "v/objects/b", "v/snapshots/s.json"]
+    assert t.list("zzz/") == []
+    assert len(t.list("")) == 3
+
+
+def test_doctype_in_multistatus_is_refused(t, dav):
+    t.put("v/a", b"1")
+    dav.doctype = True
+    assert err(lambda: t.list("v/")).code == "provider"
+
+
+def test_webdav_down_is_typed_provider_error(mod, dav):
+    t = mod.InternxtTransport("default", {"HOME": str(dav.home), "GILBERTO_INTERNXT_PORT": "1"}, sleep=lambda s: None)
+    assert err(lambda: t.get("v/a")).code == "provider"
+
+
+@pytest.mark.parametrize("status,code", [(401, "auth"), (403, "auth"), (429, "rate-limit"), (500, "provider"), (418, "provider")])
+def test_http_errors_are_typed(t, dav, status, code):
+    dav.fail = [status] * 10
+    assert err(lambda: t.put("v/a", b"x")).code == code
+
+
+def test_transient_failure_is_retried(t, dav):
+    dav.fail = [503, 429]
+    t.put("v/a", b"x")
+    assert t.get("v/a") == b"x"
+
+
+def test_certificate_mismatch_is_auth(mod, dav, tmp_path):
+    other = tmp_path / "other"
+    certificate(other / ".internxt-cli/certs")
+    t = mod.InternxtTransport("default", {"HOME": str(other), "GILBERTO_INTERNXT_PORT": str(dav.port)}, sleep=lambda s: None)
+    assert err(lambda: t.get("v/a")).code == "auth"
+    assert dav.log == []  # no request reached the server
+
+
+def test_missing_cli_session_is_auth(mod, tmp_path):
+    assert err(lambda: mod.InternxtTransport("default", {"HOME": str(tmp_path / "none")})).code == "auth"
+
+
+def test_only_default_profile_and_valid_port(mod, dav):
+    assert err(lambda: mod.InternxtTransport("work", {"HOME": str(dav.home)})).code == "profile-unresolved"
+    assert err(lambda: mod.InternxtTransport("default", {"HOME": str(dav.home), "GILBERTO_INTERNXT_PORT": "x"})).code == "provider"
+
+
+def test_unsafe_keys_refused(t):
+    from _lib.result import MechanicError
+
+    for key in ("../x", "/abs", "a/../b"):
+        with pytest.raises(MechanicError) as e:
+            t.put(key, b"x")
+        assert e.value.code == "UNSAFE_PATH"
+
+
+def test_backup_engine_roundtrip_through_internxt(mod, dav, tmp_path):
+    from _lib import backup
+
+    root = tmp_path / "vault"
+    (root / "_ingest").mkdir(parents=True)
+    (root / "_ingest" / "p.md").write_text("pending")
+    (root / "anatomy").mkdir()
+    (root / "anatomy" / "anatomy.md").write_text("t")
+    t = mod.InternxtTransport("default", {"HOME": str(dav.home), "GILBERTO_INTERNXT_PORT": str(dav.port)}, sleep=lambda s: None)
+    assert backup.run(str(root), t, "vid", now="2026-12-16T10:00:00Z")["uploaded"] == 2
+    assert backup.run(str(root), t, "vid", now="2026-12-16T11:00:00Z")["uploaded"] == 0
+    out = tmp_path / "restored"
+    backup.apply_restore(t, "vid", backup.latest(t, "vid"), str(out))
+    assert (out / "_ingest" / "p.md").read_text() == "pending"
