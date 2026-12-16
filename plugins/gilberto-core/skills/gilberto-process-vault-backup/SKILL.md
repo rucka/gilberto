@@ -7,6 +7,8 @@ description: Back up the vault to a local or sync folder, Dropbox, Google Drive 
 
 LIFECYCLE step. `script.py` does every filesystem and network action; you ask, confirm and report. Never copy, write or delete vault files yourself. Never ask for, echo or store a token: provider credentials live in the keychain, outside the vault, and chat never carries them.
 
+If the owner pastes a token, do not repeat or use it; ask them to revoke it. For Google Drive, direct them to register a dedicated `drive.file` backup profile in the OS keychain outside chat, then configure the destination with `configure --kind google --target <profile>` once the profile exists.
+
 Locate the installed directory containing this SKILL.md and script.py using the assistant-provided skill location or plugin manifest. Set GILBERTO_BACKUP_SKILL_DIR to that absolute directory; stop if it cannot be located. On macOS, Linux and WSL:
 
 ```bash
@@ -35,6 +37,8 @@ All user vault data, including `_ingest/`. Excluded and always reported: caches,
 - **configure**: `local` target is an absolute folder (a Dropbox/Drive/OneDrive sync folder or mounted path); provider targets are a profile name (`default` for Internxt). It runs a write probe and saves to `anatomy/integrations/backup.md` (references only). Exit 1 `auth`: the owner registers the `<profile>-backup` profile (see the connector's `utility-<provider>-backup` skill) or runs `internxt login` + `internxt webdav enable`; then retry. A missing connector → give the plugin install command (`/plugin install connector-<provider>@gilberto`).
 - **run**: report uploaded, reused, repaired and excluded counts. A failed destination keeps its previous snapshot latest and is retried by the next run; report the typed error (`auth`, `rate-limit`, `not-found`, `provider`, `HASH_MISMATCH`).
 - **schedule**: an OS job (launchd, systemd timer or cron, Task Scheduler) runs `script.py run --unattended` daily, with no assistant. Cloud destinations are refused with `AUTO_WRITE_REQUIRED` until the owner opts in: explain that the scheduled job will upload vault data unattended, and only after an explicit yes rerun with `--opt-in <name>` (recorded as `auto_write: [backup]`, ADR-0003). A scheduled run skips non-opted cloud destinations and adds a pending task. `unschedule` removes the job and revokes unattended cloud opt-in; scheduling again requires explicit consent.
+
+  For `AUTO_WRITE_REQUIRED`, name every destination from the error and state the exact proposed command, preserving the requested time and adding `--opt-in <destination>` for each. Ask whether the owner consents to unattended uploads; run the command only after consent. For example, Dropbox destination `dropbox-work` at 02:30 requires `schedule --time 02:30 --opt-in dropbox-work`.
 
 ## Restore
 
