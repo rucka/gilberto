@@ -14,11 +14,15 @@ def unit_dir(env):
     return os.path.join(cfg, "systemd", "user")
 
 
+def _masked(path):
+    return os.path.islink(path) and os.path.realpath(path) == os.path.realpath(os.devnull)
+
+
 def trigger(env, label):
     """Path of the prepared .timer/.path unit for `label`, or None."""
     for ext in ("timer", "path"):
         p = os.path.join(unit_dir(env), f"{label}.{ext}")
-        if os.path.isfile(p):
+        if os.path.isfile(p) or _masked(p):
             return p
     return None
 
@@ -53,6 +57,8 @@ def activate(env, label, res=None):
     path = trigger(env, label)
     if path is None:
         return {"status": "skipped", "reason": "unit-missing"}
+    if _masked(path):
+        return {"status": "skipped", "reason": "disabled"}
     _read(path, label)
     name = os.path.basename(path)
     state = _systemctl(env, "is-enabled", name).stdout.strip()
@@ -67,7 +73,7 @@ def activate(env, label, res=None):
 
 def reschedule(env, label, hour, minute):
     path = os.path.join(unit_dir(env), f"{label}.timer")
-    if not os.path.isfile(path):
+    if _masked(path) or not os.path.isfile(path):
         return None
     text = _read(path, label)
     new = _CALENDAR.sub(f"OnCalendar=*-*-* {hour:02d}:{minute:02d}:00", text, count=1)

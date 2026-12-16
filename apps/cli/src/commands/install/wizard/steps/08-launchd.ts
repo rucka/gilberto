@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { constants } from 'node:fs'
-import { access, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { access, mkdir, readFile, readlink, rm, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { WizardExit } from '../exit.js'
@@ -177,8 +177,16 @@ const linuxFiles = (systemd: boolean, input: { claude: string; root: string }): 
         ],
   )
 
+const maskedUnit = async (path: string): Promise<boolean> =>
+  /\.(timer|path)$/.test(path) &&
+  (await readlink(path).then(
+    target => target === '/dev/null',
+    () => false,
+  ))
+
 const assertLinuxOwnable = async (dir: string, files: LinuxFile[]): Promise<void> => {
   for (const f of files) {
+    if (await maskedUnit(join(dir, f.name))) continue
     const prev = await exists(join(dir, f.name))
     if (prev !== undefined && !prev.includes(f.mark))
       throw new WizardExit(
@@ -229,7 +237,10 @@ const writeLinux = async (ctx: StepContext, targetPath: string): Promise<boolean
   await assertLinuxOwnable(dir, files)
   try {
     await mkdir(dir, { recursive: true })
-    for (const f of files) await writeFile(join(dir, f.name), f.content)
+    for (const f of files) {
+      const path = join(dir, f.name)
+      if (!(await maskedUnit(path))) await writeFile(path, f.content)
+    }
   } catch (e) {
     throw denied(e, dir)
   }

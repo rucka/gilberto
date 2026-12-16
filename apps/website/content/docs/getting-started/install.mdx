@@ -77,11 +77,11 @@ WSL behaves like Linux (next section). Keep the vault on one filesystem: a vault
 
 Step 8 picks the backend by detection, never by configuration:
 
-1. **systemd user manager** (`systemctl --user show-environment` succeeds, systemd ≥ 240): writes `<unit>.timer` / `.path` + `.service` files to `~/.config/systemd/user/` (honours `XDG_CONFIG_HOME`). Morning briefing and reflection run on an `OnCalendar` timer; ingest uses a `.path` unit watching `<vault>/_ingest/`.
+1. **systemd user manager** (`systemctl --user show-environment` succeeds, systemd ≥ 243): writes `<unit>.timer` / `.path` + `.service` files to `~/.config/systemd/user/` (honours `XDG_CONFIG_HOME`). Morning briefing and reflection run on an `OnCalendar` timer; ingest uses a `.path` unit watching `<vault>/_ingest/`.
 2. **cron** (no user bus, `crontab` on `PATH`): writes one fragment per job to `~/.config/gilberto/scheduler/<label>.cron`. Your crontab is **not touched** at install. Ingest polls every 5 minutes.
 3. Neither: step 8 reports `skipped` and names the prerequisite. It is never reported `installed`.
 
-Nothing is enabled at install. A process skill activates its job on first run: systemd does `daemon-reload`, then enable and start the unit; cron merges a marked `# BEGIN gilberto <label>` block into your crontab. Re-running is a no-op, and a changed `## Cadences` time rewrites `OnCalendar` / the cron line. A job you masked (`systemctl --user mask`) or whose crontab block you removed is reported `skipped` and never re-enabled. Files or blocks gilberto does not own make install exit 1.
+Nothing is enabled at install. A process skill activates its job on first run: systemd does `daemon-reload`, then enable and start the unit; cron merges a marked `# BEGIN gilberto <label>` block into your crontab. Re-running is a no-op, and a changed `## Cadences` time rewrites `OnCalendar` / the cron line. A job you masked (`systemctl --user mask --force --now`) or whose crontab block you removed is reported `skipped` and never re-enabled. Files or blocks gilberto does not own make install exit 1.
 
 **Prerequisites**
 
@@ -97,7 +97,7 @@ crontab -l | sed -n '/BEGIN gilberto/,/END gilberto/p'
 
 **Logs**: `journalctl --user -u com.foomakers.gilberto.reflect-day.service`. Cron jobs log through the system mailer or syslog (`grep CRON /var/log/syslog`).
 
-**Recovery**: re-run install after moving `claude` or the vault (owned files are rewritten). To opt a job out, `systemctl --user mask <unit>` or delete its crontab block. To remove everything, disable the units and delete the files listed above.
+**Recovery**: re-run install after moving `claude` or the vault (owned files are rewritten). To opt a job out, `systemctl --user mask --force --now <unit>` or delete its crontab block. After unmasking a unit, re-run install to restore its definition. To remove everything, disable the units and delete the files listed above.
 
 **Limitations**: `gilberto status` does not report Linux jobs yet (use the commands above); a timer missed while the machine is off runs at the next start (`Persistent=true`), a cron job does not.
 
