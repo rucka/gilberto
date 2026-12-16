@@ -1,5 +1,6 @@
 import json
 import os
+import sys
 
 import pytest
 
@@ -146,14 +147,74 @@ def test_manifest_holds_no_secret_or_absolute_path(vault, dest, tmp_path):
     assert set(json.loads(raw)) >= {"version", "vault_id", "created", "files", "excluded"}
 
 
+def _hold(root, ready, release):
+    with backup.lock(root):
+        ready.set()
+        release.wait(20)
+
+
+def _contend(root, out, start):
+    start.wait(20)
+    try:
+        with backup.lock(root):
+            import time
+
+            time.sleep(0.05)
+        out.put("ok")
+    except MechanicError as e:
+        out.put(e.code)
+
+
+def _die_holding(root, ready):
+    cm = backup.lock(root)
+    cm.__enter__()
+    ready.set()
+    os._exit(0)  # crash: no finally, no cleanup
+
+
 def test_lock_prevents_overlap_and_is_released(vault, dest):
-    lock = os.path.join(vault, backup.LOCK_NAME)
-    with open(lock, "w") as f:
-        f.write(str(os.getpid()))
-    assert code(lambda: backup.run(vault, dest, VID, now=T0)).code == "BACKUP_LOCKED"
-    os.unlink(lock)
+    import multiprocessing as mp
+
+    ctx = mp.get_context("spawn")
+    ready, release = ctx.Event(), ctx.Event()
+    p = ctx.Process(target=_hold, args=(vault, ready, release))
+    p.start()
+    try:
+        assert ready.wait(20)
+        e = code(lambda: backup.run(vault, dest, VID, now=T0))
+        assert e.code == "BACKUP_LOCKED" and e.extra["pid"] == p.pid
+    finally:
+        release.set()
+        p.join(20)
     backup.run(vault, dest, VID, now=T0)
-    assert not os.path.exists(lock)
+
+
+def test_concurrent_runs_never_overlap(vault):
+    import multiprocessing as mp
+
+    ctx = mp.get_context("spawn")
+    out, start = ctx.Queue(), ctx.Event()
+    procs = [ctx.Process(target=_contend, args=(vault, out, start)) for _ in range(8)]
+    for p in procs:
+        p.start()
+    start.set()
+    for p in procs:
+        p.join(30)
+    results = [out.get(timeout=5) for _ in procs]
+    assert set(results) <= {"ok", "BACKUP_LOCKED"} and results.count("ok") >= 1
+
+
+def test_lock_of_crashed_holder_is_recovered(vault, dest):
+    import multiprocessing as mp
+
+    ctx = mp.get_context("spawn")
+    ready = ctx.Event()
+    p = ctx.Process(target=_die_holding, args=(vault, ready))
+    p.start()
+    assert ready.wait(20)
+    p.join(20)
+    assert os.path.exists(os.path.join(vault, backup.LOCK_NAME))  # left behind by the crash
+    backup.run(vault, dest, VID, now=T0)  # kernel released it: no stale state
 
 
 def test_lock_released_after_failure(vault, tmp_path):
@@ -162,18 +223,74 @@ def test_lock_released_after_failure(vault, tmp_path):
             raise ConnectorError("provider", reason="down")
 
     code(lambda: backup.run(vault, Down(str(tmp_path / "d")), VID, now=T0))
-    assert not os.path.exists(os.path.join(vault, backup.LOCK_NAME))
+    with backup.lock(vault):
+        pass
 
 
-@pytest.mark.skipif(not hasattr(os, "fork"), reason="posix only")
-def test_stale_lock_of_dead_process_is_reclaimed(vault, dest):
-    pid = os.fork()
-    if pid == 0:
-        os._exit(0)
-    os.waitpid(pid, 0)
-    with open(os.path.join(vault, backup.LOCK_NAME), "w") as f:
-        f.write(str(pid))
-    backup.run(vault, dest, VID, now=T0)
+def test_corrupt_existing_object_is_repaired_and_verified(vault, dest):
+    r = backup.run(vault, dest, VID, now=T0)
+    f = backup.read_snapshot(dest, VID, r["snapshot"])["files"][0]
+    key = f"{VID}/objects/{f['sha256']}"
+    dest.put(key, b"corrupted")
+    r2 = backup.run(vault, dest, VID, now=T1)
+    assert r2["repaired"] == 1 and r2["uploaded"] == 0
+    assert backup.fetch_verified(dest, VID, f["sha256"])
+
+
+def test_corrupt_object_that_cannot_be_repaired_blocks_the_snapshot(vault, tmp_path):
+    d = backup.LocalTransport(str(tmp_path / "d"))
+    first = backup.run(vault, d, VID, now=T0)["snapshot"]
+    f = backup.read_snapshot(d, VID, first)["files"][0]
+
+    class Rot(backup.LocalTransport):
+        def put(self, key, data):
+            super().put(key, b"rot" if "/objects/" in key else data)
+
+    d.put(f"{VID}/objects/{f['sha256']}", b"corrupted")
+    e = code(lambda: backup.run(vault, Rot(str(tmp_path / "d")), VID, now=T1))
+    assert e.code == "HASH_MISMATCH"
+    assert backup.latest(d, VID) == first
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="symlinks need privileges on Windows")
+class TestSymlinks:
+    def test_put_through_symlinked_directory_is_refused(self, tmp_path):
+        outside = tmp_path / "outside"
+        outside.mkdir()
+        base = tmp_path / "d"
+        (base / "v").mkdir(parents=True)
+        os.symlink(outside, base / "v" / "objects")
+        assert code(lambda: backup.LocalTransport(str(base)).put("v/objects/abc", b"x")).code == "UNSAFE_PATH"
+        assert os.listdir(outside) == []
+
+    def test_put_over_symlinked_file_never_writes_the_target(self, tmp_path):
+        outside = tmp_path / "victim.txt"
+        outside.write_text("keep")
+        base = tmp_path / "d"
+        (base / "v").mkdir(parents=True)
+        os.symlink(outside, base / "v" / "obj")
+        assert code(lambda: backup.LocalTransport(str(base)).put("v/obj", b"x")).code == "UNSAFE_PATH"
+        assert outside.read_text() == "keep"
+
+    def test_get_exists_list_ignore_and_refuse_links(self, tmp_path):
+        outside = tmp_path / "secret.txt"
+        outside.write_text("secret")
+        base = tmp_path / "d"
+        (base / "v").mkdir(parents=True)
+        os.symlink(outside, base / "v" / "leak")
+        t = backup.LocalTransport(str(base))
+        assert code(lambda: t.get("v/leak")).code == "UNSAFE_PATH"
+        assert code(lambda: t.exists("v/leak")).code == "UNSAFE_PATH"
+        assert "v/leak" not in t.list("v/")
+
+    def test_list_does_not_follow_linked_directories(self, tmp_path):
+        outside = tmp_path / "o"
+        outside.mkdir()
+        (outside / "x").write_text("x")
+        base = tmp_path / "d"
+        (base / "v").mkdir(parents=True)
+        os.symlink(outside, base / "v" / "dir")
+        assert backup.LocalTransport(str(base)).list("v/") == []
 
 
 @pytest.mark.parametrize("bad", ["../x", "/etc/passwd", "a/../../x", "a\\b", "C:/x", "a/\x00b", "", ".", "a//b"])

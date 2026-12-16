@@ -5,6 +5,8 @@ import hashlib
 import json
 import os
 import re
+import secrets as _rand
+import shutil
 import sys
 
 from .connector import ConnectorError
@@ -13,7 +15,9 @@ from .result import MechanicError
 LOCK_NAME = ".gilberto-backup.lock"
 VERSION = 1
 SNAPSHOT_FMT = "%Y%m%dT%H%M%SZ"
-EXCLUDED_DIRS = {".git": "repository internals", ".cache": "cache", "_cache": "cache", "node_modules": "cache", "_pre-restore": "pre-restore copies"}
+STAGING = ".gilberto-restore-staging-"
+PRE_RESTORE = "_pre-restore"
+EXCLUDED_DIRS = {".git": "repository internals", ".cache": "cache", "_cache": "cache", "node_modules": "cache", PRE_RESTORE: "pre-restore copies"}
 EXCLUDED_FILES = {".DS_Store": "cache", "Thumbs.db": "cache", LOCK_NAME: "backup lock"}
 SENSITIVE_DIRS = {"_secrets"}
 SENSITIVE_FILES = (".env", "*.env", "*.pem", "*.key")
@@ -41,21 +45,41 @@ def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
 
+_NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
+
+
+def _no_links(base, parts):
+    """Join `parts` under `base`; UNSAFE_PATH when an existing component is a symlink (never followed)."""
+    cur = base
+    for p in parts:
+        cur = os.path.join(cur, p)
+        if os.path.islink(cur):
+            raise MechanicError("UNSAFE_PATH", input="/".join(parts), reason="symlink")
+    return cur
+
+
 class LocalTransport:
-    """Transport contract `put|get|exists|list` over a local or sync-synced folder."""
+    """Transport contract `put|get|exists|list` over a local or sync-synced folder; symlinks are never followed."""
 
     def __init__(self, base):
         self.base = base
 
     def _path(self, key):
-        return os.path.join(self.base, *safe_rel(key).split("/"))
+        return _no_links(self.base, safe_rel(key).split("/"))
 
     def put(self, key, data):
         path = self._path(key)
-        tmp = f"{path}.tmp.{os.getpid()}"
+        tmp = f"{path}.tmp.{os.getpid()}.{_rand.token_hex(4)}"
         try:
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(tmp, "wb") as f:
+            cur = self.base
+            os.makedirs(cur, exist_ok=True)
+            for p in key.split("/")[:-1]:
+                cur = os.path.join(cur, p)
+                os.makedirs(cur, exist_ok=True)
+                if os.path.islink(cur):
+                    raise MechanicError("UNSAFE_PATH", input=key, reason="symlink")
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | _NOFOLLOW, 0o600)
+            with os.fdopen(fd, "wb") as f:
                 f.write(data)
                 f.flush()
                 os.fsync(f.fileno())
@@ -64,10 +88,15 @@ class LocalTransport:
             with contextlib.suppress(OSError):
                 os.unlink(tmp)
             raise ConnectorError("provider", reason=f"write failed: {e.strerror}") from e
+        except MechanicError:
+            with contextlib.suppress(OSError):
+                os.unlink(tmp)
+            raise
 
     def get(self, key):
         try:
-            with open(self._path(key), "rb") as f:
+            fd = os.open(self._path(key), os.O_RDONLY | _NOFOLLOW)
+            with os.fdopen(fd, "rb") as f:
                 return f.read()
         except FileNotFoundError:
             raise ConnectorError("not-found", key=key)
@@ -75,15 +104,18 @@ class LocalTransport:
             raise ConnectorError("provider", reason=f"read failed: {e.strerror}") from e
 
     def exists(self, key):
-        return os.path.isfile(self._path(key))
+        p = self._path(key)
+        return os.path.isfile(p) and not os.path.islink(p)
 
     def list(self, prefix):
         top = self._path(prefix.rstrip("/"))
         keys = []
-        for d, _, files in os.walk(top):
+        for d, dirs, files in os.walk(top):
+            dirs[:] = [x for x in dirs if not os.path.islink(os.path.join(d, x))]
             for name in files:
-                if ".tmp." not in name:
-                    keys.append("/".join(os.path.relpath(os.path.join(d, name), self.base).split(os.sep)))
+                full = os.path.join(d, name)
+                if ".tmp." not in name and not os.path.islink(full):
+                    keys.append("/".join(os.path.relpath(full, self.base).split(os.sep)))
         return sorted(keys)
 
 
@@ -103,6 +135,8 @@ def walk_vault(root, include_sensitive=False):
                 excluded.append({"path": join(n), "reason": "symlink"})
             elif n in EXCLUDED_DIRS:
                 excluded.append({"path": join(n), "reason": EXCLUDED_DIRS[n]})
+            elif n.startswith(STAGING):
+                excluded.append({"path": join(n), "reason": "restore staging"})
             else:
                 keep.append(n)
         dirs[:] = keep
@@ -119,45 +153,60 @@ def walk_vault(root, include_sensitive=False):
     return files, excluded
 
 
-def _pid_alive(pid):
+_LOCK_AT = 1 << 20  # Windows byte-range lock lives past the pid text so readers are never blocked
+
+
+def _flock(fd):
     if sys.platform == "win32":
-        return True
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except OSError:
-        return True
-    return True
+        import msvcrt
+
+        os.lseek(fd, _LOCK_AT, os.SEEK_SET)
+        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        os.lseek(fd, 0, os.SEEK_SET)
+    else:
+        import fcntl
+
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def _funlock(fd):
+    if sys.platform == "win32":
+        import msvcrt
+
+        os.lseek(fd, _LOCK_AT, os.SEEK_SET)
+        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+    else:
+        import fcntl
+
+        fcntl.flock(fd, fcntl.LOCK_UN)
 
 
 @contextlib.contextmanager
 def lock(root):
-    """Exclusive non-overlap lock in the vault root; a lock left by a dead process is reclaimed (posix)."""
+    """Exclusive non-overlap lock: an OS lock on `.gilberto-backup.lock`, released by the kernel when the holder exits or crashes
+    (no stale state, no pid probing). The file stays in place so there is no create/unlink race."""
     path = os.path.join(root, LOCK_NAME)
-    for _ in range(2):
-        try:
-            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-            break
-        except FileExistsError:
-            try:
-                with open(path) as f:
-                    pid = int(f.read().strip())
-            except (OSError, ValueError):
-                pid = None
-            if pid is not None and _pid_alive(pid):
-                raise MechanicError("BACKUP_LOCKED", pid=pid)
-            with contextlib.suppress(OSError):
-                os.unlink(path)
-    else:
-        raise MechanicError("BACKUP_LOCKED")
     try:
-        os.write(fd, str(os.getpid()).encode())
+        fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+    except OSError as e:
+        raise MechanicError("BACKUP_READ_FAILED", path=LOCK_NAME, reason=e.strerror) from e
+    try:
+        _flock(fd)
+    except OSError:
+        try:
+            pid = int(os.pread(fd, 32, 0).decode().strip() or 0) or None
+        except (OSError, ValueError):
+            pid = None
         os.close(fd)
+        raise MechanicError("BACKUP_LOCKED", pid=pid) from None
+    try:
+        os.ftruncate(fd, 0)
+        os.pwrite(fd, str(os.getpid()).encode(), 0)
         yield
     finally:
         with contextlib.suppress(OSError):
-            os.unlink(path)
+            _funlock(fd)
+        os.close(fd)
 
 
 def _name(now, taken):
@@ -178,11 +227,21 @@ def _read_file(root, rel):
         raise MechanicError("BACKUP_READ_FAILED", path=rel, reason=e.strerror) from e
 
 
+def _intact(transport, key, digest):
+    """True iff the stored object exists and its bytes match its address; a damaged one is never trusted."""
+    try:
+        return sha256(transport.get(key)) == digest
+    except ConnectorError as e:
+        if e.code == "not-found":
+            return False
+        raise
+
+
 def run(root, transport, vault_id, now=None, include_sensitive=False):
     """Incremental backup: upload objects not yet present, write the snapshot manifest last."""
     with lock(root):
         files, excluded = walk_vault(root, include_sensitive)
-        entries, seen, uploaded, reused = [], set(), 0, 0
+        entries, seen, uploaded, reused, repaired = [], set(), 0, 0, 0
         for rel in files:
             data = _read_file(root, rel)
             digest = sha256(data)
@@ -191,17 +250,23 @@ def run(root, transport, vault_id, now=None, include_sensitive=False):
                 continue
             seen.add(digest)
             key = f"{vault_id}/objects/{digest}"
-            if transport.exists(key):
+            if _intact(transport, key, digest):
                 reused += 1
+                continue
+            damaged = transport.exists(key)
+            transport.put(key, data)
+            if damaged:
+                if not _intact(transport, key, digest):
+                    raise MechanicError("HASH_MISMATCH", sha256=digest)
+                repaired += 1
             else:
-                transport.put(key, data)
                 uploaded += 1
         reused += len(entries) - len(seen)
         name = _name(now, {s["name"] for s in list_snapshots(transport, vault_id)})
         created = (now or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
         manifest = {"version": VERSION, "vault_id": vault_id, "created": created, "files": entries, "excluded": excluded}
         transport.put(f"{vault_id}/snapshots/{name}.json", json.dumps(manifest, indent=1).encode())
-        return {"snapshot": name, "uploaded": uploaded, "reused": reused, "files": len(entries), "excluded": excluded, "sensitive_excluded": [e["path"] for e in excluded if e["reason"] == "sensitive"]}
+        return {"snapshot": name, "uploaded": uploaded, "reused": reused, "repaired": repaired, "files": len(entries), "excluded": excluded, "sensitive_excluded": [e["path"] for e in excluded if e["reason"] == "sensitive"]}
 
 
 def list_snapshots(transport, vault_id):
