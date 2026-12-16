@@ -44,6 +44,24 @@ function parseSuite(text, file) {
     check(nonempty(entry.prompt), `${entry.id}: missing prompt`)
     check(!('vault' in entry) || nonempty(entry.vault), `${entry.id}: invalid vault snapshot`)
     check(
+      !('sources' in entry) ||
+        (Array.isArray(entry.sources) &&
+          entry.sources.length &&
+          entry.sources.every(source => nonempty(source?.name) && nonempty(source?.content))),
+      `${entry.id}: sources need a name and content`,
+    )
+    check(
+      !('stubs' in entry) ||
+        (Array.isArray(entry.stubs) &&
+          entry.stubs.length &&
+          entry.stubs.every(stub => slug.test(stub?.name) && nonempty(stub?.description))),
+      `${entry.id}: stubs need a slug name and description`,
+    )
+    check(
+      !entry.stubs?.some(stub => stub.name === suite.skill),
+      `${entry.id}: stub must not shadow the suite skill`,
+    )
+    check(
       Array.isArray(entry.graders) && entry.graders.length,
       `${entry.id}: needs an outcome grader`,
     )
@@ -56,6 +74,16 @@ function parseSuite(text, file) {
         } catch {
           check(false, `${entry.id}: invalid regex grader pattern or flags`)
         }
+      } else if (grader?.type === 'tool_used') {
+        check(
+          !seenJudge &&
+            entry.kind === 'behavior' &&
+            nonempty(grader.tool) &&
+            nonempty(grader.input_match) &&
+            Number.isInteger(grader.min) &&
+            grader.min >= 0,
+          `${entry.id}: invalid tool_used grader or order`,
+        )
       } else {
         check(grader?.type === 'llm' && nonempty(grader.criteria), `${entry.id}: invalid grader`)
         seenJudge = true
@@ -130,6 +158,19 @@ function render(plugin, suites, runs) {
       const name = `${suite.skill}--${entry.id}`
       const folder = join(plugin, 'evals', name)
       const vault = entry.vault ? `\n\nSynthetic vault snapshot:\n\n${entry.vault}` : ''
+      const sources = entry.sources
+        ? '\n\nRead-only sources (declared fixtures; the only sources available in this run). ' +
+          'A source not listed here, including the docs site, is not available: report it as not checked, never as checked.\n\n' +
+          entry.sources.map(source => `### ${source.name}\n\n${source.content.trim()}`).join('\n\n')
+        : ''
+      for (const stub of entry.stubs ?? []) {
+        // Safe stub: the owning skill is really registered, but only acknowledges the handover.
+        writeMatter(
+          join(plugin, 'skills', stub.name, 'SKILL.md'),
+          { name: stub.name, description: stub.description },
+          `Eval stub for ${stub.name}. Reply only "stub ${stub.name} invoked" and do nothing else.`,
+        )
+      }
       writeMatter(
         join(folder, 'prompt.md'),
         {
@@ -139,7 +180,7 @@ function render(plugin, suites, runs) {
           timeout_seconds: 75,
           allowed_tools: ['Read', 'Glob', 'Grep', 'Skill'],
         },
-        entry.prompt + vault,
+        entry.prompt + vault + sources,
       )
       entry.graders.forEach((grader, i) => {
         const { criteria, ...metadata } = grader
