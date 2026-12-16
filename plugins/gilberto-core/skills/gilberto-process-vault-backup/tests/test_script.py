@@ -292,3 +292,11 @@ def test_confirm_applies_the_previewed_snapshot_even_when_a_newer_one_appears(cl
     code, done = cli("restore", "--snapshot", prev["snapshot"], "--confirm")
     assert code == 0 and done["snapshot"] == first
     assert open(os.path.join(vault, "notes/a.md")).read() == "alpha"
+
+
+@pytest.mark.parametrize("name", ["ghp_" + "a" * 36, "xoxb-" + "1" * 20, "sk-" + "a" * 40])
+def test_secret_looking_destination_name_is_refused_before_normalization(cli, vault, dest, name):
+    code, out = cli("configure", "--kind", "local", "--target", dest, "--name", name)
+    assert code == 1 and out["errors"][0]["code"] == "SECRET_IN_CONFIG"
+    assert not os.path.exists(backup_config.path(vault))
+    assert not os.path.exists(os.path.join(dest, "gilberto-backup"))
