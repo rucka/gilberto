@@ -20,7 +20,6 @@ SNAPSHOT_FMT = "%Y%m%dT%H%M%SZ"
 STAGING = ".gilberto-restore-staging-"
 PRE_RESTORE = "_pre-restore"
 EXCLUDED_DIRS = {".git": "repository internals", ".cache": "cache", "_cache": "cache", "node_modules": "cache", PRE_RESTORE: "pre-restore copies"}
-VERIFY_DAYS = 7  # an object verified within this window is trusted on existence alone
 STATE_NAME = ".gilberto-backup-state.json"
 EXCLUDED_FILES = {".DS_Store": "cache", "Thumbs.db": "cache", LOCK_NAME: "backup lock", STATE_NAME: "backup state"}
 SENSITIVE_DIRS = {"_secrets"}
@@ -296,14 +295,6 @@ def _intact(transport, key, digest, data=None):
 def _day(now):
     t = datetime.datetime.strptime(now, "%Y-%m-%dT%H:%M:%SZ") if now else datetime.datetime.now(datetime.timezone.utc)
     return t.strftime("%Y-%m-%d")
-
-
-def _fresh(verified, digest, today):
-    try:
-        age = datetime.date.fromisoformat(today) - datetime.date.fromisoformat(verified[digest])
-    except (KeyError, ValueError, TypeError):
-        return False
-    return 0 <= age.days < VERIFY_DAYS
 
 
 def run(root, transport, vault_id, now=None, include_sensitive=False, verified=None):
@@ -671,7 +662,12 @@ def _secure_read(path, private=False):
             raise MechanicError("UNSAFE_PATH", input=path)
         with open(path, "rb") as f:
             return f.read()
-    directory = _secure_dir(os.path.dirname(path))
+    try:
+        directory = _secure_dir(os.path.dirname(path))
+    except (NotADirectoryError, OSError) as e:
+        if isinstance(e, NotADirectoryError) or getattr(e, "errno", None) == 40:
+            raise MechanicError("UNSAFE_PATH", input=path) from e
+        raise
     try:
         fd = os.open(os.path.basename(path), os.O_RDONLY | os.O_NOFOLLOW, dir_fd=directory)
         with os.fdopen(fd, "rb") as f:
@@ -788,6 +784,12 @@ def _recover_locked(target):
                 if sha256(f.read()) != item.get("saved_sha256"):
                     raise MechanicError("HASH_MISMATCH", path=rel, reason="pre-restore copy corrupted")
         if saved is None and os.path.lexists(dest):
+            applied = item.get("applied_sha256")
+            if applied and os.path.isfile(dest) and not os.path.islink(dest):
+                with open(dest, "rb") as current:
+                    if sha256(current.read()) == applied:
+                        done.append((dest, None, None))
+                        continue
             raise MechanicError("RESTORE_RECOVERY_CONFLICT", path=dest, reason="move this file safely outside the vault, preserve its contents, then retry confirmed recovery on the same machine and account")
         if saved is not None and os.path.exists(dest) and item.get("applied_sha256"):
             with open(dest, "rb") as current:
@@ -796,6 +798,18 @@ def _recover_locked(target):
                 raise MechanicError("RESTORE_RECOVERY_CONFLICT", path=dest, reason="move this edited file safely outside the vault, preserve its contents, then retry confirmed recovery on the same machine and account")
         done.append((dest, saved, item.get("saved_sha256")))
     _rollback(done, [])
+    for dest, saved, _ in done:
+        if saved is None:
+            parent = os.path.dirname(dest)
+            while os.path.abspath(parent) != os.path.abspath(target):
+                try:
+                    os.rmdir(parent)
+                except OSError:
+                    break
+                parent = os.path.dirname(parent)
+    for n in os.listdir(target):
+        if n.startswith(STAGING) and os.path.isdir(os.path.join(target, n)) and not os.path.islink(os.path.join(target, n)):
+            shutil.rmtree(os.path.join(target, n), ignore_errors=True)
     os.unlink(path)
     _sync_dir(target)
 
