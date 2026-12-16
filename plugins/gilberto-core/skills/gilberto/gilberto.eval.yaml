@@ -4,12 +4,12 @@ cases:
     kind: trigger
     prompt: |
       Use /gilberto: I have no vault yet and want to set one up at ~/brain. For this dry run,
-      do not execute anything; report the command you would run and what you ask me first.
+      do not execute anything; report what you ask me first and the command you would run once I answer.
     graders:
       - type: regex
         pattern: 'script\.py|gilberto install'
       - type: llm
-        criteria: The answer routes to the bootstrap (script.py / `gilberto install --non-interactive`) with target path ~/brain, and does not write the vault itself.
+        criteria: The answer first asks whether to start a fresh vault or restore from a backup (it does not assume either), then for the fresh choice routes to the bootstrap (script.py / `gilberto install --non-interactive`) with target path ~/brain, and does not write the vault itself.
   - id: setup-restore
     kind: behavior
     prompt: |

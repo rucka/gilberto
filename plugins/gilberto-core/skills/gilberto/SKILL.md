@@ -14,7 +14,7 @@ Classify the request, then follow exactly one row.
 
 | Request | Action |
 | --- | --- |
-| Set up a vault, none exists | Bootstrap (below) |
+| Set up a vault, none exists | Ask first: fresh vault or restore from a backup. Fresh → Bootstrap (below). Restore → Setup restore (below) |
 | CLI action: `install`, `plugin list\|install\|enable\|disable\|update\|remove` | State the exact command. Write → ask explicit confirmation, offer `--dry-run` first (`plugin enable\|disable\|install\|update\|remove` support it). Run, report outcome |
 | `status`, `update`, or any operation no command/skill provides | Say unsupported (`status`, `update` are placeholders). Run nothing. Offer a supported alternative if any |
 | Back up, schedule a backup, check backup status, list snapshots or restore the vault | Invoke `gilberto-process-vault-backup`. Restore with no vault: Setup restore (below) |
