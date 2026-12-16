@@ -320,3 +320,13 @@ def test_local_transport_unwritable_destination_is_provider_error(tmp_path):
     f = tmp_path / "file"
     f.write_text("x")
     assert code(lambda: backup.LocalTransport(str(f / "sub")).put("a", b"x")).code == "provider"
+
+
+def test_lock_works_without_pread_pwrite_like_windows(vault, monkeypatch):
+    monkeypatch.delattr(os, "pread", raising=False)
+    monkeypatch.delattr(os, "pwrite", raising=False)
+    with backup.lock(vault):
+        with open(os.path.join(vault, backup.LOCK_NAME)) as f:
+            assert f.read() == str(os.getpid())
+        e = code(lambda: backup.lock(vault).__enter__())
+        assert e.code == "BACKUP_LOCKED" and e.extra["pid"] == os.getpid()
