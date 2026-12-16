@@ -327,9 +327,9 @@ def run(root, transport, vault_id, now=None, include_sensitive=False, verified=N
                 continue
             damaged = transport.exists(key)
             transport.put(key, data)
+            if not _intact(transport, key, digest, data):
+                raise MechanicError("HASH_MISMATCH", sha256=digest)
             if damaged:
-                if not _intact(transport, key, digest, data):
-                    raise MechanicError("HASH_MISMATCH", sha256=digest)
                 repaired += 1
             else:
                 uploaded += 1

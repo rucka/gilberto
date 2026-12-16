@@ -439,3 +439,15 @@ def test_provider_checksum_avoids_download_and_detects_corruption(vault, tmp_pat
     d.put(f"{VID}/objects/{f['sha256']}", b'corrupted')
     assert backup.run(vault, d, VID, now=T1)['repaired'] == 1
     assert backup.fetch_verified(d, VID, f['sha256'])
+
+
+def test_first_upload_corruption_does_not_publish_snapshot(vault, tmp_path):
+    class Corrupting(backup.LocalTransport):
+        def put(self, key, data):
+            super().put(key, b'corrupt' if '/objects/' in key else data)
+
+    dest = Corrupting(str(tmp_path / 'd'))
+    with pytest.raises(backup.MechanicError) as error:
+        backup.run(vault, dest, VID, now=T0)
+    assert error.value.code == 'HASH_MISMATCH'
+    assert backup.list_snapshots(dest, VID) == []
