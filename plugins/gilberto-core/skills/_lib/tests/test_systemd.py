@@ -129,3 +129,13 @@ def test_real_mask_is_a_durable_opt_out(env):
     assert systemd.reschedule(env, LABEL, 21, 30) is None
     assert masked.is_symlink() and os.readlink(masked) == "/dev/null"
     assert calls(env) == []
+
+
+def test_masked_service_is_not_activated_or_rescheduled(env):
+    timer = unit(env)
+    service = Path(env["_units"]) / f"{LABEL}.service"
+    service.symlink_to("/dev/null")
+    assert systemd.activate(env, LABEL) == {"status": "skipped", "reason": "disabled"}
+    assert systemd.reschedule(env, LABEL, 21, 30) is None
+    assert timer.read_text() == UNIT
+    assert calls(env) == []

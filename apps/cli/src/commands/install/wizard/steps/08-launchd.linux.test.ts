@@ -119,6 +119,15 @@ describe('step 8 linux', () => {
     expect(await readlink(masked)).toBe('/dev/null')
   })
 
+  it('keeps masked systemd services unchanged on reinstall', async () => {
+    const { vault, h, units } = await setup()
+    await mkdir(units, { recursive: true })
+    const masked = join(units, 'com.foomakers.gilberto.reflect-day.service')
+    await symlink('/dev/null', masked)
+    expect((await launchdStep({ targetPath: vault }, h.ctx)).launchd).toBe('installed')
+    expect(await readlink(masked)).toBe('/dev/null')
+  })
+
   it('foreign cron fragment → exit 1', async () => {
     const { vault, h, sched } = await setup({ systemd: NO_BUS })
     await mkdir(sched, { recursive: true })
