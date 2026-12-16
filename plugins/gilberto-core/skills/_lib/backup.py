@@ -18,7 +18,8 @@ SNAPSHOT_FMT = "%Y%m%dT%H%M%SZ"
 STAGING = ".gilberto-restore-staging-"
 PRE_RESTORE = "_pre-restore"
 EXCLUDED_DIRS = {".git": "repository internals", ".cache": "cache", "_cache": "cache", "node_modules": "cache", PRE_RESTORE: "pre-restore copies"}
-EXCLUDED_FILES = {".DS_Store": "cache", "Thumbs.db": "cache", LOCK_NAME: "backup lock"}
+STATE_NAME = ".gilberto-backup-state.json"
+EXCLUDED_FILES = {".DS_Store": "cache", "Thumbs.db": "cache", LOCK_NAME: "backup lock", STATE_NAME: "backup state"}
 SENSITIVE_DIRS = {"_secrets"}
 SENSITIVE_FILES = (".env", "*.env", "*.pem", "*.key")
 _SHA = re.compile(r"[0-9a-f]{64}")
@@ -108,7 +109,7 @@ class LocalTransport:
         return os.path.isfile(p) and not os.path.islink(p)
 
     def list(self, prefix):
-        top = self._path(prefix.rstrip("/"))
+        top = self._path(prefix.rstrip("/")) if prefix.rstrip("/") else self.base
         keys = []
         for d, dirs, files in os.walk(top):
             dirs[:] = [x for x in dirs if not os.path.islink(os.path.join(d, x))]
@@ -274,6 +275,12 @@ def list_snapshots(transport, vault_id):
     return [{"name": k[len(prefix):-len(".json")]} for k in transport.list(prefix) if k.endswith(".json")]
 
 
+def vault_ids(transport):
+    """Vault ids that have at least one snapshot at the destination (for restore on a machine with no config)."""
+    ids = {k.split("/")[0] for k in transport.list("") if k.endswith(".json") and k.split("/")[1:2] == ["snapshots"]}
+    return sorted(ids)
+
+
 def latest(transport, vault_id):
     names = [s["name"] for s in list_snapshots(transport, vault_id)]
     return max(names) if names else None
@@ -302,3 +309,99 @@ def fetch_verified(transport, vault_id, digest):
     if sha256(data) != digest:
         raise MechanicError("HASH_MISMATCH", sha256=digest)
     return data
+
+
+def is_vault(path):
+    return os.path.isfile(os.path.join(path, "anatomy", "anatomy.md"))
+
+
+def _dest(target, rel):
+    """Absolute path of a manifest entry inside target; UNSAFE_PATH when any existing component is a symlink."""
+    return _no_links(target, safe_rel(rel).split("/"))
+
+
+def check_target(target):
+    """Restore target must be a vault, or empty/absent; anything else is refused."""
+    if os.path.islink(target) or (os.path.exists(target) and not os.path.isdir(target)):
+        raise MechanicError("RESTORE_TARGET_REFUSED", reason="target is not a plain directory")
+    if os.path.isdir(target) and not is_vault(target) and [n for n in os.listdir(target) if n != LOCK_NAME]:
+        raise MechanicError("RESTORE_TARGET_REFUSED", reason="target is not a vault and not empty")
+
+
+def plan_restore(transport, vault_id, name, target):
+    """Read-only preview: files that would be new, overwritten or unchanged, plus local-only files that are kept."""
+    check_target(target)
+    m = read_snapshot(transport, vault_id, name)
+    paths = [f["path"] for f in m["files"]]
+    if len(set(paths)) != len(paths):
+        raise MechanicError("INVALID_SNAPSHOT", snapshot=name, reason="duplicate path")
+    new, overwrite, unchanged = [], [], []
+    for f in m["files"]:
+        dest = _dest(target, f["path"])
+        if not os.path.lexists(dest):
+            new.append(f)
+        elif not os.path.isfile(dest):
+            raise MechanicError("UNSAFE_PATH", input=f["path"], reason="not a regular file")
+        else:
+            with open(dest, "rb") as fh:
+                same = sha256(fh.read()) == f["sha256"]
+            (unchanged if same else overwrite).append(f)
+    local = walk_vault(target, include_sensitive=True)[0] if os.path.isdir(target) else []
+    keep = sorted(set(local) - set(paths))
+    return {
+        "snapshot": name, "created": m.get("created"), "new": new, "overwrite": overwrite, "unchanged": unchanged,
+        "local_only": keep, "excluded": m["excluded"],
+    }
+
+
+def _stage(transport, vault_id, items, stage):
+    """Download and hash-verify every object into `stage`; any mismatch aborts before the target is touched."""
+    done = {}
+    for f in items:
+        out = os.path.join(stage, *f["path"].split("/"))
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        if f["sha256"] in done:
+            shutil.copyfile(done[f["sha256"]], out)
+            continue
+        data = fetch_verified(transport, vault_id, f["sha256"])
+        if len(data) != f["size"]:
+            raise MechanicError("HASH_MISMATCH", path=f["path"], reason="size differs from manifest")
+        with open(out, "wb") as fh:
+            fh.write(data)
+        done[f["sha256"]] = out
+
+
+def apply_restore(transport, vault_id, name, target, now=None):
+    """Stage + verify everything, copy overwritten files to `_pre-restore/<ts>/`, then apply. Never deletes; local-only files stay."""
+    check_target(target)
+    os.makedirs(target, exist_ok=True)
+    ts = (datetime.datetime.strptime(now, "%Y-%m-%dT%H:%M:%SZ") if now else datetime.datetime.now(datetime.timezone.utc)).strftime(SNAPSHOT_FMT)
+    with lock(target):
+        plan = plan_restore(transport, vault_id, name, target)
+        stage = os.path.join(target, f"{STAGING}{ts}-{_rand.token_hex(3)}")
+        incoming = plan["new"] + plan["overwrite"]
+        try:
+            _stage(transport, vault_id, incoming, stage)
+            aside = os.path.join(target, PRE_RESTORE, ts)
+            for f in plan["overwrite"]:
+                copy = os.path.join(aside, *f["path"].split("/"))
+                os.makedirs(os.path.dirname(copy), exist_ok=True)
+                shutil.copy2(_dest(target, f["path"]), copy)
+            for f in incoming:
+                dest = _dest(target, f["path"])
+                cur = target
+                for p in f["path"].split("/")[:-1]:
+                    cur = os.path.join(cur, p)
+                    os.makedirs(cur, exist_ok=True)
+                    if os.path.islink(cur):
+                        raise MechanicError("UNSAFE_PATH", input=f["path"], reason="symlink")
+                os.replace(os.path.join(stage, *f["path"].split("/")), dest)
+        except OSError as e:
+            raise MechanicError("RESTORE_FAILED", reason=e.strerror, pre_restore=f"{PRE_RESTORE}/{ts}") from e
+        finally:
+            shutil.rmtree(stage, ignore_errors=True)
+    return {
+        "snapshot": name, "restored": [f["path"] for f in plan["new"]], "overwritten": [f["path"] for f in plan["overwrite"]],
+        "unchanged": [f["path"] for f in plan["unchanged"]], "local_only": plan["local_only"], "excluded": plan["excluded"],
+        "pre_restore": f"{PRE_RESTORE}/{ts}" if plan["overwrite"] else None,
+    }

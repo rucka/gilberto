@@ -147,72 +147,58 @@ def test_manifest_holds_no_secret_or_absolute_path(vault, dest, tmp_path):
     assert set(json.loads(raw)) >= {"version", "vault_id", "created", "files", "excluded"}
 
 
-def _hold(root, ready, release):
-    with backup.lock(root):
-        ready.set()
-        release.wait(20)
-
-
-def _contend(root, out, start):
-    start.wait(20)
-    try:
-        with backup.lock(root):
-            import time
-
-            time.sleep(0.05)
-        out.put("ok")
-    except MechanicError as e:
-        out.put(e.code)
-
-
-def _die_holding(root, ready):
+SKILLS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+CHILD = """
+import os, sys, time
+sys.path.insert(0, sys.argv[1])
+from _lib import backup
+from _lib.result import MechanicError
+root, mode = sys.argv[2], sys.argv[3]
+try:
     cm = backup.lock(root)
     cm.__enter__()
-    ready.set()
-    os._exit(0)  # crash: no finally, no cleanup
+except MechanicError as e:
+    print(e.code, flush=True)
+    sys.exit(0)
+print("held", os.getpid(), flush=True)
+if mode == "crash":
+    os._exit(0)  # no finally, no cleanup
+if mode == "hold":
+    sys.stdin.readline()
+else:
+    time.sleep(0.2)
+"""
+
+
+def _child(root, mode):
+    import subprocess
+
+    return subprocess.Popen([sys.executable, "-c", CHILD, SKILLS, root, mode], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
 
 
 def test_lock_prevents_overlap_and_is_released(vault, dest):
-    import multiprocessing as mp
-
-    ctx = mp.get_context("spawn")
-    ready, release = ctx.Event(), ctx.Event()
-    p = ctx.Process(target=_hold, args=(vault, ready, release))
-    p.start()
+    p = _child(vault, "hold")
     try:
-        assert ready.wait(20)
+        held, pid = p.stdout.readline().split()
+        assert held == "held"
         e = code(lambda: backup.run(vault, dest, VID, now=T0))
-        assert e.code == "BACKUP_LOCKED" and e.extra["pid"] == p.pid
+        assert e.code == "BACKUP_LOCKED" and e.extra["pid"] == int(pid)
     finally:
-        release.set()
-        p.join(20)
+        p.stdin.write("\n")
+        p.stdin.flush()
+        p.wait(20)
     backup.run(vault, dest, VID, now=T0)
 
 
 def test_concurrent_runs_never_overlap(vault):
-    import multiprocessing as mp
-
-    ctx = mp.get_context("spawn")
-    out, start = ctx.Queue(), ctx.Event()
-    procs = [ctx.Process(target=_contend, args=(vault, out, start)) for _ in range(8)]
-    for p in procs:
-        p.start()
-    start.set()
-    for p in procs:
-        p.join(30)
-    results = [out.get(timeout=5) for _ in procs]
-    assert set(results) <= {"ok", "BACKUP_LOCKED"} and results.count("ok") >= 1
+    procs = [_child(vault, "brief") for _ in range(8)]
+    results = [p.communicate(timeout=30)[0].split()[0] for p in procs]
+    assert set(results) <= {"held", "BACKUP_LOCKED"} and results.count("held") >= 1
 
 
 def test_lock_of_crashed_holder_is_recovered(vault, dest):
-    import multiprocessing as mp
-
-    ctx = mp.get_context("spawn")
-    ready = ctx.Event()
-    p = ctx.Process(target=_die_holding, args=(vault, ready))
-    p.start()
-    assert ready.wait(20)
-    p.join(20)
+    p = _child(vault, "crash")
+    assert p.communicate(timeout=30)[0].startswith("held")
     assert os.path.exists(os.path.join(vault, backup.LOCK_NAME))  # left behind by the crash
     backup.run(vault, dest, VID, now=T0)  # kernel released it: no stale state
 

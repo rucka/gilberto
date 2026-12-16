@@ -1,0 +1,182 @@
+import os
+import sys
+
+import pytest
+
+from _lib import backup
+from _lib.connector import ConnectorError
+from _lib.result import MechanicError
+
+VID = "v1"
+T0, T1, T2 = "2026-12-16T10:00:00Z", "2026-12-16T11:00:00Z", "2026-12-16T12:00:00Z"
+
+
+def write(root, rel, data="x"):
+    p = os.path.join(root, rel)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, "wb") as f:
+        f.write(data if isinstance(data, bytes) else data.encode())
+
+
+def read(root, rel):
+    with open(os.path.join(root, rel), "rb") as f:
+        return f.read()
+
+
+def tree(root):
+    out = {}
+    for d, _, names in os.walk(root):
+        for n in names:
+            p = os.path.join(d, n)
+            out[os.path.relpath(p, root)] = open(p, "rb").read()
+    return out
+
+
+def code(fn):
+    with pytest.raises(MechanicError) as e:
+        fn()
+    return e.value
+
+
+@pytest.fixture
+def src(tmp_path):
+    root = str(tmp_path / "src")
+    write(root, "anatomy/anatomy.md", "types")
+    write(root, "_ingest/pending.pdf", b"%PDF pending")
+    write(root, "notes/a.md", "alpha")
+    write(root, "notes/dup.md", "alpha")
+    return root
+
+
+@pytest.fixture
+def dest(tmp_path):
+    return backup.LocalTransport(str(tmp_path / "dest"))
+
+
+@pytest.fixture
+def snap(src, dest):
+    return backup.run(src, dest, VID, now=T0)["snapshot"]
+
+
+def test_real_roundtrip_to_a_fresh_machine_reconstructs_every_included_file(src, dest, snap, tmp_path):
+    target = str(tmp_path / "new")
+    r = backup.apply_restore(dest, VID, snap, target, now=T1)
+    assert {k: v for k, v in tree(target).items() if k != backup.LOCK_NAME} == {k: v for k, v in tree(src).items() if k != backup.LOCK_NAME}
+    assert read(target, "_ingest/pending.pdf") == b"%PDF pending"
+    assert sorted(r["restored"]) == ["_ingest/pending.pdf", "anatomy/anatomy.md", "notes/a.md", "notes/dup.md"]
+    assert r["overwritten"] == [] and r["pre_restore"] is None
+
+
+def test_preview_classifies_and_writes_nothing(src, dest, snap):
+    write(src, "notes/a.md", "local edit")
+    write(src, "notes/local-only.md", "mine")
+    os.unlink(os.path.join(src, "notes/dup.md"))
+    before = tree(src)
+    p = backup.plan_restore(dest, VID, snap, src)
+    assert [f["path"] for f in p["overwrite"]] == ["notes/a.md"]
+    assert [f["path"] for f in p["new"]] == ["notes/dup.md"]
+    assert sorted(f["path"] for f in p["unchanged"]) == ["_ingest/pending.pdf", "anatomy/anatomy.md"]
+    assert p["local_only"] == ["notes/local-only.md"]
+    assert tree(src) == before
+
+
+def test_apply_copies_overwritten_aside_and_keeps_local_only(src, dest, snap):
+    write(src, "notes/a.md", "local edit")
+    write(src, "notes/local-only.md", "mine")
+    r = backup.apply_restore(dest, VID, snap, src, now=T1)
+    assert read(src, "notes/a.md") == b"alpha"
+    assert read(src, "_pre-restore/20261216T110000Z/notes/a.md") == b"local edit"
+    assert read(src, "notes/local-only.md") == b"mine"
+    assert r["overwritten"] == ["notes/a.md"] and r["local_only"] == ["notes/local-only.md"]
+    assert r["pre_restore"] == "_pre-restore/20261216T110000Z"
+
+
+def test_restore_never_deletes(src, dest, snap):
+    write(src, "extra/x.md", "x")
+    before = set(tree(src))
+    backup.apply_restore(dest, VID, snap, src, now=T1)
+    assert before <= set(tree(src))
+
+
+def test_hash_mismatch_aborts_and_writes_nothing(src, dest, snap, tmp_path):
+    write(src, "notes/a.md", "local edit")
+    digest = backup.sha256(b"alpha")
+    dest.put(f"{VID}/objects/{digest}", b"tampered")
+    before = tree(src)
+    assert code(lambda: backup.apply_restore(dest, VID, snap, src, now=T1)).code == "HASH_MISMATCH"
+    assert tree(src) == before
+    assert not [n for n in os.listdir(src) if n.startswith(backup.STAGING)]
+
+
+def test_hash_mismatch_on_fresh_target_leaves_it_empty(src, dest, snap, tmp_path):
+    dest.put(f"{VID}/objects/{backup.sha256(b'alpha')}", b"tampered")
+    target = str(tmp_path / "new")
+    assert code(lambda: backup.apply_restore(dest, VID, snap, target, now=T1)).code == "HASH_MISMATCH"
+    assert [n for n in os.listdir(target) if n != backup.LOCK_NAME] == []
+
+
+def test_missing_object_aborts(src, dest, snap, tmp_path):
+    os.unlink(os.path.join(dest.base, VID, "objects", backup.sha256(b"alpha")))
+    target = str(tmp_path / "new")
+    e = None
+    with pytest.raises(ConnectorError) as exc:
+        backup.apply_restore(dest, VID, snap, target, now=T1)
+    assert exc.value.code == "not-found"
+    assert [n for n in os.listdir(target) if n != backup.LOCK_NAME] == []
+
+
+def test_non_vault_non_empty_target_refused(src, dest, snap, tmp_path):
+    target = tmp_path / "docs"
+    target.mkdir()
+    (target / "mine.txt").write_text("x")
+    assert code(lambda: backup.apply_restore(dest, VID, snap, str(target))).code == "RESTORE_TARGET_REFUSED"
+    assert code(lambda: backup.plan_restore(dest, VID, snap, str(target))).code == "RESTORE_TARGET_REFUSED"
+    assert os.listdir(target) == ["mine.txt"]
+
+
+@pytest.mark.parametrize("bad", ["../escape.md", "/abs.md", "a/../../x", "a\\b"])
+def test_unsafe_manifest_path_refused_before_any_write(src, dest, tmp_path, bad):
+    import json
+
+    dest.put(f"{VID}/snapshots/evil.json", json.dumps({"version": 1, "vault_id": VID, "created": T0, "files": [{"path": bad, "size": 1, "sha256": "0" * 64}], "excluded": []}).encode())
+    target = str(tmp_path / "new")
+    assert code(lambda: backup.apply_restore(dest, VID, "evil", target)).code == "UNSAFE_PATH"
+    assert not os.path.exists(os.path.join(tmp_path, "escape.md"))
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="symlinks need privileges on Windows")
+def test_symlinked_directory_in_target_is_never_followed(src, dest, snap, tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    target = tmp_path / "vault"
+    write(str(target), "anatomy/anatomy.md", "types")
+    os.symlink(outside, target / "notes")
+    assert code(lambda: backup.apply_restore(dest, VID, snap, str(target), now=T1)).code == "UNSAFE_PATH"
+    assert os.listdir(outside) == []
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="symlinks need privileges on Windows")
+def test_symlinked_file_in_target_is_never_overwritten(src, dest, snap, tmp_path):
+    victim = tmp_path / "victim.txt"
+    victim.write_text("keep")
+    target = tmp_path / "vault"
+    write(str(target), "anatomy/anatomy.md", "types")
+    os.makedirs(target / "notes")
+    os.symlink(victim, target / "notes" / "a.md")
+    assert code(lambda: backup.apply_restore(dest, VID, snap, str(target), now=T1)).code == "UNSAFE_PATH"
+    assert victim.read_text() == "keep"
+
+
+def test_manifest_exclusions_are_reported(src, dest, tmp_path):
+    write(src, "_secrets/k.env", "T=1")
+    s = backup.run(src, dest, VID, now=T0)["snapshot"]
+    p = backup.plan_restore(dest, VID, s, str(tmp_path / "new"))
+    assert {"path": "_secrets/k.env", "reason": "sensitive"} in p["excluded"]
+
+
+def test_restored_pre_restore_copies_are_not_backed_up_again(src, dest, snap):
+    write(src, "notes/a.md", "edit")
+    backup.apply_restore(dest, VID, snap, src, now=T1)
+    r = backup.run(src, dest, VID, now=T2)
+    paths = [f["path"] for f in backup.read_snapshot(dest, VID, r["snapshot"])["files"]]
+    assert not any(p.startswith("_pre-restore") for p in paths)
