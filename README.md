@@ -42,7 +42,7 @@ rucka/gilberto (source only)            $GILBERTO_ROOT (user instance)
 
 Both converge on `gilberto install`:
 
-- **Path A — skill-led**: install `gilberto-core` plugin → `/gilberto-process-vault-bootstrap` → ensures CLI → `gilberto install`.
+- **Path A — skill-led**: install `gilberto-core` plugin → `/gilberto` → ensures CLI → `gilberto install`.
 - **Path B — CLI-direct**: `npm i -g gilberto && gilberto install <vault>`.
 
 ### Vault layout
