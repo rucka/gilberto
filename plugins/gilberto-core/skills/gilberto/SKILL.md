@@ -32,12 +32,16 @@ Rules:
 
 ## Bootstrap
 
-Collect missing inputs in chat, then run:
+Collect missing inputs in chat. Locate the installed directory containing this `SKILL.md` and `script.py` using the skill location supplied by the assistant or the installed plugin manifest. Set `GILBERTO_SKILL_DIR` in the command environment to that absolute directory; do not derive it from the current directory or `$0`. If it cannot be located, report the problem and stop.
+
+On macOS, Linux and WSL, run:
 
 ```bash
-python3 "$(dirname "$0")/script.py" [--target-path=<path>] [--seed-topics="pillar=a,b;pillar=c"] \
+python3 "$GILBERTO_SKILL_DIR/script.py" [--target-path=<path>] [--seed-topics="pillar=a,b;pillar=c"] \
   [--enable-plugins=<list>] [--disable-hooks] [--disable-launchd] [--verbose] [--confirm=upgrade|npx]
 ```
+
+On native Windows, set `$env:GILBERTO_SKILL_DIR` to the same installed directory and use PowerShell with `python "$env:GILBERTO_SKILL_DIR/script.py"` and the same arguments. If `python` is unavailable, use `py -3` when available. Pass the target path as one quoted argument when it contains spaces.
 
 Arguments: `target_path?` `seed_topics?` `enable_plugins?` `disable_hooks?` `disable_launchd?` `verbose?`. Provided arguments skip prompts; missing ones take CLI defaults. `enable_plugins` is accepted but not forwarded (CLI has no flag yet).
 
