@@ -105,6 +105,7 @@ def _parser():
     rs.add_argument("--kind")
     rs.add_argument("--target")
     rs.add_argument("--snapshot")
+    rs.add_argument("--plan-token")
     rs.add_argument("--into")
     rs.add_argument("--vault-id")
     rs.add_argument("--confirm", action="store_true")
@@ -186,8 +187,8 @@ def _restore(args, env):
     target = os.path.abspath(args.into or root or "")
     if not (args.into or root):
         raise MechanicError("INVALID_ARGS", detail="set GILBERTO_ROOT, --root or --into")
-    if args.confirm and not args.snapshot:
-        raise MechanicError("INVALID_ARGS", detail="--confirm needs --snapshot <name> from the preview")
+    if args.confirm and (not args.snapshot or not args.plan_token):
+        raise MechanicError("INVALID_ARGS", detail="--confirm needs --snapshot and --plan-token from the preview")
     vault_id = args.vault_id
     if args.kind:
         dest = backup_config.check_destination({"name": "adhoc", "kind": args.kind, "target": args.target or ""})
@@ -207,12 +208,13 @@ def _restore(args, env):
     paths = lambda items: [f["path"] for f in items]
     if not args.confirm:
         p = backup.plan_restore(transport, vault_id, name, target)
+        token = backup.restore_plan_token(transport, vault_id, name, target, p)
         return [], [], {
-            "status": "preview", "snapshot": name, "target": target, "vault_id": vault_id, "created": p["created"],
+            "status": "preview", "snapshot": name, "plan_token": token, "target": target, "vault_id": vault_id, "created": p["created"],
             "new": paths(p["new"]), "overwrite": paths(p["overwrite"]), "unchanged": paths(p["unchanged"]),
-            "local_only": p["local_only"], "excluded": p["excluded"], "note": f"nothing written; rerun with --snapshot {name} --confirm to apply",
+            "local_only": p["local_only"], "excluded": p["excluded"], "note": f"nothing written; rerun with --snapshot {name} --plan-token {token} --confirm to apply",
         }
-    r = backup.apply_restore(transport, vault_id, name, target)
+    r = backup.apply_restore(transport, vault_id, name, target, expected_plan=args.plan_token)
     return r["restored"] + r["overwritten"], [], {"status": "restored", **{k: v for k, v in r.items() if k not in ("restored",)}, "target": target}
 
 

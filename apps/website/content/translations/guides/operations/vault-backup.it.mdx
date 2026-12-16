@@ -50,8 +50,10 @@ Il ripristino mostra un’anteprima per impostazione predefinita e applica solo 
 
 ```bash
 python3 script.py restore [--destination <name>] [--snapshot <UTC>] [--into <dir>]
-python3 script.py restore [--destination <name>] [--into <dir>] --snapshot <UTC> --confirm
+python3 script.py restore [--destination <name>] [--into <dir>] --snapshot <UTC> --plan-token <token> --confirm
 ```
+
+Usa il `plan_token` restituito dall’anteprima; se la destinazione cambia, richiedi una nuova anteprima.
 
 L’anteprima mostra `new`, `overwrite`, `unchanged`, `local_only` e `excluded`. L’applicazione prepara e verifica con hash ogni file prima di scrivere; una discrepanza interrompe tutto senza scrivere nulla. I file sovrascritti vanno in `_pre-restore/<UTC>/`. I file solo locali restano; non viene cancellato nulla.
 

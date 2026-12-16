@@ -135,7 +135,7 @@ def test_preview_then_confirm_restore_on_fresh_machine(cli, vault, dest, tmp_pat
     code, prev = cli("restore", "--kind", "local", "--target", dest, "--into", fresh)
     assert code == 0 and prev["status"] == "preview" and sorted(prev["new"]) == ["_ingest/pending.pdf", "anatomy/anatomy.md", "anatomy/integrations/backup.md", "notes/a.md"]
     assert not os.path.exists(fresh)
-    code, done = cli("restore", "--kind", "local", "--target", dest, "--into", fresh, "--snapshot", prev["snapshot"], "--confirm")
+    code, done = cli("restore", "--kind", "local", "--target", dest, "--into", fresh, "--snapshot", prev["snapshot"], "--plan-token", prev["plan_token"], "--confirm")
     assert code == 0 and done["status"] == "restored"
     assert open(os.path.join(fresh, "_ingest/pending.pdf"), "rb").read() == b"%PDF"
     assert open(os.path.join(fresh, "notes/a.md")).read() == "alpha"
@@ -156,7 +156,8 @@ def test_restore_confirmed_in_place_copies_aside(cli, vault, dest):
     cli("run")
     write(vault, "notes/a.md", "local edit")
     write(vault, "notes/mine.md", "mine")
-    code, done = cli("restore", "--snapshot", backup.latest(backup.LocalTransport(os.path.join(dest, "gilberto-backup")), backup_config.load(vault)["vault_id"]), "--confirm")
+    prev = cli("restore")[1]
+    code, done = cli("restore", "--snapshot", prev["snapshot"], "--plan-token", prev["plan_token"], "--confirm")
     assert code == 0 and done["overwritten"] == ["notes/a.md"] and done["local_only"] == ["notes/mine.md"]
     assert open(os.path.join(vault, "notes/a.md")).read() == "alpha"
     assert open(os.path.join(vault, "notes/mine.md")).read() == "mine"
@@ -169,7 +170,7 @@ def test_restore_refuses_non_vault_non_empty_target(cli, dest, tmp_path):
     other = tmp_path / "docs"
     other.mkdir()
     (other / "mine.txt").write_text("x")
-    code, out = cli("restore", "--kind", "local", "--target", dest, "--into", str(other), "--snapshot", "x", "--confirm")
+    code, out = cli("restore", "--kind", "local", "--target", dest, "--into", str(other), "--snapshot", "x", "--plan-token", "0" * 64, "--confirm")
     assert code == 1 and out["errors"][0]["code"] == "RESTORE_TARGET_REFUSED"
 
 
@@ -287,9 +288,8 @@ def test_confirm_applies_the_previewed_snapshot_even_when_a_newer_one_appears(cl
     write(vault, "notes/a.md", "local edit")
     prev = cli("restore")[1]
     assert prev["snapshot"] == first and f"--snapshot {first}" in prev["note"]
-    write(vault, "notes/a.md", "newer backed-up edit")
-    cli("run")  # a newer snapshot lands between preview and confirm
-    code, done = cli("restore", "--snapshot", prev["snapshot"], "--confirm")
+    cli("run")  # a newer snapshot lands between preview and confirm without changing the vault
+    code, done = cli("restore", "--snapshot", prev["snapshot"], "--plan-token", prev["plan_token"], "--confirm")
     assert code == 0 and done["snapshot"] == first
     assert open(os.path.join(vault, "notes/a.md")).read() == "alpha"
 
@@ -360,3 +360,25 @@ def test_symlinked_sync_folder_target_works_but_a_symlinked_backup_dir_is_refuse
     code, out = cli("run")
     assert code == 1 and out["errors"][0]["code"] == "BACKUP_FAILED"
     assert os.listdir(outside) == []
+
+
+def test_recover_requires_confirmation_and_clears_pending_journal(vault, tmp_path, monkeypatch):
+    monkeypatch.setenv('HOME', str(tmp_path))
+    monkeypatch.setenv('USERPROFILE', str(tmp_path))
+    backup._write_journal(str(vault), [])
+    with pytest.raises(Exception):
+        script._dispatch(['recover', '--into', str(vault)], os.environ)
+    assert os.path.exists(backup._journal_path(str(vault)))
+    result = script._dispatch(['recover', '--into', str(vault), '--confirm'], os.environ)
+    assert result[2]['status'] == 'recovered'
+    assert not os.path.exists(backup._journal_path(str(vault)))
+
+
+def test_confirm_rejects_target_changed_after_preview(cli, vault, dest):
+    cli('configure', '--kind', 'local', '--target', dest)
+    cli('run')
+    prev = cli('restore')[1]
+    write(vault, 'notes/a.md', 'new user edit')
+    code, out = cli('restore', '--snapshot', prev['snapshot'], '--plan-token', prev['plan_token'], '--confirm')
+    assert code == 1 and out['errors'][0]['code'] == 'RESTORE_PLAN_CHANGED'
+    assert open(os.path.join(vault, 'notes/a.md')).read() == 'new user edit'

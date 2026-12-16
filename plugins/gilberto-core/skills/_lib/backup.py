@@ -391,6 +391,33 @@ def is_vault(path):
     return os.path.isfile(os.path.join(path, "anatomy", "anatomy.md"))
 
 
+def restore_plan_token(transport, vault_id, name, target, plan=None):
+    """Bind confirmation to snapshot, target and bytes visible in the preview."""
+    plan = plan or plan_restore(transport, vault_id, name, target)
+    observed = []
+    for category in ("new", "overwrite", "unchanged"):
+        for entry in plan[category]:
+            rel = entry["path"]
+            path = _dest(target, rel)
+            exists = os.path.isfile(path)
+            if category == "new":
+                if os.path.lexists(path):
+                    raise MechanicError("RESTORE_PLAN_CHANGED", path=rel)
+                digest = None
+            else:
+                if not exists:
+                    raise MechanicError("RESTORE_PLAN_CHANGED", path=rel)
+                digest = sha256(_secure_read(path))
+                if (category == "unchanged") != (digest == entry["sha256"]):
+                    raise MechanicError("RESTORE_PLAN_CHANGED", path=rel)
+            observed.append([category, rel, entry["sha256"], digest])
+    for rel in plan["local_only"]:
+        path = _dest(target, rel)
+        observed.append(["local_only", rel, sha256(_secure_read(path))])
+    payload = json.dumps([vault_id, name, os.path.abspath(target), observed], separators=(",", ":"), ensure_ascii=False)
+    return sha256(payload.encode("utf-8"))
+
+
 def _dest(target, rel):
     """Absolute path of a manifest entry inside target; UNSAFE_PATH when any existing component is a symlink."""
     return _no_links(target, safe_rel(rel).split("/"))
@@ -755,12 +782,12 @@ def _recover_locked(target):
                 if sha256(f.read()) != item.get("saved_sha256"):
                     raise MechanicError("HASH_MISMATCH", path=rel, reason="pre-restore copy corrupted")
         if saved is None and os.path.lexists(dest):
-            raise MechanicError("RESTORE_RECOVERY_CONFLICT", path=rel, reason="new file exists; preserve it and resolve manually")
+            raise MechanicError("RESTORE_RECOVERY_CONFLICT", path=dest, reason="move this file safely outside the vault, preserve its contents, then retry confirmed recovery on the same machine and account")
         if saved is not None and os.path.exists(dest) and item.get("applied_sha256"):
             with open(dest, "rb") as current:
                 current_hash = sha256(current.read())
             if current_hash not in (item["saved_sha256"], item["applied_sha256"]):
-                raise MechanicError("RESTORE_RECOVERY_CONFLICT", path=rel, reason="file changed after interruption")
+                raise MechanicError("RESTORE_RECOVERY_CONFLICT", path=dest, reason="move this edited file safely outside the vault, preserve its contents, then retry confirmed recovery on the same machine and account")
         done.append((dest, saved, item.get("saved_sha256")))
     _rollback(done, [])
     os.unlink(path)
@@ -772,10 +799,10 @@ def recover_restore(target):
         _recover_locked(target)
 
 
-def apply_restore(transport, vault_id, name, target, now=None):
+def apply_restore(transport, vault_id, name, target, now=None, expected_plan=None):
     """Stage and verify, then apply with a signed recovery journal and pre-restore copies.
 
-    Recovery runs on the next restore after process termination. POSIX files and
+    Explicit recovery is required before a new preview after process termination. POSIX files and
     directories are fsynced; Windows power-loss durability is not verified.
     Path rechecks reduce but do not eliminate concurrent symlink races.
     """
@@ -794,6 +821,8 @@ def apply_restore(transport, vault_id, name, target, now=None):
         with lock(target):
             _recover_locked(target)
             plan = plan_restore(transport, vault_id, name, target)
+            if expected_plan is not None and not hmac.compare_digest(restore_plan_token(transport, vault_id, name, target, plan), expected_plan):
+                raise MechanicError("RESTORE_PLAN_CHANGED", reason="request a new preview")
             stage = os.path.join(target, f"{STAGING}{ts}-{_rand.token_hex(3)}")
             incoming = plan["new"] + plan["overwrite"]
             try:

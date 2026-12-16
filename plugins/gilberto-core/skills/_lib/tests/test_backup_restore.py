@@ -558,3 +558,67 @@ def test_recovery_refuses_key_swapped_to_symlink_at_open(src, tmp_path, monkeypa
         backup.recover_restore(src)
     assert swapped
     assert os.path.exists(backup._journal_path(src))
+
+
+def test_failed_new_file_apply_preserves_concurrent_file(src, dest, snap, tmp_path, monkeypatch):
+    target = str(tmp_path / 'vault')
+    write(target, 'anatomy/anatomy.md', 'types')
+    real = backup._replace_posix
+    def collide(source, destination, *args):
+        if destination.endswith('notes/a.md'):
+            with open(destination, 'wb') as f:
+                f.write(b'concurrent user file')
+            raise FileExistsError('concurrent creation')
+        return real(source, destination, *args)
+    monkeypatch.setattr(backup, '_replace_posix', collide)
+    with pytest.raises(MechanicError):
+        backup.apply_restore(dest, VID, snap, target, now=T1)
+    assert read(target, 'notes/a.md') == b'concurrent user file'
+
+
+def test_preview_and_apply_require_explicit_recovery_first(src, dest, snap):
+    backup._write_journal(src, [])
+    assert code(lambda: backup.plan_restore(dest, VID, snap, src)).code == 'RESTORE_RECOVERY_REQUIRED'
+    assert code(lambda: backup.apply_restore(dest, VID, snap, src, now=T1)).code == 'RESTORE_RECOVERY_REQUIRED'
+    assert os.path.exists(backup._journal_path(src))
+
+
+def test_uncertain_replace_failure_retains_recovery_journal(src, dest, snap, tmp_path, monkeypatch):
+    target = str(tmp_path / 'vault')
+    write(target, 'anatomy/anatomy.md', 'types')
+    write(target, 'notes/a.md', 'original before restore')
+    real = backup._replace_posix
+    def fail_after_replace(source, destination, *args):
+        real(source, destination, *args)
+        if destination.endswith('notes/a.md'):
+            raise OSError('failure after replace')
+    monkeypatch.setattr(backup, '_replace_posix', fail_after_replace)
+    with pytest.raises(MechanicError):
+        backup.apply_restore(dest, VID, snap, target, now=T1)
+    assert os.path.exists(backup._journal_path(target))
+    monkeypatch.setattr(backup, '_replace_posix', real)
+    backup.recover_restore(target)
+    assert read(target, 'notes/a.md') == b'original before restore'
+
+
+def test_restore_rejects_target_changed_after_preview(src, dest, snap, tmp_path):
+    target = str(tmp_path / 'vault')
+    write(target, 'anatomy/anatomy.md', 'types')
+    token = backup.restore_plan_token(dest, VID, snap, target)
+    write(target, 'notes/a.md', 'new user data')
+    assert code(lambda: backup.apply_restore(dest, VID, snap, target, now=T1, expected_plan=token)).code == 'RESTORE_PLAN_CHANGED'
+    assert read(target, 'notes/a.md') == b'new user data'
+
+
+def test_new_file_conflict_is_actionable_then_recovery_resumes(src, tmp_path):
+    backup._write_journal(src, [{'path': 'notes/new.md', 'saved': None}])
+    write(src, 'notes/new.md', 'user data')
+    err = code(lambda: backup.recover_restore(src))
+    assert err.code == 'RESTORE_RECOVERY_CONFLICT'
+    assert err.extra['path'] == os.path.join(src, 'notes/new.md')
+    assert 'outside the vault' in err.extra['reason']
+    kept = tmp_path / 'kept.md'
+    os.rename(err.extra['path'], kept)
+    backup.recover_restore(src)
+    assert kept.read_text() == 'user data'
+    assert not os.path.exists(backup._journal_path(src))

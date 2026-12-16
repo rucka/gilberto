@@ -49,8 +49,10 @@ Restore previews by default and applies only with `--confirm`:
 
 ```bash
 python3 script.py restore [--destination <name>] [--snapshot <UTC>] [--into <dir>]
-python3 script.py restore [--destination <name>] [--into <dir>] --snapshot <UTC> --confirm
+python3 script.py restore [--destination <name>] [--into <dir>] --snapshot <UTC> --plan-token <token> --confirm
 ```
+
+Use the `plan_token` returned by the preview; if the target changes, request a new preview.
 
 The preview shows `new`, `overwrite`, `unchanged`, `local_only` and `excluded`. Apply stages and hash-verifies every file first; a mismatch aborts with nothing written. Overwritten files go to `_pre-restore/<UTC>/`. Local-only files stay; nothing is deleted.
 
