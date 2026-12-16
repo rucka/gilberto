@@ -102,3 +102,43 @@ test('declares per-case read-only sources and renders them into the eval prompt'
   assert.match(prompts['gilberto--question-unknown'], /not checked/i)
   assert.doesNotMatch(prompts['gilberto--setup-no-vault'], /Read-only sources/)
 })
+
+test('registers declared stub skills in the isolated eval plugin and keeps fixtures coherent', t => {
+  const { parseSuite } = require(cli)
+  const file = join(root, 'plugins/gilberto-core/skills/gilberto/gilberto.eval.yaml')
+  const suite = parseSuite(readFileSync(file, 'utf8'), file)
+  const installed = suite.cases.find(c => c.id === 'vault-operation-installed')
+  assert.deepEqual(
+    installed.stubs?.map(s => s.name),
+    ['gilberto-process-next'],
+  )
+  const missing = suite.cases.find(c => c.id === 'vault-operation-not-installed')
+  assert.ok(!missing.stubs, 'missing-skill case must not register the skill')
+  const text = JSON.stringify(missing)
+  assert.doesNotMatch(text, /utility-translate|gilberto-core is not installed/)
+  assert.match(text, /connector-github/)
+  assert.match(JSON.stringify(missing.graders), /plugin install connector-github@gilberto/)
+
+  const work = mkdtempSync(join(tmpdir(), 'gilberto-eval-stubs-'))
+  t.after(() => rmSync(work, { recursive: true, force: true }))
+  writeFileSync(
+    join(work, 'claude'),
+    '#!/usr/bin/env node\n' +
+      'const args = process.argv.slice(2)\n' +
+      'const fs = require("node:fs")\n' +
+      'const path = require("node:path")\n' +
+      'const skills = fs.readdirSync(path.join(args[2], "skills"))\n' +
+      'const stub = path.join(args[2], "skills", "gilberto-process-next", "SKILL.md")\n' +
+      'fs.writeFileSync(args[args.indexOf("--json")+1], JSON.stringify({ skills, stub: fs.existsSync(stub) && fs.readFileSync(stub, "utf8"), cases: [] }))\n',
+    { mode: 0o755 },
+  )
+  const result = spawnSync(process.execPath, [cli, '--skill', 'gilberto', '--out', work], {
+    encoding: 'utf8',
+    env: { ...process.env, PATH: work + delimiter + process.env.PATH },
+  })
+  assert.equal(result.status, 0, result.stderr)
+  const report = JSON.parse(readFileSync(join(work, 'result.json'), 'utf8'))
+  assert.ok(report.skills.includes('gilberto-process-next'))
+  assert.match(report.stub, /^---\nname: "?gilberto-process-next/)
+  assert.ok(!report.skills.includes('utility-github-read'))
+})
