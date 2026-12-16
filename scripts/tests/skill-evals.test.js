@@ -141,3 +141,52 @@ test('registers declared stub skills in the isolated eval plugin and keeps fixtu
   assert.match(report.stub, /^---\nname: "?gilberto-process-next/)
   assert.ok(!report.skills.includes('utility-github-read'))
 })
+
+test('declares and renders a tool_used grader for the installed-skill case', t => {
+  const { parseSuite } = require(cli)
+  const file = join(root, 'plugins/gilberto-core/skills/gilberto/gilberto.eval.yaml')
+  const suite = parseSuite(readFileSync(file, 'utf8'), file)
+  const installed = suite.cases.find(c => c.id === 'vault-operation-installed')
+  assert.ok(
+    installed.graders.some(
+      g =>
+        g.type === 'tool_used' &&
+        g.tool === 'Skill' &&
+        g.input_match === 'gilberto-process-next' &&
+        g.min >= 1,
+    ),
+  )
+  const bad = readFileSync(file, 'utf8').replace('tool: Skill', 'tool: ""')
+  assert.throws(() => parseSuite(bad, file), /tool_used/)
+
+  const work = mkdtempSync(join(tmpdir(), 'gilberto-eval-tool-'))
+  t.after(() => rmSync(work, { recursive: true, force: true }))
+  writeFileSync(
+    join(work, 'claude'),
+    '#!/usr/bin/env node\n' +
+      'const args = process.argv.slice(2)\n' +
+      'const fs = require("node:fs")\n' +
+      'const path = require("node:path")\n' +
+      'const dir = path.join(args[2], "evals", "gilberto--vault-operation-installed", "graders")\n' +
+      'const out = {}\n' +
+      'for (const g of fs.readdirSync(dir)) out[g] = fs.readFileSync(path.join(dir, g), "utf8")\n' +
+      'fs.writeFileSync(args[args.indexOf("--json")+1], JSON.stringify({ graders: out, cases: [] }))\n',
+    { mode: 0o755 },
+  )
+  const result = spawnSync(process.execPath, [cli, '--skill', 'gilberto', '--out', work], {
+    encoding: 'utf8',
+    env: { ...process.env, PATH: work + delimiter + process.env.PATH },
+  })
+  assert.equal(result.status, 0, result.stderr)
+  const { graders } = JSON.parse(readFileSync(join(work, 'result.json'), 'utf8'))
+  const tool = Object.entries(graders).find(([name]) => name.includes('tool_used'))?.[1]
+  assert.match(tool, /type: "tool_used"/)
+  assert.match(tool, /input_match: "gilberto-process-next"/)
+})
+
+test('rejects a stub that shadows a suite skill', () => {
+  const { parseSuite } = require(cli)
+  const file = join(root, 'plugins/gilberto-core/skills/gilberto/gilberto.eval.yaml')
+  const text = readFileSync(file, 'utf8').replace('- name: gilberto-process-next', '- name: gilberto')
+  assert.throws(() => parseSuite(text, file), /shadow/)
+})
