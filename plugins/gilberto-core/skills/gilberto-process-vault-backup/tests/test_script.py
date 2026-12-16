@@ -252,3 +252,20 @@ def test_connector_transport_is_resolved_from_the_plugin_dir(tmp_path):
     (plug / "transport.py").write_text("def make(profile, env):\n    return ('dropbox', profile)\n")
     t = script.transport_for({"kind": "dropbox", "target": "work", "name": "d"}, {"GILBERTO_CONNECTORS_DIR": str(tmp_path), "HOME": str(tmp_path)})
     assert t == ("dropbox", "work")
+
+
+def test_second_run_downloads_no_object_and_status_stays_small(cli, vault, dest, monkeypatch):
+    cli("configure", "--kind", "local", "--target", dest)
+    cli("run")
+    gets = []
+
+    class Spy(backup.LocalTransport):
+        def get(self, key):
+            gets.append(key)
+            return super().get(key)
+
+    monkeypatch.setattr(script, "transport_for", lambda d, e: Spy(os.path.join(dest, "gilberto-backup")))
+    out = cli("run")[1]["results"][0]
+    assert out["uploaded"] == 0 and gets == []
+    last = cli("status")[1]["destinations"][0]["last"]
+    assert set(last) == {"status", "snapshot", "at"}

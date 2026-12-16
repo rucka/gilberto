@@ -63,8 +63,10 @@ def _state(root):
         return {}
 
 
-def _record(root, name, entry):
+def _record(root, name, entry, verified=None):
     state = _state(root)
+    if verified is not None:
+        state.setdefault("_verified", {})[name] = verified
     state[name] = {**entry, "at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
     atomic_write.atomic_write(_state_path(root), json.dumps(state, indent=1, sort_keys=True) + "\n")
 
@@ -121,12 +123,14 @@ def _run_one(root, cfg, dest, env, args):
     if args.unattended and dest["kind"] in backup_config.CLOUD and not dest["auto_write"]:
         g = integrations.guard_write(root, dest["kind"], dest["target"], "write", "backup", True, summary=f"scheduled backup to {name} needs auto_write: [backup]")
         return {"destination": name, "status": "skipped", "reason": "scheduled writes not enabled", "decision": g["decision"]}
+    verified = (_state(root).get("_verified") or {}).get(name)
+    verified = dict(verified) if isinstance(verified, dict) else {}
     try:
-        out = backup.run(root, transport_for(dest, env), cfg["vault_id"], include_sensitive=args.include_sensitive)
+        out = backup.run(root, transport_for(dest, env), cfg["vault_id"], include_sensitive=args.include_sensitive, verified=verified)
     except MechanicError as e:
-        _record(root, name, {"status": "error", "error": e.code})
+        _record(root, name, {"status": "error", "error": e.code}, verified)
         return {"destination": name, "status": "error", **e.as_dict()}
-    _record(root, name, {"status": "ok", "snapshot": out["snapshot"]})
+    _record(root, name, {"status": "ok", "snapshot": out["snapshot"]}, verified)
     return {"destination": name, "status": "ok", **out}
 
 

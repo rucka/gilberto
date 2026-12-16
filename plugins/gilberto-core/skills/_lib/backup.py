@@ -18,6 +18,7 @@ SNAPSHOT_FMT = "%Y%m%dT%H%M%SZ"
 STAGING = ".gilberto-restore-staging-"
 PRE_RESTORE = "_pre-restore"
 EXCLUDED_DIRS = {".git": "repository internals", ".cache": "cache", "_cache": "cache", "node_modules": "cache", PRE_RESTORE: "pre-restore copies"}
+VERIFY_DAYS = 7  # an object verified within this window is trusted on existence alone
 STATE_NAME = ".gilberto-backup-state.json"
 EXCLUDED_FILES = {".DS_Store": "cache", "Thumbs.db": "cache", LOCK_NAME: "backup lock", STATE_NAME: "backup state"}
 SENSITIVE_DIRS = {"_secrets"}
@@ -257,8 +258,24 @@ def _intact(transport, key, digest):
         raise
 
 
-def run(root, transport, vault_id, now=None, include_sensitive=False):
-    """Incremental backup: upload objects not yet present, write the snapshot manifest last."""
+def _day(now):
+    t = datetime.datetime.strptime(now, "%Y-%m-%dT%H:%M:%SZ") if now else datetime.datetime.now(datetime.timezone.utc)
+    return t.strftime("%Y-%m-%d")
+
+
+def _fresh(verified, digest, today):
+    try:
+        age = datetime.date.fromisoformat(today) - datetime.date.fromisoformat(verified[digest])
+    except (KeyError, ValueError, TypeError):
+        return False
+    return 0 <= age.days < VERIFY_DAYS
+
+
+def run(root, transport, vault_id, now=None, include_sensitive=False, verified=None):
+    """Incremental backup: upload objects not yet present, write the snapshot manifest last.
+    `verified` (digest -> day, mutated in place) lets an object checked within VERIFY_DAYS be trusted on existence alone;
+    without it every object is downloaded and hashed."""
+    today = _day(now)
     with lock(root):
         files, excluded = walk_vault(root, include_sensitive)
         entries, seen, uploaded, reused, repaired = [], set(), 0, 0, 0
@@ -270,8 +287,13 @@ def run(root, transport, vault_id, now=None, include_sensitive=False):
                 continue
             seen.add(digest)
             key = f"{vault_id}/objects/{digest}"
+            if verified is not None and _fresh(verified, digest, today) and transport.exists(key):
+                reused += 1
+                continue
             if _intact(transport, key, digest):
                 reused += 1
+                if verified is not None:
+                    verified[digest] = today
                 continue
             damaged = transport.exists(key)
             transport.put(key, data)
@@ -281,6 +303,8 @@ def run(root, transport, vault_id, now=None, include_sensitive=False):
                 repaired += 1
             else:
                 uploaded += 1
+            if verified is not None:
+                verified[digest] = today
         reused += len(entries) - len(seen)
         name = _name(now, {s["name"] for s in list_snapshots(transport, vault_id)})
         created = (now or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
