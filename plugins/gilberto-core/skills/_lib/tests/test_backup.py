@@ -191,16 +191,29 @@ def test_lock_prevents_overlap_and_is_released(vault, dest):
 
 
 def test_concurrent_runs_never_overlap(vault):
-    procs = [_child(vault, "brief") for _ in range(8)]
-    results = [p.communicate(timeout=30)[0].split()[0] for p in procs]
-    assert set(results) <= {"held", "BACKUP_LOCKED"} and results.count("held") >= 1
+    holder = _child(vault, "hold")
+    try:
+        assert holder.stdout.readline().split()[0] == "held"
+        rivals = [_child(vault, "brief") for _ in range(4)]
+        outs = [p.communicate(timeout=30)[0].split()[0] for p in rivals]
+        assert outs == ["BACKUP_LOCKED"] * 4  # nobody enters while the holder lives
+    finally:
+        holder.stdin.write("\n")
+        holder.stdin.flush()
+        holder.wait(20)
+    assert _child(vault, "brief").communicate(timeout=30)[0].split()[0] == "held"  # free again once released
 
 
 def test_lock_of_crashed_holder_is_recovered(vault, dest):
-    p = _child(vault, "crash")
-    assert p.communicate(timeout=30)[0].startswith("held")
+    p = _child(vault, "hold")
+    assert p.stdout.readline().split()[0] == "held"
+    assert code(lambda: backup.lock(vault).__enter__()).code == "BACKUP_LOCKED"  # control: a live holder blocks
+    p.kill()  # no finally, no cleanup
+    p.wait(20)
     assert os.path.exists(os.path.join(vault, backup.LOCK_NAME))  # left behind by the crash
-    backup.run(vault, dest, VID, now=T0)  # kernel released it: no stale state
+    with backup.lock(vault):  # kernel released it: no stale state
+        pass
+    backup.run(vault, dest, VID, now=T0)
 
 
 def test_lock_released_after_failure(vault, tmp_path):
