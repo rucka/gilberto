@@ -325,6 +325,9 @@ def test_recovery_after_process_dies_during_apply(src, dest, snap):
         os._exit(1)
     _, status = os.waitpid(pid, 0)
     assert os.waitstatus_to_exitcode(status) == 73
+    assert code(lambda: backup.recover_restore(src)).code == 'RESTORE_RECOVERY_CONFLICT'
+    stage = next(n for n in os.listdir(src) if n.startswith(backup.STAGING) and os.path.isdir(os.path.join(src, n)))
+    os.rename(os.path.join(src, stage), os.path.join(os.path.dirname(src), 'preserved-stage'))
     backup.recover_restore(src)
     assert read(src, 'notes/a.md') == b'original'
 
@@ -674,9 +677,9 @@ def test_recovery_preserves_unrelated_staging(src):
     write(src, backup.STAGING + 'owned/a', 'owned')
     write(src, backup.STAGING + 'other/user.txt', 'user')
     backup._write_journal(src, [], stage=backup.STAGING + 'owned')
-    backup.recover_restore(src)
+    assert code(lambda: backup.recover_restore(src)).code == 'RESTORE_RECOVERY_CONFLICT'
     assert read(src, backup.STAGING + 'other/user.txt') == b'user'
-    assert not os.path.exists(os.path.join(src, backup.STAGING + 'owned'))
+    assert read(src, backup.STAGING + 'owned/a') == b'owned'
 
 
 def test_recovery_preserves_identical_new_user_file(src):
@@ -691,6 +694,16 @@ def test_recovery_refuses_replaced_staging_directory(src):
     write(src, name + '/a', 'original')
     backup._write_journal(src, [], stage=name)
     os.rename(os.path.join(src, name), os.path.join(src, name + '-old'))
+    write(src, name + '/user', 'preserve')
+    assert code(lambda: backup.recover_restore(src)).code == 'RESTORE_RECOVERY_CONFLICT'
+    assert read(src, name + '/user') == b'preserve'
+    assert os.path.exists(backup._journal_path(src))
+
+
+def test_recovery_preserves_user_files_added_to_original_staging(src):
+    name = backup.STAGING + 'owned'
+    write(src, name + '/original', 'ours')
+    backup._write_journal(src, [], stage=name)
     write(src, name + '/user', 'preserve')
     assert code(lambda: backup.recover_restore(src)).code == 'RESTORE_RECOVERY_CONFLICT'
     assert read(src, name + '/user') == b'preserve'

@@ -786,6 +786,8 @@ def _recover_locked(target):
             st = os.stat(stage_path, follow_symlinks=False)
             if [st.st_dev, st.st_ino] != journal.get("stage_identity") or not st.st_ino:
                 raise MechanicError("RESTORE_RECOVERY_CONFLICT", path=stage_path, reason="staging directory identity changed; preserve it and resolve manually")
+            if not os.path.isdir(stage_path) or os.listdir(stage_path):
+                raise MechanicError("RESTORE_RECOVERY_CONFLICT", path=stage_path, reason="preserve staging contents outside the vault and retry recovery")
     elif any(n.startswith(STAGING) and os.path.isdir(os.path.join(target, n)) for n in os.listdir(target)):
         raise MechanicError("RESTORE_RECOVERY_CONFLICT", path=target, reason="legacy journal has no authenticated staging directory; preserve it and resolve manually")
     done = []
@@ -820,7 +822,7 @@ def _recover_locked(target):
                     break
                 parent = os.path.dirname(parent)
     if stage is not None and os.path.isdir(stage_path):
-        shutil.rmtree(stage_path)
+        os.rmdir(stage_path)
     os.unlink(path)
     _sync_dir(target)
 
