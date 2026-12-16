@@ -110,6 +110,7 @@ def _parser():
 def _configure(args, env):
     root = _root(args, env)
     kind = args.kind
+    backup_config.reject_secret(args.name, kind=kind)
     name = args.name or (kind if kind != "local" else "local-" + (os.path.basename(args.target.rstrip("/\\")).lower() or "folder"))
     name = "".join(c if c.isalnum() else "-" for c in name.lower()).strip("-")
     dest = backup_config.check_destination({"name": name, "kind": kind, "target": args.target})

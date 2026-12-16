@@ -25,6 +25,13 @@ def _bad(reason, **x):
     return MechanicError("INVALID_DESTINATION", reason=reason, **x)
 
 
+def reject_secret(*values, kind="dropbox"):
+    """SECRET_IN_CONFIG when a raw value looks like a token; never echoes it. Run on user input before any normalization."""
+    for v in values:
+        if isinstance(v, str) and (integrations._SECRET_PREFIX.match(v) or (kind != "local" and integrations._SECRET_BLOB.fullmatch(v))):
+            raise MechanicError("SECRET_IN_CONFIG")
+
+
 def check_destination(d):
     """Normalized destination dict; INVALID_DESTINATION / SECRET_IN_CONFIG on bad kind, name, target or secret-looking value."""
     name, kind, target = d.get("name"), d.get("kind"), d.get("target")
