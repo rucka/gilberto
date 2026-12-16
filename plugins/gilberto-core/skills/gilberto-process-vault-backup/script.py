@@ -5,6 +5,7 @@ import glob
 import importlib.util
 import json
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -18,6 +19,11 @@ DIR = "gilberto-backup"
 PROBE = ".probe"
 
 
+def _version_key(path):
+    """Newest first by numeric version parts (1.10 > 1.9), ties by path."""
+    return [int(n) for n in re.findall(r"\d+", path)], path
+
+
 def _connector_file(kind, env):
     """transport.py of connector-<kind>: explicit dir, the monorepo sibling, then installed plugins."""
     rel = os.path.join("skills", f"utility-{kind}-backup", "transport.py")
@@ -27,9 +33,9 @@ def _connector_file(kind, env):
         (os.path.join(HERE, "..", "..", ".."), os.path.join(f"connector-{kind}", rel)),
         (os.path.join(home, ".claude", "plugins"), os.path.join("**", f"connector-{kind}", "**", rel)),
     ):
-        hit = base and sorted(glob.glob(os.path.join(base, pattern), recursive=True))
+        hit = base and glob.glob(os.path.join(base, pattern), recursive=True)
         if hit:
-            return hit[0]
+            return max(hit, key=_version_key)
     raise ConnectorError("provider", reason=f"install the connector-{kind} plugin to back up to {kind}")
 
 
@@ -129,6 +135,8 @@ def _run_one(root, cfg, dest, env, args):
     try:
         out = backup.run(root, transport_for(dest, env), cfg["vault_id"], include_sensitive=args.include_sensitive, verified=verified)
     except MechanicError as e:
+        if e.code == "BACKUP_LOCKED":  # another run is in progress: nothing failed, nothing to record
+            return {"destination": name, "status": "skipped", "reason": "another backup is running"}
         _record(root, name, {"status": "error", "error": e.code}, verified)
         return {"destination": name, "status": "error", **e.as_dict()}
     _record(root, name, {"status": "ok", "snapshot": out["snapshot"]}, verified)

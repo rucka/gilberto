@@ -313,11 +313,11 @@ def test_overlapping_run_is_skipped_and_not_recorded_as_a_failure(cli, vault, de
     assert cli("status")[1]["destinations"][0]["last"] == before  # last real outcome untouched
 
 
-@pytest.mark.parametrize("order", [("1.9.0", "1.10.0"), ("1.10.0", "1.9.0")])
+@pytest.mark.parametrize("order", [("1.1.0", "1.10.0"), ("1.10.0", "1.1.0")])
 def test_newest_installed_connector_version_wins(tmp_path, order):
     for v in order:
-        d = tmp_path / ".claude" / "plugins" / "cache" / "mkt" / "connector-dropbox" / v / "skills" / "utility-dropbox-backup"
+        d = tmp_path / f"dropbox-{v}" / "skills" / "utility-dropbox-backup"
         d.mkdir(parents=True)
         (d / "transport.py").write_text(f"def make(profile, env):\n    return '{v}'\n")
-    t = script.transport_for({"kind": "dropbox", "target": "work", "name": "d"}, {"HOME": str(tmp_path)})
+    t = script.transport_for({"kind": "dropbox", "target": "work", "name": "d"}, {"GILBERTO_CONNECTORS_DIR": str(tmp_path), "HOME": str(tmp_path)})
     assert t == "1.10.0"
