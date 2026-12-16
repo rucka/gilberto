@@ -302,7 +302,7 @@ def _fresh(verified, digest, today):
 
 def run(root, transport, vault_id, now=None, include_sensitive=False, verified=None):
     """Incremental backup: upload objects not yet present, write the snapshot manifest last.
-    `verified` (digest -> day, mutated in place) lets an object checked within VERIFY_DAYS be trusted on existence alone;
+    `verified` records the date of the last integrity check; existing objects are always rechecked;
     without it every object is downloaded and hashed."""
     today = _day(now)
     with lock(root):
@@ -316,9 +316,6 @@ def run(root, transport, vault_id, now=None, include_sensitive=False, verified=N
                 continue
             seen.add(digest)
             key = f"{vault_id}/objects/{digest}"
-            if verified is not None and _fresh(verified, digest, today) and transport.exists(key):
-                reused += 1
-                continue
             if _intact(transport, key, digest):
                 reused += 1
                 if verified is not None:

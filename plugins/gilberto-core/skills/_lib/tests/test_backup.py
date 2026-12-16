@@ -378,14 +378,14 @@ class Counting(backup.LocalTransport):
         return super().get(key)
 
 
-def test_unchanged_run_with_a_verified_cache_downloads_no_object(vault, tmp_path):
+def test_unchanged_run_with_a_verified_cache_rechecks_objects(vault, tmp_path):
     d = Counting(str(tmp_path / "d"))
     verified = {}
     backup.run(vault, d, VID, now=T0, verified=verified)
     assert len(verified) == 3
     d.gets = 0
     r = backup.run(vault, d, VID, now=T1, verified=verified)
-    assert r["uploaded"] == 0 and r["reused"] == 3 and d.gets == 0
+    assert r["uploaded"] == 0 and r["reused"] == 3 and d.gets >= 3
 
 
 def test_stale_verification_is_rechecked_and_damage_repaired(vault, tmp_path):
@@ -408,3 +408,13 @@ def test_missing_object_is_reuploaded_even_when_cached(vault, tmp_path):
     os.unlink(os.path.join(str(tmp_path / "d"), VID, "objects", f["sha256"]))
     r = backup.run(vault, d, VID, now=T1, verified=verified)
     assert r["uploaded"] == 1 and d.exists(f"{VID}/objects/{f['sha256']}")
+
+
+def test_fresh_cached_object_corruption_is_repaired(vault, dest):
+    verified = {}
+    first = backup.run(vault, dest, VID, now=T0, verified=verified)
+    entry = backup.read_snapshot(dest, VID, first['snapshot'])['files'][0]
+    dest.put(f"{VID}/objects/{entry['sha256']}", b'corrupted')
+    result = backup.run(vault, dest, VID, now=T1, verified=verified)
+    assert result['repaired'] == 1
+    assert backup.fetch_verified(dest, VID, entry['sha256'])
