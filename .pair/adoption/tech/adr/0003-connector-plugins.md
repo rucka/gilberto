@@ -90,6 +90,14 @@ Same provider, several accounts (e.g. Gmail work vs personal, several Vercel tea
 - Provenance: ingested notes carry `source_profile: <provider>:<profile>`.
 - Sources reference `provider:` and optionally `profile:`; omitted → resolved as above.
 
+### Backup writes amendment (2026-12-16)
+
+- Revisits "unattended runs never perform external writes": a scheduled run may write externally only to a backup destination whose `anatomy/integrations/backup.md` entry declares `auto_write: [backup]`. The owner sets it when scheduling; scheduling a cloud destination without it is refused.
+- Scope is the transfer of vault data to that destination. No other unattended external write is allowed; message sends stay never-allowlisted.
+- Backup transports `put|get|exists|list` live in `connector-{dropbox,google,internxt}` with dedicated write profiles and minimal scopes; typed errors stay `auth`, `rate-limit`, `not-found`, `provider`.
+- Overturn: schedule local/sync-folder destinations only.
+- Format and credentials: [ADL 2026-12-16](../../decision-log/2026-12-16-vault-backup-format.md).
+
 ## Consequences
 
 - New epic "Connector framework" (contract, resolution, secrets, dispatcher wiring) in Initiative #2, before #11 ingest beyond RSS.
@@ -99,6 +107,7 @@ Same provider, several accounts (e.g. Gmail work vs personal, several Vercel tea
 
 ## References
 
+- [ADL backup format](../../decision-log/2026-12-16-vault-backup-format.md) (#308)
 - [ADR-0001](0001-vault-self-sufficiency.md) · [ADR-0002](0002-distribution-and-dual-entry-bootstrap.md)
 - [`../../product/subdomain/external-integrations.md`](../../product/subdomain/external-integrations.md)
 - [`../boundedcontext/external-connectivity.md`](../boundedcontext/external-connectivity.md)
