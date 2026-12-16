@@ -393,37 +393,90 @@ def _stage(transport, vault_id, items, stage):
         done[f["sha256"]] = out
 
 
+def _mkdirs(base, parts, made):
+    """Create `parts` under `base` one level at a time, refusing a symlink before any write; new dirs are appended to `made`."""
+    cur = base
+    for p in parts:
+        cur = os.path.join(cur, p)
+        if os.path.islink(cur):
+            raise MechanicError("UNSAFE_PATH", input="/".join(parts), reason="symlink")
+        if not os.path.isdir(cur):
+            os.mkdir(cur)
+            made.append(cur)
+
+
+def _aside_dir(target, ts):
+    """Fresh `_pre-restore/<ts>[-n]` (never reuses an earlier copy, never through a symlink) -> relative name."""
+    _mkdirs(target, [PRE_RESTORE], [])
+    name, i = ts, 0
+    while os.path.lexists(os.path.join(target, PRE_RESTORE, name)):
+        i += 1
+        name = f"{ts}-{i}"
+    os.mkdir(os.path.join(target, PRE_RESTORE, name))
+    return f"{PRE_RESTORE}/{name}"
+
+
+def _rollback(done, made):
+    """Undo an interrupted apply: overwritten files get their prior bytes back, new files and the dirs made for them go away."""
+    for dest, saved in reversed(done):
+        with contextlib.suppress(OSError):
+            if saved:
+                shutil.copy2(saved, dest)
+            else:
+                os.unlink(dest)
+    for d in reversed(made):
+        with contextlib.suppress(OSError):
+            os.rmdir(d)
+
+
 def apply_restore(transport, vault_id, name, target, now=None):
-    """Stage + verify everything, copy overwritten files to `_pre-restore/<ts>/`, then apply. Never deletes; local-only files stay."""
+    """Stage + verify everything, copy overwritten files to `_pre-restore/<ts>/`, then apply atomically as a whole: any failure
+    rolls the vault back to its prior state. Never deletes; local-only files stay."""
     check_target(target)
-    os.makedirs(target, exist_ok=True)
+    made = []
+    if not os.path.isdir(target):
+        parent = os.path.dirname(os.path.abspath(target))
+        os.makedirs(parent, exist_ok=True)
+        os.mkdir(target)
+        made.append(target)
     ts = (datetime.datetime.strptime(now, "%Y-%m-%dT%H:%M:%SZ") if now else datetime.datetime.now(datetime.timezone.utc)).strftime(SNAPSHOT_FMT)
-    with lock(target):
-        plan = plan_restore(transport, vault_id, name, target)
-        stage = os.path.join(target, f"{STAGING}{ts}-{_rand.token_hex(3)}")
-        incoming = plan["new"] + plan["overwrite"]
-        try:
-            _stage(transport, vault_id, incoming, stage)
-            aside = os.path.join(target, PRE_RESTORE, ts)
-            for f in plan["overwrite"]:
-                copy = os.path.join(aside, *f["path"].split("/"))
-                os.makedirs(os.path.dirname(copy), exist_ok=True)
-                shutil.copy2(_dest(target, f["path"]), copy)
-            for f in incoming:
-                dest = _dest(target, f["path"])
-                cur = target
-                for p in f["path"].split("/")[:-1]:
-                    cur = os.path.join(cur, p)
-                    os.makedirs(cur, exist_ok=True)
-                    if os.path.islink(cur):
-                        raise MechanicError("UNSAFE_PATH", input=f["path"], reason="symlink")
-                os.replace(os.path.join(stage, *f["path"].split("/")), dest)
-        except OSError as e:
-            raise MechanicError("RESTORE_FAILED", reason=e.strerror, pre_restore=f"{PRE_RESTORE}/{ts}") from e
-        finally:
-            shutil.rmtree(stage, ignore_errors=True)
+    done, aside_rel = [], None
+    try:
+        with lock(target):
+            plan = plan_restore(transport, vault_id, name, target)
+            stage = os.path.join(target, f"{STAGING}{ts}-{_rand.token_hex(3)}")
+            incoming = plan["new"] + plan["overwrite"]
+            try:
+                _stage(transport, vault_id, incoming, stage)
+                if plan["overwrite"]:
+                    aside_rel = _aside_dir(target, ts)
+                    aside = os.path.join(target, *aside_rel.split("/"))
+                    for f in plan["overwrite"]:
+                        parts = f["path"].split("/")
+                        _mkdirs(aside, parts[:-1], [])
+                        shutil.copy2(_dest(target, f["path"]), os.path.join(aside, *parts))
+                overwritten = {f["path"] for f in plan["overwrite"]}
+                for f in incoming:
+                    parts = f["path"].split("/")
+                    _mkdirs(target, parts[:-1], made)
+                    dest = _dest(target, f["path"])
+                    saved = os.path.join(aside, *parts) if f["path"] in overwritten else None
+                    done.append((dest, saved))
+                    os.replace(os.path.join(stage, *parts), dest)
+            except BaseException as e:
+                _rollback(done, made)
+                if isinstance(e, OSError):
+                    raise MechanicError("RESTORE_FAILED", reason=e.strerror, pre_restore=aside_rel) from e
+                raise
+            finally:
+                shutil.rmtree(stage, ignore_errors=True)
+    except BaseException:
+        for d in reversed(made):
+            with contextlib.suppress(OSError):
+                os.rmdir(d)
+        raise
     return {
         "snapshot": name, "restored": [f["path"] for f in plan["new"]], "overwritten": [f["path"] for f in plan["overwrite"]],
         "unchanged": [f["path"] for f in plan["unchanged"]], "local_only": plan["local_only"], "excluded": plan["excluded"],
-        "pre_restore": f"{PRE_RESTORE}/{ts}" if plan["overwrite"] else None,
+        "pre_restore": aside_rel,
     }
