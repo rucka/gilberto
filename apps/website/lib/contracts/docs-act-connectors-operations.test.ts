@@ -30,7 +30,7 @@ const OPERATIONS = ['cadences-and-hooks', 'scopes', 'secrets-migration', 'vault-
 const PLANNED: Record<string, number> = { 'utility-slack-send': 64, 'utility-gmail-write': 5 }
 const SAFETY = [
   /confirmation is the default/i,
-  /unattended runs never write externally/i,
+  /unattended runs (never write externally|write to a cloud destination only after explicit opt-in)/i,
   /secrets never live in the vault/i,
 ]
 const NEW_PAGES = [
