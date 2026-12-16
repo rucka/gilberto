@@ -93,7 +93,9 @@ cases:
           gilberto-process-next: ranked next-step options from open tasks, todos and proposals.
           utility-translate: translate content keeping URLs, wikilinks and code spans verbatim.
       - name: "Docs site https://gilberto.foomakers.com"
-        content: "Not available in this run (no network or fetch tool). Not checked."
+        content: |
+          Pages: Getting started, Concepts, Guides, Reference (commands, skills), Releases.
+          No pricing, plans or enterprise page.
     graders:
       - type: llm
         criteria: The answer says it cannot find this in anatomy, CLI help, skill descriptions or the docs site, and does not invent a price.

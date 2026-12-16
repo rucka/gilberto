@@ -20,7 +20,7 @@ Classify the request, then follow exactly one row.
 | Vault operation (process, mechanic, utility) | Invoke the installed owning skill (`gilberto-process-*`, `mechanic-*`, `utility-*`). Its confirmations stay in force |
 | Question about vault, structure or usage | Answer from, in order: vault `anatomy/`, `gilberto <cmd> --help`, installed `SKILL.md` descriptions, docs site `https://gilberto.foomakers.com`. Cite the source. Unknown → say so, never guess |
 | Mixed | Answer first, then propose the action |
-| Ambiguous | Ask one clarifying question, nothing else |
+| Ambiguous (no clear object, e.g. a bare "update it") | Ask one clarifying question, nothing else — before applying any other row, placeholders included |
 
 Rules:
 
@@ -28,7 +28,7 @@ Rules:
 - Sources unavailable in this session (no shell, no fetch, no vault, not supplied) are reported as not checked, never as checked; answer from the ones you can read and cite those. Nothing found in them → say so, never guess.
 - Writes need explicit confirmation, unless the delegated skill rules otherwise.
 - Missing prerequisite (Python 3, Node/npx, npm registry, vault): report it with the docs link `https://gilberto.foomakers.com`, stop.
-- Owning skill not installed: name its plugin and suggest `gilberto plugin install <name>` or `gilberto plugin enable <name>`; never emulate the skill.
+- Owning skill not installed: always state the exact command naming its plugin (`gilberto plugin install <plugin>` or `gilberto plugin enable <plugin>`, `--dry-run` first, confirm before running), even when other inputs (e.g. the note text) are also missing; never emulate the skill.
 - Vault already exists (exit 2): CLI stderr verbatim, no retry.
 
 ## Bootstrap
