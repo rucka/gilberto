@@ -54,9 +54,9 @@ _R_SHORT = re.compile(r"(?:%s)~\d+(?:\..*)?" % "|".join(re.escape(re.sub(r"[. ]"
 
 
 def _reserved(path):
-    """True for a path the backup itself never stores: excluded dirs/files, staging dirs, lock and state. Case/trailing dot-space insensitive, refuses `:` segments and 8.3 short names (Windows/NTFS aliases)."""
-    parts = [_norm(p) for p in path.split("/")]
-    if any(":" in p or _R_SHORT.fullmatch(p) for p in parts):  # NTFS streams (`.git::$INDEX_ALLOCATION`) and 8.3 short names (`GIT~1`)
+    """True for a path the backup itself never stores: excluded dirs/files, staging dirs, lock and state. Case/trailing dot-space insensitive, ignores NTFS `:stream` suffixes and refuses 8.3 short names (Windows/NTFS aliases)."""
+    parts = [_norm(p.split(":", 1)[0]) for p in path.split("/")]  # NTFS stream suffix (`.git::$INDEX_ALLOCATION`) aliases its base name
+    if any(_R_SHORT.fullmatch(p) for p in parts):  # 8.3 short names (`GIT~1`)
         return True
     return any(d in _R_DIRS or d.startswith(_R_STAGING) for d in parts[:-1]) or parts[-1] in _R_DIRS or parts[-1] in _R_FILES or parts[-1].startswith(_R_STAGING)
 
@@ -181,6 +181,8 @@ def walk_vault(root, include_sensitive=False):
                 excluded.append({"path": join(n), "reason": EXCLUDED_DIRS[n]})
             elif n.startswith(STAGING):
                 excluded.append({"path": join(n), "reason": "restore staging"})
+            elif _reserved(join(n)):
+                excluded.append({"path": join(n), "reason": "reserved path"})
             else:
                 keep.append(n)
         dirs[:] = keep
@@ -190,6 +192,8 @@ def walk_vault(root, include_sensitive=False):
                 excluded.append({"path": p, "reason": "symlink"})
             elif n in EXCLUDED_FILES:
                 excluded.append({"path": p, "reason": EXCLUDED_FILES[n]})
+            elif _reserved(p):
+                excluded.append({"path": p, "reason": "reserved path"})
             elif (_sensitive(n) or SENSITIVE_DIRS.intersection(p.split("/")[:-1])) and not include_sensitive:
                 excluded.append({"path": p, "reason": "sensitive"})
             else:
