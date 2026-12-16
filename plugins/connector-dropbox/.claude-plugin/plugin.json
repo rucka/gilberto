@@ -1,7 +1,14 @@
 {
   "name": "connector-dropbox",
-  "description": "Capture one shared Dropbox Markdown or text file",
-  "author": { "name": "rucka" },
-  "skills": ["./skills/utility-dropbox-read"],
-  "gilberto": { "kind": "connector" }
+  "description": "Capture one shared Dropbox Markdown or text file; back up the vault to the app folder",
+  "author": {
+    "name": "rucka"
+  },
+  "skills": [
+    "./skills/utility-dropbox-read",
+    "./skills/utility-dropbox-backup"
+  ],
+  "gilberto": {
+    "kind": "connector"
+  }
 }
