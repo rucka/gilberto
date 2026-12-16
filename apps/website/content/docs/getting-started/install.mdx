@@ -18,12 +18,12 @@ Then follow the [Quickstart](/docs/getting-started/quickstart) for a first captu
 ```text
 /plugin marketplace add rucka/gilberto
 /plugin install gilberto-core@gilberto
-/gilberto-process-vault-bootstrap
+/gilberto
 ```
 
 Answer the in-chat prompts (target path, topic seeds). Arguments you already gave skip their prompt; any you leave out take the CLI defaults.
 
-The skill is a thin orchestrator. It never writes to the vault, `.claude/` or `~/Library/LaunchAgents/`. It:
+`/gilberto` is the single conversational entry: ask questions or request actions in plain words. Setup is one of its routes; it also runs supported CLI commands (`install`, `plugin *`), hands vault operations to the owning skill and answers from the vault `anatomy/`, CLI `--help`, skill descriptions and this site. For setup it is a thin orchestrator. It never writes to the vault, `.claude/` or `~/Library/LaunchAgents/`. It:
 
 - detects the CLI: `which gilberto` → `npm ls -g gilberto --depth=0` → fallback `npx 'gilberto@>=0.1.0-0 <2'` (npm picks `latest` when it satisfies, else the newest matching pre/rc) (project-local `node_modules/.bin` ignored);
 - checks the version against `>=0.1.0-0 <2` (finals and the `0.1.0` pre/rc ladder); on mismatch asks `upgrade` or `npx`, never proceeds silently;
@@ -41,6 +41,8 @@ npx gilberto install ~/vault
 # or
 npm i -g gilberto && gilberto install ~/vault
 ```
+
+Skill-led equivalent: ask `/gilberto` — "set up a vault at ~/vault" (add the topic seeds you want).
 
 Same command as `gilberto install <vault>`. Interactive by default; pass `--non-interactive` for scripts. Finals publish on npm `latest`; pre/rc (`X.Y.Z-pre.N`, `-rc.N`) on `next` — use `gilberto@next` to try one.
 
@@ -62,7 +64,7 @@ Native Windows (PowerShell), Windows 10 22H2+ / 11, x64, Node ≥ 22.12 and Pyth
 
 ```powershell
 npx gilberto install "C:\Users\you\My Vault"
-# or, skill-led: /gilberto-process-vault-bootstrap in Claude Code
+# or, skill-led: /gilberto in Claude Code ("set up a vault at C:\Users\you\My Vault")
 ```
 
 Paths may contain spaces, non-ASCII characters and a drive letter.

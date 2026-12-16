@@ -18,10 +18,12 @@ Folge anschließend dem [Schnellstart](/docs/getting-started/quickstart) für di
 ```text
 /plugin marketplace add rucka/gilberto
 /plugin install gilberto-core@gilberto
-/gilberto-process-vault-bootstrap
+/gilberto
 ```
 
 Beantworte die Fragen im Chat zu Zielpfad und ersten Themen. Bereits angegebene Argumente werden nicht erneut abgefragt. Für ausgelassene Angaben gelten die Standardwerte der CLI.
+
+Mit `/gilberto` kannst du auch Fragen stellen oder Aktionen in eigenen Worten anfordern: Neben der Einrichtung führt es unterstützte CLI-Befehle aus (`install`, `plugin *`), übergibt Vault-Operationen an die zuständige Skill und antwortet aus `anatomy/`, der CLI-Hilfe, den Skill-Beschreibungen und dieser Website. `status` und `update` sind Platzhalter und nicht unterstützt.
 
 Der Skill koordiniert nur die Installation. Er schreibt nie selbst in den Vault, nach `.claude/` oder nach `~/Library/LaunchAgents/`. Er führt folgende Schritte aus.
 
@@ -41,6 +43,8 @@ npx gilberto install ~/vault
 # or
 npm i -g gilberto && gilberto install ~/vault
 ```
+
+Entsprechung per Skill: Bitte `/gilberto` „richte einen Vault in ~/vault ein“.
 
 Derselbe Befehl wie `gilberto install <vault>`. Standardmäßig läuft er interaktiv. Für Skripte verwende `--non-interactive`. Finale Versionen erscheinen auf npm unter `latest`, Vorabversionen (`X.Y.Z-pre.N`, `-rc.N`) unter `next`. Mit `gilberto@next` kannst du sie ausprobieren.
 

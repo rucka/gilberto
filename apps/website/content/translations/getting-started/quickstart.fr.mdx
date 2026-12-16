@@ -12,6 +12,8 @@ Comptez environ cinq minutes. macOS est la plateforme principale. Sous Linux, le
 npx gilberto install ~/vault --seed-topics "intelligence=ai;pulse=health"
 ```
 
+Avec la compétence : dans Claude Code, demandez à `/gilberto` « initialise un vault dans ~/vault avec intelligence=ai et pulse=health ».
+
 **Résultat attendu** — l’assistant d’installation affiche une ligne par étape et un résumé (destination, piliers, hooks, launchd), puis renvoie le code 0. Le dossier `~/vault` contient maintenant `me/`, `pulse/`, `intelligence/`, `projects/`, `anatomy/`, `_ingest/` et `.claude/`. Voir [Fichiers créés à l’installation](/docs/getting-started/what-install-writes).
 
 ## Étape 2 — Ouvrir le vault dans votre assistant
@@ -20,6 +22,8 @@ npx gilberto install ~/vault --seed-topics "intelligence=ai;pulse=health"
 cd ~/vault && claude
 ```
 
+Avec la compétence : ouvrez Claude Code avec le vault comme répertoire de travail (aucune commande à exécuter).
+
 **Résultat attendu** — la session démarre à la racine du vault. Le hook SessionStart lance `/gilberto-process-next` en arrière-plan pour suggérer une prochaine action. L’assistant découvre les compétences de la place de marché depuis cette racine.
 
 ## Étape 3 — Première capture
@@ -27,6 +31,8 @@ cd ~/vault && claude
 ```bash
 cp ~/Downloads/some-article.pdf ~/vault/_ingest/
 ```
+
+Avec la compétence : une fois le fichier dans `_ingest/`, demandez à `/gilberto` de l’ingérer.
 
 Sous macOS, la modification déclenche la tâche `ingest` après le premier lancement manuel de la compétence qui la charge. En attendant, demandez à votre assistant de l’exécuter.
 

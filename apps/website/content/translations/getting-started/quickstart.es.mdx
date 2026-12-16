@@ -12,6 +12,8 @@ Necesitas unos cinco minutos. macOS es la plataforma principal. En Linux las tar
 npx gilberto install ~/vault --seed-topics "intelligence=ai;pulse=health"
 ```
 
+Con la skill: en Claude Code pide a `/gilberto` «inicializa un vault en ~/vault con intelligence=ai y pulse=health».
+
 **Resultado esperado**. Una línea por paso, luego un resumen (destino, pilares, hooks, launchd) y código de salida 0. `~/vault` contiene ahora `me/`, `pulse/`, `intelligence/`, `projects/`, `anatomy/`, `_ingest/` y `.claude/`. Consulta [Archivos que crea la instalación](/docs/getting-started/what-install-writes).
 
 ## Paso 2 — Abre el vault en el asistente
@@ -20,6 +22,8 @@ npx gilberto install ~/vault --seed-topics "intelligence=ai;pulse=health"
 cd ~/vault && claude
 ```
 
+Con la skill: abre Claude Code con el vault como directorio de trabajo (no hay comando que ejecutar).
+
 **Resultado esperado**. La sesión empieza en la raíz del vault. El hook SessionStart ejecuta `/gilberto-process-next` en segundo plano y sugiere en qué trabajar. Las skills del marketplace se detectan desde la raíz del vault.
 
 ## Paso 3 — Primera captura
@@ -27,6 +31,8 @@ cd ~/vault && claude
 ```bash
 cp ~/Downloads/some-article.pdf ~/vault/_ingest/
 ```
+
+Con la skill: cuando el archivo esté en `_ingest/`, pide a `/gilberto` que lo ingiera.
 
 En macOS la tarea `ingest` reacciona al cambio solo tras iniciar manualmente la skill por primera vez, lo que carga la tarea. Hasta entonces pide al asistente que ejecute el siguiente comando.
 

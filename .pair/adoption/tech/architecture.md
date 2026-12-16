@@ -68,7 +68,7 @@ gilberto/
 
 Dual entry-point (see ADR-0002):
 
-- **Path A — skill-led**: install `gilberto-core` plugin → launch `/gilberto-process-vault-bootstrap` → skill checks/installs CLI → invokes `gilberto install`
+- **Path A — skill-led**: install `gilberto-core` plugin → launch `/gilberto` → skill checks/installs CLI → invokes `gilberto install`
 - **Path B — CLI-direct**: `npm i -g gilberto && gilberto install`
 
 Both converge on `gilberto install`. ADR-0001 (vault self-sufficiency at runtime) is unchanged.

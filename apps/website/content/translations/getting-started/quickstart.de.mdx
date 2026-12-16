@@ -12,6 +12,8 @@ Plane etwa fünf Minuten ein. Die primäre Plattform ist macOS. Unter Linux lauf
 npx gilberto install ~/vault --seed-topics "intelligence=ai;pulse=health"
 ```
 
+Per Skill: Bitte in Claude Code `/gilberto` „richte einen Vault in ~/vault ein, mit intelligence=ai und pulse=health“.
+
 **Erwartetes Ergebnis**. Der Assistent gibt pro Schritt eine Zeile aus und endet mit einer Zusammenfassung (Ziel, Säulen, Hooks, launchd) und Exit-Code 0. Unter `~/vault` findest du jetzt `me/`, `pulse/`, `intelligence/`, `projects/`, `anatomy/`, `_ingest/` und `.claude/`. Siehe [Was die Installation schreibt](/docs/getting-started/what-install-writes).
 
 ## Schritt 2 – Vault im Assistenten öffnen
@@ -20,6 +22,8 @@ npx gilberto install ~/vault --seed-topics "intelligence=ai;pulse=health"
 cd ~/vault && claude
 ```
 
+Per Skill: Öffne Claude Code mit dem Vault als Arbeitsverzeichnis (kein Befehl nötig).
+
 **Erwartetes Ergebnis**. Die Sitzung beginnt im Stammverzeichnis des Vaults. Der Hook SessionStart startet im Hintergrund `/gilberto-process-next` und schlägt nächste Schritte vor. Marketplace-Skills werden vom Stammverzeichnis des Vaults aus gefunden.
 
 ## Schritt 3 – Erste Erfassung
@@ -27,6 +31,8 @@ cd ~/vault && claude
 ```bash
 cp ~/Downloads/some-article.pdf ~/vault/_ingest/
 ```
+
+Per Skill: Liegt die Datei in `_ingest/`, bitte `/gilberto`, sie aufzunehmen.
 
 Unter macOS reagiert der Job `ingest` auf die Änderung, aber erst nach dem ersten manuellen Start des Skills, der den Job lädt. Bitte bis dahin den Assistenten um Folgendes.
 

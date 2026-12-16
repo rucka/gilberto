@@ -172,10 +172,12 @@ def test_no_fs_mutation(fake, tmp_path, monkeypatch):
 def test_skill_frontmatter_and_manifest():
     fm = (HERE / "SKILL.md").read_text().split("---")[1]
     kv = dict(l.split(": ", 1) for l in fm.strip().splitlines())
-    assert kv["name"] == HERE.name and re.fullmatch(r"gilberto-process-[a-z]+-[a-z]+", kv["name"])
+    assert kv["name"] == HERE.name == "gilberto"
     assert kv["description"] and kv["requires"] == "gilberto@>=0.1.0-0 <2"
     manifest = json.loads((HERE.parent.parent / ".claude-plugin" / "plugin.json").read_text())
     assert f"./skills/{kv['name']}" in manifest["skills"]
+    assert "./skills/gilberto-process-vault-bootstrap" not in manifest["skills"]
+    assert not (HERE.parent / "gilberto-process-vault-bootstrap").exists()
     # no pinned version: Claude Code falls back to the git SHA (ADL 2026-11-02-release-process)
     assert "version" not in manifest
 

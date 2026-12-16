@@ -7,7 +7,7 @@ Manage a Gilberto instance's lifecycle from birth to retirement: conversational 
 
 **Key Capabilities:**
 
-- Conversational bootstrap after `gilberto install` (5 pillars + network + anatomy + `.envrc` + launchd plists) — `gilberto-process-vault-bootstrap`
+- Conversational bootstrap after `gilberto install` (5 pillars + network + anatomy + `.envrc` + launchd plists) — `/gilberto`
 - Upgrade pulls updated skills+anatomy while preserving customisations — `gilberto-process-vault-upgrade`
 - Shape migration with mandatory dry-run + pre-migration snapshot — `gilberto-process-vault-migrate`
 - Transportable snapshot export (tar/zip + checksum) — `gilberto-process-vault-export`

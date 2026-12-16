@@ -131,7 +131,7 @@ def choose(a, msg):
 def main(argv, env=None, platform=None):
     env = dict(os.environ if env is None else env)
     platform = platform or sys.platform
-    p = argparse.ArgumentParser(prog="gilberto-process-vault-bootstrap")
+    p = argparse.ArgumentParser(prog="gilberto")
     p.add_argument("--target-path")
     p.add_argument("--seed-topics")
     p.add_argument("--enable-plugins")
@@ -179,7 +179,7 @@ def main(argv, env=None, platform=None):
             print(trace)
         return 0
     if cli["source"] == "npx" and NET_ERR.search(err):
-        print(f"npm registry unreachable; install gilberto manually via the steps at {DOCS_URL} and re-run /gilberto-process-vault-bootstrap", file=sys.stderr)
+        print(f"npm registry unreachable; install gilberto manually via the steps at {DOCS_URL} and re-run /gilberto", file=sys.stderr)
         return 1
     if code == 2:
         print(err, file=sys.stderr, end="")

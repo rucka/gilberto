@@ -1,0 +1,53 @@
+---
+name: gilberto
+description: Single conversational entry to gilberto. Ask questions about the vault or request actions in plain words — set up a vault (Path A bootstrap, runs `gilberto install --non-interactive`), run supported CLI commands (`install`, `plugin *`), delegate vault operations to the owning installed skill, answer from anatomy, CLI help, skill descriptions and the docs site.
+requires: gilberto@>=0.1.0-0 <2
+---
+
+# gilberto
+
+Thin router. The CLI is the only filesystem mutator (ADR-0001, ADR-0002); never write, copy, move or delete anything in `$GILBERTO_ROOT`, `.claude/` or `~/Library/LaunchAgents/`. Never reimplement wizard steps or emulate another skill.
+
+## Routing
+
+Classify the request, then follow exactly one row.
+
+| Request | Action |
+| --- | --- |
+| Set up a vault, none exists | Bootstrap (below) |
+| CLI action: `install`, `plugin list\|install\|enable\|disable\|update\|remove` | State the exact command. Write → ask explicit confirmation, offer `--dry-run` first (`plugin enable\|disable\|install\|update\|remove` support it). Run, report outcome |
+| `status`, `update`, or any operation no command/skill provides | Say unsupported (`status`, `update` are placeholders). Run nothing. Offer a supported alternative if any |
+| Vault operation (process, mechanic, utility) | Invoke the installed owning skill (`gilberto-process-*`, `mechanic-*`, `utility-*`). Its confirmations stay in force |
+| Question about vault, structure or usage | Answer from, in order: vault `anatomy/`, `gilberto <cmd> --help`, installed `SKILL.md` descriptions, docs site `https://gilberto.foomakers.com`. Cite the source. Unknown → say so, never guess |
+| Mixed | Answer first, then propose the action |
+| Ambiguous | Ask one clarifying question, nothing else |
+
+Rules:
+
+- Supported CLI list is only `install` and `plugin *`. Never invent commands or flags; check `gilberto <cmd> --help` when unsure.
+- Writes need explicit confirmation, unless the delegated skill rules otherwise.
+- Missing prerequisite (Python 3, Node/npx, npm registry, vault): report it with the docs link `https://gilberto.foomakers.com`, stop.
+- Owning skill not installed: name its plugin and suggest `gilberto plugin install <name>` or `gilberto plugin enable <name>`; never emulate the skill.
+- Vault already exists (exit 2): CLI stderr verbatim, no retry.
+
+## Bootstrap
+
+Collect missing inputs in chat. Locate the installed directory containing this `SKILL.md` and `script.py` using the skill location supplied by the assistant or the installed plugin manifest. Set `GILBERTO_SKILL_DIR` in the command environment to that absolute directory; do not derive it from the current directory or `$0`. If it cannot be located, report the problem and stop.
+
+On macOS, Linux and WSL, run:
+
+```bash
+python3 "$GILBERTO_SKILL_DIR/script.py" [--target-path=<path>] [--seed-topics="pillar=a,b;pillar=c"] \
+  [--enable-plugins=<list>] [--disable-hooks] [--disable-launchd] [--verbose] [--confirm=upgrade|npx]
+```
+
+On native Windows, set `$env:GILBERTO_SKILL_DIR` to the same installed directory and use PowerShell with `python "$env:GILBERTO_SKILL_DIR/script.py"` and the same arguments. If `python` is unavailable, use `py -3` when available. Pass the target path as one quoted argument when it contains spaces.
+
+Arguments: `target_path?` `seed_topics?` `enable_plugins?` `disable_hooks?` `disable_launchd?` `verbose?`. Provided arguments skip prompts; missing ones take CLI defaults. `enable_plugins` is accepted but not forwarded (CLI has no flag yet).
+
+- Detection: `which gilberto` → `npm ls -g gilberto --depth=0` → `npx 'gilberto@>=0.1.0-0 <2'`. Project-local `node_modules/.bin` ignored.
+- Version outside `>=0.1.0-0 <2`: print the mismatch message, ask `upgrade` or `npx` (pass as `--confirm`); never proceed silently.
+- Always `--non-interactive`; Linux/WSL keep the scheduler step (systemd user units, else cron fragments; inactive until each process skill activates its job; `skipped` when neither exists); unsupported hosts get `--no-launchd` (reported); native Windows keeps the scheduler step (inactive Task Scheduler definitions) and skips hooks. Windows needs Python 3 and resolves `npm`/`npx` `.cmd` shims.
+- Exit 0: summary (target, pillars, anatomy seeds, hooks, launchd); `--verbose` appends CLI output.
+- Exit 2 (vault exists): CLI stderr verbatim, no retry. Exits 1, 13, 28, 64, 65, 70, 130: friendly message + stderr; others: `unexpected CLI failure (exit N)`.
+- npx with registry unreachable: friendly message + docs link, non-zero exit.
