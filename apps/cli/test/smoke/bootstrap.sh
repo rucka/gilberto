@@ -35,7 +35,7 @@ if [ "$mode" = windows ]; then
     node -e 'const x=require("fs").readFileSync(process.argv[1]).subarray(2).toString("utf16le");if(!x.includes("<Enabled>false</Enabled>")||!x.includes("my vault"))process.exit(1)' "$f" || _fail "task not inactive/quoted: $f"
   done
   PY=$(command -v python3 || command -v python)
-  skill="$here/../../../../plugins/gilberto-core/skills/gilberto-process-vault-bootstrap/script.py"
+  skill="$here/../../../../plugins/gilberto-core/skills/gilberto/script.py"
   "$PY" "$skill" --target-path="$work/skill vault" >"$work/out-a" 2>"$work/err-a"
   assert_exit 0 $? "windows path A skill"
   assert_contains "$(cat "$work/out-a")" "hooks: skipped" "skill summary"
@@ -96,7 +96,7 @@ fi
 
 if [ "$mode" = path-a ]; then
   # #48 AC-9: Path A (skill script) and Path B (direct CLI) yield the same tree; AC-6 summary from real CLI.
-  skill="$here/../../../../plugins/gilberto-core/skills/gilberto-process-vault-bootstrap/script.py"
+  skill="$here/../../../../plugins/gilberto-core/skills/gilberto/script.py"
   export HOME="$work/home-b"; mkdir -p "$HOME"
   "$BIN" install "$work/b" --no-launchd --non-interactive --no-banner --seed-topics='intelligence=ai,product' >"$work/out-b" 2>&1
   assert_exit 0 $? "path B install"

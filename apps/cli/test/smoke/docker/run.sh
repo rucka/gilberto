@@ -8,7 +8,7 @@ case "${1:-}" in
   *) echo "usage: run.sh parity|npx" >&2; exit 64 ;;
 esac
 . "$smoke/assertions.sh"
-skill=/repo/plugins/gilberto-core/skills/gilberto-process-vault-bootstrap/script.py
+skill=/repo/plugins/gilberto-core/skills/gilberto/script.py
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 command -v gilberto >/dev/null && _fail "gilberto unexpectedly on PATH"
 # npx shim records argv then delegates to the real npx
