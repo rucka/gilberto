@@ -1,10 +1,10 @@
 ---
-name: gilberto-process-vault-bootstrap
+name: gilberto
 description: Bootstrap a gilberto vault from the chat (Path A). Detects the gilberto CLI (global PATH, `npm ls -g`, else `npx 'gilberto@>=0.1.0-0 <2'`) and runs `gilberto install --non-interactive`. Use for first-time vault setup.
 requires: gilberto@>=0.1.0-0 <2
 ---
 
-# gilberto-process-vault-bootstrap
+# gilberto
 
 Thin orchestrator. The CLI is the only filesystem mutator (ADR-0001, ADR-0002); never write, copy, move or delete anything in `$GILBERTO_ROOT`, `.claude/` or `~/Library/LaunchAgents/`. Never reimplement wizard steps.
 
