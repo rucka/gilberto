@@ -399,9 +399,10 @@ it('documents safe recovery of non-empty staging in every language', () => {
   }
   const root = join(REPO, 'apps/website/content')
   for (const [locale, phrase] of Object.entries(phrases)) {
-    const path = locale === 'en'
-      ? join(root, 'docs/guides/operations/vault-backup.mdx')
-      : join(root, `translations/guides/operations/vault-backup.${locale}.mdx`)
+    const path =
+      locale === 'en'
+        ? join(root, 'docs/guides/operations/vault-backup.mdx')
+        : join(root, `translations/guides/operations/vault-backup.${locale}.mdx`)
     expect(readFileSync(path, 'utf8')).toContain(phrase)
   }
 })
