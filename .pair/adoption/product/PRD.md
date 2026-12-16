@@ -89,7 +89,7 @@ A monorepo (`rucka/gilberto`) that ships two distribution surfaces (see [ADR-000
 
 The user reaches a working vault through **two equivalent entry-points**, both first-class:
 
-- **Path A — skill-led**: install `gilberto-core` plugin in the AI assistant → launch `/gilberto-process-vault-bootstrap` → the skill ensures the CLI is present (downloads via `npx`/`pnpm dlx` if needed) and invokes `gilberto install`.
+- **Path A — skill-led**: install `gilberto-core` plugin in the AI assistant → launch `/gilberto` → the skill ensures the CLI is present (downloads via `npx`/`pnpm dlx` if needed) and invokes `gilberto install`.
 - **Path B — CLI-direct**: `npm i -g gilberto && gilberto install` (or `npx gilberto install`) from the terminal.
 
 Both converge on the same `gilberto install` execution; the CLI is the single filesystem-mutation engine. The vault is a markdown + JSON filesystem structured into 5 pillars (`me/`, `pulse/`, `projects/`, `intelligence/`, `journey/`), a transversal `network/` (people + companies), and an `anatomy/` system layer. Skills installed into the vault are **AI-assistant-agnostic** (Claude Code, Codex, Cowork, etc.) and **model-agnostic** — they read/write/classify/recall/connect, orchestrated by 11 process skills and extended via opt-in plugins.
@@ -227,7 +227,7 @@ Monorepo (`rucka/gilberto`) using pnpm + turbo (pair-aligned). Top-level workspa
 - Monorepo + CI/CD baseline (turbo, ESLint, Prettier, Husky, commitlint, Changesets)
 - CLI scaffolding (commander base, sub-commands `install/update/status/plugin`)
 - 9 mechanic primitives (`vault-new`, `vault-promote`, `vault-collapse`, `forge-*`)
-- `gilberto-process-vault-bootstrap` interactive wizard (vault skeleton: 5 pillars + network + anatomy seeds)
+- `/gilberto` interactive wizard (vault skeleton: 5 pillars + network + anatomy seeds)
 - Lifecycle processes deferred to Phase 5
 - **M1:** User can install CLI and bootstrap an empty navigable vault.
 

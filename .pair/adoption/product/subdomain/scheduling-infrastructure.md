@@ -20,7 +20,7 @@ Pure commodity. OS-level scheduling is a well-understood facility. The strategic
 Low — declarative plist/cron generation at bootstrap + reading preferences for overrides. Tested on macOS/Linux; Windows Task Scheduler XML since #301; Linux systemd/cron since #302.
 
 **Data Ownership:**
-Plist files under `~/Library/LaunchAgents/com.gilberto.*` (macOS), cron entries / systemd units (Linux). Generated and managed by `gilberto-process-vault-bootstrap` + `gilberto-process-vault-upgrade`. `anatomy/preferences.md > ## Cadences` is the authoritative source.
+Plist files under `~/Library/LaunchAgents/com.gilberto.*` (macOS), cron entries / systemd units (Linux). Generated and managed by `/gilberto` + `gilberto-process-vault-upgrade`. `anatomy/preferences.md > ## Cadences` is the authoritative source.
 
 **Dependencies:**
 

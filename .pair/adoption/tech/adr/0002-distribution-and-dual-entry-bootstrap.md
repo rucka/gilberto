@@ -1,5 +1,7 @@
 # ADR-0002: Distribution Surface — Marketplace Plugins + npm Package + Dual-Entry Bootstrap
 
+> Entry name update: Path A is now `/gilberto` — see [ADL 2026-12-16](../../decision-log/2026-12-16-gilberto-single-conversational-skill.md). Text below keeps the original name.
+
 ## Status
 
 Accepted
