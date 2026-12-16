@@ -622,3 +622,17 @@ def test_new_file_conflict_is_actionable_then_recovery_resumes(src, tmp_path):
     backup.recover_restore(src)
     assert kept.read_text() == 'user data'
     assert not os.path.exists(backup._journal_path(src))
+
+
+def test_restore_rejects_edit_during_staging(src, dest, snap, tmp_path, monkeypatch):
+    target = str(tmp_path / 'vault')
+    write(target, 'anatomy/anatomy.md', 'types')
+    write(target, 'notes/a.md', 'before')
+    token = backup.restore_plan_token(dest, VID, snap, target)
+    original_stage = backup._stage
+    def edit_during_stage(*args):
+        original_stage(*args)
+        write(target, 'notes/a.md', 'new user edit')
+    monkeypatch.setattr(backup, '_stage', edit_during_stage)
+    assert code(lambda: backup.apply_restore(dest, VID, snap, target, now=T1, expected_plan=token)).code == 'RESTORE_PLAN_CHANGED'
+    assert read(target, 'notes/a.md') == b'new user edit'

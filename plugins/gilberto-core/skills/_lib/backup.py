@@ -423,17 +423,19 @@ def _dest(target, rel):
     return _no_links(target, safe_rel(rel).split("/"))
 
 
-def check_target(target):
+def check_target(target, allowed_stage=None):
     """Restore target must be a vault, or empty/absent; anything else is refused."""
     if os.path.islink(target) or (os.path.exists(target) and not os.path.isdir(target)):
         raise MechanicError("RESTORE_TARGET_REFUSED", reason="target is not a plain directory")
-    if os.path.isdir(target) and not is_vault(target) and [n for n in os.listdir(target) if n != LOCK_NAME]:
+    if os.path.isdir(target) and not is_vault(target) and [n for n in os.listdir(target) if n != LOCK_NAME and n != allowed_stage]:
         raise MechanicError("RESTORE_TARGET_REFUSED", reason="target is not a vault and not empty")
 
 
-def plan_restore(transport, vault_id, name, target):
+def plan_restore(transport, vault_id, name, target, allowed_stage=None):
     """Read-only preview: files that would be new, overwritten or unchanged, plus local-only files that are kept."""
-    check_target(target)
+    if os.path.lexists(_journal_path(target)):
+        raise MechanicError("RESTORE_RECOVERY_REQUIRED", reason="run recover --confirm before creating a new preview")
+    check_target(target, allowed_stage)
     m = read_snapshot(transport, vault_id, name)
     paths = [f["path"] for f in m["files"]]
     if len(set(paths)) != len(paths):
@@ -539,7 +541,7 @@ def _secure_dir(path):
         raise
 
 
-def _replace_posix(source, dest, expected=None):
+def _replace_posix(source, dest, expected=None, new=False):
     source_fd = _secure_dir(os.path.dirname(source))
     dest_fd = None
     try:
@@ -547,7 +549,11 @@ def _replace_posix(source, dest, expected=None):
         info = os.stat(os.path.basename(source), dir_fd=source_fd, follow_symlinks=False)
         if not stat.S_ISREG(info.st_mode):
             raise OSError("restore source is not a regular file")
-        os.replace(os.path.basename(source), os.path.basename(dest), src_dir_fd=source_fd, dst_dir_fd=dest_fd)
+        if new:
+            os.link(os.path.basename(source), os.path.basename(dest), src_dir_fd=source_fd, dst_dir_fd=dest_fd, follow_symlinks=False)
+            os.unlink(os.path.basename(source), dir_fd=source_fd)
+        else:
+            os.replace(os.path.basename(source), os.path.basename(dest), src_dir_fd=source_fd, dst_dir_fd=dest_fd)
         verified = os.open(os.path.basename(dest), os.O_RDONLY | os.O_NOFOLLOW, dir_fd=dest_fd)
         with os.fdopen(verified, "rb") as check:
             if expected is not None and sha256(check.read()) != expected:
@@ -806,8 +812,8 @@ def apply_restore(transport, vault_id, name, target, now=None, expected_plan=Non
     directories are fsynced; Windows power-loss durability is not verified.
     Path rechecks reduce but do not eliminate concurrent symlink races.
     """
-    if os.path.isdir(target) and os.path.exists(_journal_path(target)):
-        recover_restore(target)
+    if os.path.lexists(_journal_path(target)):
+        raise MechanicError("RESTORE_RECOVERY_REQUIRED", reason="run recover --confirm before restoring")
     check_target(target)
     made = []
     if not os.path.isdir(target):
@@ -819,14 +825,18 @@ def apply_restore(transport, vault_id, name, target, now=None, expected_plan=Non
     done, aside_rel = [], None
     try:
         with lock(target):
-            _recover_locked(target)
             plan = plan_restore(transport, vault_id, name, target)
+            if expected_plan is not None and not hmac.compare_digest(restore_plan_token(transport, vault_id, name, target, plan), expected_plan):
+                raise MechanicError("RESTORE_PLAN_CHANGED", reason="request a new preview")
+            approved = {f["path"]: sha256(_secure_read(_dest(target, f["path"]))) for f in plan["overwrite"]}
             if expected_plan is not None and not hmac.compare_digest(restore_plan_token(transport, vault_id, name, target, plan), expected_plan):
                 raise MechanicError("RESTORE_PLAN_CHANGED", reason="request a new preview")
             stage = os.path.join(target, f"{STAGING}{ts}-{_rand.token_hex(3)}")
             incoming = plan["new"] + plan["overwrite"]
             try:
                 _stage(transport, vault_id, incoming, stage)
+                if expected_plan is not None and not hmac.compare_digest(restore_plan_token(transport, vault_id, name, target, plan_restore(transport, vault_id, name, target, os.path.basename(stage))), expected_plan):
+                    raise MechanicError("RESTORE_PLAN_CHANGED", reason="request a new preview")
                 if plan["overwrite"]:
                     aside_rel = _aside_dir(target, ts)
                     aside = os.path.join(target, *aside_rel.split("/"))
@@ -853,24 +863,29 @@ def apply_restore(transport, vault_id, name, target, now=None, expected_plan=Non
                     _mkdirs(target, parts[:-1], made)
                     dest = _dest(target, f["path"])
                     saved = os.path.join(aside, *parts) if f["path"] in overwritten else None
-                    done.append((dest, saved))
+                    if saved is not None and sha256(_secure_read(dest)) != approved[f["path"]]:
+                        raise MechanicError("RESTORE_PLAN_CHANGED", path=dest, reason="file changed; request a new preview")
                     source = os.path.join(stage, *parts)
                     with open(source, "rb") as staged_file:
                         os.fsync(staged_file.fileno())
                     _real_base(os.path.dirname(dest))
                     _dest(target, f["path"])
                     if os.name == "nt":
-                        os.replace(source, dest)
+                        if saved is None:
+                            os.link(source, dest, follow_symlinks=False)
+                            os.unlink(source)
+                        else:
+                            os.replace(source, dest)
                         _sync_dir(os.path.dirname(dest))
                     else:
-                        _replace_posix(source, dest, f["sha256"])
+                        _replace_posix(source, dest, f["sha256"], saved is None)
+                    done.append((dest, saved))
                 os.unlink(_journal_path(target))
                 _sync_dir(target)
             except BaseException as e:
                 _rollback(done, made)
-                if os.path.exists(_journal_path(target)):
-                    os.unlink(_journal_path(target))
-                    _sync_dir(target)
+                # Keep the authenticated journal: a failed replace may have changed
+                # its target before the error was reported. Explicit recovery decides.
                 if isinstance(e, OSError):
                     raise MechanicError("RESTORE_FAILED", reason=e.strerror, pre_restore=aside_rel) from e
                 raise
