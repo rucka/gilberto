@@ -1,7 +1,14 @@
 {
   "name": "connector-google",
-  "description": "Refresh the Journey agenda from one Google Calendar.",
-  "author": { "name": "rucka" },
-  "skills": ["./skills/utility-google-read"],
-  "gilberto": { "kind": "connector" }
+  "description": "Refresh the Journey agenda from one Google Calendar; back up the vault to Google Drive.",
+  "author": {
+    "name": "rucka"
+  },
+  "skills": [
+    "./skills/utility-google-read",
+    "./skills/utility-google-backup"
+  ],
+  "gilberto": {
+    "kind": "connector"
+  }
 }
