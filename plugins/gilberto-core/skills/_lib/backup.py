@@ -43,10 +43,19 @@ def safe_rel(path):
     return path
 
 
+def _norm(name):
+    return name.rstrip(" .").casefold()
+
+
+_R_DIRS = {_norm(d) for d in EXCLUDED_DIRS}
+_R_FILES = {_norm(f) for f in EXCLUDED_FILES}
+_R_STAGING = _norm(STAGING)
+
+
 def _reserved(path):
-    """True for a path the backup itself never stores: excluded dirs/files, staging dirs, lock and state."""
-    parts = path.split("/")
-    return any(d in EXCLUDED_DIRS or d.startswith(STAGING) for d in parts[:-1]) or parts[-1] in EXCLUDED_DIRS or parts[-1] in EXCLUDED_FILES or parts[-1].startswith(STAGING)
+    """True for a path the backup itself never stores: excluded dirs/files, staging dirs, lock and state. Case/trailing dot-space insensitive (case-insensitive filesystems)."""
+    parts = [_norm(p) for p in path.split("/")]
+    return any(d in _R_DIRS or d.startswith(_R_STAGING) for d in parts[:-1]) or parts[-1] in _R_DIRS or parts[-1] in _R_FILES or parts[-1].startswith(_R_STAGING)
 
 
 DEFAULT_FOLDER = "gilberto-backup"
