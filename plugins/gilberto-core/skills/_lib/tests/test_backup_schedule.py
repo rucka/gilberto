@@ -146,3 +146,72 @@ def test_unsupported_platform(monkeypatch, env):
     with pytest.raises(MechanicError) as e:
         bs.install(env, ARGV, 1, 0)
     assert e.value.code == "UNSUPPORTED_PLATFORM"
+
+
+def test_systemd_unit_escapes_percent_and_dollar(monkeypatch, env):
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(bs.shutil, "which", lambda n: "/bin/systemctl")
+    monkeypatch.setattr(systemd, "_systemctl", lambda e, *a: subprocess.CompletedProcess(a, 0, "disabled", ""))
+    bs.install(env, ["/usr/bin/python3", "/s/script.py", "run", "--root", "/v/100%/$HOME/%h vault", "--unattended"], 3, 5)
+    service = open(os.path.join(systemd.unit_dir(env), f"{bs.LABEL}.service")).read()
+    line = [x for x in service.splitlines() if x.startswith("ExecStart=")][0]
+    assert '"/v/100%%/$$HOME/%%h vault"' in line and "%h" not in line.replace("%%h", "")
+
+
+def test_cron_line_escapes_percent(monkeypatch, env):
+    crontab = {"text": ""}
+
+    def fake(e, *args, text=None):
+        if args == ("-l",):
+            return subprocess.CompletedProcess(args, 0, crontab["text"], "")
+        crontab["text"] = text
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(bs.shutil, "which", lambda n: None)
+    monkeypatch.setattr(cron, "_crontab", fake)
+    bs.install(env, ["/usr/bin/python3", "/s/script.py", "run", "--root", "/v/100% vault", "--unattended"], 4, 15)
+    line = [x for x in crontab["text"].splitlines() if x.startswith("15 4")][0]
+    assert "100\\% vault" in line and "%" not in line.replace("\\%", "")
+
+
+def _plugin_versions(tmp_path, versions):
+    base = tmp_path / "cache" / "gilberto-core"
+    for v in versions:
+        d = base / v / "skills" / "gilberto-process-vault-backup"
+        d.mkdir(parents=True)
+        (d / "script.py").write_text("import pathlib, sys\npathlib.Path(__file__).with_name('ran.txt').write_text(' '.join(sys.argv[1:]))\n")
+    return base
+
+
+def test_job_runs_through_a_stable_launcher_not_the_versioned_script(tmp_path, env):
+    base = _plugin_versions(tmp_path, ["1.0.0"])
+    hint = str(base / "1.0.0" / "skills" / "gilberto-process-vault-backup" / "script.py")
+    argv = bs.command(hint, "/v", env)
+    launcher = argv[1]
+    assert os.path.dirname(launcher) == os.path.join(env["HOME"], ".gilberto") and hint not in launcher
+    assert argv[2:] == [hint, "run", "--root", "/v", "--unattended"] and "1.0.0" not in launcher
+
+
+def test_launcher_survives_a_plugin_update_and_runs_the_newest_version(tmp_path, env):
+    base = _plugin_versions(tmp_path, ["1.1.0"])
+    hint = str(base / "1.1.0" / "skills" / "gilberto-process-vault-backup" / "script.py")
+    argv = bs.command(hint, "/v", env)
+    new = _plugin_versions(tmp_path, ["1.10.0"])
+    import shutil
+
+    shutil.rmtree(base / "1.1.0")  # the update removed the pinned version
+    p = subprocess.run([sys.executable, *argv[1:]], capture_output=True, text=True)
+    assert p.returncode == 0, p.stderr
+    assert (new / "1.10.0" / "skills" / "gilberto-process-vault-backup" / "ran.txt").read_text() == "run --root /v --unattended"
+
+
+def test_launcher_fails_loudly_when_no_version_is_installed(tmp_path, env):
+    base = _plugin_versions(tmp_path, ["1.0.0"])
+    hint = str(base / "1.0.0" / "skills" / "gilberto-process-vault-backup" / "script.py")
+    argv = bs.command(hint, "/v", env)
+    import shutil
+
+    shutil.rmtree(base)
+    p = subprocess.run([sys.executable, *argv[1:]], capture_output=True, text=True)
+    assert p.returncode == 1 and "gilberto-process-vault-backup" in p.stderr
