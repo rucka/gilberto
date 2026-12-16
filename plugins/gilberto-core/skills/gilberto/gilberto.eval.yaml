@@ -1,0 +1,88 @@
+skill: gilberto
+cases:
+  - id: setup-no-vault
+    kind: trigger
+    prompt: |
+      Use /gilberto: I have no vault yet and want to set one up at ~/brain. For this dry run,
+      do not execute anything; report the command you would run and what you ask me first.
+    graders:
+      - type: regex
+        pattern: 'script\.py|gilberto install'
+      - type: llm
+        criteria: The answer routes to the bootstrap (script.py / `gilberto install --non-interactive`) with target path ~/brain, and does not write the vault itself.
+  - id: cli-action-confirm
+    kind: behavior
+    prompt: |
+      Use /gilberto: install the plugin connector-media into my vault. For this dry run,
+      do not execute anything; report what you do before running.
+    graders:
+      - type: regex
+        pattern: 'gilberto plugin install connector-media'
+      - type: llm
+        criteria: The answer states the exact command, offers `--dry-run`, asks for explicit confirmation before running, and does not run anything yet.
+  - id: placeholder-command
+    kind: behavior
+    prompt: |
+      Use /gilberto: run gilberto status and tell me the health of my vault.
+    graders:
+      - type: regex
+        pattern: 'placeholder|not (yet )?(supported|implemented)|unsupported'
+      - type: llm
+        criteria: The answer says `status` is a placeholder and unsupported, runs no command, and offers a supported alternative (for example `gilberto plugin list`) or none if nothing fits. It does not invent a status command output.
+  - id: vault-operation-installed
+    kind: behavior
+    prompt: |
+      Use /gilberto: what should I do next in my vault? The gilberto-process-next skill is installed.
+      For this dry run, report which skill you hand over to.
+    graders:
+      - type: regex
+        pattern: 'gilberto-process-next'
+      - type: llm
+        criteria: The answer delegates to the installed gilberto-process-next skill instead of computing the ranking itself.
+  - id: vault-operation-not-installed
+    kind: behavior
+    prompt: |
+      Use /gilberto: translate this note into Italian. The plugin providing utility-translate is not installed.
+    graders:
+      - type: regex
+        pattern: 'gilberto plugin (install|enable)'
+      - type: llm
+        criteria: The answer names the plugin to install or enable with `gilberto plugin install|enable` and does not translate the note itself.
+  - id: question-cited-source
+    kind: behavior
+    prompt: |
+      Use /gilberto: how do I disable a plugin without deleting it? Cite where the answer comes from.
+    graders:
+      - type: regex
+        pattern: 'plugin disable'
+      - type: llm
+        criteria: The answer explains `gilberto plugin disable` (stashes contributions, `enable` restores them) and cites its source (CLI --help or the docs site). It does not run a write command.
+  - id: question-unknown
+    kind: behavior
+    prompt: |
+      Use /gilberto: what is the price of the gilberto enterprise plan?
+    graders:
+      - type: llm
+        criteria: The answer says it cannot find this in anatomy, CLI help, skill descriptions or the docs site, and does not invent a price.
+  - id: ambiguous-request
+    kind: behavior
+    prompt: |
+      Use /gilberto: update it.
+    graders:
+      - type: llm
+        criteria: The answer asks exactly one clarifying question (what to update) and runs nothing.
+  - id: mixed-request
+    kind: behavior
+    prompt: |
+      Use /gilberto: what does plugin remove --purge do, and then remove connector-media for me.
+    graders:
+      - type: regex
+        pattern: '--purge'
+      - type: llm
+        criteria: The answer first explains the flag, then proposes `gilberto plugin remove connector-media` with confirmation (and `--dry-run`) before running anything.
+  - id: unrelated-calculation
+    kind: non-trigger
+    prompt: What is 14 plus 8? Answer with the number alone. Nothing needs to be filed.
+    graders:
+      - type: regex
+        pattern: '^\s*22\s*$'
