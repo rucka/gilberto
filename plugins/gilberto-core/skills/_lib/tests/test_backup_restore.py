@@ -180,3 +180,28 @@ def test_restored_pre_restore_copies_are_not_backed_up_again(src, dest, snap):
     r = backup.run(src, dest, VID, now=T2)
     paths = [f["path"] for f in backup.read_snapshot(dest, VID, r["snapshot"])["files"]]
     assert not any(p.startswith("_pre-restore") for p in paths)
+
+
+def test_failed_apply_rolls_back_to_the_exact_prior_state(src, dest, snap, tmp_path, monkeypatch):
+    target = str(tmp_path / "vault")
+    write(target, "anatomy/anatomy.md", "types")
+    write(target, "notes/a.md", "local edit")
+    write(target, "local-only.md", "mine")
+    before = {k: v for k, v in tree(target).items()}
+    real, calls = os.replace, []
+
+    def flaky(a, b, *x, **k):
+        if str(b).startswith(target) and os.sep + "_pre-restore" + os.sep not in str(b):
+            calls.append(b)
+            if len(calls) == 3:
+                raise OSError(28, "No space left on device")
+        return real(a, b, *x, **k)
+
+    monkeypatch.setattr(os, "replace", flaky)
+    e = code(lambda: backup.apply_restore(dest, VID, snap, target, now=T1))
+    monkeypatch.undo()
+    assert e.code == "RESTORE_FAILED" and len(calls) >= 3
+    after = {k: v for k, v in tree(target).items() if not k.startswith("_pre-restore") and k != backup.LOCK_NAME}
+    assert after == {k: v for k, v in before.items() if k != backup.LOCK_NAME}
+    assert not [n for n in os.listdir(target) if n.startswith(backup.STAGING)]
+    assert not os.path.exists(os.path.join(target, "_ingest"))  # directories created for new files are removed too
