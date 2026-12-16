@@ -6,7 +6,7 @@ sourceRevision: 6a2d62b2c2b6
 
 Erfordert `gilberto-core`. Cloud-Ziele: `connector-dropbox`, `connector-google` oder `connector-internxt`.
 
-> **Sicherheit.** Standardmäßig ist eine Bestätigung erforderlich. Unbeaufsichtigte Läufe schreiben nie in externe Dienste. Zugangsdaten gehören nie in den Vault.
+> **Sicherheit.** Standardmäßig ist eine Bestätigung erforderlich. Unbeaufsichtigte Läufe schreiben nur nach ausdrücklicher Zustimmung in ein Cloud-Ziel (`--opt-in`, gespeichert als `auto_write: [backup]`). Zugangsdaten gehören nie in den Vault.
 
 ## Wann du das brauchst
 
@@ -67,7 +67,7 @@ Neuer Rechner: Führe das `/gilberto`-Setup aus, wähle die Wiederherstellung, g
 ## Beispiel
 
 ```json
-{"status":"ok","destination":"offsite","uploaded":12,"reused":340,"repaired":0,"excluded":["cache/"],"sensitive_excluded":["_secrets/"]}
+{"status":"ok","written":["20261216T155533Z"],"skipped":[],"errors":[],"results":[{"destination":"offsite","status":"ok","snapshot":"20261216T155533Z","uploaded":2,"reused":0,"repaired":0,"files":2,"excluded":[{"path":".cache","reason":"cache"},{"path":"_secrets/k.env","reason":"sensitive"}],"sensitive_excluded":["_secrets/k.env"]}]}
 ```
 
 ## Fehlerbehebung

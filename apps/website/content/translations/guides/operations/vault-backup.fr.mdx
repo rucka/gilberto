@@ -6,7 +6,7 @@ sourceRevision: 6a2d62b2c2b6
 
 Prérequis — `gilberto-core`. Destinations cloud : `connector-dropbox`, `connector-google` ou `connector-internxt`.
 
-> **Sécurité.** La confirmation est requise par défaut. Les exécutions sans surveillance n’écrivent jamais à l’extérieur du vault. Les secrets restent toujours hors du vault.
+> **Sécurité.** La confirmation est requise par défaut. Les exécutions sans surveillance n’écrivent vers une destination cloud qu’après accord explicite (`--opt-in`, enregistré comme `auto_write: [backup]`). Les secrets restent toujours hors du vault.
 
 ## Quand l’utiliser
 
@@ -67,7 +67,7 @@ Nouvelle machine : lancez la configuration de `/gilberto`, choisissez la restaur
 ## Exemple
 
 ```json
-{"status":"ok","destination":"offsite","uploaded":12,"reused":340,"repaired":0,"excluded":["cache/"],"sensitive_excluded":["_secrets/"]}
+{"status":"ok","written":["20261216T155533Z"],"skipped":[],"errors":[],"results":[{"destination":"offsite","status":"ok","snapshot":"20261216T155533Z","uploaded":2,"reused":0,"repaired":0,"files":2,"excluded":[{"path":".cache","reason":"cache"},{"path":"_secrets/k.env","reason":"sensitive"}],"sensitive_excluded":["_secrets/k.env"]}]}
 ```
 
 ## Dépannage

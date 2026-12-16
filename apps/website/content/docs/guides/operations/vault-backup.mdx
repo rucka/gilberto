@@ -5,7 +5,7 @@ description: Back up the vault to a folder, Dropbox, Google Drive or Internxt, s
 
 Requires: `gilberto-core`. Cloud destinations: `connector-dropbox`, `connector-google` or `connector-internxt`.
 
-> **Safety.** Confirmation is the default. Unattended runs never write externally. Secrets never live in the vault.
+> **Safety.** Confirmation is the default. Unattended runs write to a cloud destination only after explicit opt-in (`--opt-in`, recorded as `auto_write: [backup]`). Secrets never live in the vault.
 
 ## When to use
 
@@ -66,7 +66,7 @@ New machine: run the `/gilberto` setup, choose restore, point it at the destinat
 ## Example
 
 ```json
-{"status":"ok","destination":"offsite","uploaded":12,"reused":340,"repaired":0,"excluded":["cache/"],"sensitive_excluded":["_secrets/"]}
+{"status":"ok","written":["20261216T155533Z"],"skipped":[],"errors":[],"results":[{"destination":"offsite","status":"ok","snapshot":"20261216T155533Z","uploaded":2,"reused":0,"repaired":0,"files":2,"excluded":[{"path":".cache","reason":"cache"},{"path":"_secrets/k.env","reason":"sensitive"}],"sensitive_excluded":["_secrets/k.env"]}]}
 ```
 
 ## Troubleshooting
