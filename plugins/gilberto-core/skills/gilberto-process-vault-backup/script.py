@@ -109,6 +109,9 @@ def _parser():
     rs.add_argument("--into")
     rs.add_argument("--vault-id")
     rs.add_argument("--confirm", action="store_true")
+    rec = sub.add_parser("recover")
+    rec.add_argument("--into")
+    rec.add_argument("--confirm", action="store_true")
     s = sub.add_parser("schedule")
     s.add_argument("--time", required=True)
     s.add_argument("--opt-in", action="append", default=[], help="enable scheduled writes for this cloud destination")
@@ -218,6 +221,17 @@ def _restore(args, env):
     return r["restored"] + r["overwritten"], [], {"status": "restored", **{k: v for k, v in r.items() if k not in ("restored",)}, "target": target}
 
 
+def _recover(args, env):
+    root = args.into or args.root or env.get("GILBERTO_ROOT")
+    if not root or not args.confirm:
+        raise MechanicError("INVALID_ARGS", detail="recover requires --into or --root and --confirm")
+    target = os.path.abspath(root)
+    if not os.path.lexists(backup._journal_path(target)):
+        raise MechanicError("RESTORE_RECOVERY_NOT_FOUND", target=target)
+    backup.recover_restore(target)
+    return [], [], {"status": "recovered", "target": target}
+
+
 def _schedule(args, env):
     root = _root(args, env)
     hour, minute = backup_schedule.parse_time(args.time)
@@ -249,7 +263,7 @@ def _unschedule(args, env):
     return [], [], {"job": job}
 
 
-COMMANDS = {"configure": _configure, "run": _run, "status": _status, "list": _list, "restore": _restore, "schedule": _schedule, "unschedule": _unschedule}
+COMMANDS = {"configure": _configure, "run": _run, "status": _status, "list": _list, "restore": _restore, "recover": _recover, "schedule": _schedule, "unschedule": _unschedule}
 
 
 def _dispatch(argv, env):

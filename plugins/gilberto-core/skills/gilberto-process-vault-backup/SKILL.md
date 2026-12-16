@@ -7,9 +7,13 @@ description: Back up the vault to a local or sync folder, Dropbox, Google Drive 
 
 LIFECYCLE step. `script.py` does every filesystem and network action; you ask, confirm and report. Never copy, write or delete vault files yourself. Never ask for, echo or store a token: provider credentials live in the keychain, outside the vault, and chat never carries them.
 
+Locate the installed directory containing this SKILL.md and script.py using the assistant-provided skill location or plugin manifest. Set GILBERTO_BACKUP_SKILL_DIR to that absolute directory; stop if it cannot be located. On macOS, Linux and WSL:
+
 ```bash
-python3 "$(dirname "$0")/script.py" <command> [options]   # stdout JSON; exit 1 = {errors:[{code}]}
+python3 "$GILBERTO_BACKUP_SKILL_DIR/script.py" <command> [options]
 ```
+
+On Windows PowerShell, set `$env:GILBERTO_BACKUP_SKILL_DIR` to the same installed directory and run `python "$env:GILBERTO_BACKUP_SKILL_DIR/script.py" <command> [options]` (or `py -3` when appropriate). Pass paths with spaces as quoted arguments. Output is JSON; exit 1 reports an error.
 
 Format: `gilberto-backup/<vault-id>/objects/<sha256>` + `snapshots/<UTC>.json`. Only new content uploads; the snapshot manifest (path, size, sha256) is written **last**, so an interrupted or failed run leaves the previous snapshot latest. Nothing is ever deleted at the destination. No encryption is added: the provider's applies (Internxt is end-to-end), so say so when the owner asks.
 
@@ -38,6 +42,8 @@ All user vault data, including `_ingest/`. Excluded and always reported: caches,
 2. Ask: "Restore snapshot `<name>` into `<target>`?" Only on an explicit yes run the same command with the previewed `--snapshot <name> --plan-token <token> --confirm` using both values from the preview; if `RESTORE_PLAN_CHANGED` is reported, obtain and show a fresh preview.
 3. Apply stages every object and verifies its hash first; any mismatch aborts with nothing written. Overwritten files are copied to `_pre-restore/<UTC>/`; local-only files stay; nothing is deleted. Report `restored`, `overwritten`, `pre_restore`, `local_only`.
 
+If preview or apply reports `RESTORE_RECOVERY_REQUIRED`, explain that recovering may change the vault; ask for explicit confirmation before `recover --into <vault path> --confirm`. Then obtain and show a fresh restore preview. If recovery reports `RESTORE_RECOVERY_CONFLICT`, preserve the named file by moving it outside the vault, leave the journal and recovery key untouched, and retry recovery on the same machine and account. Never silently remove a conflicting file.
+
 Refused: a target that is neither a vault nor empty (`RESTORE_TARGET_REFUSED`), unsafe or symlinked paths (`UNSAFE_PATH`), corrupt snapshots (`INVALID_SNAPSHOT`). Several vaults at one destination → `VAULT_ID_REQUIRED`: ask which, pass `--vault-id`.
 
 ### On a new machine (no vault)
@@ -45,7 +51,7 @@ Refused: a target that is neither a vault nor empty (`RESTORE_TARGET_REFUSED`), 
 Reached from `/gilberto` setup. Bootstrap first (`gilberto install`, via the `gilberto` skill), then restore over it with one confirmation:
 
 ```bash
-python3 script.py restore --kind <kind> --target <folder|profile> --into <vault path> [--vault-id <id>]
+python3 "$GILBERTO_BACKUP_SKILL_DIR/script.py" restore --kind <kind> --target <folder|profile> --into <vault path> [--vault-id <id>]
 ```
 
 Show the preview, ask once, rerun with `--snapshot <name> --plan-token <token> --confirm` using the preview values. Then offer, never run unasked: `utility-secrets-import` for credentials (they are not in the backup), re-installing skills with the assistant plugin command, and `configure` + `schedule` for this machine.

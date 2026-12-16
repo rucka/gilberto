@@ -207,9 +207,9 @@ def test_failed_apply_rolls_back_to_the_exact_prior_state(src, dest, snap, tmp_p
     e = code(lambda: backup.apply_restore(dest, VID, snap, target, now=T1))
     monkeypatch.undo()
     assert e.code == "RESTORE_FAILED" and len(calls) >= 3
-    after = {k: v for k, v in tree(target).items() if not k.startswith("_pre-restore") and k != backup.LOCK_NAME}
+    after = {k: v for k, v in tree(target).items() if not k.startswith("_pre-restore") and k != backup.LOCK_NAME and k != os.path.basename(backup._journal_path(target))}
     assert after == {k: v for k, v in before.items() if k != backup.LOCK_NAME}
-    assert not [n for n in os.listdir(target) if n.startswith(backup.STAGING)]
+    assert not [n for n in os.listdir(target) if n.startswith(backup.STAGING) and n != os.path.basename(backup._journal_path(target))]
     assert not os.path.exists(os.path.join(target, "_ingest"))  # directories created for new files are removed too
 
 

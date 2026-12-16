@@ -83,6 +83,4 @@ Nuovo computer: esegui il setup di `/gilberto`, scegli il ripristino, indica la 
 - **`UNSAFE_PATH`**, **`INVALID_SNAPSHOT`**: percorso non sicuro o snapshot corrotto; non viene scritto nulla.
 - **`VAULT_ID_REQUIRED`**: più vault sulla destinazione; passa `--vault-id`.
 
-Dopo un ripristino interrotto, il tentativo successivo controlla un registro locale. In caso di conflitto con un file nuovo o modificato, si ferma con `RESTORE_RECOVERY_CONFLICT` e preserva il file: risolvi il conflitto prima di riprovare. La durabilità dopo un’interruzione di corrente su Windows e la protezione da modifiche concorrenti ai percorsi non sono verificate.
-
-Per `RESTORE_RECOVERY_CONFLICT`, sposta il file indicato in un luogo sicuro fuori dal vault, conservandone il contenuto. Non modificare né eliminare il registro di recupero o la chiave in `~/.gilberto/restore-keys`. Riprova il ripristino sullo stesso computer e account; poi confronta il file conservato. È necessario un intervento manuale.
+Dopo un’interruzione, anteprima e ripristino si fermano con `RESTORE_RECOVERY_REQUIRED`. Conferma il recupero con `recover --into <percorso vault> --confirm` tramite la skill installata, poi richiedi una nuova anteprima. Con `RESTORE_RECOVERY_CONFLICT`, sposta il file indicato in un luogo sicuro fuori dal vault, conserva il contenuto e riprova il recupero sullo stesso computer e account. Non modificare o eliminare il registro o la chiave in `~/.gilberto/restore-keys`. Durabilità su Windows dopo perdita di corrente e modifiche concorrenti ai percorsi non sono completamente verificate.
