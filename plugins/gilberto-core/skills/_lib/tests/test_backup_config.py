@@ -75,3 +75,13 @@ def test_pick_without_destinations(root):
 
 def test_load_missing_is_empty(root):
     assert bc.load(root) == {"vault_id": None, "cadence": None, "destinations": []}
+
+
+def test_provider_target_may_carry_a_backup_folder(root):
+    bc.add(root, {"name": "d", "kind": "dropbox", "target": "work/team-a"})
+    assert bc.load(root)["destinations"][0]["target"] == "work/team-a"
+
+
+@pytest.mark.parametrize("target", ["work/../x", "work//x", "work/", "/work", "work/a/b", "work/UP", "work/.."])
+def test_provider_target_folder_must_be_one_slug(root, target):
+    assert code(lambda: bc.add(root, {"name": "d", "kind": "dropbox", "target": target})).code == "INVALID_DESTINATION"

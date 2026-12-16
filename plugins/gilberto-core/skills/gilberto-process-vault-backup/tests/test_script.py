@@ -321,3 +321,23 @@ def test_newest_installed_connector_version_wins(tmp_path, order):
         (d / "transport.py").write_text(f"def make(profile, env):\n    return '{v}'\n")
     t = script.transport_for({"kind": "dropbox", "target": "work", "name": "d"}, {"GILBERTO_CONNECTORS_DIR": str(tmp_path), "HOME": str(tmp_path)})
     assert t == "1.10.0"
+
+
+def test_provider_folder_is_stored_and_reaches_the_connector(cli, vault, tmp_path):
+    plug = tmp_path / "connector-dropbox" / "skills" / "utility-dropbox-backup"
+    plug.mkdir(parents=True)
+    (plug / "transport.py").write_text(
+        "import os\nclass T:\n    def __init__(self, p, f):\n        self.p, self.f = p, f\n"
+        "    def put(self, k, d):\n        open(os.path.join(os.environ['PROBE_OUT']), 'w').write(f'{self.p}|{self.f}')\n"
+        "    def get(self, k):\n        return b'gilberto-backup-probe'\n"
+        "def make(profile, env, folder=None):\n    return T(profile, folder)\n"
+    )
+    env = {"GILBERTO_CONNECTORS_DIR": str(tmp_path), "PROBE_OUT": str(tmp_path / "out.txt")}
+    os.environ["PROBE_OUT"] = env["PROBE_OUT"]
+    try:
+        code, out = cli("configure", "--kind", "dropbox", "--target", "work", "--folder", "team-a", env=env)
+    finally:
+        del os.environ["PROBE_OUT"]
+    assert code == 0, out
+    assert open(env["PROBE_OUT"]).read() == "work|team-a"
+    assert backup_config.load(vault)["destinations"][0]["target"] == "work/team-a"
