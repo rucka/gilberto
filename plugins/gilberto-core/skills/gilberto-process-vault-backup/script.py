@@ -226,7 +226,7 @@ def _schedule(args, env):
     missing = [d["name"] for d in dests if d["kind"] in backup_config.CLOUD and not d["auto_write"]]
     if missing:
         raise MechanicError("AUTO_WRITE_REQUIRED", destinations=missing, reason="scheduled cloud writes need the owner's opt-in: auto_write: [backup]; rerun with --opt-in <name>")
-    job = backup_schedule.install(env, backup_schedule.command(__file__, root), hour, minute)
+    job = backup_schedule.install(env, backup_schedule.command(__file__, root, env), hour, minute)
     cfg["cadence"] = f"daily {hour:02d}:{minute:02d}"
     backup_config.save(root, cfg)
     return [backup_config.REL], [], {"job": job}

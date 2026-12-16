@@ -34,9 +34,9 @@ def test_parse_time():
         assert e.value.code == "INVALID_TIME"
 
 
-def test_command_runs_the_script_without_an_assistant():
-    argv = bs.command("script.py", "/v")
-    assert argv[1].endswith("script.py") and os.path.isabs(argv[1]) and argv[2:] == ["run", "--root", "/v", "--unattended"]
+def test_command_runs_the_script_without_an_assistant(env):
+    argv = bs.command("script.py", "/v", env)
+    assert argv[1].endswith("backup-launcher.py") and os.path.isabs(argv[2]) and argv[3:] == ["run", "--root", "/v", "--unattended"]
     assert "claude" not in " ".join(argv)
 
 

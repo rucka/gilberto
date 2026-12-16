@@ -25,12 +25,17 @@ def parse_time(value):
     return int(m[1]), int(m[2])
 
 
-def command(script, root):
-    return [sys.executable, os.path.abspath(script), "run", "--root", root, "--unattended"]
-
-
 def _home(env):
     return env.get("HOME", os.path.expanduser("~"))
+
+
+def command(script, root, env):
+    """Job argv through a stable launcher in ~/.gilberto: it finds the newest installed script, so a plugin update never breaks the job."""
+    launcher = os.path.join(_home(env), ".gilberto", "backup-launcher.py")
+    os.makedirs(os.path.dirname(launcher), exist_ok=True)
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "backup_launcher.py"), encoding="utf-8") as f:
+        atomic_write(launcher, f.read())
+    return [sys.executable, launcher, os.path.abspath(script), "run", "--root", root, "--unattended"]
 
 
 def _plist(env):
@@ -47,7 +52,9 @@ def _write(path, text, encoding="utf-8"):
 
 
 def _unit_quote(argv):
-    return " ".join('"' + a.replace("\\", "\\\\").replace('"', '\\"') + '"' for a in argv)
+    """systemd ExecStart words: quoted, with `\\`, `"`, `%` (specifier) and `$` (variable) escaped."""
+    esc = lambda a: a.replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%").replace("$", "$$")
+    return " ".join(f'"{esc(a)}"' for a in argv)
 
 
 def _xml(argv, h, m):
@@ -94,7 +101,7 @@ def install(env, argv, hour, minute):
             _write(os.path.join(d, f"{LABEL}.service"), f"{own}[Unit]\nDescription=Gilberto vault backup\n\n[Service]\nType=oneshot\nExecStart={_unit_quote(argv)}\n")
             _write(os.path.join(d, f"{LABEL}.timer"), f"{own}[Unit]\nDescription=Gilberto vault backup schedule\n\n[Timer]\nOnCalendar=*-*-* {hour:02d}:{minute:02d}:00\nPersistent=true\n\n[Install]\nWantedBy=timers.target\n")
             return {**systemd.activate(env, LABEL), "backend": "systemd", "time": time}
-        line = f"{minute} {hour} * * * {shlex.join(argv)}\n"
+        line = f"{minute} {hour} * * * {shlex.join(argv).replace('%', chr(92) + '%')}\n"
         _write(cron.fragment_path(env, LABEL), f"# BEGIN gilberto {LABEL}\n{line}# END gilberto {LABEL}\n")
         return {**cron.activate(env, LABEL), "backend": "cron", "time": time}
     raise MechanicError("UNSUPPORTED_PLATFORM", platform=sys.platform)
