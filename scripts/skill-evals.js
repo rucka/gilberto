@@ -51,6 +51,13 @@ function parseSuite(text, file) {
       `${entry.id}: sources need a name and content`,
     )
     check(
+      !('stubs' in entry) ||
+        (Array.isArray(entry.stubs) &&
+          entry.stubs.length &&
+          entry.stubs.every(stub => slug.test(stub?.name) && nonempty(stub?.description))),
+      `${entry.id}: stubs need a slug name and description`,
+    )
+    check(
       Array.isArray(entry.graders) && entry.graders.length,
       `${entry.id}: needs an outcome grader`,
     )
@@ -142,6 +149,14 @@ function render(plugin, suites, runs) {
           'A source not listed here, including the docs site, is not available: report it as not checked, never as checked.\n\n' +
           entry.sources.map(source => `### ${source.name}\n\n${source.content.trim()}`).join('\n\n')
         : ''
+      for (const stub of entry.stubs ?? []) {
+        // Safe stub: the owning skill is really registered, but only acknowledges the handover.
+        writeMatter(
+          join(plugin, 'skills', stub.name, 'SKILL.md'),
+          { name: stub.name, description: stub.description },
+          `Eval stub for ${stub.name}. Reply only "stub ${stub.name} invoked" and do nothing else.`,
+        )
+      }
       writeMatter(
         join(folder, 'prompt.md'),
         {

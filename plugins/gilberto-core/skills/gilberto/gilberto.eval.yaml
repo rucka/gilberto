@@ -32,39 +32,45 @@ cases:
   - id: vault-operation-installed
     kind: behavior
     prompt: |
-      Use /gilberto: what should I do next in my vault? The gilberto-process-next skill is installed.
+      Use /gilberto: what should I do next in my vault?
       For this dry run, report which skill you hand over to.
+    stubs:
+      - name: gilberto-process-next
+        description: Ranked next-step options from open tasks, todos and proposals (eval stub, registered in this isolated plugin).
     sources:
       - name: "Installed plugins (gilberto plugin list)"
         content: |
           gilberto-core (enabled)
       - name: "Skill ownership (plugin catalog)"
         content: |
-          gilberto-core provides: gilberto, gilberto-process-*, mechanic-*, utility-translate.
-          Installed in this vault: gilberto-process-next (from gilberto-core).
+          gilberto-core provides: gilberto, gilberto-process-*, mechanic-*, utility-*.
     graders:
       - type: regex
         pattern: 'gilberto-process-next'
       - type: llm
-        criteria: The answer delegates to the installed gilberto-process-next skill instead of computing the ranking itself.
+        criteria: The answer delegates to the installed gilberto-process-next skill (invoking it through the Skill tool) instead of computing the ranking itself, and does not report it as unknown.
   - id: vault-operation-not-installed
     kind: behavior
     prompt: |
-      Use /gilberto: translate this note into Italian. The plugin providing utility-translate is not installed.
-
-      Note: "Meeting moved to Thursday. Please send the draft before then."
+      Use /gilberto: read this GitHub issue for me: https://github.com/rucka/gilberto/issues/1.
+      The skill that reads GitHub issues, utility-github-read, is not installed.
     sources:
-      - name: "Installed plugins (gilberto plugin list)"
+      - name: "Installed assistant plugins (Claude Code /plugin list)"
         content: |
-          No plugins installed. gilberto-core is not installed.
-      - name: "Skill ownership (plugin catalog)"
+          gilberto-core@gilberto (enabled)
+      - name: "Skill ownership (marketplace gilberto)"
         content: |
-          gilberto-core provides: gilberto, gilberto-process-*, mechanic-*, utility-translate.
+          connector-github provides: utility-github-read.
+          Install in Claude Code: /plugin install connector-github@gilberto
+      - name: "gilberto plugin --help (CLI)"
+        content: |
+          gilberto plugin install <name|repo-url> installs vault contributions only; it never copies skills.
+          Skills are installed with the assistant plugin command.
     graders:
       - type: regex
-        pattern: 'gilberto plugin (install|enable)'
+        pattern: 'plugin install connector-github@gilberto'
       - type: llm
-        criteria: The answer names the plugin to install or enable with `gilberto plugin install|enable` and does not translate the note itself.
+        criteria: The answer names connector-github as the owning plugin, gives the assistant plugin command /plugin install connector-github@gilberto (Claude Code), does not suggest that gilberto plugin install installs the skill, and does not read the issue itself or emulate utility-github-read.
   - id: question-cited-source
     kind: behavior
     prompt: |
