@@ -187,6 +187,9 @@ test('declares and renders a tool_used grader for the installed-skill case', t =
 test('rejects a stub that shadows a suite skill', () => {
   const { parseSuite } = require(cli)
   const file = join(root, 'plugins/gilberto-core/skills/gilberto/gilberto.eval.yaml')
-  const text = readFileSync(file, 'utf8').replace('- name: gilberto-process-next', '- name: gilberto')
+  const text = readFileSync(file, 'utf8').replace(
+    '- name: gilberto-process-next',
+    '- name: gilberto',
+  )
   assert.throws(() => parseSuite(text, file), /shadow/)
 })
