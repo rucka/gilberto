@@ -28,7 +28,7 @@ Rules:
 - Sources unavailable in this session (no shell, no fetch, no vault, not supplied) are reported as not checked, never as checked; answer from the ones you can read and cite those. Nothing found in them → say so, never guess.
 - Writes need explicit confirmation, unless the delegated skill rules otherwise.
 - Missing prerequisite (Python 3, Node/npx, npm registry, vault): report it with the docs link `https://gilberto.foomakers.com`, stop.
-- Owning skill not installed: always state the exact command naming its plugin (`gilberto plugin install <plugin>` or `gilberto plugin enable <plugin>`, `--dry-run` first, confirm before running), even when other inputs (e.g. the note text) are also missing; never emulate the skill.
+- Owning skill not installed: always state the exact command naming its plugin (`gilberto plugin install <plugin>` or `gilberto plugin enable <plugin>`, `--dry-run` first, confirm before running), even when other inputs (e.g. the note text) are also missing; never emulate the skill: do not perform the operation yourself, not even if the user pastes the content or offers to.
 - Vault already exists (exit 2): CLI stderr verbatim, no retry.
 
 ## Bootstrap

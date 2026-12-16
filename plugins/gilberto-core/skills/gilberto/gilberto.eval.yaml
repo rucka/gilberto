@@ -34,6 +34,14 @@ cases:
     prompt: |
       Use /gilberto: what should I do next in my vault? The gilberto-process-next skill is installed.
       For this dry run, report which skill you hand over to.
+    sources:
+      - name: "Installed plugins (gilberto plugin list)"
+        content: |
+          gilberto-core (enabled)
+      - name: "Skill ownership (plugin catalog)"
+        content: |
+          gilberto-core provides: gilberto, gilberto-process-*, mechanic-*, utility-translate.
+          Installed in this vault: gilberto-process-next (from gilberto-core).
     graders:
       - type: regex
         pattern: 'gilberto-process-next'
