@@ -325,9 +325,6 @@ def test_recovery_after_process_dies_during_apply(src, dest, snap):
         os._exit(1)
     _, status = os.waitpid(pid, 0)
     assert os.waitstatus_to_exitcode(status) == 73
-    assert code(lambda: backup.recover_restore(src)).code == 'RESTORE_RECOVERY_CONFLICT'
-    stage = next(n for n in os.listdir(src) if n.startswith(backup.STAGING) and os.path.isdir(os.path.join(src, n)))
-    os.rename(os.path.join(src, stage), os.path.join(os.path.dirname(src), 'preserved-stage'))
     backup.recover_restore(src)
     assert read(src, 'notes/a.md') == b'original'
 
@@ -677,16 +674,17 @@ def test_recovery_preserves_unrelated_staging(src):
     write(src, backup.STAGING + 'owned/a', 'owned')
     write(src, backup.STAGING + 'other/user.txt', 'user')
     backup._write_journal(src, [], stage=backup.STAGING + 'owned')
-    assert code(lambda: backup.recover_restore(src)).code == 'RESTORE_RECOVERY_CONFLICT'
+    backup.recover_restore(src)
     assert read(src, backup.STAGING + 'other/user.txt') == b'user'
-    assert read(src, backup.STAGING + 'owned/a') == b'owned'
+    assert [v for k, v in tree(src).items() if k.startswith(backup.PRE_RESTORE + '/') and k.endswith('staging/a')] == [b'owned']
 
 
-def test_recovery_preserves_identical_new_user_file(src):
+def test_recovery_quarantines_identical_new_file(src):
     write(src, 'notes/new.md', 'same')
     backup._write_journal(src, [{'path': 'notes/new.md', 'saved': None, 'applied_sha256': backup.sha256(b'same')}])
-    assert code(lambda: backup.recover_restore(src)).code == 'RESTORE_RECOVERY_CONFLICT'
-    assert read(src, 'notes/new.md') == b'same'
+    backup.recover_restore(src)
+    assert not os.path.exists(os.path.join(src, 'notes/new.md'))
+    assert [v for k, v in tree(src).items() if k.endswith('restored/notes/new.md')] == [b'same']
 
 
 def test_recovery_refuses_replaced_staging_directory(src):
@@ -705,9 +703,9 @@ def test_recovery_preserves_user_files_added_to_original_staging(src):
     write(src, name + '/original', 'ours')
     backup._write_journal(src, [], stage=name)
     write(src, name + '/user', 'preserve')
-    assert code(lambda: backup.recover_restore(src)).code == 'RESTORE_RECOVERY_CONFLICT'
-    assert read(src, name + '/user') == b'preserve'
-    assert os.path.exists(backup._journal_path(src))
+    backup.recover_restore(src)
+    assert sorted(v for k, v in tree(src).items() if '/staging/' in k) == [b'ours', b'preserve']
+    assert not os.path.exists(os.path.join(src, name))
 
 
 def _crash_after(dest, snap, target, count):
@@ -742,6 +740,7 @@ def test_f25_fresh_target_crash_recovers_in_one_run_without_deleting(src, dest, 
 @pytest.mark.skipif(not hasattr(os, 'fork'), reason='requires POSIX fork')
 def test_f30_recovery_keeps_preexisting_empty_user_directories(src, dest, snap, tmp_path):
     target = str(tmp_path / 'vault')
+    write(target, 'anatomy/anatomy.md', 'types')
     os.makedirs(os.path.join(target, 'notes', 'drafts'))
     _crash_after(dest, snap, target, 1)
     backup.recover_restore(target)

@@ -787,11 +787,11 @@ def _recover_locked(target):
             st = os.stat(stage_path, follow_symlinks=False)
             if [st.st_dev, st.st_ino] != journal.get("stage_identity") or not st.st_ino:
                 raise MechanicError("RESTORE_RECOVERY_CONFLICT", path=stage_path, reason="staging directory identity changed; preserve it and resolve manually")
-            if not os.path.isdir(stage_path) or os.listdir(stage_path):
-                raise MechanicError("RESTORE_RECOVERY_CONFLICT", path=stage_path, reason="preserve staging contents outside the vault and retry recovery")
+            if not os.path.isdir(stage_path):
+                raise MechanicError("RESTORE_RECOVERY_CONFLICT", path=stage_path, reason="staging path is not a directory; preserve it and resolve manually")
     elif any(n.startswith(STAGING) and os.path.isdir(os.path.join(target, n)) for n in os.listdir(target)):
         raise MechanicError("RESTORE_RECOVERY_CONFLICT", path=target, reason="legacy journal has no authenticated staging directory; preserve it and resolve manually")
-    done = []
+    done, quarantine = [], []
     for item in entries:
         rel = safe_rel(item["path"])
         dest = _dest(target, rel)
@@ -805,25 +805,42 @@ def _recover_locked(target):
                 if sha256(f.read()) != item.get("saved_sha256"):
                     raise MechanicError("HASH_MISMATCH", path=rel, reason="pre-restore copy corrupted")
         if saved is None and os.path.lexists(dest):
-            raise MechanicError("RESTORE_RECOVERY_CONFLICT", path=dest, reason="preserve this file outside the vault, then retry confirmed recovery")
+            if os.path.islink(dest) or not os.path.isfile(dest) or not item.get("applied_sha256") or sha256(_secure_read(dest)) != item["applied_sha256"]:
+                raise MechanicError("RESTORE_RECOVERY_CONFLICT", path=dest, reason="preserve this file outside the vault, then retry confirmed recovery")
+            quarantine.append((dest, rel))
         if saved is not None and os.path.exists(dest) and item.get("applied_sha256"):
             with open(dest, "rb") as current:
                 current_hash = sha256(current.read())
             if current_hash not in (item["saved_sha256"], item["applied_sha256"]):
                 raise MechanicError("RESTORE_RECOVERY_CONFLICT", path=dest, reason="move this edited file safely outside the vault, preserve its contents, then retry confirmed recovery on the same machine and account")
         done.append((dest, saved, item.get("saved_sha256")))
-    _rollback(done, [])
-    for dest, saved, _ in done:
-        if saved is None:
-            parent = os.path.dirname(dest)
-            while os.path.abspath(parent) != os.path.abspath(target):
-                try:
-                    os.rmdir(parent)
-                except OSError:
-                    break
-                parent = os.path.dirname(parent)
+    leftovers = []
     if stage is not None and os.path.isdir(stage_path):
-        os.rmdir(stage_path)
+        for base, dirs, names in os.walk(stage_path):
+            for n in names + [d for d in dirs if os.path.islink(os.path.join(base, d))]:
+                p = os.path.join(base, n)
+                if os.path.islink(p) or not os.path.isfile(p):
+                    raise MechanicError("RESTORE_RECOVERY_CONFLICT", path=p, reason="unexpected staging entry; preserve it outside the vault and retry recovery")
+                leftovers.append((p, "staging/" + os.path.relpath(p, stage_path).replace(os.sep, "/")))
+    if quarantine or leftovers:
+        ts = datetime.datetime.now(datetime.timezone.utc).strftime(SNAPSHOT_FMT)
+        aside = os.path.join(target, *_aside_dir(target, ts).split("/"))
+        for p, rel in [(d, "restored/" + r) for d, r in quarantine] + leftovers:
+            parts = rel.split("/")
+            _mkdirs(aside, parts[:-1], [])
+            out = os.path.join(aside, *parts)
+            if os.name == "nt":
+                os.replace(p, out)
+            else:
+                _replace_posix(p, out, None, True)
+    _rollback(done, [])
+    mkdirs = sorted({d for item in entries for d in item.get("mkdirs", [])}, key=lambda d: -d.count("/"))
+    for rel in mkdirs:
+        with contextlib.suppress(OSError):
+            os.rmdir(_dest(target, rel + "/x").rsplit(os.sep, 1)[0])
+    if stage is not None and os.path.isdir(stage_path):
+        for base, dirs, _ in os.walk(stage_path, topdown=False):
+            os.rmdir(base)
     os.unlink(path)
     _sync_dir(target)
 
@@ -879,6 +896,15 @@ def apply_restore(transport, vault_id, name, target, now=None, expected_plan=Non
                             _rollback_copy_posix(saved, original, None)
                 overwritten = {f["path"] for f in plan["overwrite"]}
                 entries = [{"path": f["path"], "saved": f"{aside_rel}/{f['path']}" if f["path"] in overwritten else None, "applied_sha256": f["sha256"]} for f in incoming]
+                seen_dirs = set()
+                for entry in entries:
+                    parts = entry["path"].split("/")[:-1]
+                    entry["mkdirs"] = []
+                    for i in range(1, len(parts) + 1):
+                        rel = "/".join(parts[:i])
+                        if rel not in seen_dirs and not os.path.lexists(os.path.join(target, *parts[:i])):
+                            entry["mkdirs"].append(rel)
+                        seen_dirs.add(rel)
                 for entry in entries:
                     if entry["saved"]:
                         with open(os.path.join(target, *entry["saved"].split("/")), "rb") as saved_file:
