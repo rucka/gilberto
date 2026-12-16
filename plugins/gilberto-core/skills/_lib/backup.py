@@ -415,11 +415,18 @@ def _dest(target, rel):
     return _no_links(target, safe_rel(rel).split("/"))
 
 
+def _only_empty_dirs(path):
+    """True for a real directory tree holding no files, links or other entries."""
+    if os.path.islink(path) or not os.path.isdir(path):
+        return False
+    return all(_only_empty_dirs(os.path.join(path, n)) for n in os.listdir(path))
+
+
 def check_target(target, allowed_stage=None):
     """Restore target must be a vault, or empty/absent; anything else is refused."""
     if os.path.islink(target) or (os.path.exists(target) and not os.path.isdir(target)):
         raise MechanicError("RESTORE_TARGET_REFUSED", reason="target is not a plain directory")
-    if os.path.isdir(target) and not is_vault(target) and [n for n in os.listdir(target) if n != LOCK_NAME and n != allowed_stage]:
+    if os.path.isdir(target) and not is_vault(target) and [n for n in os.listdir(target) if n not in (LOCK_NAME, allowed_stage, PRE_RESTORE) and not _only_empty_dirs(os.path.join(target, n))]:
         raise MechanicError("RESTORE_TARGET_REFUSED", reason="target is not a vault and not empty")
 
 
@@ -894,15 +901,6 @@ def apply_restore(transport, vault_id, name, target, now=None, expected_plan=Non
                             _rollback_copy_posix(saved, original, None)
                 overwritten = {f["path"] for f in plan["overwrite"]}
                 entries = [{"path": f["path"], "saved": f"{aside_rel}/{f['path']}" if f["path"] in overwritten else None, "applied_sha256": f["sha256"]} for f in incoming]
-                seen_dirs = set()
-                for entry in entries:
-                    parts = entry["path"].split("/")[:-1]
-                    entry["mkdirs"] = []
-                    for i in range(1, len(parts) + 1):
-                        rel = "/".join(parts[:i])
-                        if rel not in seen_dirs and not os.path.lexists(os.path.join(target, *parts[:i])):
-                            entry["mkdirs"].append(rel)
-                        seen_dirs.add(rel)
                 for entry in entries:
                     if entry["saved"]:
                         with open(os.path.join(target, *entry["saved"].split("/")), "rb") as saved_file:
