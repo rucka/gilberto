@@ -2,6 +2,8 @@ import contextlib
 import datetime
 import fnmatch
 import hashlib
+import hmac
+import stat
 import json
 import os
 import re
@@ -456,6 +458,7 @@ def _mkdirs(base, parts, made):
             raise MechanicError("UNSAFE_PATH", input="/".join(parts), reason="symlink")
         if not os.path.isdir(cur):
             os.mkdir(cur)
+            _sync_dir(os.path.dirname(cur))
             made.append(cur)
 
 
@@ -467,25 +470,317 @@ def _aside_dir(target, ts):
         i += 1
         name = f"{ts}-{i}"
     os.mkdir(os.path.join(target, PRE_RESTORE, name))
+    _sync_dir(os.path.join(target, PRE_RESTORE))
     return f"{PRE_RESTORE}/{name}"
 
 
+def _secure_unlink(path):
+    """Unlink under opened no-follow directories on POSIX; Windows uses path rechecks."""
+    parent, name = os.path.split(os.path.abspath(path))
+    if os.name == "nt":
+        _real_base(parent)
+        _no_links(parent, [name])
+        os.unlink(path)
+        return
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    fd = os.open(os.path.sep, flags)
+    try:
+        for part in parent.split(os.path.sep):
+            if not part:
+                continue
+            child = os.open(part, flags, dir_fd=fd)
+            os.close(fd)
+            fd = child
+        os.unlink(name, dir_fd=fd)
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _secure_dir(path):
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    fd = os.open(os.path.sep, flags)
+    try:
+        for part in os.path.abspath(path).split(os.path.sep):
+            if part:
+                child = os.open(part, flags, dir_fd=fd)
+                os.close(fd)
+                fd = child
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def _replace_posix(source, dest, expected=None):
+    source_fd = _secure_dir(os.path.dirname(source))
+    dest_fd = None
+    try:
+        dest_fd = _secure_dir(os.path.dirname(dest))
+        info = os.stat(os.path.basename(source), dir_fd=source_fd, follow_symlinks=False)
+        if not stat.S_ISREG(info.st_mode):
+            raise OSError("restore source is not a regular file")
+        os.replace(os.path.basename(source), os.path.basename(dest), src_dir_fd=source_fd, dst_dir_fd=dest_fd)
+        verified = os.open(os.path.basename(dest), os.O_RDONLY | os.O_NOFOLLOW, dir_fd=dest_fd)
+        with os.fdopen(verified, "rb") as check:
+            if expected is not None and sha256(check.read()) != expected:
+                raise OSError("staged file changed during apply")
+        os.fsync(dest_fd)
+        os.fsync(source_fd)
+        live_fd = _secure_dir(os.path.dirname(dest))
+        try:
+            live, opened = os.fstat(live_fd), os.fstat(dest_fd)
+            if (live.st_dev, live.st_ino) != (opened.st_dev, opened.st_ino):
+                raise OSError("restore parent changed during apply")
+        finally:
+            os.close(live_fd)
+    finally:
+        if dest_fd is not None:
+            os.close(dest_fd)
+        os.close(source_fd)
+
+
+def _rollback_copy_posix(dest, saved, expected):
+    dest_fd = _secure_dir(os.path.dirname(dest))
+    source_fd = None
+    tmp = ".restore-rollback-" + _rand.token_hex(8)
+    try:
+        source_fd = _secure_dir(os.path.dirname(saved))
+        fd = os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600, dir_fd=dest_fd)
+        try:
+            source = os.open(os.path.basename(saved), os.O_RDONLY | os.O_NOFOLLOW, dir_fd=source_fd)
+            with os.fdopen(source, "rb") as inp, os.fdopen(fd, "wb") as out:
+                info = os.fstat(inp.fileno())
+                shutil.copyfileobj(inp, out)
+                out.flush()
+                os.fchmod(out.fileno(), stat.S_IMODE(info.st_mode))
+                os.utime(out.fileno(), ns=(info.st_atime_ns, info.st_mtime_ns))
+                os.fsync(out.fileno())
+            check = os.open(tmp, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=dest_fd)
+            with os.fdopen(check, "rb") as f:
+                if expected is not None and sha256(f.read()) != expected:
+                    raise OSError("pre-restore copy changed during recovery")
+            os.replace(tmp, os.path.basename(dest), src_dir_fd=dest_fd, dst_dir_fd=dest_fd)
+            os.fsync(dest_fd)
+            live_fd = _secure_dir(os.path.dirname(dest))
+            try:
+                live, opened = os.fstat(live_fd), os.fstat(dest_fd)
+                if (live.st_dev, live.st_ino) != (opened.st_dev, opened.st_ino):
+                    raise OSError("restore parent changed during recovery")
+            finally:
+                os.close(live_fd)
+        finally:
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(tmp, dir_fd=dest_fd)
+    finally:
+        if source_fd is not None:
+            os.close(source_fd)
+        os.close(dest_fd)
+
+
 def _rollback(done, made):
-    """Undo an interrupted apply: overwritten files get their prior bytes back, new files and the dirs made for them go away."""
-    for dest, saved in reversed(done):
-        with contextlib.suppress(OSError):
-            if saved:
-                shutil.copy2(saved, dest)
-            else:
-                os.unlink(dest)
+    errors = []
+    for entry in reversed(done):
+        dest, saved = entry[:2]
+        expected = entry[2] if len(entry) > 2 else None
+        try:
+            if saved and os.name != "nt":
+                _rollback_copy_posix(dest, saved, expected)
+            elif saved:
+                _real_base(os.path.dirname(dest))
+                _no_links(os.path.dirname(dest), [os.path.basename(dest)])
+                tmp = dest + ".restore-rollback-" + _rand.token_hex(8)
+                fd = os.open(tmp, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_NOFOLLOW", 0), 0o600)
+                try:
+                    with os.fdopen(fd, "wb") as out, open(saved, "rb") as source:
+                        shutil.copyfileobj(source, out)
+                        out.flush()
+                        os.fsync(out.fileno())
+                    with open(tmp, "rb") as check:
+                        if expected is not None and sha256(check.read()) != expected:
+                            raise OSError("pre-restore copy changed during recovery")
+                    shutil.copystat(saved, tmp, follow_symlinks=False)
+                    _real_base(os.path.dirname(dest))
+                    _no_links(os.path.dirname(dest), [os.path.basename(dest)])
+                    os.replace(tmp, dest)
+                    _sync_dir(os.path.dirname(dest))
+                finally:
+                    with contextlib.suppress(FileNotFoundError):
+                        os.unlink(tmp)
+            elif os.path.lexists(dest):
+                _secure_unlink(dest)
+        except OSError as e:
+            errors.append(str(e))
+    if errors:
+        raise MechanicError("RESTORE_ROLLBACK_FAILED", reason="; ".join(errors))
     for d in reversed(made):
         with contextlib.suppress(OSError):
             os.rmdir(d)
 
 
+def _sync_dir(path):
+    if os.name == "nt":
+        return
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _journal_path(target):
+    return os.path.join(target, STAGING + "journal.json")
+
+
+def _secure_read(path, private=False):
+    if os.name == "nt":
+        if os.path.islink(path):
+            raise MechanicError("UNSAFE_PATH", input=path)
+        with open(path, "rb") as f:
+            return f.read()
+    directory = _secure_dir(os.path.dirname(path))
+    try:
+        fd = os.open(os.path.basename(path), os.O_RDONLY | os.O_NOFOLLOW, dir_fd=directory)
+        with os.fdopen(fd, "rb") as f:
+            info = os.fstat(f.fileno())
+            if not stat.S_ISREG(info.st_mode) or (private and (info.st_uid != os.getuid() or info.st_mode & 0o077)):
+                raise MechanicError("RESTORE_JOURNAL_INVALID", reason="unsafe recovery file")
+            return f.read()
+    finally:
+        os.close(directory)
+
+
+def _recovery_key(target, create):
+    home = os.path.expanduser("~")
+    directory = os.path.join(home, ".gilberto", "restore-keys")
+    try:
+        if os.path.commonpath([os.path.realpath(target), os.path.realpath(directory)]) == os.path.realpath(target):
+            raise MechanicError("RESTORE_JOURNAL_INVALID", reason="recovery key must be outside vault")
+    except ValueError:
+        pass
+    for component in (os.path.join(home, ".gilberto"), directory):
+        if os.path.lexists(component):
+            info = os.lstat(component)
+            if not stat.S_ISDIR(info.st_mode) or stat.S_ISLNK(info.st_mode):
+                raise MechanicError("UNSAFE_PATH", input=component)
+        else:
+            os.mkdir(component, 0o700)
+            _sync_dir(os.path.dirname(component))
+    if os.name != "nt":
+        parent_info = os.stat(os.path.dirname(directory), follow_symlinks=False)
+        if parent_info.st_uid != os.getuid() or parent_info.st_mode & 0o022:
+            raise MechanicError("RESTORE_JOURNAL_INVALID", reason="recovery key parent is writable by other users")
+        info = os.stat(directory, follow_symlinks=False)
+        if info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise MechanicError("RESTORE_JOURNAL_INVALID", reason="recovery key directory is not private")
+    keyfile = os.path.join(directory, hashlib.sha256(os.path.abspath(target).encode()).hexdigest())
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    if create:
+        directory_fd = _secure_dir(directory) if os.name != "nt" else None
+        try:
+            try:
+                fd = os.open(os.path.basename(keyfile) if directory_fd is not None else keyfile, flags, 0o600, **({"dir_fd": directory_fd} if directory_fd is not None else {}))
+            except FileExistsError:
+                pass
+            else:
+                with os.fdopen(fd, "wb") as f:
+                    f.write(_rand.token_bytes(32))
+                    f.flush()
+                    os.fsync(f.fileno())
+                if directory_fd is not None:
+                    os.fsync(directory_fd)
+        finally:
+            if directory_fd is not None:
+                os.close(directory_fd)
+    if os.path.islink(keyfile):
+        raise MechanicError("UNSAFE_PATH", input=keyfile)
+    if os.name != "nt" and os.path.exists(keyfile):
+        info = os.stat(keyfile, follow_symlinks=False)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise MechanicError("RESTORE_JOURNAL_INVALID", reason="recovery key is not private")
+    try:
+        key = _secure_read(keyfile, private=True)
+    except OSError as e:
+        raise MechanicError("RESTORE_JOURNAL_INVALID", reason="missing recovery key") from e
+    if len(key) != 32:
+        raise MechanicError("RESTORE_JOURNAL_INVALID", reason="invalid recovery key")
+    return key
+
+
+def _write_journal(target, entries):
+    path = _journal_path(target)
+    key = _recovery_key(target, True)
+    payload = json.dumps(entries, sort_keys=True, separators=(",", ":"))
+    data = json.dumps({"entries": entries, "mac": hmac.new(key, payload.encode(), hashlib.sha256).hexdigest()})
+    tmp = path + "." + _rand.token_hex(8) + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+        _sync_dir(target)
+    finally:
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(tmp)
+
+
+def _recover_locked(target):
+    path = _journal_path(target)
+    if not os.path.lexists(path):
+        return
+    if os.path.islink(path):
+        raise MechanicError("UNSAFE_PATH", input=path)
+    try:
+        journal = json.loads(_secure_read(path).decode("utf-8"))
+        entries = journal["entries"]
+        payload = json.dumps(entries, sort_keys=True, separators=(",", ":"))
+        mac = hmac.new(_recovery_key(target, False), payload.encode(), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(mac, journal["mac"]):
+            raise ValueError("bad signature")
+    except (OSError, ValueError, TypeError, KeyError) as e:
+        raise MechanicError("RESTORE_JOURNAL_INVALID", reason="invalid journal") from e
+    done = []
+    for item in entries:
+        rel = safe_rel(item["path"])
+        dest = _dest(target, rel)
+        saved = item.get("saved")
+        if saved:
+            safe_rel(saved)
+            if not saved.startswith(PRE_RESTORE + "/"):
+                raise MechanicError("UNSAFE_PATH", input=saved)
+            saved = _dest(target, saved)
+            with open(saved, "rb") as f:
+                if sha256(f.read()) != item.get("saved_sha256"):
+                    raise MechanicError("HASH_MISMATCH", path=rel, reason="pre-restore copy corrupted")
+        if saved is None and os.path.lexists(dest):
+            raise MechanicError("RESTORE_RECOVERY_CONFLICT", path=rel, reason="new file exists; preserve it and resolve manually")
+        if saved is not None and os.path.exists(dest) and item.get("applied_sha256"):
+            with open(dest, "rb") as current:
+                current_hash = sha256(current.read())
+            if current_hash not in (item["saved_sha256"], item["applied_sha256"]):
+                raise MechanicError("RESTORE_RECOVERY_CONFLICT", path=rel, reason="file changed after interruption")
+        done.append((dest, saved, item.get("saved_sha256")))
+    _rollback(done, [])
+    os.unlink(path)
+    _sync_dir(target)
+
+
+def recover_restore(target):
+    with lock(target):
+        _recover_locked(target)
+
+
 def apply_restore(transport, vault_id, name, target, now=None):
-    """Stage + verify everything, copy overwritten files to `_pre-restore/<ts>/`, then apply atomically as a whole: any failure
-    rolls the vault back to its prior state. Never deletes; local-only files stay."""
+    """Stage and verify, then apply with a signed recovery journal and pre-restore copies.
+
+    Recovery runs on the next restore after process termination. POSIX files and
+    directories are fsynced; Windows power-loss durability is not verified.
+    Path rechecks reduce but do not eliminate concurrent symlink races.
+    """
+    if os.path.isdir(target) and os.path.exists(_journal_path(target)):
+        recover_restore(target)
     check_target(target)
     made = []
     if not os.path.isdir(target):
@@ -497,6 +792,7 @@ def apply_restore(transport, vault_id, name, target, now=None):
     done, aside_rel = [], None
     try:
         with lock(target):
+            _recover_locked(target)
             plan = plan_restore(transport, vault_id, name, target)
             stage = os.path.join(target, f"{STAGING}{ts}-{_rand.token_hex(3)}")
             incoming = plan["new"] + plan["overwrite"]
@@ -508,17 +804,44 @@ def apply_restore(transport, vault_id, name, target, now=None):
                     for f in plan["overwrite"]:
                         parts = f["path"].split("/")
                         _mkdirs(aside, parts[:-1], [])
-                        shutil.copy2(_dest(target, f["path"]), os.path.join(aside, *parts))
+                        saved = os.path.join(aside, *parts)
+                        original = _dest(target, f["path"])
+                        if os.name == "nt":
+                            shutil.copy2(original, saved)
+                        else:
+                            _rollback_copy_posix(saved, original, None)
                 overwritten = {f["path"] for f in plan["overwrite"]}
+                entries = [{"path": f["path"], "saved": f"{aside_rel}/{f['path']}" if f["path"] in overwritten else None, "applied_sha256": f["sha256"]} for f in incoming]
+                for entry in entries:
+                    if entry["saved"]:
+                        with open(os.path.join(target, *entry["saved"].split("/")), "rb") as saved_file:
+                            entry["saved_sha256"] = sha256(saved_file.read())
+                            os.fsync(saved_file.fileno())
+                        _sync_dir(os.path.dirname(saved_file.name))
+                _write_journal(target, entries)
                 for f in incoming:
                     parts = f["path"].split("/")
                     _mkdirs(target, parts[:-1], made)
                     dest = _dest(target, f["path"])
                     saved = os.path.join(aside, *parts) if f["path"] in overwritten else None
                     done.append((dest, saved))
-                    os.replace(os.path.join(stage, *parts), dest)
+                    source = os.path.join(stage, *parts)
+                    with open(source, "rb") as staged_file:
+                        os.fsync(staged_file.fileno())
+                    _real_base(os.path.dirname(dest))
+                    _dest(target, f["path"])
+                    if os.name == "nt":
+                        os.replace(source, dest)
+                        _sync_dir(os.path.dirname(dest))
+                    else:
+                        _replace_posix(source, dest, f["sha256"])
+                os.unlink(_journal_path(target))
+                _sync_dir(target)
             except BaseException as e:
                 _rollback(done, made)
+                if os.path.exists(_journal_path(target)):
+                    os.unlink(_journal_path(target))
+                    _sync_dir(target)
                 if isinstance(e, OSError):
                     raise MechanicError("RESTORE_FAILED", reason=e.strerror, pre_restore=aside_rel) from e
                 raise

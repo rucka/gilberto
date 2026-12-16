@@ -38,6 +38,12 @@ def code(fn):
     return e.value
 
 
+@pytest.fixture(autouse=True)
+def isolated_recovery_home(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+
+
 @pytest.fixture
 def src(tmp_path):
     root = str(tmp_path / "src")
@@ -188,7 +194,7 @@ def test_failed_apply_rolls_back_to_the_exact_prior_state(src, dest, snap, tmp_p
     write(target, "notes/a.md", "local edit")
     write(target, "local-only.md", "mine")
     before = {k: v for k, v in tree(target).items()}
-    real, calls = os.replace, []
+    real, calls = (backup._replace_posix if os.name != "nt" else os.replace), []
 
     def flaky(a, b, *x, **k):
         if str(b).startswith(target) and os.sep + "_pre-restore" + os.sep not in str(b):
@@ -197,7 +203,7 @@ def test_failed_apply_rolls_back_to_the_exact_prior_state(src, dest, snap, tmp_p
                 raise OSError(28, "No space left on device")
         return real(a, b, *x, **k)
 
-    monkeypatch.setattr(os, "replace", flaky)
+    monkeypatch.setattr(backup if os.name != "nt" else os, "_replace_posix" if os.name != "nt" else "replace", flaky)
     e = code(lambda: backup.apply_restore(dest, VID, snap, target, now=T1))
     monkeypatch.undo()
     assert e.code == "RESTORE_FAILED" and len(calls) >= 3
@@ -285,3 +291,270 @@ def test_walk_vault_excludes_what_restore_refuses(tmp_path):
     write(root, "notes/a.md", "a")
     files, excluded = backup.walk_vault(root)
     assert files == ["notes/a.md"] and [e["path"] for e in excluded] == ["GIT~1"]
+def test_recover_interrupted_restore_before_new_attempt(src, dest, snap, monkeypatch):
+    write(src, 'notes/a.md', 'original')
+    real_replace = os.replace
+    original_rollback = backup._rollback
+    def crash(stage, target):
+        if 'notes/a.md' in target and backup.STAGING in stage:
+            real_replace(stage, target)
+            raise KeyboardInterrupt()
+        return real_replace(stage, target)
+    monkeypatch.setattr(os, 'replace', crash)
+    monkeypatch.setattr(backup, '_rollback', lambda *args: (_ for _ in ()).throw(OSError('rollback failed')))
+    with pytest.raises(BaseException):
+        backup.apply_restore(dest, VID, snap, src, now=T1)
+    monkeypatch.setattr(os, "replace", real_replace)
+    monkeypatch.setattr(backup, "_rollback", original_rollback)
+    backup.recover_restore(src)
+    assert read(src, 'notes/a.md') == b'original'
+
+
+@pytest.mark.skipif(not hasattr(os, 'fork'), reason='requires POSIX fork')
+def test_recovery_after_process_dies_during_apply(src, dest, snap):
+    write(src, 'notes/a.md', 'original')
+    pid = os.fork()
+    if pid == 0:
+        real_replace = backup._replace_posix
+        def terminate(stage, target, *args):
+            real_replace(stage, target, *args)
+            if 'notes/a.md' in target and backup.STAGING in stage:
+                os._exit(73)
+        backup._replace_posix = terminate
+        backup.apply_restore(dest, VID, snap, src, now=T1)
+        os._exit(1)
+    _, status = os.waitpid(pid, 0)
+    assert os.waitstatus_to_exitcode(status) == 73
+    backup.recover_restore(src)
+    assert read(src, 'notes/a.md') == b'original'
+
+
+def test_recovery_rejects_journal_saved_file_outside_pre_restore(src):
+    import json
+    journal = backup._journal_path(src)
+    backup._write_journal(src, [{'path': 'notes/a.md', 'saved': 'notes/dup.md'}])
+    assert code(lambda: backup.recover_restore(src)).code == 'UNSAFE_PATH'
+    assert os.path.exists(journal)
+
+
+def test_recovery_refuses_symlinked_journal(src, tmp_path):
+    outside = tmp_path / 'outside.json'
+    outside.write_text('[]')
+    os.symlink(outside, backup._journal_path(src))
+    assert code(lambda: backup.recover_restore(src)).code == 'UNSAFE_PATH'
+
+
+def test_forged_journal_cannot_delete_existing_file(src):
+    import json
+    journal = backup._journal_path(src)
+    with open(journal, 'w') as f:
+        json.dump([{'path': 'notes/a.md', 'saved': None}], f)
+    with pytest.raises(MechanicError):
+        backup.recover_restore(src)
+    assert read(src, 'notes/a.md') == b'alpha'
+
+
+def test_recovery_rejects_corrupted_pre_restore_copy(src):
+    write(src, '_pre-restore/copy/notes/a.md', 'original')
+    backup._write_journal(src, [{'path': 'notes/a.md', 'saved': '_pre-restore/copy/notes/a.md', 'saved_sha256': backup.sha256(b'original')}])
+    write(src, '_pre-restore/copy/notes/a.md', 'corrupt')
+    before = read(src, 'notes/a.md')
+    with pytest.raises(MechanicError):
+        backup.recover_restore(src)
+    assert read(src, 'notes/a.md') == before
+    assert os.path.exists(backup._journal_path(src))
+
+
+def test_interrupted_rollback_keeps_destination_and_journal(src, monkeypatch):
+    write(src, '_pre-restore/copy/notes/a.md', 'original')
+    backup._write_journal(src, [{'path': 'notes/a.md', 'saved': '_pre-restore/copy/notes/a.md', 'saved_sha256': backup.sha256(b'original')}])
+    real_replace = os.replace
+    def fail(source, target, **kwargs):
+        if '.restore-rollback-' in source:
+            raise OSError('injected')
+        return real_replace(source, target, **kwargs)
+    monkeypatch.setattr(os, 'replace', fail)
+    assert code(lambda: backup.recover_restore(src)).code == 'RESTORE_ROLLBACK_FAILED'
+    assert read(src, 'notes/a.md') == b'alpha'
+    assert os.path.exists(backup._journal_path(src))
+    monkeypatch.setattr(os, 'replace', real_replace)
+    backup.recover_restore(src)
+    assert read(src, 'notes/a.md') == b'original'
+
+
+def test_copy_changed_between_verification_and_rollback_is_refused(src, monkeypatch):
+    write(src, '_pre-restore/copy/notes/a.md', 'original')
+    backup._write_journal(src, [{'path': 'notes/a.md', 'saved': '_pre-restore/copy/notes/a.md', 'saved_sha256': backup.sha256(b'original')}])
+    original_rollback = backup._rollback
+    def corrupt_before_copy(done, made):
+        write(src, '_pre-restore/copy/notes/a.md', 'changed')
+        return original_rollback(done, made)
+    monkeypatch.setattr(backup, '_rollback', corrupt_before_copy)
+    assert code(lambda: backup.recover_restore(src)).code == 'RESTORE_ROLLBACK_FAILED'
+    assert read(src, 'notes/a.md') == b'alpha'
+    assert os.path.exists(backup._journal_path(src))
+
+
+def test_restore_rechecks_parent_after_staging_before_replace(src, dest, snap, tmp_path, monkeypatch):
+    target = str(tmp_path / 'vault')
+    outside = tmp_path / 'outside'
+    outside.mkdir()
+    write(target, 'anatomy/anatomy.md', 'types')
+    write(target, 'notes/a.md', 'local')
+    real_fsync = os.fsync
+    changed = False
+    def swap(fd):
+        nonlocal changed
+        result = real_fsync(fd)
+        link = os.path.join(target, 'notes')
+        if not changed and os.path.exists(backup._journal_path(target)) and os.path.isdir(link) and not os.path.islink(link):
+            os.rename(link, link + '-original')
+            os.symlink(outside, link)
+            changed = True
+        return result
+    monkeypatch.setattr(os, 'fsync', swap)
+    with pytest.raises(MechanicError):
+        backup.apply_restore(dest, VID, snap, target, now=T1)
+    assert changed
+    assert list(outside.iterdir()) == []
+
+
+def test_recovery_refuses_to_delete_new_file_created_after_crash(src):
+    backup._write_journal(src, [{'path': 'notes/new.md', 'saved': None}])
+    write(src, 'notes/new.md', 'user data')
+    assert code(lambda: backup.recover_restore(src)).code == 'RESTORE_RECOVERY_CONFLICT'
+    assert read(src, 'notes/new.md') == b'user data'
+    assert os.path.exists(backup._journal_path(src))
+
+
+def test_recovery_preserves_edits_after_crash(src):
+    write(src, '_pre-restore/copy/notes/a.md', 'original')
+    backup._write_journal(src, [{'path': 'notes/a.md', 'saved': '_pre-restore/copy/notes/a.md', 'saved_sha256': backup.sha256(b'original'), 'applied_sha256': backup.sha256(b'restored')}])
+    write(src, 'notes/a.md', 'new user edit')
+    assert code(lambda: backup.recover_restore(src)).code == 'RESTORE_RECOVERY_CONFLICT'
+    assert read(src, 'notes/a.md') == b'new user edit'
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='POSIX dirfd test')
+def test_secure_unlink_refuses_symlinked_ancestor(tmp_path):
+    outside = tmp_path / 'outside'
+    outside.mkdir()
+    victim = outside / 'user.md'
+    victim.write_text('safe')
+    link = tmp_path / 'link'
+    link.symlink_to(outside, target_is_directory=True)
+    with pytest.raises(OSError):
+        backup._secure_unlink(str(link / 'user.md'))
+    assert victim.read_text() == 'safe'
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='POSIX permission test')
+def test_recovery_rejects_world_writable_key_directory(src, tmp_path):
+    key_dir = tmp_path / '.gilberto' / 'restore-keys'
+    key_dir.mkdir(parents=True, mode=0o700)
+    key_dir.chmod(0o777)
+    assert code(lambda: backup._write_journal(src, [])).code == 'RESTORE_JOURNAL_INVALID'
+    assert not os.path.exists(backup._journal_path(src))
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='POSIX dirfd test')
+def test_rollback_copy_cannot_escape_swapped_parent(src, tmp_path, monkeypatch):
+    write(src, '_pre-restore/copy/notes/a.md', 'original')
+    outside = tmp_path / 'outside'
+    outside.mkdir()
+    real_replace = os.replace
+    def swap(source, target, **kwargs):
+        if 'dst_dir_fd' in kwargs:
+            os.rename(os.path.join(src, 'notes'), os.path.join(src, 'notes-old'))
+            os.symlink(outside, os.path.join(src, 'notes'))
+        return real_replace(source, target, **kwargs)
+    monkeypatch.setattr(os, 'replace', swap)
+    with pytest.raises(OSError):
+        backup._rollback_copy_posix(os.path.join(src, 'notes/a.md'), os.path.join(src, '_pre-restore/copy/notes/a.md'), backup.sha256(b'original'))
+    assert list(outside.iterdir()) == []
+    assert read(src, 'notes-old/a.md') == b'original'
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='POSIX mode test')
+def test_rollback_preserves_saved_file_mode(src):
+    saved = os.path.join(src, '_pre-restore/copy/notes/a.md')
+    write(src, '_pre-restore/copy/notes/a.md', 'original')
+    os.chmod(saved, 0o751)
+    backup._write_journal(src, [{'path': 'notes/a.md', 'saved': '_pre-restore/copy/notes/a.md', 'saved_sha256': backup.sha256(b'original')}])
+    backup.recover_restore(src)
+    assert os.stat(os.path.join(src, 'notes/a.md')).st_mode & 0o777 == 0o751
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='POSIX permission test')
+def test_recovery_rejects_writable_key_parent(src, tmp_path):
+    parent = tmp_path / '.gilberto'
+    parent.mkdir(mode=0o700)
+    parent.chmod(0o777)
+    assert code(lambda: backup._write_journal(src, [])).code == 'RESTORE_JOURNAL_INVALID'
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='POSIX dirfd test')
+def test_apply_replace_cannot_escape_swapped_parent(src, tmp_path, monkeypatch):
+    write(src, '.gilberto-restore-staging-test/a.md', 'restored')
+    outside = tmp_path / 'outside'
+    outside.mkdir()
+    real_replace = os.replace
+    def swap(source, target, **kwargs):
+        if 'dst_dir_fd' in kwargs:
+            os.rename(os.path.join(src, 'notes'), os.path.join(src, 'notes-old'))
+            os.symlink(outside, os.path.join(src, 'notes'))
+        return real_replace(source, target, **kwargs)
+    monkeypatch.setattr(os, 'replace', swap)
+    with pytest.raises(OSError):
+        backup._replace_posix(os.path.join(src, '.gilberto-restore-staging-test/a.md'), os.path.join(src, 'notes/a.md'))
+    assert list(outside.iterdir()) == []
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='POSIX dirfd test')
+def test_apply_rejects_staging_bytes_changed_before_replace(src, tmp_path, monkeypatch):
+    write(src, '.gilberto-restore-staging-test/a.md', 'verified')
+    real_replace = os.replace
+    def corrupt(source, target, **kwargs):
+        if 'src_dir_fd' in kwargs:
+            fd = os.open(source, os.O_WRONLY | os.O_TRUNC, dir_fd=kwargs['src_dir_fd'])
+            os.write(fd, b'changed')
+            os.close(fd)
+        return real_replace(source, target, **kwargs)
+    monkeypatch.setattr(os, 'replace', corrupt)
+    with pytest.raises(OSError):
+        backup._replace_posix(os.path.join(src, '.gilberto-restore-staging-test/a.md'), os.path.join(src, 'notes/a.md'), backup.sha256(b'verified'))
+
+
+def test_recovery_refuses_symlinked_key(src, tmp_path):
+    backup._write_journal(src, [])
+    key_dir = tmp_path / '.gilberto' / 'restore-keys'
+    key = next(key_dir.iterdir())
+    key.unlink()
+    outside = tmp_path / 'outside-key'
+    outside.write_bytes(b'x' * 32)
+    key.symlink_to(outside)
+    assert code(lambda: backup.recover_restore(src)).code == 'UNSAFE_PATH'
+    assert os.path.exists(backup._journal_path(src))
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='POSIX no-follow test')
+def test_recovery_refuses_key_swapped_to_symlink_at_open(src, tmp_path, monkeypatch):
+    backup._write_journal(src, [])
+    key_dir = tmp_path / '.gilberto' / 'restore-keys'
+    key = next(key_dir.iterdir())
+    outside = tmp_path / 'outside-key'
+    outside.write_bytes(b'x' * 32)
+    real_open = os.open
+    swapped = False
+    def swap(path, flags, *args, **kwargs):
+        nonlocal swapped
+        if path == key.name and 'dir_fd' in kwargs:
+            key.unlink()
+            key.symlink_to(outside)
+            swapped = True
+        return real_open(path, flags, *args, **kwargs)
+    monkeypatch.setattr(os, 'open', swap)
+    with pytest.raises((MechanicError, OSError)):
+        backup.recover_restore(src)
+    assert swapped
+    assert os.path.exists(backup._journal_path(src))

@@ -80,3 +80,7 @@ Neuer Rechner: Führe das `/gilberto`-Setup aus, wähle die Wiederherstellung, g
 - **`RESTORE_TARGET_REFUSED`**: Das Ziel ist weder ein Vault noch leer. Wähle ein anderes `--into`.
 - **`UNSAFE_PATH`**, **`INVALID_SNAPSHOT`**: unsicherer Pfad oder beschädigter Snapshot; nichts wird geschrieben.
 - **`VAULT_ID_REQUIRED`**: Mehrere Vaults am Ziel; übergib `--vault-id`.
+
+Nach einer unterbrochenen Wiederherstellung prüft der nächste Versuch ein lokales Journal. Bei einem Konflikt mit einer neuen oder geänderten Datei stoppt er mit `RESTORE_RECOVERY_CONFLICT` und erhält die Datei; löse den Konflikt vor einem erneuten Versuch. Die Beständigkeit bei Stromausfall unter Windows und der Schutz vor gleichzeitigen Pfadänderungen sind nicht verifiziert.
+
+Verschiebe bei `RESTORE_RECOVERY_CONFLICT` die angegebene Datei an einen sicheren Ort außerhalb des Vaults und bewahre ihren Inhalt auf. Ändere oder lösche weder das Wiederherstellungsjournal noch den Schlüssel unter `~/.gilberto/restore-keys`. Wiederhole die Wiederherstellung auf demselben Rechner und Konto und vergleiche anschließend die gesicherte Datei. Ein manueller Eingriff ist erforderlich.

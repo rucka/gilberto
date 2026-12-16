@@ -79,3 +79,7 @@ New machine: run the `/gilberto` setup, choose restore, point it at the destinat
 - **`RESTORE_TARGET_REFUSED`**: the target is neither a vault nor empty. Pick another `--into`.
 - **`UNSAFE_PATH`**, **`INVALID_SNAPSHOT`**: unsafe path or corrupt snapshot; nothing is written.
 - **`VAULT_ID_REQUIRED`**: several vaults at the destination; pass `--vault-id`.
+
+After an interrupted restore, the next restore checks a local recovery journal. If a new or edited file conflicts, it stops with `RESTORE_RECOVERY_CONFLICT` and preserves the file; resolve the conflict before retrying. Power-loss durability on Windows and protection against concurrent path changes are not verified.
+
+For `RESTORE_RECOVERY_CONFLICT`, move the reported conflicting file to a safe location outside the vault, preserving its contents. Do not edit or delete the recovery journal or the key under `~/.gilberto/restore-keys`. Retry the restore on the same machine and account; compare the saved file afterward. This requires manual action.
