@@ -636,3 +636,34 @@ def test_restore_rejects_edit_during_staging(src, dest, snap, tmp_path, monkeypa
     monkeypatch.setattr(backup, '_stage', edit_during_stage)
     assert code(lambda: backup.apply_restore(dest, VID, snap, target, now=T1, expected_plan=token)).code == 'RESTORE_PLAN_CHANGED'
     assert read(target, 'notes/a.md') == b'new user edit'
+
+
+def test_recovery_removes_restored_new_file_staging_and_empty_dirs(src):
+    write(src, backup.STAGING + "x/notes/deep/n.md", "s")
+    write(src, "deep/dir/n.md", "restored")
+    backup._write_journal(src, [{"path": "deep/dir/n.md", "saved": None, "applied_sha256": backup.sha256(b"restored")}])
+    backup.recover_restore(src)
+    assert not os.path.exists(os.path.join(src, "deep"))
+    assert not os.path.exists(os.path.join(src, backup.STAGING + "x"))
+    assert not os.path.exists(backup._journal_path(src))
+
+
+def test_preview_after_recovery_is_not_refused_by_staging(src, dest, snap, tmp_path):
+    target = str(tmp_path / "vault")
+    write(target, backup.STAGING + "x/a", "s")
+    backup._write_journal(target, [])
+    backup.recover_restore(target)
+    backup.restore_plan_token(dest, VID, snap, target)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX symlink")
+def test_vault_under_symlinked_ancestor_is_typed_or_previewed(src, dest, snap, tmp_path):
+    real = tmp_path / "real"
+    real.mkdir()
+    (tmp_path / "link").symlink_to(real, target_is_directory=True)
+    target = str(tmp_path / "link" / "vault")
+    write(target, "anatomy/anatomy.md", "types")
+    try:
+        backup.restore_plan_token(dest, VID, snap, target)
+    except MechanicError as e:
+        assert e.code == "UNSAFE_PATH"
