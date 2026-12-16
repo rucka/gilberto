@@ -18,6 +18,7 @@ class Fake:
     def __init__(self):
         self.nodes, self.sessions, self.log = {}, {}, []
         self.fail = []
+        self.fail_body = b'{"error":{"errors":[{"reason":"backendError"}]}}'
         self.token_ok = True
         self.expire_first = False
         self.tokens = 0
@@ -64,15 +65,15 @@ def server(fake):
                 fake.tokens += 1
                 return self._json({"access_token": f"at{fake.tokens}"})
             if fake.fail:
-                return self._send(fake.fail.pop(0), b'{"error":{"errors":[{"reason":"backendError"}]}}')
+                return self._send(fake.fail.pop(0), fake.fail_body)
             auth = self.headers.get("Authorization", "")
             if not auth.startswith("Bearer at") or (fake.expire_first and auth == "Bearer at1"):
                 return self._send(401, b"{}")
             base = f"http://127.0.0.1:{self.server.server_address[1]}"
             if self.command == "GET" and u.path == "/drive/v3/files":
                 q = qs["q"]
-                parent = re.search(r"'([^']+)' in parents", q).group(1)
-                items = [(i, n) for i, n in fake.nodes.items() if n["parent"] == parent]
+                parents = re.findall(r"'([^']+)' in parents", q)
+                items = [(i, n) for i, n in fake.nodes.items() if n["parent"] in parents]
                 m = re.search(r"name = '((?:[^'\\]|\\.)*)'", q)
                 if m:
                     items = [(i, n) for i, n in items if n["name"] == m.group(1).replace("\\'", "'").replace("\\\\", "\\")]
@@ -81,7 +82,7 @@ def server(fake):
                 if "mimeType != " in q:
                     items = [(i, n) for i, n in items if n["mime"] != FOLDER]
                 start = int(qs.get("pageToken", 0))
-                page = items[start:start + fake.page_size] if "name = " not in q else items[:1]
+                page = items[start:start + fake.page_size] if "name = " not in q else items[: int(qs.get("pageSize", 1))]
                 out = {"files": [{"id": i, "name": n["name"], "mimeType": n["mime"]} for i, n in page]}
                 if start + fake.page_size < len(items) and "name = " not in q:
                     out["nextPageToken"] = str(start + fake.page_size)
@@ -249,3 +250,74 @@ def test_backup_engine_roundtrip_through_drive(mod, fake, tmp_path):
     out = tmp_path / "restored"
     backup.apply_restore(t, "vid", backup.latest(t, "vid"), str(out))
     assert (out / "_ingest" / "p.md").read_text() == "pending"
+
+
+def test_independent_folders_share_nothing_and_default_is_unchanged(mod, fake):
+    a = mod.DriveTransport("work", mod.ENV, sleep=lambda s: None, folder="team-a")
+    b = mod.DriveTransport("work", mod.ENV, sleep=lambda s: None, folder="team-b")
+    d = mod.DriveTransport("work", mod.ENV, sleep=lambda s: None)
+    a.put("v/objects/x", b"A")
+    b.put("v/objects/x", b"B")
+    d.put("v/objects/x", b"D")
+    roots = sorted(n["name"] for n in fake.nodes.values() if n["parent"] == "root")
+    assert roots == ["gilberto-backup", "team-a", "team-b"]
+    assert (a.get("v/objects/x"), b.get("v/objects/x"), d.get("v/objects/x")) == (b"A", b"B", b"D")
+    assert a.list("") == b.list("") == d.list("") == ["v/objects/x"]
+
+
+@pytest.mark.parametrize("folder", ["../x", "a/b", "", "UP per"])
+def test_folder_name_is_validated(mod, folder):
+    from _lib.connector import ConnectorError
+    from _lib.result import MechanicError
+
+    with pytest.raises((ConnectorError, MechanicError)):
+        mod.DriveTransport("work", mod.ENV, sleep=lambda s: None, folder=folder)
+
+
+def test_duplicate_folders_never_hide_snapshots(t, fake):
+    """Two same-named folders (an earlier racing client) must not make objects invisible to get/exists/list."""
+    r1 = fake.new("gilberto-backup", "root", FOLDER)
+    r2 = fake.new("gilberto-backup", "root", FOLDER)
+    for r, name in ((r1, "s1.json"), (r2, "s2.json")):
+        v = fake.new("v", r, FOLDER)
+        s = fake.new("snapshots", v, FOLDER)
+        fake.new(name, s, data=name.encode())
+    assert t.list("v/snapshots/") == ["v/snapshots/s1.json", "v/snapshots/s2.json"]
+    assert t.exists("v/snapshots/s1.json") and t.exists("v/snapshots/s2.json")
+    assert t.get("v/snapshots/s2.json") == b"s2.json"
+
+
+def test_folder_create_racing_another_client_converges_on_one_folder(mod, fake):
+    """A competitor creates the same folder between our find and our create: both must keep seeing each other's objects."""
+    a = mod.DriveTransport("work", mod.ENV, sleep=lambda s: None)
+    b = mod.DriveTransport("work", mod.ENV, sleep=lambda s: None)
+    real = a._find
+    state = {"armed": True}
+
+    def racing(name, parent, folder=None):
+        found = real(name, parent, folder)
+        if folder and found is None and state["armed"] and name == "gilberto-backup":
+            state["armed"] = False
+            b.put("v/objects/theirs", b"B")  # the competitor creates the tree first
+        return found
+
+    a._find = racing
+    a.put("v/objects/mine", b"A")
+    assert a.get("v/objects/theirs") == b"B" and b.get("v/objects/mine") == b"A"
+    assert a.list("v/objects/") == ["v/objects/mine", "v/objects/theirs"] == b.list("v/objects/")
+
+
+def test_find_is_not_limited_to_one_result_when_folders_are_duplicated(t, fake):
+    r = fake.new("gilberto-backup", "root", FOLDER)
+    fake.new("v", r, FOLDER)
+    fake.new("v", r, FOLDER)  # duplicate sibling, created later
+    fake.new("a.md", [i for i, n in fake.nodes.items() if n["name"] == "v"][-1], data=b"in-the-duplicate")
+    assert t.get("v/a.md") == b"in-the-duplicate"
+
+
+def test_storage_quota_exceeded_is_a_provider_error_not_auth(t, fake):
+    t._token()
+    fake.fail = [403] * 10
+    fake.fail_body = b'{"error":{"errors":[{"reason":"storageQuotaExceeded"}]}}'
+    e = err(lambda: t.put("v/a", b"x"))
+    assert e.code == "provider" and "storage" in e.as_dict()["reason"].lower()
