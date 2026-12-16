@@ -22,3 +22,22 @@ def test_documented_bootstrap_finds_script_from_arbitrary_directory(tmp_path):
     )
     assert result.returncode == 0, result.stderr
     assert "--target-path" in result.stdout
+
+
+def _routing_row(text, starts):
+    return next(line for line in text.splitlines() if line.startswith(f"| {starts}"))
+
+
+def test_no_vault_setup_row_offers_fresh_or_restore_before_bootstrap():
+    """AC7: with no vault, setup asks fresh vs restore; the routing row must not go straight to Bootstrap."""
+    skill_dir = Path(__file__).resolve().parents[1]
+    row = _routing_row((skill_dir / "SKILL.md").read_text(encoding="utf-8"), "Set up a vault, none exists").lower()
+    assert "restore" in row and "fresh" in row and "setup restore" in row
+
+
+def test_eval_covers_the_no_vault_choice():
+    """The no-vault eval must grade that the fresh-or-restore question is asked, not skip it."""
+    skill_dir = Path(__file__).resolve().parents[1]
+    text = (skill_dir / "gilberto.eval.yaml").read_text(encoding="utf-8")
+    block = text.split("- id: setup-no-vault", 1)[1].split("\n  - id:", 1)[0].lower()
+    assert "restore" in block and "fresh" in block

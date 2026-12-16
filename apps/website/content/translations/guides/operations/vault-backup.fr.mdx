@@ -1,0 +1,88 @@
+---
+title: "Sauvegarde du vault"
+description: "Sauvegardez le vault dans un dossier, Dropbox, Google Drive ou Internxt, planifiez-la et restaurez-la sur n’importe quelle machine."
+sourceRevision: 6a2d62b2c2b6
+---
+
+Prérequis — `gilberto-core`. Destinations cloud : `connector-dropbox`, `connector-google` ou `connector-internxt`.
+
+> **Sécurité.** La confirmation est requise par défaut. Les exécutions sans surveillance n’écrivent vers une destination cloud qu’après accord explicite (`--opt-in`, enregistré comme `auto_write: [backup]`). Les secrets restent toujours hors du vault.
+
+## Quand l’utiliser
+
+- Vous voulez une copie du vault hors de cette machine, ou un moyen de le récupérer sur une nouvelle.
+- Skill : `gilberto-process-vault-backup`. Demandez-le à l’assistant, ou lancez directement son `script.py`.
+
+Ce qui est sauvegardé : toutes les données utilisateur, y compris `_ingest/` et le contenu en attente. Toujours signalés, jamais passés sous silence : caches, `.git`, copies de pré-restauration, liens symboliques, verrou et état de la sauvegarde, fichiers sensibles (`_secrets/`, `.env`, `*.pem`, `*.key`). Chaque exécution liste `excluded` et `sensitive_excluded`. Les secrets du trousseau ne sont pas dans la sauvegarde : déplacez-les avec `utility-secrets-export`. La version 1 n’ajoute pas de chiffrement propre ; celui du fournisseur s’applique (Internxt est chiffré de bout en bout).
+
+## Exécution
+
+Ajoutez une destination (un test d’écriture est d’abord exécuté) :
+
+```bash
+python3 script.py configure --kind local --target <folder>
+python3 script.py configure --kind dropbox --target <profile> --name offsite
+```
+
+`--kind` vaut `local`, `dropbox`, `google` ou `internxt`. Une cible locale est un dossier absolu, par exemple un dossier synchronisé. Les cibles cloud sont un nom de profil : enregistrez le profil `<profile>-backup` auprès du connecteur (`utility-dropbox-backup`, `utility-google-backup`, `utility-internxt-backup`). Les jetons ne vont jamais dans le chat ni dans le vault.
+
+Sauvegarder, consulter, lister :
+
+```bash
+python3 script.py run [--destination <name>] [--include-sensitive]
+python3 script.py status
+python3 script.py list [--destination <name>]
+```
+
+Seul le contenu nouveau est envoyé. Le manifeste du snapshot est écrit en dernier : une exécution échouée laisse donc le snapshot précédent comme dernier. Les objets existants sont vérifiés par hash avant réutilisation et réparés s’ils sont corrompus. Rien n’est jamais supprimé sur la destination.
+
+Planifiez une tâche quotidienne du système (launchd, timer systemd ou cron, Task Scheduler) :
+
+```bash
+python3 script.py schedule --time 02:30
+python3 script.py schedule --time 02:30 --opt-in offsite
+python3 script.py unschedule
+```
+
+Une destination cloud est refusée avec `AUTO_WRITE_REQUIRED` tant que vous ne donnez pas votre accord avec `--opt-in <name>` : la tâche envoie alors des données du vault sans surveillance. Sans accord, une exécution planifiée l’ignore et ajoute une tâche en attente.
+
+La restauration affiche un aperçu par défaut et ne s’applique qu’avec `--confirm` :
+
+```bash
+python3 script.py restore [--destination <name>] [--snapshot <UTC>] [--into <dir>]
+python3 script.py restore [--destination <name>] [--into <dir>] --snapshot <UTC> --plan-token <token> --confirm
+```
+
+Utilisez le `plan_token` de l’aperçu ; si la destination change, demandez un nouvel aperçu.
+
+L’aperçu montre `new`, `overwrite`, `unchanged`, `local_only` et `excluded`. À l’application, chaque fichier est d’abord préparé et vérifié par hash ; une divergence interrompt tout sans rien écrire. Les fichiers écrasés vont dans `_pre-restore/<UTC>/`. Les fichiers uniquement locaux restent ; rien n’est supprimé.
+
+Nouvelle machine : lancez la configuration de `/gilberto`, choisissez la restauration, indiquez la destination (`--kind`, `--target`, `--into <vault path>`, `--vault-id <id>` si plusieurs vaults la partagent) et confirmez une fois. Réimportez ensuite les identifiants avec `utility-secrets-import` et relancez `schedule` pour cette machine.
+
+## Fichiers modifiés
+
+- Destination : `gilberto-backup/<vault-id>/objects/<sha256>` et `gilberto-backup/<vault-id>/snapshots/<UTC>.json`.
+- Vault : `anatomy/integrations/backup.md` (références et accords, aucun secret) et `.gilberto-backup-state.json` (exclu de la sauvegarde).
+- Restauration : les fichiers restaurés, plus `_pre-restore/<UTC>/` pour ceux écrasés.
+- Planification : une tâche système ; `unschedule` la supprime et révoque le consentement aux sauvegardes cloud automatiques ; une nouvelle planification exige un nouveau consentement.
+
+## Exemple
+
+```json
+{"status":"ok","written":["20261216T155533Z"],"skipped":[],"errors":[],"results":[{"destination":"offsite","status":"ok","snapshot":"20261216T155533Z","uploaded":2,"reused":0,"repaired":0,"files":2,"excluded":[{"path":".cache","reason":"cache"},{"path":"_secrets/k.env","reason":"sensitive"}],"sensitive_excluded":["_secrets/k.env"]}]}
+```
+
+## Dépannage
+
+- **`auth`** : le profil `<profile>-backup` est absent ou refusé (Internxt : `internxt login`, puis `internxt webdav enable`). Enregistrez-le et réessayez.
+- **`rate-limit`**, **`provider`** : transitoires. La prochaine exécution réessaie et le snapshot précédent reste le dernier.
+- **`HASH_MISMATCH`** : un objet a échoué à la vérification. La restauration s’arrête sans rien écrire ; une nouvelle sauvegarde le répare.
+- **`BACKUP_LOCKED`** : une autre sauvegarde ou restauration est en cours. Attendez et réessayez.
+- **`AUTO_WRITE_REQUIRED`** : planifiez avec `--opt-in <name>` après un accord explicite.
+- **`RESTORE_TARGET_REFUSED`** : la cible n’est ni un vault ni vide. Choisissez un autre `--into`.
+- **`UNSAFE_PATH`**, **`INVALID_SNAPSHOT`** : chemin non sûr ou snapshot corrompu ; rien n’est écrit.
+- **`VAULT_ID_REQUIRED`** : plusieurs vaults sur la destination ; passez `--vault-id`.
+
+Après une interruption, l’aperçu et la restauration s’arrêtent avec `RESTORE_RECOVERY_REQUIRED`. Confirmez la récupération avec `recover --into <chemin du vault> --confirm` via la skill installée, puis demandez un nouvel aperçu. En cas de `RESTORE_RECOVERY_CONFLICT`, déplacez le fichier indiqué en lieu sûr hors du vault, conservez son contenu et réessayez sur le même ordinateur et compte. Ne modifiez ni ne supprimez le journal ou la clé dans `~/.gilberto/restore-keys`. La durabilité après coupure de courant sous Windows et les changements concurrents de chemins ne sont pas entièrement vérifiés.
+
+Après un arrêt brutal, un dossier temporaire non vide peut subsister. Si la récupération signale un conflit, déplacez tout le dossier indiqué dans l’erreur hors du vault, en lieu sûr, sans en supprimer le contenu. Conservez le journal et la clé, puis relancez la récupération confirmée sur le même ordinateur et compte ; elle n’est pas automatique. La récupération ne supprime jamais : les fichiers restaurés et le staging restant sont déplacés vers `_pre-restore/<horodatage>/{restored,staging}/` dans le vault ; vérifiez-les et supprimez-les vous-même.

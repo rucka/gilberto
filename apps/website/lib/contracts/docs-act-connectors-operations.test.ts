@@ -25,12 +25,12 @@ const CONNECTORS = [
   'stripe',
   'google-calendar',
 ]
-const OPERATIONS = ['cadences-and-hooks', 'scopes', 'secrets-migration']
+const OPERATIONS = ['cadences-and-hooks', 'scopes', 'secrets-migration', 'vault-backup']
 /** utilities documented as Planned: absent from plugins/ today; when one ships this contract flips */
 const PLANNED: Record<string, number> = { 'utility-slack-send': 64, 'utility-gmail-write': 5 }
 const SAFETY = [
   /confirmation is the default/i,
-  /unattended runs never write externally/i,
+  /unattended runs (never write externally|write to a cloud destination only after explicit opt-in)/i,
   /secrets never live in the vault/i,
 ]
 const NEW_PAGES = [
@@ -387,4 +387,22 @@ describe('act, connectors and operations guides: parity', () => {
   it.each(NEW_PAGES)('guides/%s/%s says which paths it writes', (g, p) => {
     expect(section(page(g, p), 'What it writes'), `${g}/${p}`).toMatch(/`[^`]*\/[^`]*`|nothing/i)
   })
+})
+
+it('documents safe recovery of non-empty staging in every language', () => {
+  const phrases: Record<string, string> = {
+    en: 'move the entire directory named in the error outside the vault',
+    it: 'sposta l’intera cartella indicata nell’errore fuori dal vault',
+    es: 'mueve toda la carpeta indicada en el error fuera del vault',
+    fr: 'déplacez tout le dossier indiqué dans l’erreur hors du vault',
+    de: 'verschiebe den gesamten in der Fehlermeldung genannten Ordner sicher außerhalb des Vaults',
+  }
+  const root = join(REPO, 'apps/website/content')
+  for (const [locale, phrase] of Object.entries(phrases)) {
+    const path =
+      locale === 'en'
+        ? join(root, 'docs/guides/operations/vault-backup.mdx')
+        : join(root, `translations/guides/operations/vault-backup.${locale}.mdx`)
+    expect(readFileSync(path, 'utf8')).toContain(phrase)
+  }
 })

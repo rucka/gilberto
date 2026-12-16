@@ -11,5 +11,5 @@ def test_marketplace_exposes_one_dropbox_reader():
     manifest = json.loads((plugin / ".claude-plugin/plugin.json").read_text())
     assert manifest["name"] == "connector-dropbox"
     assert manifest["gilberto"]["kind"] == "connector"
-    assert manifest["skills"] == ["./skills/utility-dropbox-read"]
-    assert "name: utility-dropbox-read\n" in (plugin / manifest["skills"][0] / "SKILL.md").read_text()
+    assert manifest["skills"] == ["./skills/utility-dropbox-read", "./skills/utility-dropbox-backup"]
+    assert all(f"name: {Path(s).name}\n" in (plugin / s / "SKILL.md").read_text() for s in manifest["skills"])

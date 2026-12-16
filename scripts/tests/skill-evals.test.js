@@ -11,7 +11,7 @@ const cli = join(root, 'scripts/skill-evals.js')
 test('validates canonical pilot suites without launching a model', () => {
   const result = spawnSync(process.execPath, [cli, '--validate-only'], { encoding: 'utf8' })
   assert.equal(result.status, 0, result.stderr)
-  assert.match(result.stdout, /[1-9]\d* cases in 3 suites/)
+  assert.match(result.stdout, /[1-9]\d* cases in 4 suites/)
 })
 
 test('rejects invalid graders and scope without invoking Claude', () => {

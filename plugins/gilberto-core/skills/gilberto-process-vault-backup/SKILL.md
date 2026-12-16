@@ -1,0 +1,67 @@
+---
+name: gilberto-process-vault-backup
+description: Back up the vault to a local or sync folder, Dropbox, Google Drive or Internxt, schedule it with an OS job, check status, and restore a snapshot on the same or another machine. Use to configure a destination, run or schedule backups, list snapshots, or recover the vault.
+---
+
+# gilberto-process-vault-backup
+
+LIFECYCLE step. `script.py` does every filesystem and network action; you ask, confirm and report. Never copy, write or delete vault files yourself. Never ask for, echo or store a token: provider credentials live in the keychain, outside the vault, and chat never carries them.
+
+If the owner pastes a token, do not repeat or use it; ask them to revoke it. For Google Drive, direct them to register a dedicated `drive.file` backup profile in the OS keychain outside chat, then configure the destination with `configure --kind google --target <profile>` once the profile exists.
+
+Locate the installed directory containing this SKILL.md and script.py using the assistant-provided skill location or plugin manifest. Set GILBERTO_BACKUP_SKILL_DIR to that absolute directory; stop if it cannot be located. On macOS, Linux and WSL:
+
+```bash
+python3 "$GILBERTO_BACKUP_SKILL_DIR/script.py" <command> [options]
+```
+
+On Windows PowerShell, set `$env:GILBERTO_BACKUP_SKILL_DIR` to the same installed directory and run `python "$env:GILBERTO_BACKUP_SKILL_DIR/script.py" <command> [options]` (or `py -3` when appropriate). Pass paths with spaces as quoted arguments. Output is JSON; exit 1 reports an error.
+
+Format: `gilberto-backup/<vault-id>/objects/<sha256>` + `snapshots/<UTC>.json`. Only new content uploads; the snapshot manifest (path, size, sha256) is written **last**, so an interrupted or failed run leaves the previous snapshot latest. Nothing is ever deleted at the destination. No encryption is added: the provider's applies (Internxt is end-to-end), so say so when the owner asks.
+
+## What is backed up
+
+All user vault data, including `_ingest/`. Excluded and always reported: caches, repository internals (`.git`), pre-restore copies, symlinks, backup lock/state, and sensitive in-vault files (`_secrets/`, `.env`, `*.pem`, `*.key`). Secrets stored outside the vault (keychain) are never included: move them with `utility-secrets-export`. Every run result lists `excluded` and `sensitive_excluded`: disclose them. Include sensitive files only when the owner explicitly asks: `run --include-sensitive`.
+
+## Commands
+
+| Goal | Command |
+| --- | --- |
+| Add destination | `configure --kind local\|dropbox\|google\|internxt --target <folder\|profile> [--name <slug>]` |
+| Back up now | `run [--destination <name>] [--include-sensitive]` |
+| Status | `status` (cadence, last result per destination, snapshot count and latest) |
+| Snapshots | `list [--destination <name>]` |
+| Restore | `restore [--destination <name>] [--snapshot <UTC>] [--into <dir>] [--plan-token <token>] [--confirm]` (`--confirm` needs the previewed `--snapshot` and `--plan-token`) |
+| Schedule | `schedule --time HH:MM [--opt-in <cloud destination>]` · `unschedule` |
+
+- **configure**: `local` target is an absolute folder (a Dropbox/Drive/OneDrive sync folder or mounted path); provider targets are a profile name (`default` for Internxt). It runs a write probe and saves to `anatomy/integrations/backup.md` (references only). Exit 1 `auth`: the owner registers the `<profile>-backup` profile (see the connector's `utility-<provider>-backup` skill) or runs `internxt login` + `internxt webdav enable`; then retry. A missing connector → give the plugin install command (`/plugin install connector-<provider>@gilberto`).
+- **run**: report uploaded, reused, repaired and excluded counts. A failed destination keeps its previous snapshot latest and is retried by the next run; report the typed error (`auth`, `rate-limit`, `not-found`, `provider`, `HASH_MISMATCH`).
+- **schedule**: an OS job (launchd, systemd timer or cron, Task Scheduler) runs `script.py run --unattended` daily, with no assistant. Cloud destinations are refused with `AUTO_WRITE_REQUIRED` until the owner opts in: explain that the scheduled job will upload vault data unattended, and only after an explicit yes rerun with `--opt-in <name>` (recorded as `auto_write: [backup]`, ADR-0003). A scheduled run skips non-opted cloud destinations and adds a pending task. `unschedule` removes the job and revokes unattended cloud opt-in; scheduling again requires explicit consent.
+
+  For `AUTO_WRITE_REQUIRED`, name every destination from the error and state the exact proposed command, preserving the requested time and adding `--opt-in <destination>` for each. Ask whether the owner consents to unattended uploads; run the command only after consent. For example, Dropbox destination `dropbox-work` at 02:30 requires `schedule --time 02:30 --opt-in dropbox-work`.
+
+## Restore
+
+1. Preview (default, writes nothing): `restore` → `{new, overwrite, unchanged, local_only, excluded}`. Show counts and the overwrite and local-only paths; state what was excluded from the backup.
+2. Ask: "Restore snapshot `<name>` into `<target>`?" Only on an explicit yes run the same command with the previewed `--snapshot <name> --plan-token <token> --confirm` using both values from the preview; if `RESTORE_PLAN_CHANGED` is reported, obtain and show a fresh preview.
+3. Apply stages every object and verifies its hash first; any mismatch aborts with nothing written. Overwritten files are copied to `_pre-restore/<UTC>/`; local-only files stay; nothing is deleted. Report `restored`, `overwritten`, `pre_restore`, `local_only`.
+
+If preview or apply reports `RESTORE_RECOVERY_REQUIRED`, explain that recovering may change the vault; ask for explicit confirmation before `recover --into <vault path> --confirm`. Then obtain and show a fresh restore preview. If recovery reports `RESTORE_RECOVERY_CONFLICT`, preserve the named file by moving it outside the vault, leave the journal and recovery key untouched, and retry recovery on the same machine and account. Never silently remove a conflicting file.
+
+Refused: a target that is neither a vault nor empty (`RESTORE_TARGET_REFUSED`), unsafe or symlinked paths (`UNSAFE_PATH`), corrupt snapshots (`INVALID_SNAPSHOT`). Several vaults at one destination → `VAULT_ID_REQUIRED`: ask which, pass `--vault-id`.
+
+### On a new machine (no vault)
+
+Reached from `/gilberto` setup. Bootstrap first (`gilberto install`, via the `gilberto` skill), then restore over it with one confirmation:
+
+```bash
+python3 "$GILBERTO_BACKUP_SKILL_DIR/script.py" restore --kind <kind> --target <folder|profile> --into <vault path> [--vault-id <id>]
+```
+
+Show the preview, ask once, rerun with `--snapshot <name> --plan-token <token> --confirm` using the preview values. Then offer, never run unasked: `utility-secrets-import` for credentials (they are not in the backup), re-installing skills with the assistant plugin command, and `configure` + `schedule` for this machine.
+
+## Concurrency
+
+One backup or restore per vault at a time (OS lock, released if the process dies): `BACKUP_LOCKED` → another run is active; wait and retry.
+
+A non-empty staging directory may remain after a crash. On `RESTORE_RECOVERY_CONFLICT`, preserve the entire directory named in the error by moving it outside the vault, without deleting or editing its contents. Keep the journal and recovery key, then retry confirmed recovery on the same machine and account. Recovery is not automatic. Recovery never deletes: restored files and leftover staging are quarantined under `_pre-restore/<timestamp>/{restored,staging}/` in the vault; tell the user to review and remove them.

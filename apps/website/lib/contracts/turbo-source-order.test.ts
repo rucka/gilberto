@@ -26,3 +26,7 @@ it('keys website test results on the repository sources read by the docs contrac
     ]),
   )
 })
+
+it('waits for website source generation to finish before starting tests', () => {
+  expect(turbo.tasks['@gilberto/website#test']?.dependsOn).toContain('ts:check')
+})

@@ -1,0 +1,384 @@
+import importlib.util
+import json
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+SKILL = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("backup_script", SKILL / "script.py")
+script = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(script)
+
+from _lib import backup, backup_config, backup_schedule  # noqa: E402
+from _lib.connector import ConnectorError  # noqa: E402
+
+
+def write(root, rel, data="x"):
+    p = os.path.join(root, rel)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, "wb") as f:
+        f.write(data if isinstance(data, bytes) else data.encode())
+
+
+@pytest.fixture
+def vault(tmp_path):
+    root = tmp_path / "vault"
+    write(str(root), "anatomy/anatomy.md", "types")
+    write(str(root), "_ingest/pending.pdf", b"%PDF")
+    write(str(root), "notes/a.md", "alpha")
+    return str(root)
+
+
+@pytest.fixture
+def cli(capsys, vault):
+    def go(*argv, env=None, root=vault):
+        capsys.readouterr()
+        e = {"GILBERTO_ROOT": root, "HOME": str(Path(vault).parent), **(env or {})}
+        code = script.main(list(argv), e)
+        out = capsys.readouterr()
+        return code, json.loads(out.out)
+
+    return go
+
+
+@pytest.fixture
+def dest(tmp_path):
+    return str(tmp_path / "Dropbox" / "gilberto")
+
+
+def test_configure_probes_saves_and_holds_no_secret(cli, vault, dest):
+    code, out = cli("configure", "--kind", "local", "--target", dest)
+    assert code == 0 and out["status"] == "ok" and out["destination"] == "local-gilberto"
+    assert os.path.isfile(os.path.join(dest, "gilberto-backup", ".probe"))
+    cfg = backup_config.load(vault)
+    assert cfg["destinations"][0]["target"] == dest and len(cfg["vault_id"]) == 32
+    text = open(backup_config.path(vault)).read()
+    assert "token" not in text.lower()
+
+
+def test_configure_bad_probe_saves_nothing(cli, vault, tmp_path):
+    f = tmp_path / "afile"
+    f.write_text("x")
+    code, out = cli("configure", "--kind", "local", "--target", str(f / "sub"))
+    assert code == 1 and out["errors"][0]["code"] == "provider"
+    assert not os.path.exists(backup_config.path(vault))
+
+
+def test_configure_rejects_secret_and_unknown_kind(cli, vault):
+    assert cli("configure", "--kind", "dropbox", "--target", "sk-" + "a" * 40)[1]["errors"][0]["code"] in ("SECRET_IN_CONFIG", "INVALID_DESTINATION")
+    assert cli("configure", "--kind", "ftp", "--target", "x")[1]["errors"][0]["code"] == "INVALID_DESTINATION"
+    assert not os.path.exists(backup_config.path(vault))
+
+
+def test_run_is_incremental_and_status_lists_snapshots(cli, vault, dest):
+    cli("configure", "--kind", "local", "--target", dest)
+    code, first = cli("run")
+    assert code == 0 and first["results"][0]["uploaded"] == 4
+    code, second = cli("run")
+    assert second["results"][0]["uploaded"] == 0 and second["results"][0]["reused"] == 4
+    code, st = cli("status")
+    d = st["destinations"][0]
+    assert d["last"]["status"] == "ok" and d["snapshots"]["count"] == 2 and st["cadence"] is None
+    code, ls = cli("list")
+    assert len(ls["destinations"][0]["names"]) == 2
+
+
+def test_status_empty(cli, vault):
+    code, out = cli("status")
+    assert code == 0 and out["destinations"] == [] and out["cadence"] is None
+
+
+def test_failed_run_records_typed_error_and_keeps_previous_latest(cli, vault, dest, monkeypatch):
+    cli("configure", "--kind", "local", "--target", dest)
+    cli("run")
+    t = backup.LocalTransport(os.path.join(dest, "gilberto-backup"))
+    first = backup.latest(t, backup_config.load(vault)["vault_id"])
+    write(vault, "notes/b.md", "beta")
+
+    class Down(backup.LocalTransport):
+        def put(self, key, data):
+            raise ConnectorError("provider", reason="down")
+
+    monkeypatch.setattr(script, "transport_for", lambda d, e: Down(os.path.join(dest, "gilberto-backup")))
+    code, out = cli("run")
+    assert code == 1 and out["errors"][0]["code"] == "BACKUP_FAILED"
+    monkeypatch.undo()
+    st = cli("status")[1]["destinations"][0]
+    assert st["last"]["status"] == "error" and st["last"]["error"] == "provider"
+    assert backup.latest(t, backup_config.load(vault)["vault_id"]) == first
+
+
+def test_run_includes_ingest_and_discloses_sensitive_exclusions(cli, vault, dest):
+    write(vault, "_secrets/k.env", "T=1")
+    cli("configure", "--kind", "local", "--target", dest)
+    out = cli("run")[1]["results"][0]
+    assert out["sensitive_excluded"] == ["_secrets/k.env"]
+    snap = backup.read_snapshot(backup.LocalTransport(os.path.join(dest, "gilberto-backup")), backup_config.load(vault)["vault_id"], out["snapshot"])
+    assert "_ingest/pending.pdf" in [f["path"] for f in snap["files"]]
+    out2 = cli("run", "--include-sensitive")[1]["results"][0]
+    assert out2["sensitive_excluded"] == []
+
+
+def test_state_and_lock_files_are_not_backed_up(cli, vault, dest):
+    cli("configure", "--kind", "local", "--target", dest)
+    cli("run")
+    out = cli("run")[1]["results"][0]
+    assert out["uploaded"] == 0 and out["files"] == 4
+
+
+def test_preview_then_confirm_restore_on_fresh_machine(cli, vault, dest, tmp_path):
+    cli("configure", "--kind", "local", "--target", dest)
+    cli("run")
+    fresh = str(tmp_path / "fresh")
+    code, prev = cli("restore", "--kind", "local", "--target", dest, "--into", fresh)
+    assert code == 0 and prev["status"] == "preview" and sorted(prev["new"]) == ["_ingest/pending.pdf", "anatomy/anatomy.md", "anatomy/integrations/backup.md", "notes/a.md"]
+    assert not os.path.exists(fresh)
+    code, done = cli("restore", "--kind", "local", "--target", dest, "--into", fresh, "--snapshot", prev["snapshot"], "--plan-token", prev["plan_token"], "--confirm")
+    assert code == 0 and done["status"] == "restored"
+    assert open(os.path.join(fresh, "_ingest/pending.pdf"), "rb").read() == b"%PDF"
+    assert open(os.path.join(fresh, "notes/a.md")).read() == "alpha"
+
+
+def test_restore_declined_by_not_confirming_writes_nothing(cli, vault, dest):
+    cli("configure", "--kind", "local", "--target", dest)
+    cli("run")
+    write(vault, "notes/a.md", "local edit")
+    before = open(os.path.join(vault, "notes/a.md")).read()
+    code, prev = cli("restore")
+    assert prev["overwrite"] == ["notes/a.md"] and open(os.path.join(vault, "notes/a.md")).read() == before
+    assert not os.path.exists(os.path.join(vault, "_pre-restore"))
+
+
+def test_restore_confirmed_in_place_copies_aside(cli, vault, dest):
+    cli("configure", "--kind", "local", "--target", dest)
+    cli("run")
+    write(vault, "notes/a.md", "local edit")
+    write(vault, "notes/mine.md", "mine")
+    prev = cli("restore")[1]
+    code, done = cli("restore", "--snapshot", prev["snapshot"], "--plan-token", prev["plan_token"], "--confirm")
+    assert code == 0 and done["overwritten"] == ["notes/a.md"] and done["local_only"] == ["notes/mine.md"]
+    assert open(os.path.join(vault, "notes/a.md")).read() == "alpha"
+    assert open(os.path.join(vault, "notes/mine.md")).read() == "mine"
+    assert open(os.path.join(vault, done["pre_restore"], "notes/a.md")).read() == "local edit"
+
+
+def test_restore_refuses_non_vault_non_empty_target(cli, dest, tmp_path):
+    cli("configure", "--kind", "local", "--target", dest)
+    cli("run")
+    other = tmp_path / "docs"
+    other.mkdir()
+    (other / "mine.txt").write_text("x")
+    code, out = cli("restore", "--kind", "local", "--target", dest, "--into", str(other), "--snapshot", "x", "--plan-token", "0" * 64, "--confirm")
+    assert code == 1 and out["errors"][0]["code"] == "RESTORE_TARGET_REFUSED"
+
+
+def test_restore_needs_vault_id_when_destination_holds_several(cli, vault, dest, tmp_path):
+    cli("configure", "--kind", "local", "--target", dest)
+    cli("run")
+    t = backup.LocalTransport(os.path.join(dest, "gilberto-backup"))
+    backup.run(vault, t, "other-vault", now="2026-12-16T10:00:00Z")
+    code, out = cli("restore", "--kind", "local", "--target", dest, "--into", str(tmp_path / "f"))
+    assert out["errors"][0]["code"] == "VAULT_ID_REQUIRED" and len(out["errors"][0]["found"]) == 2
+
+
+def test_missing_connector_is_a_typed_provider_error(cli, vault, tmp_path, monkeypatch):
+    monkeypatch.setattr(script, "HERE", str(tmp_path / "nowhere"))
+    code, out = cli("configure", "--kind", "dropbox", "--target", "work", env={"HOME": str(tmp_path / "nohome")})
+    assert code == 1 and out["errors"][0]["code"] == "provider" and "connector-dropbox" in out["errors"][0]["reason"]
+    assert not os.path.exists(backup_config.path(vault))
+
+
+@pytest.mark.parametrize("kind", ["dropbox", "google", "internxt"])
+def test_provider_destination_without_registered_profile_is_auth(cli, vault, tmp_path, kind):
+    target = "default" if kind == "internxt" else "work"
+    code, out = cli("configure", "--kind", kind, "--target", target, env={"HOME": str(tmp_path / "nohome")})
+    assert code == 1 and out["errors"][0]["code"] == "auth"
+    assert not os.path.exists(backup_config.path(vault))
+
+
+def test_unattended_cloud_run_without_opt_in_is_skipped_with_pending_task(cli, vault, monkeypatch):
+    backup_config.add(vault, {"name": "dbx", "kind": "dropbox", "target": "work"})
+    monkeypatch.setattr(script, "transport_for", lambda d, e: pytest.fail("no external call without opt-in"))
+    code, out = cli("run", "--unattended")
+    assert code == 0 and out["status"] == "skipped" and out["results"][0]["decision"] == "pending"
+    assert "pending confirmation" in open(os.path.join(vault, "journey/tasks.md")).read()
+
+
+def test_unattended_cloud_run_with_opt_in_writes(cli, vault, monkeypatch, tmp_path):
+    backup_config.add(vault, {"name": "dbx", "kind": "dropbox", "target": "work", "auto_write": True})
+    monkeypatch.setattr(script, "transport_for", lambda d, e: backup.LocalTransport(str(tmp_path / "fake-dropbox")))
+    code, out = cli("run", "--unattended")
+    assert code == 0 and out["results"][0]["status"] == "ok"
+
+
+def test_schedule_refuses_cloud_without_opt_in(cli, vault, monkeypatch):
+    backup_config.add(vault, {"name": "dbx", "kind": "dropbox", "target": "work"})
+    monkeypatch.setattr(backup_schedule, "install", lambda *a: pytest.fail("job must not be installed"))
+    code, out = cli("schedule", "--time", "02:00")
+    assert code == 1 and out["errors"][0]["code"] == "AUTO_WRITE_REQUIRED" and out["errors"][0]["destinations"] == ["dbx"]
+
+
+def test_schedule_with_opt_in_installs_job_and_records_cadence(cli, vault, monkeypatch):
+    backup_config.add(vault, {"name": "dbx", "kind": "dropbox", "target": "work"})
+    seen = {}
+    monkeypatch.setattr(backup_schedule, "install", lambda env, argv, h, m: seen.update(argv=argv, h=h, m=m) or {"status": "loaded"})
+    code, out = cli("schedule", "--time", "02:30", "--opt-in", "dbx")
+    assert code == 0 and out["job"] == {"status": "loaded"}
+    assert seen["argv"][-4:] == ["run", "--root", vault, "--unattended"] and (seen["h"], seen["m"]) == (2, 30)
+    cfg = backup_config.load(vault)
+    assert cfg["cadence"] == "daily 02:30" and cfg["destinations"][0]["auto_write"] is True
+    monkeypatch.setattr(backup_schedule, "remove", lambda env: {"status": "removed"})
+    code, out = cli("unschedule")
+    assert out["job"] == {"status": "removed"} and backup_config.load(vault)["cadence"] is None
+    assert backup_config.load(vault)["destinations"][0]["auto_write"] is False
+
+
+def test_schedule_local_needs_no_opt_in_and_bad_time_is_typed(cli, vault, dest, monkeypatch):
+    cli("configure", "--kind", "local", "--target", dest)
+    monkeypatch.setattr(backup_schedule, "install", lambda *a: {"status": "loaded"})
+    assert cli("schedule", "--time", "03:00")[0] == 0
+    assert cli("schedule", "--time", "99:00")[1]["errors"][0]["code"] == "INVALID_TIME"
+
+
+def test_schedule_unknown_opt_in(cli, vault):
+    backup_config.add(vault, {"name": "dbx", "kind": "dropbox", "target": "work"})
+    assert cli("schedule", "--time", "02:00", "--opt-in", "zzz")[1]["errors"][0]["code"] == "INVALID_DESTINATION"
+
+
+def test_connector_transport_is_resolved_from_the_plugin_dir(tmp_path):
+    plug = tmp_path / "connector-dropbox" / "skills" / "utility-dropbox-backup"
+    plug.mkdir(parents=True)
+    (plug / "transport.py").write_text("def make(profile, env):\n    return ('dropbox', profile)\n")
+    t = script.transport_for({"kind": "dropbox", "target": "work", "name": "d"}, {"GILBERTO_CONNECTORS_DIR": str(tmp_path), "HOME": str(tmp_path)})
+    assert t == ("dropbox", "work")
+
+
+def test_second_run_verifies_reused_local_objects_and_status_stays_small(cli, vault, dest, monkeypatch):
+    cli("configure", "--kind", "local", "--target", dest)
+    cli("run")
+    gets = []
+
+    class Spy(backup.LocalTransport):
+        def get(self, key):
+            gets.append(key)
+            return super().get(key)
+
+    monkeypatch.setattr(script, "transport_for", lambda d, e: Spy(os.path.join(dest, "gilberto-backup")))
+    out = cli("run")[1]["results"][0]
+    assert out["uploaded"] == 0 and out["reused"] > 0 and gets
+    last = cli("status")[1]["destinations"][0]["last"]
+    assert set(last) == {"status", "snapshot", "at"}
+
+
+def test_confirm_without_a_pinned_snapshot_writes_nothing(cli, vault, dest):
+    cli("configure", "--kind", "local", "--target", dest)
+    cli("run")
+    write(vault, "notes/a.md", "local edit")
+    code, out = cli("restore", "--confirm")
+    assert code == 1 and out["errors"][0]["code"] == "INVALID_ARGS" and "--snapshot" in out["errors"][0]["detail"]
+    assert open(os.path.join(vault, "notes/a.md")).read() == "local edit"
+    assert not os.path.exists(os.path.join(vault, "_pre-restore"))
+
+
+def test_confirm_applies_the_previewed_snapshot_even_when_a_newer_one_appears(cli, vault, dest):
+    cli("configure", "--kind", "local", "--target", dest)
+    first = cli("run")[1]["results"][0]["snapshot"]
+    write(vault, "notes/a.md", "local edit")
+    prev = cli("restore")[1]
+    assert prev["snapshot"] == first and f"--snapshot {first}" in prev["note"]
+    cli("run")  # a newer snapshot lands between preview and confirm without changing the vault
+    code, done = cli("restore", "--snapshot", prev["snapshot"], "--plan-token", prev["plan_token"], "--confirm")
+    assert code == 0 and done["snapshot"] == first
+    assert open(os.path.join(vault, "notes/a.md")).read() == "alpha"
+
+
+@pytest.mark.parametrize("name", ["ghp_" + "a" * 36, "xoxb-" + "1" * 20, "sk-" + "a" * 40])
+def test_secret_looking_destination_name_is_refused_before_normalization(cli, vault, dest, name):
+    code, out = cli("configure", "--kind", "local", "--target", dest, "--name", name)
+    assert code == 1 and out["errors"][0]["code"] == "SECRET_IN_CONFIG"
+    assert not os.path.exists(backup_config.path(vault))
+    assert not os.path.exists(os.path.join(dest, "gilberto-backup"))
+
+
+def test_overlapping_run_is_skipped_and_not_recorded_as_a_failure(cli, vault, dest):
+    cli("configure", "--kind", "local", "--target", dest)
+    cli("run")
+    before = cli("status")[1]["destinations"][0]["last"]
+    with backup.lock(vault):
+        code, out = cli("run")
+    assert code == 0 and out["status"] == "skipped" and out["skipped"] == ["local-gilberto"]
+    assert out["results"][0]["status"] == "skipped" and out["results"][0]["reason"] == "another backup is running"
+    assert cli("status")[1]["destinations"][0]["last"] == before  # last real outcome untouched
+
+
+@pytest.mark.parametrize("order", [("1.1.0", "1.10.0"), ("1.10.0", "1.1.0")])
+def test_newest_installed_connector_version_wins(tmp_path, order):
+    for v in order:
+        d = tmp_path / f"dropbox-{v}" / "skills" / "utility-dropbox-backup"
+        d.mkdir(parents=True)
+        (d / "transport.py").write_text(f"def make(profile, env):\n    return '{v}'\n")
+    t = script.transport_for({"kind": "dropbox", "target": "work", "name": "d"}, {"GILBERTO_CONNECTORS_DIR": str(tmp_path), "HOME": str(tmp_path)})
+    assert t == "1.10.0"
+
+
+def test_provider_folder_is_stored_and_reaches_the_connector(cli, vault, tmp_path):
+    plug = tmp_path / "connector-dropbox" / "skills" / "utility-dropbox-backup"
+    plug.mkdir(parents=True)
+    (plug / "transport.py").write_text(
+        "import os\nclass T:\n    def __init__(self, p, f):\n        self.p, self.f = p, f\n"
+        "    def put(self, k, d):\n        open(os.path.join(os.environ['PROBE_OUT']), 'w').write(f'{self.p}|{self.f}')\n"
+        "    def get(self, k):\n        return b'gilberto-backup-probe'\n"
+        "def make(profile, env, folder=None):\n    return T(profile, folder)\n"
+    )
+    env = {"GILBERTO_CONNECTORS_DIR": str(tmp_path), "PROBE_OUT": str(tmp_path / "out.txt")}
+    os.environ["PROBE_OUT"] = env["PROBE_OUT"]
+    try:
+        code, out = cli("configure", "--kind", "dropbox", "--target", "work", "--folder", "team-a", env=env)
+    finally:
+        del os.environ["PROBE_OUT"]
+    assert code == 0, out
+    assert open(env["PROBE_OUT"]).read() == "work|team-a"
+    assert backup_config.load(vault)["destinations"][0]["target"] == "work/team-a"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="symlinks need privileges on Windows")
+def test_symlinked_sync_folder_target_works_but_a_symlinked_backup_dir_is_refused(cli, vault, tmp_path):
+    """~/Dropbox is often a symlink to the real sync folder: the owner's target is resolved, the backup dir inside it must be real."""
+    real = tmp_path / "CloudStorage" / "Dropbox"
+    real.mkdir(parents=True)
+    link = tmp_path / "Dropbox"
+    os.symlink(real, link)
+    code, out = cli("configure", "--kind", "local", "--target", str(link))
+    assert code == 0, out
+    assert (real / "gilberto-backup" / ".probe").is_file()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    os.rename(real / "gilberto-backup", tmp_path / "moved")
+    os.symlink(outside, real / "gilberto-backup")
+    code, out = cli("run")
+    assert code == 1 and out["errors"][0]["code"] == "BACKUP_FAILED"
+    assert os.listdir(outside) == []
+
+
+def test_recover_requires_confirmation_and_clears_pending_journal(vault, tmp_path, monkeypatch):
+    monkeypatch.setenv('HOME', str(tmp_path))
+    monkeypatch.setenv('USERPROFILE', str(tmp_path))
+    backup._write_journal(str(vault), [])
+    with pytest.raises(Exception):
+        script._dispatch(['recover', '--into', str(vault)], os.environ)
+    assert os.path.exists(backup._journal_path(str(vault)))
+    result = script._dispatch(['recover', '--into', str(vault), '--confirm'], os.environ)
+    assert result[2]['status'] == 'recovered'
+    assert not os.path.exists(backup._journal_path(str(vault)))
+
+
+def test_confirm_rejects_target_changed_after_preview(cli, vault, dest):
+    cli('configure', '--kind', 'local', '--target', dest)
+    cli('run')
+    prev = cli('restore')[1]
+    write(vault, 'notes/a.md', 'new user edit')
+    code, out = cli('restore', '--snapshot', prev['snapshot'], '--plan-token', prev['plan_token'], '--confirm')
+    assert code == 1 and out['errors'][0]['code'] == 'RESTORE_PLAN_CHANGED'
+    assert open(os.path.join(vault, 'notes/a.md')).read() == 'new user edit'
