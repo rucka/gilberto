@@ -305,7 +305,7 @@ def read_snapshot(transport, vault_id, name):
         raise bad("unsupported or malformed manifest")
     m.setdefault("excluded", [])
     for f in m["files"]:
-        if not isinstance(f, dict) or not isinstance(f.get("size"), int) or not _SHA.fullmatch(str(f.get("sha256"))):
+        if not isinstance(f, dict) or type(f.get("size")) is not int or f["size"] < 0 or not _SHA.fullmatch(str(f.get("sha256"))):
             raise bad("malformed file entry")
         if _reserved(safe_rel(f.get("path"))):
             raise MechanicError("UNSAFE_PATH", input=f["path"], reason="reserved path")
@@ -370,6 +370,8 @@ def _stage(transport, vault_id, items, stage):
         out = os.path.join(stage, *f["path"].split("/"))
         os.makedirs(os.path.dirname(out), exist_ok=True)
         if f["sha256"] in done:
+            if os.path.getsize(done[f["sha256"]]) != f["size"]:
+                raise MechanicError("HASH_MISMATCH", path=f["path"], reason="size differs from manifest")
             shutil.copyfile(done[f["sha256"]], out)
             continue
         data = fetch_verified(transport, vault_id, f["sha256"])
