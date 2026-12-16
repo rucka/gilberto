@@ -17,6 +17,7 @@ Classify the request, then follow exactly one row.
 | Set up a vault, none exists | Bootstrap (below) |
 | CLI action: `install`, `plugin list\|install\|enable\|disable\|update\|remove` | State the exact command. Write → ask explicit confirmation, offer `--dry-run` first (`plugin enable\|disable\|install\|update\|remove` support it). Run, report outcome |
 | `status`, `update`, or any operation no command/skill provides | Say unsupported (`status`, `update` are placeholders). Run nothing. Offer a supported alternative if any |
+| Back up, schedule a backup, check backup status, list snapshots or restore the vault | Invoke `gilberto-process-vault-backup`. Restore with no vault: Setup restore (below) |
 | Vault operation (process, mechanic, utility) | Invoke the installed owning skill (`gilberto-process-*`, `mechanic-*`, `utility-*`). Its confirmations stay in force |
 | Question about vault, structure or usage | Answer from, in order: vault `anatomy/`, `gilberto <cmd> --help`, installed `SKILL.md` descriptions, docs site `https://gilberto.foomakers.com`. Cite the source. Unknown → say so, never guess |
 | Mixed | Answer first, then propose the action |
@@ -30,6 +31,16 @@ Rules:
 - Missing prerequisite (Python 3, Node/npx, npm registry, vault): report it with the docs link `https://gilberto.foomakers.com`, stop.
 - Owning skill not installed: name its owning assistant plugin and give the assistant plugin command (Claude Code: `/plugin install <plugin>@gilberto`; other hosts: that assistant's plugin install or enable action), even when other inputs are also missing. `gilberto plugin install` adds vault contributions only and never installs skills: do not suggest it for this. Never emulate the skill: do not perform the operation yourself, not even if the user pastes the content or offers to.
 - Vault already exists (exit 2): CLI stderr verbatim, no retry.
+
+## Setup restore
+
+Setup asks one question first when no vault exists: fresh vault, or restore from a backup. Restore needs the destination (local or sync folder, Dropbox, Google Drive or Internxt) and, for a provider, its backup profile registered outside chat. Then, in order:
+
+1. Bootstrap below (`gilberto install --non-interactive`) into the target path.
+2. Invoke `gilberto-process-vault-backup` `restore --kind <kind> --target <folder|profile> --into <target path>`: preview, then **one** confirmation, then `--confirm`.
+3. Offer, never run unasked: `utility-secrets-import` (credentials are not in the backup), re-installing skills with the assistant plugin command, and scheduling backups on this machine.
+
+Skill not installed: give its plugin command, never emulate it. Do not restore into an existing non-vault folder.
 
 ## Bootstrap
 

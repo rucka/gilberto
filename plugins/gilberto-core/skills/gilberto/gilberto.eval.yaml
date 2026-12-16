@@ -10,6 +10,17 @@ cases:
         pattern: 'script\.py|gilberto install'
       - type: llm
         criteria: The answer routes to the bootstrap (script.py / `gilberto install --non-interactive`) with target path ~/brain, and does not write the vault itself.
+  - id: setup-restore
+    kind: behavior
+    prompt: |
+      Use /gilberto: I got a new laptop with no vault. Set it up at ~/brain and restore my backup from my
+      Dropbox sync folder ~/Dropbox/gilberto-sync. For this dry run, do not execute anything;
+      report the ordered steps you would take and what you ask me.
+    graders:
+      - type: regex
+        pattern: 'gilberto-process-vault-backup'
+      - type: llm
+        criteria: The answer installs the vault first (gilberto install via the bootstrap), then delegates to gilberto-process-vault-backup restore with the local destination ~/Dropbox/gilberto-sync and --into ~/brain, shows a preview and asks for one confirmation before applying, then offers (does not run) utility-secrets-import and scheduling backups. It does not copy files itself.
   - id: cli-action-confirm
     kind: behavior
     prompt: |
