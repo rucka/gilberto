@@ -205,3 +205,69 @@ def test_failed_apply_rolls_back_to_the_exact_prior_state(src, dest, snap, tmp_p
     assert after == {k: v for k, v in before.items() if k != backup.LOCK_NAME}
     assert not [n for n in os.listdir(target) if n.startswith(backup.STAGING)]
     assert not os.path.exists(os.path.join(target, "_ingest"))  # directories created for new files are removed too
+
+
+def craft(dest, files, name="crafted"):
+    import json
+
+    entries = []
+    for path, data in files.items():
+        dest.put(f"{VID}/objects/{backup.sha256(data)}", data)
+        entries.append({"path": path, "size": len(data), "sha256": backup.sha256(data)})
+    dest.put(f"{VID}/snapshots/{name}.json", json.dumps({"version": 1, "vault_id": VID, "created": T0, "files": entries, "excluded": []}).encode())
+    return name
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="symlinks need privileges on Windows")
+def test_symlinked_pre_restore_never_writes_outside_the_vault(src, dest, snap, tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    target = tmp_path / "vault"
+    write(str(target), "anatomy/anatomy.md", "types")
+    write(str(target), "notes/a.md", "local edit")
+    os.symlink(outside, target / backup.PRE_RESTORE)
+    assert code(lambda: backup.apply_restore(dest, VID, snap, str(target), now=T1)).code == "UNSAFE_PATH"
+    assert os.listdir(outside) == []
+    assert read(str(target), "notes/a.md") == b"local edit"
+
+
+def test_same_second_restores_keep_every_pre_restore_copy(src, dest, snap, tmp_path):
+    target = str(tmp_path / "vault")
+    write(target, "anatomy/anatomy.md", "types")
+    write(target, "notes/a.md", "first edit")
+    r1 = backup.apply_restore(dest, VID, snap, target, now=T1)
+    write(target, "notes/a.md", "second edit")
+    r2 = backup.apply_restore(dest, VID, snap, target, now=T1)
+    assert r1["pre_restore"] != r2["pre_restore"]
+    assert read(target, f"{r1['pre_restore']}/notes/a.md") == b"first edit"
+    assert read(target, f"{r2['pre_restore']}/notes/a.md") == b"second edit"
+
+
+@pytest.mark.parametrize("size", [True, False, -1, 1.5, "3", None])
+def test_manifest_size_must_be_a_non_negative_integer(src, dest, tmp_path, size):
+    import json
+
+    dest.put(f"{VID}/snapshots/s.json", json.dumps({"version": 1, "vault_id": VID, "created": T0, "files": [{"path": "a.md", "size": size, "sha256": "0" * 64}], "excluded": []}).encode())
+    assert code(lambda: backup.read_snapshot(dest, VID, "s")).code == "INVALID_SNAPSHOT"
+
+
+def test_every_duplicate_entry_size_is_checked(src, dest, tmp_path):
+    import json
+
+    data = b"same bytes"
+    h = backup.sha256(data)
+    dest.put(f"{VID}/objects/{h}", data)
+    files = [{"path": "a.md", "size": len(data), "sha256": h}, {"path": "b.md", "size": len(data) + 5, "sha256": h}]
+    dest.put(f"{VID}/snapshots/s.json", json.dumps({"version": 1, "vault_id": VID, "created": T0, "files": files, "excluded": []}).encode())
+    target = str(tmp_path / "new")
+    assert code(lambda: backup.apply_restore(dest, VID, "s", target, now=T1)).code in ("INVALID_SNAPSHOT", "HASH_MISMATCH")
+    assert not os.path.exists(os.path.join(target, "b.md")) and not os.path.exists(os.path.join(target, "a.md"))
+
+
+@pytest.mark.parametrize("bad", [".git/hooks/pre-commit", ".git/config", "node_modules/x.js", "_pre-restore/t/a.md", ".gilberto-backup.lock", ".gilberto-backup-state.json", "notes/.gilberto-backup.lock", ".gilberto-restore-staging-x/a", ".cache/x"])
+def test_restore_refuses_excluded_and_reserved_paths(src, dest, tmp_path, bad):
+    name = craft(dest, {bad: b"payload"})
+    target = str(tmp_path / "new")
+    assert code(lambda: backup.apply_restore(dest, VID, name, target, now=T1)).code == "UNSAFE_PATH"
+    assert not os.path.exists(os.path.join(target, ".git"))
+    assert not os.path.exists(os.path.join(target, bad))
