@@ -341,3 +341,22 @@ def test_provider_folder_is_stored_and_reaches_the_connector(cli, vault, tmp_pat
     assert code == 0, out
     assert open(env["PROBE_OUT"]).read() == "work|team-a"
     assert backup_config.load(vault)["destinations"][0]["target"] == "work/team-a"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="symlinks need privileges on Windows")
+def test_symlinked_sync_folder_target_works_but_a_symlinked_backup_dir_is_refused(cli, vault, tmp_path):
+    """~/Dropbox is often a symlink to the real sync folder: the owner's target is resolved, the backup dir inside it must be real."""
+    real = tmp_path / "CloudStorage" / "Dropbox"
+    real.mkdir(parents=True)
+    link = tmp_path / "Dropbox"
+    os.symlink(real, link)
+    code, out = cli("configure", "--kind", "local", "--target", str(link))
+    assert code == 0, out
+    assert (real / "gilberto-backup" / ".probe").is_file()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    os.rename(real / "gilberto-backup", tmp_path / "moved")
+    os.symlink(outside, real / "gilberto-backup")
+    code, out = cli("run")
+    assert code == 1 and out["errors"][0]["code"] == "BACKUP_FAILED"
+    assert os.listdir(outside) == []

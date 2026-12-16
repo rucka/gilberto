@@ -41,7 +41,7 @@ def _connector_file(kind, env):
 
 def transport_for(dest, env):
     if dest["kind"] == "local":
-        return backup.LocalTransport(os.path.join(dest["target"], DIR))
+        return backup.LocalTransport(os.path.join(os.path.realpath(dest["target"]), DIR))  # the owner's folder may be a link (~/Dropbox); the dir inside may not
     spec = importlib.util.spec_from_file_location(f"backup_transport_{dest['kind']}", _connector_file(dest["kind"], env))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
