@@ -300,3 +300,24 @@ def test_secret_looking_destination_name_is_refused_before_normalization(cli, va
     assert code == 1 and out["errors"][0]["code"] == "SECRET_IN_CONFIG"
     assert not os.path.exists(backup_config.path(vault))
     assert not os.path.exists(os.path.join(dest, "gilberto-backup"))
+
+
+def test_overlapping_run_is_skipped_and_not_recorded_as_a_failure(cli, vault, dest):
+    cli("configure", "--kind", "local", "--target", dest)
+    cli("run")
+    before = cli("status")[1]["destinations"][0]["last"]
+    with backup.lock(vault):
+        code, out = cli("run")
+    assert code == 0 and out["status"] == "skipped" and out["skipped"] == ["local-gilberto"]
+    assert out["results"][0]["status"] == "skipped" and out["results"][0]["reason"] == "another backup is running"
+    assert cli("status")[1]["destinations"][0]["last"] == before  # last real outcome untouched
+
+
+@pytest.mark.parametrize("order", [("1.9.0", "1.10.0"), ("1.10.0", "1.9.0")])
+def test_newest_installed_connector_version_wins(tmp_path, order):
+    for v in order:
+        d = tmp_path / ".claude" / "plugins" / "cache" / "mkt" / "connector-dropbox" / v / "skills" / "utility-dropbox-backup"
+        d.mkdir(parents=True)
+        (d / "transport.py").write_text(f"def make(profile, env):\n    return '{v}'\n")
+    t = script.transport_for({"kind": "dropbox", "target": "work", "name": "d"}, {"HOME": str(tmp_path)})
+    assert t == "1.10.0"
