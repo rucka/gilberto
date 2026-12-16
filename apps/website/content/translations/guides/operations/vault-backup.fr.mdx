@@ -50,7 +50,7 @@ La restauration affiche un aperçu par défaut et ne s’applique qu’avec `--c
 
 ```bash
 python3 script.py restore [--destination <name>] [--snapshot <UTC>] [--into <dir>]
-python3 script.py restore [--destination <name>] [--snapshot <UTC>] [--into <dir>] --confirm
+python3 script.py restore [--destination <name>] [--into <dir>] --snapshot <UTC> --confirm
 ```
 
 L’aperçu montre `new`, `overwrite`, `unchanged`, `local_only` et `excluded`. À l’application, chaque fichier est d’abord préparé et vérifié par hash ; une divergence interrompt tout sans rien écrire. Les fichiers écrasés vont dans `_pre-restore/<UTC>/`. Les fichiers uniquement locaux restent ; rien n’est supprimé.

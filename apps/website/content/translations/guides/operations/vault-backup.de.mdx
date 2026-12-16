@@ -50,7 +50,7 @@ Die Wiederherstellung zeigt standardmäßig eine Vorschau und wendet nur mit `--
 
 ```bash
 python3 script.py restore [--destination <name>] [--snapshot <UTC>] [--into <dir>]
-python3 script.py restore [--destination <name>] [--snapshot <UTC>] [--into <dir>] --confirm
+python3 script.py restore [--destination <name>] [--into <dir>] --snapshot <UTC> --confirm
 ```
 
 Die Vorschau zeigt `new`, `overwrite`, `unchanged`, `local_only` und `excluded`. Beim Anwenden wird jede Datei zuerst bereitgestellt und per Hash geprüft; eine Abweichung bricht ab, ohne etwas zu schreiben. Überschriebene Dateien landen in `_pre-restore/<UTC>/`. Nur lokal vorhandene Dateien bleiben; nichts wird gelöscht.

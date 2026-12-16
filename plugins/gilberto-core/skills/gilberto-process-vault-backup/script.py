@@ -174,6 +174,8 @@ def _restore(args, env):
     target = os.path.abspath(args.into or root or "")
     if not (args.into or root):
         raise MechanicError("INVALID_ARGS", detail="set GILBERTO_ROOT, --root or --into")
+    if args.confirm and not args.snapshot:
+        raise MechanicError("INVALID_ARGS", detail="--confirm needs --snapshot <name> from the preview")
     vault_id = args.vault_id
     if args.kind:
         dest = backup_config.check_destination({"name": "adhoc", "kind": args.kind, "target": args.target or ""})
@@ -196,7 +198,7 @@ def _restore(args, env):
         return [], [], {
             "status": "preview", "snapshot": name, "target": target, "vault_id": vault_id, "created": p["created"],
             "new": paths(p["new"]), "overwrite": paths(p["overwrite"]), "unchanged": paths(p["unchanged"]),
-            "local_only": p["local_only"], "excluded": p["excluded"], "note": "nothing written; rerun with --confirm to apply",
+            "local_only": p["local_only"], "excluded": p["excluded"], "note": f"nothing written; rerun with --snapshot {name} --confirm to apply",
         }
     r = backup.apply_restore(transport, vault_id, name, target)
     return r["restored"] + r["overwritten"], [], {"status": "restored", **{k: v for k, v in r.items() if k not in ("restored",)}, "target": target}

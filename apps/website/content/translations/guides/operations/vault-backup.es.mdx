@@ -50,7 +50,7 @@ La restauración muestra una vista previa por defecto y solo aplica con `--confi
 
 ```bash
 python3 script.py restore [--destination <name>] [--snapshot <UTC>] [--into <dir>]
-python3 script.py restore [--destination <name>] [--snapshot <UTC>] [--into <dir>] --confirm
+python3 script.py restore [--destination <name>] [--into <dir>] --snapshot <UTC> --confirm
 ```
 
 La vista previa muestra `new`, `overwrite`, `unchanged`, `local_only` y `excluded`. Al aplicar, cada archivo se prepara y se verifica con hash antes de escribir; una discrepancia aborta sin escribir nada. Los archivos sobrescritos van a `_pre-restore/<UTC>/`. Los archivos solo locales se conservan; no se borra nada.

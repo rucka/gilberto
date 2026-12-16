@@ -135,7 +135,7 @@ def test_preview_then_confirm_restore_on_fresh_machine(cli, vault, dest, tmp_pat
     code, prev = cli("restore", "--kind", "local", "--target", dest, "--into", fresh)
     assert code == 0 and prev["status"] == "preview" and sorted(prev["new"]) == ["_ingest/pending.pdf", "anatomy/anatomy.md", "anatomy/integrations/backup.md", "notes/a.md"]
     assert not os.path.exists(fresh)
-    code, done = cli("restore", "--kind", "local", "--target", dest, "--into", fresh, "--confirm")
+    code, done = cli("restore", "--kind", "local", "--target", dest, "--into", fresh, "--snapshot", prev["snapshot"], "--confirm")
     assert code == 0 and done["status"] == "restored"
     assert open(os.path.join(fresh, "_ingest/pending.pdf"), "rb").read() == b"%PDF"
     assert open(os.path.join(fresh, "notes/a.md")).read() == "alpha"
@@ -156,7 +156,7 @@ def test_restore_confirmed_in_place_copies_aside(cli, vault, dest):
     cli("run")
     write(vault, "notes/a.md", "local edit")
     write(vault, "notes/mine.md", "mine")
-    code, done = cli("restore", "--confirm")
+    code, done = cli("restore", "--snapshot", backup.latest(backup.LocalTransport(os.path.join(dest, "gilberto-backup")), backup_config.load(vault)["vault_id"]), "--confirm")
     assert code == 0 and done["overwritten"] == ["notes/a.md"] and done["local_only"] == ["notes/mine.md"]
     assert open(os.path.join(vault, "notes/a.md")).read() == "alpha"
     assert open(os.path.join(vault, "notes/mine.md")).read() == "mine"
@@ -169,7 +169,7 @@ def test_restore_refuses_non_vault_non_empty_target(cli, dest, tmp_path):
     other = tmp_path / "docs"
     other.mkdir()
     (other / "mine.txt").write_text("x")
-    code, out = cli("restore", "--kind", "local", "--target", dest, "--into", str(other), "--confirm")
+    code, out = cli("restore", "--kind", "local", "--target", dest, "--into", str(other), "--snapshot", "x", "--confirm")
     assert code == 1 and out["errors"][0]["code"] == "RESTORE_TARGET_REFUSED"
 
 

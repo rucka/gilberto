@@ -55,7 +55,7 @@ def test_real_process_backup_and_restore_roundtrip(tmp_path):
     assert code == 0 and out["results"][0]["status"] == "ok"
     code, prev = run("restore", "--kind", "local", "--target", str(sync), "--into", str(fresh))
     assert prev["status"] == "preview" and not fresh.exists()
-    code, done = run("restore", "--kind", "local", "--target", str(sync), "--into", str(fresh), "--confirm")
+    code, done = run("restore", "--kind", "local", "--target", str(sync), "--into", str(fresh), "--snapshot", prev["snapshot"], "--confirm")
     assert code == 0 and done["status"] == "restored"
     assert (fresh / "_ingest/drop.pdf").read_bytes() == b"%PDF drop"
     assert (fresh / "notes/a.md").read_bytes() == b"alpha"

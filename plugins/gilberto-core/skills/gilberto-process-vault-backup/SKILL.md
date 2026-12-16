@@ -25,7 +25,7 @@ All user vault data, including `_ingest/`. Excluded and always reported: caches,
 | Back up now | `run [--destination <name>] [--include-sensitive]` |
 | Status | `status` (cadence, last result per destination, snapshot count and latest) |
 | Snapshots | `list [--destination <name>]` |
-| Restore | `restore [--destination <name>] [--snapshot <UTC>] [--into <dir>] [--confirm]` |
+| Restore | `restore [--destination <name>] [--snapshot <UTC>] [--into <dir>] [--confirm]` (`--confirm` needs `--snapshot`) |
 | Schedule | `schedule --time HH:MM [--opt-in <cloud destination>]` · `unschedule` |
 
 - **configure**: `local` target is an absolute folder (a Dropbox/Drive/OneDrive sync folder or mounted path); provider targets are a profile name (`default` for Internxt). It runs a write probe and saves to `anatomy/integrations/backup.md` (references only). Exit 1 `auth`: the owner registers the `<profile>-backup` profile (see the connector's `utility-<provider>-backup` skill) or runs `internxt login` + `internxt webdav enable`; then retry. A missing connector → give the plugin install command (`/plugin install connector-<provider>@gilberto`).
@@ -35,7 +35,7 @@ All user vault data, including `_ingest/`. Excluded and always reported: caches,
 ## Restore
 
 1. Preview (default, writes nothing): `restore` → `{new, overwrite, unchanged, local_only, excluded}`. Show counts and the overwrite and local-only paths; state what was excluded from the backup.
-2. Ask: "Restore snapshot `<name>` into `<target>`?" Only on an explicit yes run the same command with `--confirm`.
+2. Ask: "Restore snapshot `<name>` into `<target>`?" Only on an explicit yes run the same command with the previewed `--snapshot <name> --confirm` (`--confirm` without `--snapshot` is refused, so an unpreviewed newer snapshot never applies).
 3. Apply stages every object and verifies its hash first; any mismatch aborts with nothing written. Overwritten files are copied to `_pre-restore/<UTC>/`; local-only files stay; nothing is deleted. Report `restored`, `overwritten`, `pre_restore`, `local_only`.
 
 Refused: a target that is neither a vault nor empty (`RESTORE_TARGET_REFUSED`), unsafe or symlinked paths (`UNSAFE_PATH`), corrupt snapshots (`INVALID_SNAPSHOT`). Several vaults at one destination → `VAULT_ID_REQUIRED`: ask which, pass `--vault-id`.
@@ -48,7 +48,7 @@ Reached from `/gilberto` setup. Bootstrap first (`gilberto install`, via the `gi
 python3 script.py restore --kind <kind> --target <folder|profile> --into <vault path> [--vault-id <id>]
 ```
 
-Show the preview, ask once, rerun with `--confirm`. Then offer, never run unasked: `utility-secrets-import` for credentials (they are not in the backup), re-installing skills with the assistant plugin command, and `configure` + `schedule` for this machine.
+Show the preview, ask once, rerun with `--snapshot <name> --confirm`. Then offer, never run unasked: `utility-secrets-import` for credentials (they are not in the backup), re-installing skills with the assistant plugin command, and `configure` + `schedule` for this machine.
 
 ## Concurrency
 
