@@ -366,3 +366,45 @@ class TestSymlinkedBase:
         t = backup.LocalTransport(str(link / "gilberto-backup"))
         assert code(lambda: t.put("v/x", b"1")).code == "UNSAFE_PATH"
         assert os.listdir(outside) == []
+
+
+class Counting(backup.LocalTransport):
+    def __init__(self, base):
+        super().__init__(base)
+        self.gets = 0
+
+    def get(self, key):
+        self.gets += 1
+        return super().get(key)
+
+
+def test_unchanged_run_with_a_verified_cache_downloads_no_object(vault, tmp_path):
+    d = Counting(str(tmp_path / "d"))
+    verified = {}
+    backup.run(vault, d, VID, now=T0, verified=verified)
+    assert len(verified) == 3
+    d.gets = 0
+    r = backup.run(vault, d, VID, now=T1, verified=verified)
+    assert r["uploaded"] == 0 and r["reused"] == 3 and d.gets == 0
+
+
+def test_stale_verification_is_rechecked_and_damage_repaired(vault, tmp_path):
+    d = Counting(str(tmp_path / "d"))
+    verified = {}
+    first = backup.run(vault, d, VID, now=T0, verified=verified)
+    f = backup.read_snapshot(d, VID, first["snapshot"])["files"][0]
+    d.put(f"{VID}/objects/{f['sha256']}", b"corrupted")
+    d.gets = 0
+    r = backup.run(vault, d, VID, now="2027-01-30T10:00:00Z", verified=verified)
+    assert r["repaired"] == 1 and d.gets >= 3  # older than the verification window: fully re-read
+    assert backup.fetch_verified(d, VID, f["sha256"])
+
+
+def test_missing_object_is_reuploaded_even_when_cached(vault, tmp_path):
+    d = Counting(str(tmp_path / "d"))
+    verified = {}
+    first = backup.run(vault, d, VID, now=T0, verified=verified)
+    f = backup.read_snapshot(d, VID, first["snapshot"])["files"][0]
+    os.unlink(os.path.join(str(tmp_path / "d"), VID, "objects", f["sha256"]))
+    r = backup.run(vault, d, VID, now=T1, verified=verified)
+    assert r["uploaded"] == 1 and d.exists(f"{VID}/objects/{f['sha256']}")
