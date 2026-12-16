@@ -1,12 +1,36 @@
 ---
 name: gilberto
-description: Bootstrap a gilberto vault from the chat (Path A). Detects the gilberto CLI (global PATH, `npm ls -g`, else `npx 'gilberto@>=0.1.0-0 <2'`) and runs `gilberto install --non-interactive`. Use for first-time vault setup.
+description: Single conversational entry to gilberto. Ask questions about the vault or request actions in plain words — set up a vault (Path A bootstrap, runs `gilberto install --non-interactive`), run supported CLI commands (`install`, `plugin *`), delegate vault operations to the owning installed skill, answer from anatomy, CLI help, skill descriptions and the docs site.
 requires: gilberto@>=0.1.0-0 <2
 ---
 
 # gilberto
 
-Thin orchestrator. The CLI is the only filesystem mutator (ADR-0001, ADR-0002); never write, copy, move or delete anything in `$GILBERTO_ROOT`, `.claude/` or `~/Library/LaunchAgents/`. Never reimplement wizard steps.
+Thin router. The CLI is the only filesystem mutator (ADR-0001, ADR-0002); never write, copy, move or delete anything in `$GILBERTO_ROOT`, `.claude/` or `~/Library/LaunchAgents/`. Never reimplement wizard steps or emulate another skill.
+
+## Routing
+
+Classify the request, then follow exactly one row.
+
+| Request | Action |
+| --- | --- |
+| Set up a vault, none exists | Bootstrap (below) |
+| CLI action: `install`, `plugin list\|install\|enable\|disable\|update\|remove` | State the exact command. Write → ask explicit confirmation, offer `--dry-run` first (`plugin enable\|disable\|install\|update\|remove` support it). Run, report outcome |
+| `status`, `update`, or any operation no command/skill provides | Say unsupported (`status`, `update` are placeholders). Run nothing. Offer a supported alternative if any |
+| Vault operation (process, mechanic, utility) | Invoke the installed owning skill (`gilberto-process-*`, `mechanic-*`, `utility-*`). Its confirmations stay in force |
+| Question about vault, structure or usage | Answer from, in order: vault `anatomy/`, `gilberto <cmd> --help`, installed `SKILL.md` descriptions, docs site `https://gilberto.foomakers.com`. Cite the source. Unknown → say so, never guess |
+| Mixed | Answer first, then propose the action |
+| Ambiguous | Ask one clarifying question, nothing else |
+
+Rules:
+
+- Supported CLI list is only `install` and `plugin *`. Never invent commands or flags; check `gilberto <cmd> --help` when unsure.
+- Writes need explicit confirmation, unless the delegated skill rules otherwise.
+- Missing prerequisite (Python 3, Node/npx, npm registry, vault): report it with the docs link `https://gilberto.foomakers.com`, stop.
+- Owning skill not installed: name its plugin and suggest `gilberto plugin install <name>` or `gilberto plugin enable <name>`; never emulate the skill.
+- Vault already exists (exit 2): CLI stderr verbatim, no retry.
+
+## Bootstrap
 
 Collect missing inputs in chat, then run:
 
