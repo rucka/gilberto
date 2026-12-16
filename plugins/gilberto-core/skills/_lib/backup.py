@@ -1,5 +1,6 @@
 import contextlib
 import datetime
+import errno
 import fnmatch
 import hashlib
 import hmac
@@ -665,7 +666,7 @@ def _secure_read(path, private=False):
     try:
         directory = _secure_dir(os.path.dirname(path))
     except (NotADirectoryError, OSError) as e:
-        if isinstance(e, NotADirectoryError) or getattr(e, "errno", None) == 40:
+        if isinstance(e, NotADirectoryError) or getattr(e, "errno", None) == errno.ELOOP:
             raise MechanicError("UNSAFE_PATH", input=path) from e
         raise
     try:
@@ -913,6 +914,8 @@ def apply_restore(transport, vault_id, name, target, now=None, expected_plan=Non
                 _rollback(done, made)
                 # Keep the authenticated journal: a failed replace may have changed
                 # its target before the error was reported. Explicit recovery decides.
+                if isinstance(e, OSError) and e.errno in (errno.ELOOP, errno.ENOTDIR):
+                    raise MechanicError("UNSAFE_PATH", input=e.filename, reason="symlink or non-directory in path") from e
                 if isinstance(e, OSError):
                     raise MechanicError("RESTORE_FAILED", reason=e.strerror, pre_restore=aside_rel) from e
                 raise
