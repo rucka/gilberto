@@ -17,7 +17,6 @@ except ImportError:
     sys.exit(1)
 
 SCOPE = "https://www.googleapis.com/auth/drive.file"
-ROOT = "gilberto-backup"
 FOLDER = "application/vnd.google-apps.folder"
 _THROTTLE = ("rateLimitExceeded", "userRateLimitExceeded", "quotaExceeded")
 
@@ -34,8 +33,9 @@ def _q(name):
 
 
 class DriveTransport:
-    def __init__(self, profile, env, sleep=time.sleep):
+    def __init__(self, profile, env, sleep=time.sleep, folder=None):
         self.sleep = sleep
+        self.root = backup.folder_name(folder)
         origin = backup_http.base_url("", env, "GILBERTO_GOOGLE_URL")
         self.api = origin or "https://www.googleapis.com"
         self.token_url = f"{origin}/token" if origin else "https://oauth2.googleapis.com/token"
@@ -67,8 +67,12 @@ class DriveTransport:
         r = backup_http.request(method, url, headers, data)
         if r.status == 429 or r.status == 408 or r.status >= 500:
             backup_http.check(r.status)
-        if r.status == 403 and any(t in r.body.decode("utf-8", "replace") for t in _THROTTLE):
-            backup_http.check(429)
+        if r.status == 403:
+            text = r.body.decode("utf-8", "replace")
+            if "storageQuotaExceeded" in text:
+                raise ConnectorError("provider", reason="Google Drive storage is full; free space and retry")
+            if any(t in text for t in _THROTTLE):
+                backup_http.check(429)
         return r
 
     def _call(self, method, url, headers=None, data=None, allow=()):
@@ -82,29 +86,34 @@ class DriveTransport:
                 return r
             backup_http.check(r.status)
 
-    def _find(self, name, parent, folder=None):
-        q = f"name = '{_q(name)}' and '{parent}' in parents and trashed = false"
+    @staticmethod
+    def _in(parents):
+        return "(" + " or ".join(f"'{p}' in parents" for p in parents) + ")"
+
+    def _find(self, name, parents, folder=None):
+        """Ids of every live child named `name` under any of `parents`, oldest first. Same-named folders made by racing clients all count."""
+        q = f"name = '{_q(name)}' and {self._in(parents)} and trashed = false"
         if folder is not None:
             q += f" and mimeType {'=' if folder else '!='} '{FOLDER}'"
-        r = self._call("GET", f"{self.api}/drive/v3/files?" + urllib.parse.urlencode({"q": q, "fields": "files(id)", "pageSize": 1, "spaces": "drive"}))
-        files = _json(r.body).get("files", [])
-        return files[0]["id"] if files else None
+        r = self._call("GET", f"{self.api}/drive/v3/files?" + urllib.parse.urlencode({"q": q, "fields": "files(id)", "pageSize": 100, "orderBy": "createdTime", "spaces": "drive"}))
+        return [f["id"] for f in _json(r.body).get("files", [])]
 
     def _folder(self, parts, create):
-        """Drive folder id for a path under the backup root; None when absent and not `create`."""
-        parent, path = "root", ()
-        for name in (ROOT, *parts):
+        """Drive folder ids (oldest first) for a path under the backup root; None when absent and not `create`."""
+        parents, path = ["root"], ()
+        for name in (self.root, *parts):
             path += (name,)
             if path not in self._folders:
-                fid = self._find(name, parent, True)
-                if fid is None and create:
-                    meta = json.dumps({"name": name, "mimeType": FOLDER, "parents": [parent]}).encode()
-                    fid = _json(self._call("POST", f"{self.api}/drive/v3/files?fields=id", {"Content-Type": "application/json"}, meta).body).get("id")
-                if fid is None:
+                ids = self._find(name, parents, True)
+                if not ids and create:
+                    meta = json.dumps({"name": name, "mimeType": FOLDER, "parents": [parents[0]]}).encode()
+                    self._call("POST", f"{self.api}/drive/v3/files?fields=id", {"Content-Type": "application/json"}, meta)
+                    ids = self._find(name, parents, True)  # re-read: a racing client's folder joins ours, never hides it
+                if not ids:
                     return None
-                self._folders[path] = fid
-            parent = self._folders[path]
-        return parent
+                self._folders[path] = ids
+            parents = self._folders[path]
+        return parents
 
     def _split(self, key):
         *dirs, name = backup.safe_rel(key).split("/")
@@ -112,9 +121,10 @@ class DriveTransport:
 
     def put(self, key, data):
         dirs, name = self._split(key)
-        parent = self._folder(dirs, True)
-        fid = self._find(name, parent, False)
-        meta = json.dumps({"name": name, "parents": [parent]} if fid is None else {}).encode()
+        parents = self._folder(dirs, True)
+        found = self._find(name, parents, False)
+        fid = found[0] if found else None
+        meta = json.dumps({"name": name, "parents": [parents[0]]} if fid is None else {}).encode()
         url = f"{self.api}/upload/drive/v3/files" + ("" if fid is None else f"/{fid}") + "?uploadType=resumable&fields=id"
         start = self._call("POST" if fid is None else "PATCH", url, {"Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": "application/octet-stream"}, meta)
         session = start.headers.get("Location")
@@ -124,27 +134,27 @@ class DriveTransport:
 
     def get(self, key):
         dirs, name = self._split(key)
-        parent = self._folder(dirs, False)
-        fid = parent and self._find(name, parent, False)
-        if not fid:
+        parents = self._folder(dirs, False)
+        found = parents and self._find(name, parents, False)
+        if not found:
             raise ConnectorError("not-found", key=key)
-        return self._call("GET", f"{self.api}/drive/v3/files/{fid}?alt=media").body
+        return self._call("GET", f"{self.api}/drive/v3/files/{found[0]}?alt=media").body
 
     def exists(self, key):
         dirs, name = self._split(key)
-        parent = self._folder(dirs, False)
-        return bool(parent and self._find(name, parent, False))
+        parents = self._folder(dirs, False)
+        return bool(parents and self._find(name, parents, False))
 
-    def _walk(self, folder, prefix, out):
+    def _walk(self, folders, prefix, out):
         token = None
         while True:
-            params = {"q": f"'{folder}' in parents and trashed = false", "fields": "nextPageToken,files(id,name,mimeType)", "pageSize": 1000}
+            params = {"q": f"{self._in(folders)} and trashed = false", "fields": "nextPageToken,files(id,name,mimeType)", "pageSize": 1000}
             if token:
                 params["pageToken"] = token
             page = _json(self._call("GET", f"{self.api}/drive/v3/files?" + urllib.parse.urlencode(params)).body)
             for f in page.get("files", []):
                 if f["mimeType"] == FOLDER:
-                    self._walk(f["id"], f"{prefix}{f['name']}/", out)
+                    self._walk([f["id"]], f"{prefix}{f['name']}/", out)
                 else:
                     out.append(prefix + f["name"])
             token = page.get("nextPageToken")
@@ -153,12 +163,12 @@ class DriveTransport:
 
     def list(self, prefix):
         parts = backup.safe_rel(prefix.rstrip("/")).split("/") if prefix.rstrip("/") else []
-        folder = self._folder(parts, False)
+        folders = self._folder(parts, False)
         out = []
-        if folder:
-            self._walk(folder, "/".join(parts) + "/" if parts else "", out)
-        return sorted(out)
+        if folders:
+            self._walk(folders, "/".join(parts) + "/" if parts else "", out)
+        return sorted(set(out))
 
 
-def make(profile, env):
-    return DriveTransport(profile, env)
+def make(profile, env, folder=None):
+    return DriveTransport(profile, env, folder=folder)

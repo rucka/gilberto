@@ -296,7 +296,7 @@ def test_folder_create_racing_another_client_converges_on_one_folder(mod, fake):
 
     def racing(name, parent, folder=None):
         found = real(name, parent, folder)
-        if folder and found is None and state["armed"] and name == "gilberto-backup":
+        if folder and not found and state["armed"] and name == "gilberto-backup":
             state["armed"] = False
             b.put("v/objects/theirs", b"B")  # the competitor creates the tree first
         return found
