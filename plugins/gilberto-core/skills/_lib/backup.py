@@ -50,11 +50,14 @@ def _norm(name):
 _R_DIRS = {_norm(d) for d in EXCLUDED_DIRS}
 _R_FILES = {_norm(f) for f in EXCLUDED_FILES}
 _R_STAGING = _norm(STAGING)
+_R_SHORT = re.compile(r"(?:%s)~\d+(?:\..*)?" % "|".join(re.escape(re.sub(r"[. ]", "", n)[:6]) for n in _R_DIRS | _R_FILES | {_R_STAGING}))
 
 
 def _reserved(path):
-    """True for a path the backup itself never stores: excluded dirs/files, staging dirs, lock and state. Case/trailing dot-space insensitive (case-insensitive filesystems)."""
+    """True for a path the backup itself never stores: excluded dirs/files, staging dirs, lock and state. Case/trailing dot-space insensitive, refuses `:` segments and 8.3 short names (Windows/NTFS aliases)."""
     parts = [_norm(p) for p in path.split("/")]
+    if any(":" in p or _R_SHORT.fullmatch(p) for p in parts):  # NTFS streams (`.git::$INDEX_ALLOCATION`) and 8.3 short names (`GIT~1`)
+        return True
     return any(d in _R_DIRS or d.startswith(_R_STAGING) for d in parts[:-1]) or parts[-1] in _R_DIRS or parts[-1] in _R_FILES or parts[-1].startswith(_R_STAGING)
 
 
