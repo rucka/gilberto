@@ -270,4 +270,4 @@ def test_restore_refuses_excluded_and_reserved_paths(src, dest, tmp_path, bad):
     target = str(tmp_path / "new")
     assert code(lambda: backup.apply_restore(dest, VID, name, target, now=T1)).code == "UNSAFE_PATH"
     assert not os.path.exists(os.path.join(target, ".git"))
-    assert not os.path.exists(os.path.join(target, bad))
+    assert not os.path.exists(os.path.join(target, bad)) or read(target, bad) != b"payload"  # the live lock file may exist, never with the payload

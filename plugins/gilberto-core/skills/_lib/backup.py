@@ -42,6 +42,12 @@ def safe_rel(path):
     return path
 
 
+def _reserved(path):
+    """True for a path the backup itself never stores: excluded dirs/files, staging dirs, lock and state."""
+    parts = path.split("/")
+    return any(d in EXCLUDED_DIRS or d.startswith(STAGING) for d in parts[:-1]) or parts[-1] in EXCLUDED_DIRS or parts[-1] in EXCLUDED_FILES or parts[-1].startswith(STAGING)
+
+
 def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -301,7 +307,8 @@ def read_snapshot(transport, vault_id, name):
     for f in m["files"]:
         if not isinstance(f, dict) or not isinstance(f.get("size"), int) or not _SHA.fullmatch(str(f.get("sha256"))):
             raise bad("malformed file entry")
-        safe_rel(f.get("path"))
+        if _reserved(safe_rel(f.get("path"))):
+            raise MechanicError("UNSAFE_PATH", input=f["path"], reason="reserved path")
     return m
 
 
