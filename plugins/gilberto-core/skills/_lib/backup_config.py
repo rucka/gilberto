@@ -44,8 +44,8 @@ def check_destination(d):
     if kind == "local":
         if not os.path.isabs(target):
             raise _bad("local target must be an absolute folder path", name=name)
-    elif not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", target):
-        raise _bad("provider target is a profile name, never a token", name=name)
+    elif not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}(/[a-z0-9][a-z0-9-]{0,63})?", target):
+        raise _bad("provider target is a profile name (optionally profile/folder), never a token", name=name)
     for v in (name, target):
         if integrations._SECRET_PREFIX.match(v) or (kind != "local" and integrations._SECRET_BLOB.fullmatch(v)):
             raise MechanicError("SECRET_IN_CONFIG", name=name)

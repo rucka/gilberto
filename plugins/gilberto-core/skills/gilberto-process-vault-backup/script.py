@@ -45,7 +45,8 @@ def transport_for(dest, env):
     spec = importlib.util.spec_from_file_location(f"backup_transport_{dest['kind']}", _connector_file(dest["kind"], env))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    return mod.make(dest["target"], env)
+    profile, _, folder = dest["target"].partition("/")
+    return mod.make(profile, env, folder) if folder else mod.make(profile, env)
 
 
 def probe(transport):
@@ -90,6 +91,7 @@ def _parser():
     c = sub.add_parser("configure")
     c.add_argument("--kind", required=True)
     c.add_argument("--target", required=True, help="folder for local, profile name for providers")
+    c.add_argument("--folder", help="provider folder for this destination (default gilberto-backup)")
     c.add_argument("--name")
     r = sub.add_parser("run")
     r.add_argument("--destination", action="append")
@@ -119,7 +121,8 @@ def _configure(args, env):
     backup_config.reject_secret(args.name, kind=kind)
     name = args.name or (kind if kind != "local" else "local-" + (os.path.basename(args.target.rstrip("/\\")).lower() or "folder"))
     name = "".join(c if c.isalnum() else "-" for c in name.lower()).strip("-")
-    dest = backup_config.check_destination({"name": name, "kind": kind, "target": args.target})
+    target = f"{args.target}/{args.folder}" if args.folder and kind != "local" else args.target
+    dest = backup_config.check_destination({"name": name, "kind": kind, "target": target})
     probe(transport_for(dest, env))
     cfg = backup_config.add(root, dest)
     return [backup_config.REL], [], {"destination": dest["name"], "vault_id": cfg["vault_id"]}
