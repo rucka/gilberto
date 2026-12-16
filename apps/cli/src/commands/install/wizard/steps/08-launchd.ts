@@ -178,7 +178,7 @@ const linuxFiles = (systemd: boolean, input: { claude: string; root: string }): 
   )
 
 const maskedUnit = async (path: string): Promise<boolean> =>
-  /\.(timer|path)$/.test(path) &&
+  /\.(timer|path|service)$/.test(path) &&
   (await readlink(path).then(
     target => target === '/dev/null',
     () => false,

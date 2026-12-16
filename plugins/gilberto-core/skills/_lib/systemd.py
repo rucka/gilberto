@@ -57,7 +57,7 @@ def activate(env, label, res=None):
     path = trigger(env, label)
     if path is None:
         return {"status": "skipped", "reason": "unit-missing"}
-    if _masked(path):
+    if _masked(path) or _masked(os.path.join(unit_dir(env), f"{label}.service")):
         return {"status": "skipped", "reason": "disabled"}
     _read(path, label)
     name = os.path.basename(path)
@@ -73,7 +73,7 @@ def activate(env, label, res=None):
 
 def reschedule(env, label, hour, minute):
     path = os.path.join(unit_dir(env), f"{label}.timer")
-    if _masked(path) or not os.path.isfile(path):
+    if _masked(path) or _masked(os.path.join(unit_dir(env), f"{label}.service")) or not os.path.isfile(path):
         return None
     text = _read(path, label)
     new = _CALENDAR.sub(f"OnCalendar=*-*-* {hour:02d}:{minute:02d}:00", text, count=1)
