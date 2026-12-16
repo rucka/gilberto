@@ -241,6 +241,8 @@ def _unschedule(args, env):
     cfg = backup_config.load(root)
     if cfg["destinations"]:
         cfg["cadence"] = None
+        for destination in cfg["destinations"]:
+            destination["auto_write"] = False
         backup_config.save(root, cfg)
     return [], [], {"job": job}
 

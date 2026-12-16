@@ -62,7 +62,7 @@ Equipo nuevo: ejecuta la configuración de `/gilberto`, elige restaurar, indica 
 - Destino: `gilberto-backup/<vault-id>/objects/<sha256>` y `gilberto-backup/<vault-id>/snapshots/<UTC>.json`.
 - Vault: `anatomy/integrations/backup.md` (referencias y consentimientos, sin secretos) y `.gilberto-backup-state.json` (no se incluye en la copia).
 - Restauración: los archivos restaurados, más `_pre-restore/<UTC>/` para los sobrescritos.
-- Programación: un trabajo del sistema operativo; `unschedule` lo elimina.
+- Programación: un trabajo del sistema operativo; `unschedule` lo elimina y revoca el consentimiento para copias automáticas en la nube; programarlas de nuevo requiere otro consentimiento.
 
 ## Ejemplo
 

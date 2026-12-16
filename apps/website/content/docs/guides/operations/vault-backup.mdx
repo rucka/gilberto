@@ -61,7 +61,7 @@ New machine: run the `/gilberto` setup, choose restore, point it at the destinat
 - Destination: `gilberto-backup/<vault-id>/objects/<sha256>` and `gilberto-backup/<vault-id>/snapshots/<UTC>.json`.
 - Vault: `anatomy/integrations/backup.md` (destination references and opt-ins, no secrets) and `.gilberto-backup-state.json` (not backed up).
 - Restore: restored files, plus `_pre-restore/<UTC>/` for overwritten ones.
-- Schedule: one OS job; `unschedule` removes it.
+- Schedule: one OS job; `unschedule` removes it and revokes unattended cloud opt-in; scheduling again requires explicit opt-in.
 
 ## Example
 

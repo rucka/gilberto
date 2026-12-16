@@ -62,7 +62,7 @@ Neuer Rechner: Führe das `/gilberto`-Setup aus, wähle die Wiederherstellung, g
 - Ziel: `gilberto-backup/<vault-id>/objects/<sha256>` und `gilberto-backup/<vault-id>/snapshots/<UTC>.json`.
 - Vault: `anatomy/integrations/backup.md` (Verweise und Zustimmungen, keine Geheimnisse) und `.gilberto-backup-state.json` (nicht im Backup).
 - Wiederherstellung: die wiederhergestellten Dateien sowie `_pre-restore/<UTC>/` für überschriebene.
-- Planung: ein Betriebssystem-Job; `unschedule` entfernt ihn.
+- Planung: ein Betriebssystem-Job; `unschedule` entfernt ihn und widerruft die Zustimmung zu automatischen Cloud-Backups; erneute Planung erfordert eine neue Zustimmung.
 
 ## Beispiel
 

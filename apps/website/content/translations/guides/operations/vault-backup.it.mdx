@@ -62,7 +62,7 @@ Nuovo computer: esegui il setup di `/gilberto`, scegli il ripristino, indica la 
 - Destinazione: `gilberto-backup/<vault-id>/objects/<sha256>` e `gilberto-backup/<vault-id>/snapshots/<UTC>.json`.
 - Vault: `anatomy/integrations/backup.md` (riferimenti e consensi, nessun segreto) e `.gilberto-backup-state.json` (non incluso nel backup).
 - Ripristino: i file ripristinati, più `_pre-restore/<UTC>/` per quelli sovrascritti.
-- Pianificazione: un job del sistema operativo; `unschedule` lo rimuove.
+- Pianificazione: un job del sistema operativo; `unschedule` lo rimuove e revoca il consenso ai backup cloud automatici; per ripianificarli serve un nuovo consenso.
 
 ## Esempio
 

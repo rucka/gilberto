@@ -62,7 +62,7 @@ Nouvelle machine : lancez la configuration de `/gilberto`, choisissez la restaur
 - Destination : `gilberto-backup/<vault-id>/objects/<sha256>` et `gilberto-backup/<vault-id>/snapshots/<UTC>.json`.
 - Vault : `anatomy/integrations/backup.md` (références et accords, aucun secret) et `.gilberto-backup-state.json` (exclu de la sauvegarde).
 - Restauration : les fichiers restaurés, plus `_pre-restore/<UTC>/` pour ceux écrasés.
-- Planification : une tâche système ; `unschedule` la supprime.
+- Planification : une tâche système ; `unschedule` la supprime et révoque le consentement aux sauvegardes cloud automatiques ; une nouvelle planification exige un nouveau consentement.
 
 ## Exemple
 

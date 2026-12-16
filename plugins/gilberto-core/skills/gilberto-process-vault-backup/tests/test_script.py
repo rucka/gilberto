@@ -231,7 +231,7 @@ def test_schedule_with_opt_in_installs_job_and_records_cadence(cli, vault, monke
     monkeypatch.setattr(backup_schedule, "remove", lambda env: {"status": "removed"})
     code, out = cli("unschedule")
     assert out["job"] == {"status": "removed"} and backup_config.load(vault)["cadence"] is None
-    assert backup_config.load(vault)["destinations"][0]["auto_write"] is True
+    assert backup_config.load(vault)["destinations"][0]["auto_write"] is False
 
 
 def test_schedule_local_needs_no_opt_in_and_bad_time_is_typed(cli, vault, dest, monkeypatch):
