@@ -64,6 +64,11 @@
 - [Decision: Website Playwright e2e + axe sweep, tsx for docs-staleness](.pair/adoption/decision-log/2026-12-10-website-e2e-and-tsx.md)
 - [Behavioral skill evals](.pair/adoption/decision-log/2026-12-11-behavioral-skill-evals.md)
 - [Decision: Static website locales](.pair/adoption/decision-log/2026-12-11-website-locales.md)
+- [CalDAV occurrence expansion](.pair/adoption/decision-log/2026-12-12-caldav-occurrences.md)
+- [Decision on connector capture and reporting scope](.pair/adoption/decision-log/2026-12-12-connector-capture-and-reporting.md)
+- [Run live connector smoke tests during prerelease QA](.pair/adoption/decision-log/2026-12-12-connector-prerelease-live-smoke.md)
+- [Enable the Pair solo-maintainer approval path](.pair/adoption/decision-log/2026-12-12-pair-solo-maintainer-approval.md)
+- [Migrate delivery to Pair 0.6](.pair/adoption/decision-log/2026-12-12-pair-workflow-migration.md)
 
 ## How-To Guides
 
