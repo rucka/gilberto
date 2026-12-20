@@ -1,5 +1,6 @@
 """Internxt backup transport `put|get|exists|list` over the CLI's local WebDAV (127.0.0.1, pinned certificate).
 No credentials are stored by Gilberto: the Internxt CLI session (`internxt login`, `internxt webdav enable`) is the only secret."""
+import hashlib
 import http.client
 import json
 import os
@@ -21,6 +22,14 @@ except ImportError:
 
 DAV = "{DAV:}"
 LIMIT = 4 * 1024 * 1024 * 1024
+# The CLI WebDAV rejects zero-byte PUT (HTTP 400): the empty-content object is stored as this nonempty versioned marker, at that exact key only.
+EMPTY_KEY_NAME = "objects/" + hashlib.sha256(b"").hexdigest()
+EMPTY_MARKER = b"gilberto-internxt-empty-object/v1\n"
+
+
+def _is_empty_key(key):
+    parts = backup.safe_rel(key).split("/")
+    return len(parts) == 3 and "/".join(parts[1:]) == EMPTY_KEY_NAME
 
 
 class InternxtTransport:
@@ -85,12 +94,15 @@ class InternxtTransport:
     def put(self, key, data):
         if len(data) > LIMIT:
             raise ConnectorError("provider", reason="object too large for WebDAV")
+        if not data and _is_empty_key(key):
+            data = EMPTY_MARKER
         self._mkcols(key)
         self._call("PUT", self._path(key), data, {"Content-Type": "application/octet-stream"})
 
     def get(self, key):
         try:
-            return self._call("GET", self._path(key), ok=(200,))[1]
+            data = self._call("GET", self._path(key), ok=(200,))[1]
+            return b"" if data == EMPTY_MARKER and _is_empty_key(key) else data
         except ConnectorError as e:
             if e.code == "not-found":
                 raise ConnectorError("not-found", key=key) from None
