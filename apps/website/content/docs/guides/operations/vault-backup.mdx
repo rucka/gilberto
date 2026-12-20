@@ -74,6 +74,7 @@ New machine: run the `/gilberto` setup, choose restore, point it at the destinat
 ## Troubleshooting
 
 - **`auth`**: the `<profile>-backup` profile is missing or rejected (Internxt: `internxt login`, then `internxt webdav enable`). Register it and retry.
+- **Internxt empty files**: Internxt WebDAV rejects zero-byte uploads, so the empty-content object is stored as a small marker object and decoded on read. Older connectors cannot decode it: upgrade every restore machine before restoring Internxt snapshots made with this version. Old snapshots are not migrated.
 - **`rate-limit`**, **`provider`**: transient. The next run retries and the previous snapshot stays latest.
 - **`HASH_MISMATCH`**: an object failed verification. Restore stops with nothing written; run a new backup to repair.
 - **`BACKUP_LOCKED`**: another backup or restore is active. Wait and retry.

@@ -28,6 +28,7 @@ class Dav:
         self.files, self.dirs, self.log = {}, {"/"}, []
         self.fail = []
         self.doctype = False
+        self.reject_empty = False
 
 
 @pytest.fixture
@@ -59,6 +60,8 @@ def dav(tmp_path):
                 state.dirs.add(path)
                 return self._send(201)
             if self.command == "PUT":
+                if state.reject_empty and not body:
+                    return self._send(400)
                 if parent not in state.dirs:
                     return self._send(409)
                 state.files[path] = body
@@ -238,3 +241,75 @@ def test_certificate_falls_back_to_the_user_home_when_env_has_neither(mod, dav, 
     t = mod.InternxtTransport("default", {"GILBERTO_INTERNXT_PORT": str(dav.port)}, sleep=lambda s: None)
     t.put("v/a", b"x")
     assert t.get("v/a") == b"x"
+
+
+EMPTY = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+EMPTY_KEY = f"vid/objects/{EMPTY}"
+
+
+def backup_vault(mod, dav, tmp_path):
+    root = tmp_path / "vault"
+    (root / "_ingest").mkdir(parents=True)
+    (root / "_ingest" / ".gitkeep").write_bytes(b"")
+    (root / "one.txt").write_bytes(b"x")
+    (root / "p.md").write_text("pending")
+    t = mod.InternxtTransport("default", {"HOME": str(dav.home), "GILBERTO_INTERNXT_PORT": str(dav.port)}, sleep=lambda s: None)
+    return root, t
+
+
+def test_backup_with_zero_length_put_rejected_then_rerun_uploads_nothing(mod, dav, tmp_path):
+    from _lib import backup
+
+    dav.reject_empty = True
+    root, t = backup_vault(mod, dav, tmp_path)
+    assert backup.run(str(root), t, "vid", now="2026-12-16T10:00:00Z")["uploaded"] == 3
+    assert backup.run(str(root), t, "vid", now="2026-12-16T11:00:00Z")["uploaded"] == 0
+    assert all(body for body in dav.files.values())
+    assert [k for k in dav.files if k.startswith("/gilberto-backup/vid/snapshots/")]
+
+
+def test_restore_is_exact_for_empty_and_one_byte_files(mod, dav, tmp_path):
+    from _lib import backup
+
+    dav.reject_empty = True
+    root, t = backup_vault(mod, dav, tmp_path)
+    backup.run(str(root), t, "vid", now="2026-12-16T10:00:00Z")
+    out = tmp_path / "restored"
+    backup.apply_restore(t, "vid", backup.latest(t, "vid"), str(out))
+    assert (out / "_ingest" / ".gitkeep").read_bytes() == b""
+    assert (out / "one.txt").read_bytes() == b"x"
+
+
+def test_marker_is_decoded_only_at_the_empty_key(t, dav):
+    t.put(EMPTY_KEY, b"")
+    marker = dav.files[f"/gilberto-backup/{EMPTY_KEY}"]
+    assert marker and t.get(EMPTY_KEY) == b""
+    t.put("vid/objects/other", marker)
+    assert t.get("vid/objects/other") == marker
+
+
+def test_malformed_content_at_the_empty_key_passes_through(t, dav):
+    t.put(EMPTY_KEY, b"")
+    dav.files[f"/gilberto-backup/{EMPTY_KEY}"] = b"garbage"
+    assert t.get(EMPTY_KEY) == b"garbage"
+
+
+def test_genuine_zero_byte_object_at_the_empty_key_is_accepted(t, dav):
+    t.put("vid/a", b"x")
+    dav.files[f"/gilberto-backup/{EMPTY_KEY}"] = b""
+    assert t.get(EMPTY_KEY) == b""
+
+
+def test_corrupt_empty_object_fails_restore_then_backup_repairs(mod, dav, tmp_path):
+    from _lib import backup
+    from _lib.result import MechanicError
+
+    dav.reject_empty = True
+    root, t = backup_vault(mod, dav, tmp_path)
+    backup.run(str(root), t, "vid", now="2026-12-16T10:00:00Z")
+    dav.files[f"/gilberto-backup/{EMPTY_KEY}"] = b"corrupt"
+    with pytest.raises(MechanicError):
+        backup.apply_restore(t, "vid", backup.latest(t, "vid"), str(tmp_path / "bad"))
+    assert backup.run(str(root), t, "vid", now="2026-12-16T11:00:00Z")["repaired"] == 1
+    backup.apply_restore(t, "vid", backup.latest(t, "vid"), str(tmp_path / "ok"))
+    assert (tmp_path / "ok" / "_ingest" / ".gitkeep").read_bytes() == b""
