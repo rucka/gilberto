@@ -142,6 +142,8 @@ def _post(host, path, body, headers, site=None):
 def _service_token(info, site, root):
     if set(info) != {"type", "credential_file", "property"} or info["property"] != site:
         raise ConnectorError("auth", fix="Check this service account profile's exact property binding.")
+    if not hasattr(os, "getuid") or not hasattr(os, "O_NOFOLLOW"):
+        raise ConnectorError("auth", fix="Service account profiles need macOS or Linux; use an OAuth profile on Windows.")
     try:
         path = Path(info["credential_file"])
         if not path.is_absolute() or path.resolve(strict=True).is_relative_to(Path(root).resolve()):

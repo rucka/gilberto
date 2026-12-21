@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -63,6 +64,8 @@ http.client.HTTPSConnection = Google
 
 if os.environ.get("PROFILE") == "service":
     import sys, types
+    if os.environ["MODE"] == "nonposix":
+        del os.getuid
     for name in ("google", "google.auth", "google.auth.exceptions", "google.auth.transport",
                  "google.auth.transport.requests", "google.oauth2", "google.oauth2.service_account"):
         sys.modules[name] = types.ModuleType(name)
@@ -82,6 +85,8 @@ if os.environ.get("PROFILE") == "service":
                 print("service-account", file=calls)
             if os.environ["MODE"] == "refreshDenied":
                 raise GoogleAuthError("private-provider-error")
+            if os.environ["MODE"] == "transport":
+                raise TransportError("private-network-error")
             self.token = "private-access"
     sys.modules["google.oauth2.service_account"].Credentials = Credentials
 """
@@ -210,8 +215,21 @@ def test_service_account_property_replay_and_failure(vault):
     fetch(vault, profile="service", mode="refreshDenied", error="auth", expected=["service-account"])
     fetch(vault, profile="service", mode="denied", error="auth", expected=expected)
     fetch(vault, WEEK.replace(SITE, "sc-domain:other.org"), profile="service", error="auth", expected=[])
+    fetch(vault, profile="service", mode="transport", error="provider", expected=["service-account"])
+    fetch(vault, profile="service", mode="nonposix", error="auth", expected=[])
     key.chmod(0o644)
     fetch(vault, profile="service", error="auth", expected=[])
+    key.chmod(0o600)
+    key.write_text(json.dumps(dict(document, universe_domain="example.org")))
+    fetch(vault, profile="service", error="auth", expected=[])
+    key.write_text(json.dumps(dict(document, padding="x" * 70000)))
+    fetch(vault, profile="service", error="auth", expected=[])
+    key.unlink()
+    if hasattr(os, "mkfifo"):
+        os.mkfifo(key)
+        fetch(vault, profile="service", error="auth", expected=[])
+        key.unlink()
+    key.write_text(json.dumps(document))
     key.chmod(0o600)
     key.write_text(json.dumps(dict(document, token_uri="https://example.org/token")))
     fetch(vault, profile="service", error="auth", expected=[])

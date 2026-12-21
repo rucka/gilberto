@@ -62,7 +62,7 @@ PY
 
 Use a **separate** integration profile (for example `stella`), so it cannot replace or fall back to another OAuth account. In Google Search Console, grant the service account only the permissions it needs on the exact property. The reader always requests `webmasters.readonly` and does not impersonate a Workspace user.
 
-Keep the existing Google service account JSON in a private local location outside the vault, owned by the account running Fetch, with permissions `0600`. Do not copy the JSON into the vault, Git, chat, logs, or backups. Install the optional Google auth library in the same Python environment that runs Fetch. Store **only the local path and exact property binding** in the profile's secret using the core helper. Example:
+Service account profiles work on macOS and Linux only (Windows: use an OAuth profile). Keep the existing Google service account JSON in a private local location outside the vault, owned by the account running Fetch, with permissions `0600`. Do not copy the JSON into the vault, Git, chat, logs, or backups. Install the optional Google auth library in the same Python environment that runs Fetch. Store **only the local path and exact property binding** in the profile's secret using the core helper. Example:
 
 ```bash
 python3 -m pip install 'google-auth[requests]>=2,<3'
