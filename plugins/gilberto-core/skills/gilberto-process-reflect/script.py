@@ -272,8 +272,8 @@ def main(argv=None, env=None):
         sources = reflect_external.load_config(root)
         if a.step == "collect-external":
             source = next((s for s in sources if s["id"] == a.source and s["adapter"] == "fetch-source"), None)
-            if source is None or a.narrative_file or a.external_analysis_file:
-                raise MechanicError("INVALID_ARGS", detail="collect-external requires --source with one fetch-source ID")
+            if source is None or a.date is None or a.narrative_file or a.external_analysis_file:
+                raise MechanicError("INVALID_ARGS", detail="collect-external requires --date and --source with one fetch-source ID")
             return _locked(root, lambda: reflect_external.collect(root, date, env, source))
         if a.source is not None:
             raise MechanicError("INVALID_ARGS", detail="--source is only for collect-external")

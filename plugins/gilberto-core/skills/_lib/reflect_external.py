@@ -7,9 +7,10 @@ import re
 import subprocess
 import sys
 import tempfile
+from datetime import date as calendar_date
 from urllib.parse import urlsplit
 
-from . import fetch_sources, frontmatter, integrations, vault_io
+from . import diary_day, fetch_sources, frontmatter, integrations, vault_io
 from .connector import CODES
 from .result import MechanicError
 
@@ -58,8 +59,13 @@ def load_config(root):
             raise ValueError
         pairs = [line.partition(":") for line in rows.group(1).splitlines() if line.strip()]
         options = _mapping((key, _json(value)) for key, sep, value in pairs if sep)
-        if len(pairs) != len(options) or set(options) != {"event", "external_sources"} or options["event"] != "day":
+        required_options = {"event", "external_sources"}
+        if (len(pairs) != len(options) or not required_options <= options.keys() <= required_options | {"journal_zone"}
+                or options["event"] != "day"):
             raise ValueError
+        journal_zone = options.get("journal_zone")
+        if "journal_zone" in options:
+            diary_day.zone(journal_zone)
         sources = options["external_sources"]
         if not isinstance(sources, list) or len(sources) > 24:
             raise ValueError
@@ -75,6 +81,9 @@ def load_config(root):
             if adapter == "local-intake" and not _slug(profile):
                 raise ValueError
             if adapter == "fetch-source":
+                if journal_zone is None:
+                    raise ValueError
+                source = {**source, "journal_zone": journal_zone}
                 selector = source["source"]
                 if not isinstance(selector, dict) or selector.keys() != {"pillar", "contributor", "source_id"} or not all(map(_slug, selector.values())):
                     raise ValueError
@@ -89,7 +98,7 @@ def load_config(root):
             result.append(source)
         return [{**s, "analysis_skill": s.get("analysis_skill", groups.get(s.get("group"), "default"))} for s in result]
     except (OSError, ValueError, RecursionError, MechanicError):
-        raise MechanicError("INVALID_EXTERNAL_CONFIG", file=CONFIG, detail="use event day and a JSON external_sources list with unique IDs, local-intake with profile or fetch-source with exact declaration, plus optional analysis skill/group")
+        raise MechanicError("INVALID_EXTERNAL_CONFIG", file=CONFIG, detail="use event day and a JSON external_sources list with unique IDs, local-intake with profile or fetch-source with exact declaration and IANA journal_zone, plus optional analysis skill/group")
 
 
 def _skill_status(env, name):
@@ -168,8 +177,12 @@ def _bind(root, source):
 
 
 def _items(root, date, source):
-    origin = None
+    origin, window = None, None
     if source["adapter"] == "fetch-source":
+        try:
+            window = diary_day.metadata(calendar_date.fromisoformat(date), source["journal_zone"])
+        except ValueError:
+            return None, "INVALID_JOURNAL_WINDOW"
         try:
             _, profile, origin = _bind(root, source)
         except MechanicError as e:
@@ -181,8 +194,8 @@ def _items(root, date, source):
     try:
         _, path = _items_path(root, date, source["id"])
         payload = _json(_read(path))
-        fields = {"profile", "items"} | ({"origin"} if origin is not None else set())
-        if not isinstance(payload, dict) or payload.keys() != fields or payload["profile"] != profile or payload.get("origin") != origin:
+        fields = {"profile", "items"} | ({"origin", "window"} if origin is not None else set())
+        if not isinstance(payload, dict) or payload.keys() != fields or payload["profile"] != profile or payload.get("origin") != origin or payload.get("window") != window:
             raise ValueError
         return _validate_items(payload["items"]), None
     except FileNotFoundError:
@@ -193,9 +206,14 @@ def _items(root, date, source):
 
 def collect(root, date, env, source):
     """Explicit, one-source offline-intake bridge. No Fetch writes, fallback or cursor."""
+    zone = source["journal_zone"]
+    try:
+        window = diary_day.metadata(calendar_date.fromisoformat(date), zone)
+    except ValueError:
+        raise MechanicError("INVALID_JOURNAL_WINDOW") from None
     url, profile, origin = _bind(root, source)
     reader = fetch_sources.registered_slack_reader(root, env)
-    argv = [sys.executable, reader, f"--url={url}", f"--profile={profile}", f"--journal-date={date}"]
+    argv = [sys.executable, reader, f"--url={url}", f"--profile={profile}", f"--journal-date={date}", f"--journal-zone={zone}"]
     bad = lambda **x: MechanicError("EXTERNAL_COLLECT_FAILED", **x)
     try:
         rel, path = _items_path(root, date, source["id"])
@@ -213,7 +231,7 @@ def collect(root, date, env, source):
         items = _validate_items(out["items"])
         if any(set(row) != {"id", "revision", "url", "text"} for row in items):
             raise ValueError
-        encoded = json.dumps({"profile": profile, "origin": origin, "items": items},
+        encoded = json.dumps({"profile": profile, "origin": origin, "window": window, "items": items},
                              sort_keys=True, ensure_ascii=False) + "\n"
         if len(encoded.encode("utf-8")) > LIMIT:
             raise ValueError

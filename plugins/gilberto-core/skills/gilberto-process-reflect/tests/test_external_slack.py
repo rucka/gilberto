@@ -3,16 +3,17 @@ import json
 import os
 import subprocess
 import sys
+from datetime import datetime
 
 import pytest
 
 from rf_helpers import DAY, SCRIPT
 DATE = "2026-03-05"
 
-URL = "https://acme.slack.com/archives/C123ABCDE/p1772668800123456"
-ROOT = "1772668800.123456"  # Start of 2026-03-05 UTC.
-REPLY = "1772668814.432100"
-EDIT = "1772668912.111111"
+URL = "https://acme.slack.com/archives/C123ABCDE/p1772697600123456"
+ROOT = "1772697600.123456"  # First second of 2026-03-05 Pacific.
+REPLY = "1772697614.432100"
+EDIT = "1772697712.111111"
 SRC = {"id": "team", "adapter": "fetch-source",
        "source": {"pillar": "work", "contributor": "slack", "source_id": "team-updates"}}
 
@@ -31,7 +32,7 @@ def fixture_slack(rf_skills, rf_vault, tmp_path):
     (rf_vault / "work/work.md").write_text("---\nconnectors: {slack: chosen}\n---\n")
     (rf_vault / "anatomy/preferences.md").write_text("## Integrations\nslack: never-selected\n")
     config = rf_vault / "anatomy/playbooks/reflect/day/external-sources.md"
-    config.write_text('---\nevent: "day"\nexternal_sources: ' + json.dumps([SRC]) + "\n---\n")
+    config.write_text('---\nevent: "day"\njournal_zone: "America/Los_Angeles"\nexternal_sources: ' + json.dumps([SRC]) + "\n---\n")
     declare(rf_vault)
     fake = tmp_path / "fake"
     fake.mkdir()
@@ -75,10 +76,11 @@ http.client.HTTPSConnection = Connection
     env = {"HOME": str(tmp_path), "XDG_CONFIG_HOME": str(tmp_path / ".config"),
            "PYTHONPATH": str(fake), "GILBERTO_ROOT": str(rf_vault),
            "GILBERTO_SKILLS_DIR": str(rf_skills), "PYTHONDONTWRITEBYTECODE": "1",
-           "GILBERTO_UNATTENDED": "1", "SLACK_FIXTURE_LOG": str(log),
+           "GILBERTO_UNATTENDED": "1", "SLACK_FIXTURE_LOG": str(log), "TZ": "Asia/Tokyo",
            "STUB_ENTITIES": ""}
-    def invoke(step, *args, page=None):
-        p = subprocess.run([sys.executable, str(SCRIPT), "day", step, f"--date={DATE}", *args],
+    def invoke(step, *args, page=None, date=DATE):
+        day_arg = [f"--date={date}"] if date else []
+        p = subprocess.run([sys.executable, str(SCRIPT), "day", step, *day_arg, *args],
                            env={**env, "SLACK_FIXTURE_PAGE": json.dumps(page)}, capture_output=True, text=True)
         assert "synthetic-slack-token" not in p.stdout + p.stderr
         return p.returncode, json.loads(p.stdout)
@@ -105,7 +107,7 @@ def test_exact_source_collect_edit_and_unchanged_replay(fixture_slack, rf_vault,
     code, out = run("prepare")
     ready, = out["externalSources"]
     message = next(i for i in ready["items"] if i["text"] == "new reply")
-    permalink = URL.replace("668800123456", "668814432100")
+    permalink = URL.replace("697600123456", "697614432100")
     assert message["url"] == permalink
     assert len(log.read_text().splitlines()) == 2  # Prepare remains offline.
     analysis = tmp_path / "analysis.json"
@@ -150,7 +152,7 @@ def test_day_does_not_export_older_or_future_revisions(fixture_slack, rf_vault):
     run, _ = fixture_slack
     day = page()
     day["messages"][0]["reply_count"] = 2
-    day["messages"].append({"ts": "1772755200.000000", "thread_ts": ROOT,
+    day["messages"].append({"ts": "1772784000.000000", "thread_ts": ROOT,
                             "text": "next day", "user": "U123ABCDE"})
     assert run("collect-external", "--source=team", page=day)[0] == 0
     assert "next day" not in json.dumps(run("prepare")[1])
@@ -168,3 +170,48 @@ def test_denial_keeps_old_intake_and_binding_change_hides_it(fixture_slack, rf_v
     out = run("prepare")[1]
     assert out["externalSources"] == [{"id": "team", "status": "INVALID_EXTERNAL_INPUT"}]
     assert "new reply" not in json.dumps(out)
+
+@pytest.mark.parametrize(("day", "start", "end", "elapsed"), [
+    ("2026-03-05", "2026-03-05T08:00:00+00:00", "2026-03-06T08:00:00+00:00", 24),
+    ("2026-03-08", "2026-03-08T08:00:00+00:00", "2026-03-09T07:00:00+00:00", 23),
+    ("2026-11-01", "2026-11-01T07:00:00+00:00", "2026-11-02T08:00:00+00:00", 25),
+])
+def test_local_day_window_includes_only_half_open_range(day, start, end, elapsed, fixture_slack, rf_vault):
+    run, _ = fixture_slack
+    start_seconds, end_seconds = (int(datetime.fromisoformat(v).timestamp()) for v in (start, end))
+    root_ts = f"{start_seconds - 1}.999999"
+    root = {"ts": root_ts, "text": "old root", "reply_count": 4}
+    rows = [root]
+    for ts, text in [(f"{start_seconds}.000000", "at start"), (f"{end_seconds - 1}.999999", "last microsecond"),
+                     (f"{end_seconds}.000000", "at end"), (f"{end_seconds + 1}.000000", "after end")]:
+        rows.append({"ts": ts, "thread_ts": root_ts, "text": text})
+    declare(rf_vault, (URL.rsplit("/p", 1)[0] + "/p" + root_ts.replace(".", ""),))
+    code, out = run("collect-external", "--source=team", date=day, page={"ok": True, "messages": rows})
+    assert code == 0, out
+    saved = json.loads((rf_vault / out["written"][0]).read_text())
+    assert saved["window"] == {"date": day, "zone": "America/Los_Angeles", "start_utc": start, "end_utc": end}
+    assert [i["text"] for i in saved["items"]] == ["at start", "last microsecond"]
+    assert end_seconds - start_seconds == elapsed * 3600
+    assert "covered" not in saved and "cursor" not in saved
+
+
+@pytest.mark.parametrize("zone", ["", "localtime", "../UTC", "Asia/Not-a-city"])
+def test_missing_or_invalid_vault_zone_fails_before_network(zone, fixture_slack, rf_vault):
+    run, log = fixture_slack
+    config = rf_vault / "anatomy/playbooks/reflect/day/external-sources.md"
+    line = 'journal_zone: "America/Los_Angeles"\n'
+    config.write_text(config.read_text().replace(line, f"journal_zone: {json.dumps(zone)}\n" if zone else ""))
+    code, out = run("collect-external", "--source=team", page=page())
+    assert code == 1 and out["errors"][0]["code"] == "INVALID_EXTERNAL_CONFIG"
+    assert not log.exists()
+
+
+def test_explicit_date_required_and_changed_zone_invalidates_intake(fixture_slack, rf_vault):
+    run, log = fixture_slack
+    assert run("collect-external", "--source=team", date=None)[0] == 1
+    assert not log.exists()
+    assert run("collect-external", "--source=team", page=page())[0] == 0
+    config = rf_vault / "anatomy/playbooks/reflect/day/external-sources.md"
+    config.write_text(config.read_text().replace("America/Los_Angeles", "Europe/Rome"))
+    result = run("prepare")[1]
+    assert result["externalSources"] == [{"id": "team", "status": "INVALID_EXTERNAL_INPUT"}]

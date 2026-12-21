@@ -37,7 +37,7 @@ Compare the single `_ingest/` note to Slack. Check source, creation date, type, 
 
 ## Journal reuse
 
-REFLECT may opt into the existing thread declaration using a unique `source_id` and the existing profile binding. The dedicated `--journal-date=YYYY-MM-DD` reader mode returns only original message links and latest message revisions created or edited on that UTC date, with a five-page and 64-item safety ceiling. Keep normal Fetch capture unchanged. Use REFLECT's explicit collector rather than scheduling this utility on its own.
+REFLECT may opt into the existing thread declaration using a unique `source_id` and the existing profile binding. The dedicated `--journal-date=YYYY-MM-DD --journal-zone=Area/Location` reader mode returns only original message links and latest message revisions created or edited between the selected date’s local midnight (inclusive) and the next local midnight (exclusive) in that explicit IANA zone, with a five-page and 64-item safety ceiling. Keep normal Fetch capture unchanged. Use REFLECT's explicit collector rather than scheduling this utility on its own.
 
 ## Recovery
 

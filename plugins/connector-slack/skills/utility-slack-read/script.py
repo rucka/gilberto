@@ -11,7 +11,7 @@ from urllib.parse import parse_qs, urlencode
 CORE = Path(__file__).resolve().parents[3] / "gilberto-core/skills"
 sys.path.insert(0, os.environ.get("GILBERTO_CORE_SKILLS") or str(CORE))
 try:
-    from _lib import connector, result, secrets
+    from _lib import connector, diary_day, result, secrets
     from _lib.connector import ConnectorError
 except ImportError:
     print(json.dumps({"errors": [{"code": "provider", "reason": "set GILBERTO_CORE_SKILLS"}]}))
@@ -145,7 +145,8 @@ def _render(message):
     return f"{author} · {message['ts']}\n\n    {literal}"
 
 
-def _journal_items(messages, day, workspace, team, channel):
+def _journal_items(messages, window, workspace, team, channel):
+    start, end = window
     rows = []
     bad = ConnectorError("provider", reason="incomplete or oversized Slack journal data")
     for message in messages:
@@ -154,7 +155,8 @@ def _journal_items(messages, day, workspace, team, channel):
         revision = ts if edited is None else edited.get("ts") if isinstance(edited, dict) else None
         if not isinstance(revision, str) or not re.fullmatch(r"[0-9]{10}\.[0-9]{6}", revision) or revision < ts:
             raise bad
-        if datetime.fromtimestamp(int(revision.split(".")[0]), timezone.utc).date() != day:
+        instant = datetime.fromtimestamp(int(revision.split(".")[0]), timezone.utc)
+        if not start <= instant < end:
             continue
         text = message.get("text")
         if not isinstance(text, str) or len(text) > 4096:
@@ -173,16 +175,23 @@ def _run(argv, env):
     parser.add_argument("--url", required=True)
     parser.add_argument("--profile", required=True)
     parser.add_argument("--journal-date", type=date.fromisoformat)
+    parser.add_argument("--journal-zone")
     try:
         args = parser.parse_args(argv)
     except result.MechanicError:
         raise ConnectorError("provider", reason="supply --url and --profile") from None
+    try:
+        if (args.journal_date is None) != (args.journal_zone is None):
+            raise ValueError
+        window = diary_day.bounds(args.journal_date, args.journal_zone) if args.journal_date else None
+    except ValueError:
+        raise ConnectorError("provider", reason="journal read requires a date and explicit IANA time zone") from None
     deadline = time.monotonic() + 115  # Leave time for JSON output before Fetch's 120s timeout.
     token, team, channel, root = _authorize(args.url, args.profile, deadline)
-    messages = _thread(token, channel, root, deadline, max_pages=5 if args.journal_date else None)
-    if args.journal_date:
+    messages = _thread(token, channel, root, deadline, max_pages=5 if window else None)
+    if window:
         workspace, _, _ = _parse_link(args.url)
-        items = _journal_items(messages, args.journal_date, workspace, team, channel)
+        items = _journal_items(messages, window, workspace, team, channel)
         if any(token in row["text"] for row in items):
             raise ConnectorError("provider", reason="remove the exposed Slack token and rotate it before retrying")
         return items
