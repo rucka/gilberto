@@ -59,6 +59,15 @@ def test_secret_looking_value_rejected_and_never_written(root):
     assert code(lambda: bc.add(root, {"name": "sk-" + "c" * 40, "kind": "dropbox", "target": "w"})).code in ("SECRET_IN_CONFIG", "INVALID_DESTINATION")
 
 
+def test_valid_profile_and_folder_slugs_are_not_a_secret_when_combined(root):
+    target = "qa295-live/gilberto-qa-dropbox-295-live"
+    assert len(target) >= 32
+    bc.add(root, {"name": "qa295", "kind": "dropbox", "target": target})
+    assert bc.load(root)["destinations"][0]["target"] == target
+    assert code(lambda: bc.add(root, {"name": "b", "kind": "dropbox", "target": "w/" + "a" * 40})).code == "SECRET_IN_CONFIG"
+    assert code(lambda: bc.add(root, {"name": "c", "kind": "dropbox", "target": "a" * 40 + "/f"})).code == "SECRET_IN_CONFIG"
+
+
 def test_cadence_roundtrip_and_pick(root):
     bc.add(root, {"name": "a", "kind": "local", "target": "/x"})
     cfg = bc.load(root)
