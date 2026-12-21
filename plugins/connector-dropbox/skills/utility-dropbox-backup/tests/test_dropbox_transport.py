@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -168,16 +169,18 @@ SCOPES = ("files.content.read", "files.content.write", "files.metadata.read")
 
 def test_setup_guide_requires_exactly_the_three_app_folder_scopes():
     guide = (SKILL / "SKILL.md").read_text()
-    assert all(f"`{s}`" in guide for s in SCOPES)
+    sentence = next(l for l in guide.splitlines() if "exactly these scopes" in l).split("exactly these scopes")[1].split(". ")[0]
+    assert set(re.findall(r"`([a-z_.]+)`", sentence)) == set(SCOPES)
     assert "App folder" in guide and "Full Dropbox" not in guide.replace("not Full Dropbox", "")
 
 
 def test_missing_metadata_scope_is_auth_on_exists_and_list(t, fake):
     t.put("v/objects/abc", b"data")
     for call in (lambda: t.exists("v/objects/abc"), lambda: t.list("v/")):
-        t._token()
-        fake.fail = [403]
-        assert err(call).code == "auth"
+        for status in (401, 403):
+            t._token()
+            fake.fail = [status] * 10
+            assert err(call).code == "auth"
 
 
 def test_unregistered_profile_is_auth_error(mod):
