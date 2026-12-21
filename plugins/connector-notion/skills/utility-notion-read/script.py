@@ -167,6 +167,18 @@ def _window_pages(day, token, deadline):
         body = {**body, "start_cursor": cursor}
 
 
+WINDOW_LINK = re.compile(r"https://(?:app\.notion\.com|(?:www\.)?notion\.so|[a-z0-9][a-z0-9-]*\.notion\.site)/[\w./%-]+", re.IGNORECASE | re.ASCII)
+
+
+def _window_key(page):
+    """Page id from the API; its url must be a Notion HTTPS link ending in that id (slugs allowed)."""
+    key = UUID(page["id"]).hex
+    link = page["url"]
+    if not isinstance(link, str) or not WINDOW_LINK.fullmatch(link) or not link.replace("-", "").lower().endswith(key):
+        raise ValueError
+    return key
+
+
 def _title(page):
     for prop in page["properties"].values():
         if isinstance(prop, dict) and prop.get("type") == "title":
@@ -180,9 +192,7 @@ def _window(day, profile):
     items = []
     try:
         for page in _window_pages(day, token, deadline):
-            key = _page_id(page["url"])
-            if UUID(page["id"]).hex != key:
-                raise ValueError
+            key = _window_key(page)
             blocks = list(_blocks(key, token, deadline, {key}))
             try:
                 points = _summary(blocks)

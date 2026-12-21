@@ -16,8 +16,8 @@ def pid(n):
     return f"e6a77e3b-1135-4ebe-9f48-52b54d8c{n:04d}"
 
 
-def page(n, edited, title="Plan"):
-    return {"object": "page", "id": pid(n), "url": "https://www.notion.so/acme/Plan-" + pid(n).replace("-", ""),
+def page(n, edited, title="Plan", url=None):
+    return {"object": "page", "id": pid(n), "url": url or "https://www.notion.so/acme/Plan-" + pid(n).replace("-", ""),
             "last_edited_time": edited, "in_trash": False,
             "properties": {"Name": {"type": "title", "title": [{"plain_text": title}]}}}
 
@@ -105,6 +105,25 @@ def test_window_pages_through_search_until_older_day(win):
     code, out = invoke(search(page(1, f"{DAY}T10:00:00.000Z"), cursor="c1"), search(page(2, f"{DAY}T08:00:00.000Z"), page(3, "2026-12-18T08:00:00.000Z")), blocks(), blocks())
     assert code == 0 and len(out["items"]) == 2
     assert [r[2].get("start_cursor") for r in requests if r[0] == "POST"] == [None, "c1"]
+
+
+def test_window_accepts_slugged_app_link_returned_by_search(win):
+    invoke, _ = win
+    link = "https://app.notion.com/p/Plan-Notes-" + pid(1).replace("-", "")
+    code, out = invoke(search(page(1, f"{DAY}T10:00:00.000Z", url=link)), blocks())
+    assert code == 0 and out["items"][0]["url"] == link and out["items"][0]["id"] == pid(1).replace("-", "")
+
+
+@pytest.mark.parametrize("link", [
+    "https://evil.example/p/Plan-" + pid(1).replace("-", ""),
+    "http://app.notion.com/p/Plan-" + pid(1).replace("-", ""),
+    "https://app.notion.com/p/Plan-" + pid(2).replace("-", ""),
+    "https://app.notion.com@evil.example/p/" + pid(1).replace("-", ""),
+])
+def test_window_rejects_foreign_or_mismatched_links(win, link):
+    invoke, _ = win
+    code, out = invoke(search(page(1, f"{DAY}T10:00:00.000Z", url=link)), blocks())
+    assert code == 1 and out["errors"][0]["code"] == "provider"
 
 
 def test_window_empty_day(win):
