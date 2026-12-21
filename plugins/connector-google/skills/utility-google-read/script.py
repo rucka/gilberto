@@ -37,6 +37,18 @@ def _events(profile):
         credentials = Credentials.from_authorized_user_info(auth, scopes=[SCOPE])
     except (ConnectorError, KeyError, TypeError, ValueError, OSError):
         raise ConnectorError("auth", fix=REAUTHORIZE) from None
+    refresh = credentials.refresh
+
+    def refresh_read_only(request):
+        from google.auth.exceptions import RefreshError
+
+        refresh(request)
+        # google-auth only warns about a broader grant; an omitted scope leaves granted_scopes None.
+        granted = credentials.granted_scopes
+        if granted is not None and set(granted) != {SCOPE}:
+            raise RefreshError("granted scope differs")
+
+    credentials.refresh = refresh_read_only
     return build("calendar", "v3", credentials=credentials, cache_discovery=False).events()
 
 
