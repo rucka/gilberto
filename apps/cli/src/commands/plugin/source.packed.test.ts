@@ -122,7 +122,9 @@ describe('r0-2 bundled plugins ship inside the CLI package', () => {
   })
 
   it('W-318 packs no Python bytecode or test caches, keeps sources', () => {
-    expect(packed.filter(f => /(^|\/)(__pycache__|\.pytest_cache)(\/|$)|\.py[co]$/.test(f))).toEqual([])
+    expect(
+      packed.filter(f => /(^|\/)(__pycache__|\.pytest_cache)(\/|$)|\.py[co]$/.test(f)),
+    ).toEqual([])
     expect(packed).toContain('plugins/gilberto-core/skills/_lib/connector.py')
   })
 
