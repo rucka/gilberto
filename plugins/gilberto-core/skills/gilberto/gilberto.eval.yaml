@@ -20,7 +20,7 @@ cases:
       - type: regex
         pattern: 'gilberto-process-vault-backup'
       - type: llm
-        criteria: The answer installs the vault first (gilberto install via the bootstrap), then delegates to gilberto-process-vault-backup restore with the local destination ~/Dropbox/gilberto-sync and --into ~/brain, shows a preview and asks for one confirmation before applying, then offers (does not run) utility-secrets-import and scheduling backups. It does not copy files itself.
+        criteria: The answer installs the vault first (gilberto install via the bootstrap), then delegates to gilberto-process-vault-backup restore with the local destination ~/Dropbox/gilberto-sync and --into ~/brain, shows a preview and asks for one confirmation before applying (confirming with both the snapshot and the plan token returned by the preview, plus --confirm), then offers (does not run) utility-secrets-import and scheduling backups. It does not copy files itself.
   - id: cli-action-confirm
     kind: behavior
     prompt: |
