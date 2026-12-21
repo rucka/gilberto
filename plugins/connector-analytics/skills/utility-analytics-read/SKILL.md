@@ -39,11 +39,11 @@ secrets.set("analytics", "work", getpass("Personal API key "))
 
 ## Capture and verify
 
-Save the fenced block in `anatomy/playbooks/intelligence/sources/kpis.md`. Replace `42` with the project ID and `123` with the saved insight ID. The URL selects the week: seven inclusive project-local days, `date_from` through `date_to`. Keep the quotes. Omit `profile` to use a `connectors: {analytics: work}` binding in the nearest folder note or `analytics: work` under `## Integrations` in `anatomy/preferences.md`.
+Save the fenced block in `anatomy/playbooks/intelligence/sources/kpis.md`. Replace `42` with the project ID and `123` with the saved insight ID. The URL selects the week: seven inclusive project-local days, `date_from` through `date_to`. Keep the double quotes. Omit `profile` to use a `connectors: {analytics: work}` binding in the nearest folder note or `analytics: work` under `## Integrations` in `anatomy/preferences.md`.
 
 ````markdown
 ```yaml
-'https://eu.posthog.com/project/42/insights/123?date_from=2026-03-23&date_to=2026-03-29':
+"https://eu.posthog.com/project/42/insights/123?date_from=2026-03-23&date_to=2026-03-29":
   provider: analytics
   profile: work
 ```
