@@ -41,6 +41,7 @@ describe('seed file list', () => {
         'anatomy/playbooks/.gitkeep',
         'anatomy/playbooks/intelligence/sources/ingest.md',
         'anatomy/playbooks/reflect/day/core.md',
+        'anatomy/playbooks/reflect/day/external-sources.md',
         'anatomy/playbooks/structure/intelligence-ingested/core.md',
         'anatomy/playbooks/surface/morning-briefing/core.md',
         'anatomy/playbooks/surface/on-demand/core.md',
@@ -141,6 +142,15 @@ describe('reflect seed', () => {
       'gilberto-capability-anatomy-evolution-check',
     ])
     expect(fm['triggers']).toEqual([{ event: 'day' }])
+  })
+})
+
+describe('reflect external-sources seed', () => {
+  it('contributor is an opt-in no-op: event day, no active source', () => {
+    const p = 'anatomy/playbooks/reflect/day/external-sources.md'
+    expect(frontmatter(p)['event']).toBe('day')
+    const live = readFileSync(join(seed, p), 'utf8').replace(/<!--[\s\S]*?-->/g, '')
+    expect(live).not.toMatch(/^- id:/m)
   })
 })
 

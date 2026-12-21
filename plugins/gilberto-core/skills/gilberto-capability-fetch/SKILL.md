@@ -24,6 +24,10 @@ Vault root: `$GILBERTO_ROOT`. Surface the stdout JSON `{status, written, skipped
 - For `utility_code: auth`, Fetch includes the utility's optional `fix` in the error JSON, including unattended runs. Utilities must supply only static recovery guidance in `fix`. Keep provider diagnostics private.
 - Never contacts a source itself; only utilities do.
 
+## Window mode
+
+`script.py --window=<YYYY-MM-DD> --provider=<slug> [--profile=<slug>]` → `{status: ok, items: [{id, markdown, url?}]}` for one bounded day, read-only. The utility gets `--window=<date>` (no `--url`) and returns items with an optional `revision`; the item id becomes `<id>@<revision>`, so an edited item differs from an unchanged one. Writes no `_ingest/` file and no `_state.json`: the caller (`gilberto-process-reflect`) commits its own cursor after its own write. Utility without window support (`utility_code: WINDOW_UNSUPPORTED`), or only a `fallback:` ⇒ `WINDOW_UNSUPPORTED` (exit 1). Same errors as above otherwise. Window mode never falls back to `mcp`/`manual`.
+
 ## Scoped references
 
 For a bound profile, set `scope` in its integration file and list `<provider>:<profile>` in exactly one matching `anatomy/scopes.md` row. Use `reference` storage. Keep permission names in `scopes`. A folder scope writes to `scopes/<scope>/_ingest/`. A tag scope writes to `_ingest/` with `scope` in frontmatter. Scoped Markdown filenames and fetched IDs distinguish provider, profile and scope. Unscoped sources keep the original paths and IDs.

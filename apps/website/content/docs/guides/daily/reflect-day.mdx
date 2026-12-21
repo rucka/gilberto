@@ -25,6 +25,19 @@ Optional: `--date=YYYY-MM-DD` (default today). Details: [Cadences and hooks](/do
 - EVOLVE check: after the summary, `gilberto-capability-anatomy-evolution-check` writes a block between `<!-- gilberto:evolve -->` markers under `### Evolution proposals`. It proposes a new topic, source or playbook when a pattern appears at least 3 times in the last 7 days (thresholds in `anatomy/preferences.md` under `## Thresholds`).
 - Unchanged inputs: `skipped (idempotent)`. Another run active: `skipped (locked)`.
 
+## External sources (optional)
+
+List sources in `anatomy/playbooks/reflect/day/external-sources.md` (seeded empty: nothing is fetched). Each item needs a stable `id`, a `provider` and a `profile` of an existing integration (credentials stay in the profile, never in this file), and optionally an installed analysis `skill`:
+
+```markdown
+- id: team-chat
+  provider: slack
+  profile: work
+  skill: gilberto-analysis-team-chat
+```
+
+`/gilberto-process-reflect day` then reads each source read-only for that day and adds one block between `<!-- gilberto:day-external -->` markers in `## Summary`, answering what happened, was decided and is still open, with links to the original items. Your own text is never changed; unchanged inputs leave the note byte-identical. A failing source keeps its previous block and is reported; other sources are still written. A declared skill that is missing or returns an invalid block fails that source, with no default substitute. Source text is treated as untrusted data. Nothing is sent or written to the external service.
+
 ## Accept or decline a proposal
 
 Each proposal has two checkboxes in the day note:
