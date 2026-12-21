@@ -1,4 +1,5 @@
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -83,10 +84,10 @@ def captures(vault):
     return {p: p.read_bytes() for p in paths if p.exists()}
 
 
-def fetch(vault, *replies, url=WEEK1, profile="work", error=None, requests=None):
+def fetch(vault, *replies, url=WEEK1, profile="work", error=None, requests=None, entry=None):
     home = vault.parent
     (vault / SOURCES / "kpis.md").write_text(
-        f'```yaml\n"{url}":\n  provider: analytics\n  target: intelligence/kpis\n  profile: {profile}\n```\n'
+        entry or f'```yaml\n"{url}":\n  provider: analytics\n  target: intelligence/kpis\n  profile: {profile}\n```\n'
     )
     calls = home / "calls"
     calls.write_text("")
@@ -138,6 +139,13 @@ def test_two_weeks_repeat_and_profile_isolation(vault):
     third, = fetch(vault, report(), profile="home")["written"]
     assert 'source_profile: "analytics:home"' in (vault / third).read_text()
     assert len({first, second, third}) == 3
+
+
+def test_documented_example_runs_through_fetch(vault):
+    doc = (PLUGINS / "connector-analytics/skills/utility-analytics-read/SKILL.md").read_text()
+    block = re.search(r"````markdown\n(```yaml\n.*?\n```)\n````", doc, re.S).group(1)
+    written = fetch(vault, report(), entry=block + "\n")["written"]
+    assert len(written) == 1
 
 
 def test_empty_and_failed_reads_leave_state_then_recover(vault):
