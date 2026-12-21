@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -161,6 +162,26 @@ def test_expired_access_token_is_refreshed_once(t, fake):
 def test_revoked_refresh_token_is_auth_error(t, fake):
     fake.token_ok = False
     assert err(lambda: t.put("v/a", b"x")).code == "auth"
+
+
+SCOPES = ("files.content.read", "files.content.write", "files.metadata.read")
+
+
+def test_setup_guide_requires_exactly_the_three_app_folder_scopes():
+    guide = (SKILL / "SKILL.md").read_text()
+    sentence = next(l for l in guide.splitlines() if "exactly these scopes" in l).split("exactly these scopes")[1].split(". ")[0]
+    assert set(re.findall(r"`([a-z_.]+)`", sentence)) == set(SCOPES)
+    assert "scopes the token actually received" in guide and "lock" in guide
+    assert "App folder" in guide and "Full Dropbox" not in guide.replace("not Full Dropbox", "")
+
+
+def test_missing_metadata_scope_is_auth_on_exists_and_list(t, fake):
+    t.put("v/objects/abc", b"data")
+    for call in (lambda: t.exists("v/objects/abc"), lambda: t.list("v/")):
+        for status in (401, 403):
+            t._token()
+            fake.fail = [status] * 10
+            assert err(call).code == "auth"
 
 
 def test_unregistered_profile_is_auth_error(mod):

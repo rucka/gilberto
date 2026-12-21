@@ -1,4 +1,4 @@
-"""Dropbox backup transport `put|get|exists|list` over the HTTP API, inside the app folder (scope files.content.write/read).
+"""Dropbox backup transport `put|get|exists|list` over the HTTP API, inside the app folder (scopes files.content.read/write, files.metadata.read).
 The refresh token lives in the keychain profile `<profile>-backup`; access tokens stay in memory."""
 import json
 import hashlib
