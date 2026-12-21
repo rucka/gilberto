@@ -1,7 +1,7 @@
 ---
 title: "Reflexión sobre el día"
 description: "Resume el día en la nota diaria y revisa las propuestas de evolución del vault."
-sourceRevision: 04213ecf8ff8
+sourceRevision: 742d193b910a
 ---
 
 ## Cuándo usarlo
@@ -25,6 +25,21 @@ Opción `--date=YYYY-MM-DD` (hoy por defecto). Consulta [Frecuencias y hooks](/d
 - En la sección `## Summary` el texto entre los marcadores `<!-- gilberto:day-summary -->` cita cada entidad con un wikienlace. Si no hay entidades, muestra `_no activity_`.
 - Comprobación de EVOLVE. Tras el resumen `gilberto-capability-anatomy-evolution-check` escribe un bloque entre los marcadores `<!-- gilberto:evolve -->` bajo `### Evolution proposals`. Propone un tema, fuente o playbook si un patrón aparece al menos 3 veces en los últimos 7 días (umbrales en `anatomy/preferences.md` bajo `## Thresholds`).
 - Con entradas sin cambios devuelve `skipped (idempotent)`. Si hay otra ejecución activa, devuelve `skipped (locked)`.
+
+## Fuentes externas (opcional)
+
+Enumera las fuentes en `anatomy/playbooks/reflect/day/external-sources.md` (se crea vacío: no se obtiene nada). Cada elemento necesita un `id` estable, un `provider` y un `profile` de una integración existente (las credenciales quedan en el perfil, nunca en este archivo) y, opcionalmente, una `skill` de análisis instalada:
+
+```markdown
+- id: team-chat
+  provider: slack
+  profile: work
+  skill: gilberto-analysis-team-chat
+```
+
+`/gilberto-process-reflect day` lee entonces cada fuente en solo lectura para ese día y añade un bloque entre los marcadores `&lt;!-- gilberto:day-external --&gt;` en `## Summary`, que responde qué pasó, qué se decidió y qué sigue abierto, con enlaces a los elementos originales. Tu propio texto nunca se modifica; con entradas sin cambios la nota queda idéntica byte a byte. Una fuente que falla conserva su bloque anterior y se informa; las demás fuentes se escriben igualmente. Una skill declarada que falta o devuelve un bloque no válido hace fallar esa fuente, sin sustituto por defecto. El texto de las fuentes se trata como datos no confiables. No se envía ni se escribe nada en el servicio externo.
+
+Hoy solo el lector de Notion admite la ventana diaria: devuelve las páginas compartidas con la conexión y editadas por última vez durante ese día local (de medianoche a medianoche, con horario de verano), como máximo 20. El día usa la zona horaria del sistema o la zona IANA de `GILBERTO_TIMEZONE`. Un proveedor sin lector de ventana hace fallar esa fuente con `WINDOW_UNSUPPORTED`; las demás fuentes se escriben igualmente. Una fuente quitada de la lista también pierde su bloque en la siguiente ejecución.
 
 ## Aceptar o rechazar una propuesta
 
@@ -65,4 +80,5 @@ Filed two articles under [[intelligence/ai/example-feed/agents-in-the-loop|Agent
 - **`skipped (locked)`**. El hook y la tarea coincidieron. La otra ejecución completa el trabajo.
 - **`INVALID_NARRATIVE`**. Una entidad no se citó como wikienlace. Repite.
 - **`INVALID_INDEX`**. Marcadores sin pareja en la nota diaria. Corrígelos a mano.
+- **`INVALID_TIMEZONE`**. `GILBERTO_TIMEZONE` no es un nombre de zona IANA (por ejemplo `Europe/Rome`). Corrígela o quítala.
 - **Al aceptar aparece `error: <CODE>`**. Se conserva la línea y se reintenta en la próxima ejecución.

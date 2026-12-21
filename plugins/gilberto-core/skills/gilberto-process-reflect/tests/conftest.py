@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -31,6 +32,9 @@ def rf_skills(tmp_path):
     for name, src in (("gilberto-capability-journey-daily-link-day", LINK_DAY_STUB), ("gilberto-capability-anatomy-evolution-check", EVOLVE_STUB)):
         (base / name).mkdir(parents=True)
         (base / name / "script.py").write_text(src)
+    core, skip = Path(SCRIPT).parent.parent, shutil.ignore_patterns("tests", "__pycache__")
+    shutil.copytree(core / "_lib", base / "_lib", ignore=skip)
+    shutil.copytree(core / "gilberto-capability-fetch", base / "gilberto-capability-fetch", ignore=skip)
     return tmp_path / "plugins"
 
 

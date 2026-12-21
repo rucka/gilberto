@@ -1,7 +1,7 @@
 ---
 title: "Rétrospective du jour"
 description: "Résumez la journée dans sa note et examinez les propositions d’évolution du vault."
-sourceRevision: 04213ecf8ff8
+sourceRevision: 742d193b910a
 ---
 
 ## Quand l’utiliser
@@ -25,6 +25,21 @@ L’option `--date=YYYY-MM-DD` utilise la date du jour par défaut. Voir [Fréqu
 - Dans la section `## Summary`, le récit se place entre les marqueurs `<!-- gilberto:day-summary -->` et cite chaque entité par un lien wiki. Sans entité, il indique `_no activity_`.
 - Contrôle EVOLVE — après le résumé, `gilberto-capability-anatomy-evolution-check` écrit un bloc entre les marqueurs `<!-- gilberto:evolve -->` sous `### Evolution proposals`. Il propose un thème, une source ou une procédure lorsqu’un motif apparaît au moins trois fois en sept jours. Les seuils figurent dans `anatomy/preferences.md` sous `## Thresholds`.
 - Si les données sont inchangées, le résultat est `skipped (idempotent)`. Si une autre exécution est en cours, il est `skipped (locked)`.
+
+## Sources externes (facultatif)
+
+Listez les sources dans `anatomy/playbooks/reflect/day/external-sources.md` (créé vide : rien n’est récupéré). Chaque élément requiert un `id` stable, un `provider` et un `profile` d’une intégration existante (les identifiants restent dans le profil, jamais dans ce fichier) et, facultativement, une `skill` d’analyse installée :
+
+```markdown
+- id: team-chat
+  provider: slack
+  profile: work
+  skill: gilberto-analysis-team-chat
+```
+
+`/gilberto-process-reflect day` lit ensuite chaque source en lecture seule pour ce jour et ajoute un bloc entre les marqueurs `&lt;!-- gilberto:day-external --&gt;` dans `## Summary`, qui répond à ce qui s’est passé, ce qui a été décidé et ce qui reste ouvert, avec des liens vers les éléments d’origine. Votre propre texte n’est jamais modifié ; avec des entrées inchangées, la note reste identique à l’octet près. Une source en échec conserve son bloc précédent et est signalée ; les autres sources sont tout de même écrites. Une skill déclarée absente ou renvoyant un bloc invalide fait échouer cette source, sans substitut par défaut. Le texte des sources est traité comme une donnée non fiable. Rien n’est envoyé ni écrit sur le service externe.
+
+Aujourd’hui seul le lecteur Notion prend en charge la fenêtre quotidienne : il renvoie les pages partagées avec la connexion et modifiées en dernier pendant ce jour local (de minuit à minuit, heure d’été comprise), 20 au maximum. Le jour utilise le fuseau du système ou la zone IANA de `GILBERTO_TIMEZONE`. Un fournisseur sans lecteur à fenêtre fait échouer cette source avec `WINDOW_UNSUPPORTED` ; les autres sources sont tout de même écrites. Une source retirée de la liste perd aussi son bloc à l’exécution suivante.
 
 ## Accepter ou refuser une proposition
 
@@ -65,4 +80,5 @@ Filed two articles under [[intelligence/ai/example-feed/agents-in-the-loop|Agent
 - **`skipped (locked)`** — le hook et la tâche ont démarré ensemble. L’autre exécution prend le relais.
 - **`INVALID_NARRATIVE`** — une entité n’a pas été citée par un lien wiki. Relancez la commande.
 - **`INVALID_INDEX`** — des marqueurs de la note du jour ne vont pas par paire. Corrigez-les à la main.
+- **`INVALID_TIMEZONE`** — `GILBERTO_TIMEZONE` n’est pas un nom de zone IANA (par exemple `Europe/Rome`). Corrigez-la ou supprimez-la.
 - **L’acceptation affiche `error: <CODE>`** — la ligne est conservée pour un nouvel essai à la prochaine exécution.

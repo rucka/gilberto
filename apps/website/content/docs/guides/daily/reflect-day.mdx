@@ -25,6 +25,21 @@ Optional: `--date=YYYY-MM-DD` (default today). Details: [Cadences and hooks](/do
 - EVOLVE check: after the summary, `gilberto-capability-anatomy-evolution-check` writes a block between `<!-- gilberto:evolve -->` markers under `### Evolution proposals`. It proposes a new topic, source or playbook when a pattern appears at least 3 times in the last 7 days (thresholds in `anatomy/preferences.md` under `## Thresholds`).
 - Unchanged inputs: `skipped (idempotent)`. Another run active: `skipped (locked)`.
 
+## External sources (optional)
+
+List sources in `anatomy/playbooks/reflect/day/external-sources.md` (seeded empty: nothing is fetched). Each item needs a stable `id`, a `provider` and a `profile` of an existing integration (credentials stay in the profile, never in this file), and optionally an installed analysis `skill`:
+
+```markdown
+- id: team-chat
+  provider: slack
+  profile: work
+  skill: gilberto-analysis-team-chat
+```
+
+`/gilberto-process-reflect day` then reads each source read-only for that day and adds one block between `<!-- gilberto:day-external -->` markers in `## Summary`, answering what happened, was decided and is still open, with links to the original items. Your own text is never changed; unchanged inputs leave the note byte-identical. A failing source keeps its previous block and is reported; other sources are still written. A declared skill that is missing or returns an invalid block fails that source, with no default substitute. Source text is treated as untrusted data. Nothing is sent or written to the external service.
+
+Today only the Notion reader supports the daily window: it returns pages shared with the connection and last edited during that local day (midnight to midnight, DST included), at most 20. The day uses the system time zone, or the IANA zone in `GILBERTO_TIMEZONE`. A provider without a window reader fails that source with `WINDOW_UNSUPPORTED`; other sources are still written. A source removed from the list also loses its block on the next run.
+
 ## Accept or decline a proposal
 
 Each proposal has two checkboxes in the day note:
@@ -64,4 +79,5 @@ Filed two articles under [[intelligence/ai/example-feed/agents-in-the-loop|Agent
 - **`skipped (locked)`**: the hook and the job ran together; the other run does the work.
 - **`INVALID_NARRATIVE`**: an entity was not cited as a wikilink; rerun.
 - **`INVALID_INDEX`**: unpaired markers in the day note; fix by hand.
+- **`INVALID_TIMEZONE`**: `GILBERTO_TIMEZONE` is not an IANA zone name (for example `Europe/Rome`); fix or unset it.
 - **Accept shows `error: <CODE>`**: the line is kept and retried at the next run.

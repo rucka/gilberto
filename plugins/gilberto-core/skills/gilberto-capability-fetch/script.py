@@ -1,3 +1,4 @@
+import datetime
 import hashlib
 import json
 import os
@@ -155,7 +156,7 @@ def _supports_scoped_markdown(path):
 
 
 def _run_utility(name, path, root, entry, env, profile):
-    argv = [sys.executable, path, f"--url={entry['url']}"] + ([f"--profile={profile}"] if profile else [])
+    argv = [sys.executable, path] + ([f"--url={entry['url']}"] if entry.get("url") else []) + ([f"--window={entry['_window']}"] + ([f"--window-start={entry['_start']}", f"--window-end={entry['_end']}"] if entry.get("_start") else []) if entry.get("_window") else []) + ([f"--profile={profile}"] if profile else [])
     bad = lambda **x: MechanicError("UTILITY_ERROR", utility=name, **x)
     try:
         p = subprocess.run(argv, env={"GILBERTO_CORE_SKILLS": SKILLS, **os.environ, **env, "GILBERTO_ROOT": root}, capture_output=True, text=True, timeout=TIMEOUT)
@@ -171,7 +172,7 @@ def _run_utility(name, path, root, entry, env, profile):
         errs = out.get("errors") if isinstance(out, dict) else None
         error = errs[0] if isinstance(errs, list) and errs and isinstance(errs[0], dict) else {}
         code = error.get("code")
-        if entry.get("_scope") and code not in CODES:
+        if entry.get("_scope") and code not in CODES and code != "WINDOW_UNSUPPORTED":
             code = "provider"
         failure = bad(exit=p.returncode, utility_code=code)
         if code == "auth" and isinstance(error.get("fix"), str):
@@ -223,8 +224,50 @@ def dispatch(root, entry, env):
                 item["markdown"] = frontmatter.set_key(item["markdown"], "source_profile", f"{key}:{profile}")
         return "items", items
     if runner["reason"] == "mcp-fallback":
-        return "mcp", {"provider": key, "profile": profile, "url": entry["url"], "utility": name}
-    return "manual", {"url": entry["url"], "utility": name, "hint": runner["hint"]}
+        return "mcp", {"provider": key, "profile": profile, "url": entry.get("url"), "utility": name}
+    return "manual", {"url": entry.get("url"), "utility": name, "hint": runner["hint"]}
+
+
+def fetch_window(root, provider, profile, date, env, bounds=None):
+    """Read-only bounded-day fetch -> [{id, markdown, url?}]; id = utility id + "@" + provider revision. No _ingest write, no state: the caller commits its own cursor."""
+    entry = {"provider": provider, "pillar": "reflect", "_window": date, **({"_start": bounds[0], "_end": bounds[1]} if bounds else {}), **({"profile": profile} if profile else {})}
+    try:
+        kind, items = dispatch(root, entry, env)
+    except MechanicError as e:
+        if e.code == "UTILITY_ERROR" and e.extra.get("utility_code") == "WINDOW_UNSUPPORTED":
+            raise MechanicError("WINDOW_UNSUPPORTED", provider=provider)
+        raise
+    if kind != "items":
+        raise MechanicError("WINDOW_UNSUPPORTED", provider=provider)
+    out = []
+    for i in items:
+        if "markdown" not in i:
+            raise MechanicError("UTILITY_ERROR", reason="window items require markdown")
+        rev = i.get("revision")
+        item = {"id": f"{i['id']}@{rev}" if isinstance(rev, (str, int)) and not isinstance(rev, bool) else i["id"], "markdown": i["markdown"]}
+        if isinstance(i.get("url"), str):
+            item["url"] = i["url"]
+        out.append(item)
+    return out
+
+
+def _window(a, env):
+    if not a.provider or not _SLUG.fullmatch(a.provider) or (a.profile and not _SLUG.fullmatch(a.profile)):
+        raise MechanicError("INVALID_ARGS", detail="--window needs --provider=<slug> [--profile=<slug>]")
+    try:
+        datetime.date.fromisoformat(a.window)
+    except ValueError:
+        raise MechanicError("INVALID_ARGS", detail="invalid --window date")
+    bounds = None
+    if a.window_start or a.window_end:
+        try:
+            pair = [datetime.datetime.strptime(v, "%Y-%m-%dT%H:%M:%SZ") for v in (a.window_start, a.window_end)]
+        except (TypeError, ValueError):
+            raise MechanicError("INVALID_ARGS", detail="--window-start/--window-end need UTC instants YYYY-MM-DDTHH:MM:SSZ")
+        if pair[0] >= pair[1]:
+            raise MechanicError("INVALID_ARGS", detail="--window-start must precede --window-end")
+        bounds = (a.window_start, a.window_end)
+    return fetch_window(vault_io.vault_root(env), a.provider, a.profile, a.window, env, bounds)
 
 
 def _load_state(root, e):
@@ -294,11 +337,23 @@ def _fetch_one(root, e, env, written, skipped):
             atomic_write(state_path, json.dumps(state, indent=2, sort_keys=True) + "\n")
 
 
+class _Window(Exception):
+    def __init__(self, items):
+        self.items = items
+
+
 def _run(argv, env):
     p = result.ArgParser(prog="gilberto-capability-fetch")
     p.add_argument("--pillar")
     p.add_argument("--source")
+    p.add_argument("--window")
+    p.add_argument("--window-start")
+    p.add_argument("--window-end")
+    p.add_argument("--provider")
+    p.add_argument("--profile")
     a = p.parse_args(argv)
+    if a.window:
+        raise _Window(_window(a, env))
     root = vault_io.vault_root(env)
     entries, errors = load_sources(root, a.pillar, a.source)
     written, skipped = [], []
@@ -329,6 +384,9 @@ def main(argv=None, env=None):
     env = os.environ if env is None else env
     try:
         written, skipped, errors = _run(argv, env)
+    except _Window as w:
+        result.emit("ok", items=w.items)
+        return 0
     except MechanicError as e:
         result.log(f"error: {e.code}")
         result.emit("error", errors=[e.as_dict()])
