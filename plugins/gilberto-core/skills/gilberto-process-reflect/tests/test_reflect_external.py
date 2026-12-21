@@ -1,5 +1,6 @@
 import json
 import os
+import pathlib
 
 import pytest
 from rf_helpers import DAY
@@ -74,6 +75,15 @@ def test_ac1_no_contributor_is_noop_without_network(ext):
     before = (ext.root / DAY).read_bytes()
     code, out = ext.run()
     assert code == 0 and out["skipped"] == ["skipped (no external sources)"]
+    assert (ext.root / DAY).read_bytes() == before and ext.log == ""
+
+
+def test_ac1_real_seed_file_is_noop(ext):
+    seed = pathlib.Path(__file__).resolve().parents[5] / "packages/vault-bootstrap/seed/anatomy/playbooks/reflect/day/external-sources.md"
+    (ext.root / EXT).write_text(seed.read_text())
+    before = (ext.root / DAY).read_bytes()
+    code, out = ext.run()
+    assert code == 0 and out["errors"] == [] and out["skipped"] == ["skipped (no external sources)"]
     assert (ext.root / DAY).read_bytes() == before and ext.log == ""
 
 
