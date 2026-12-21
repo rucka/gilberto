@@ -58,6 +58,29 @@ secrets.set("search-console", "work", json.dumps({
 PY
 ```
 
+### Alternative: reuse a Google service account
+
+Use a **separate** integration profile (for example `stella`), so it cannot replace or fall back to another OAuth account. In Google Search Console, grant the service account only the permissions it needs on the exact property. The reader always requests `webmasters.readonly` and does not impersonate a Workspace user.
+
+Keep the existing Google service account JSON in a private local location outside the vault, owned by the account running Fetch, with permissions `0600`. Do not copy the JSON into the vault, Git, chat, logs, or backups. Install the optional Google auth library in the same Python environment that runs Fetch. Store **only the local path and exact property binding** in the profile's secret using the core helper. Example:
+
+```bash
+python3 -m pip install 'google-auth[requests]>=2,<3'
+PYTHONPATH="$GILBERTO_CORE_SKILLS" python3 - <<'PYDOC'
+import json
+from pathlib import Path
+from _lib import secrets
+
+secrets.set("search-console", "stella", json.dumps({
+    "type": "service_account",
+    "credential_file": str(Path.home() / "private/search-console-service-account.json"),
+    "property": "sc-domain:example.org",
+}))
+PYDOC
+```
+
+Set `profile: stella` on the source entry. The path is specific to the machine running Fetch; a different machine requires its own setup. A different property, missing private file, revoked access, or wrong credentials stop the read without falling back to OAuth. Existing OAuth profiles need no changes.
+
 ## Select a week
 
 Create `anatomy/playbooks/intelligence/sources/search.md` with a fenced YAML block. Keep the key double-quoted. Separate the property, start and end with vertical bars. Copy the exact [Search Analytics property](https://developers.google.com/webmaster-tools/v1/searchanalytics/query), such as `sc-domain:example.org` or `https://www.example.org/news/`. Use seven consecutive Pacific calendar dates, both endpoints included. Future dates are invalid.

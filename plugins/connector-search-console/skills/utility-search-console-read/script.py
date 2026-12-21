@@ -2,8 +2,10 @@ import http.client
 import json
 import os
 import re
+import stat
 import sys
 from datetime import date, datetime
+from functools import partial
 from pathlib import Path
 from urllib.parse import quote, urlencode, urlsplit
 from zoneinfo import ZoneInfo
@@ -137,9 +139,51 @@ def _post(host, path, body, headers, site=None):
         raise ConnectorError("provider", reason="Search Console request failed") from None
 
 
-def _token(env, profile):
+def _service_token(info, site, root):
+    if set(info) != {"type", "credential_file", "property"} or info["property"] != site:
+        raise ConnectorError("auth", fix="Check this service account profile's exact property binding.")
     try:
-        path = integrations.integration_path(vault_io.vault_root(env), PROVIDER, profile)
+        path = Path(info["credential_file"])
+        if not path.is_absolute() or path.resolve(strict=True).is_relative_to(Path(root).resolve()):
+            raise ValueError
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as handle:
+            meta = os.fstat(handle.fileno())
+            if not stat.S_ISREG(meta.st_mode) or meta.st_uid != os.getuid() or meta.st_mode & 0o077:
+                raise ValueError
+            raw = handle.read(65537)
+        if len(raw) > 65536:
+            raise ValueError
+        key = json.loads(raw)
+        if (key["type"] != "service_account" or key["token_uri"] != "https://oauth2.googleapis.com/token"
+                or key.get("universe_domain", "googleapis.com") != "googleapis.com"):
+            raise ValueError
+    except (OSError, RuntimeError, TypeError, KeyError, ValueError):
+        raise ConnectorError("auth", fix="Check the private, owner-only Google service account file outside the vault.") from None
+
+    try:
+        from google.auth import exceptions
+        from google.auth.transport.requests import Request
+        from google.oauth2.service_account import Credentials
+    except ImportError:
+        raise ConnectorError("auth", fix="Install google-auth[requests] in the Python environment that runs Fetch.") from None
+
+    try:
+        creds = Credentials.from_service_account_info(key, scopes=[SCOPE])
+        creds.refresh(partial(Request(), timeout=10))
+    except exceptions.TransportError:
+        raise ConnectorError("provider", reason="Search Console token endpoint unavailable.") from None
+    except (exceptions.GoogleAuthError, KeyError, TypeError, ValueError):
+        raise ConnectorError("auth", fix="Check this Google service account and its read-only property access.") from None
+    if not isinstance(creds.token, str) or not re.fullmatch(r"[!-~]+", creds.token):
+        raise ConnectorError("auth", fix="Check this Google service account.")
+    return creds.token
+
+
+def _token(env, profile, site):
+    try:
+        root = vault_io.vault_root(env)
+        path = integrations.integration_path(root, PROVIDER, profile)
         if not path or not profile:
             raise ValueError
         config = integrations.validate_integration(path)
@@ -151,6 +195,14 @@ def _token(env, profile):
 
     try:
         info = json.loads(secrets.get(PROVIDER, profile))
+        if not isinstance(info, dict) or info.get("type") not in (None, "authorized_user", "service_account"):
+            raise ValueError
+    except (ConnectorError, TypeError, ValueError, OSError):
+        raise ConnectorError("auth", fix="Check this profile's read-only secret.") from None
+    if info.get("type") == "service_account":
+        return _service_token(info, site, root)
+
+    try:
         fields = {k: info[k] for k in ("client_id", "client_secret", "refresh_token")}
         if info["scopes"] != [SCOPE] or not all(isinstance(v, str) and v.strip() for v in fields.values()):
             raise ValueError
@@ -175,7 +227,7 @@ def _run(argv, env):
         raise ConnectorError("provider", reason="Expected --url and --profile.") from None
     week = parse_source(args.url)
     site, start, end = week
-    token = _token(env, args.profile)
+    token = _token(env, args.profile, site)
     path = f"/webmasters/v3/sites/{quote(site, safe='')}/searchAnalytics/query"
     headers = {"Content-Type": "application/json", "Authorization": f"Bearer {token}"}
     query = dict(startDate=start, endDate=end, type="web", aggregationType="byProperty",
