@@ -35,6 +35,7 @@ class Calendar:
         self.secret = dict(client_id="work", client_secret=PRIVATE, refresh_token=PRIVATE, scopes=[SCOPE])
         self.calls = []
         self.pages = []
+        self.token_scope = self.granted_scopes = None
 
     def get_secret(self, provider, profile):
         assert (provider, profile) == ("google", "work")
@@ -45,6 +46,9 @@ class Calendar:
         assert list(scopes or info["scopes"]) == [SCOPE]
         return self
 
+    def refresh(self, request):
+        self.granted_scopes = None if self.token_scope is None else self.token_scope.split()
+
     def build(self, serviceName, version, *, credentials, **kwargs):
         assert (serviceName, version, credentials) == ("calendar", "v3", self)
         return self
@@ -54,10 +58,12 @@ class Calendar:
 
     def list(self, **params):
         assert params["calendarId"] == CALENDAR and params["singleEvents"] is True
-        self.calls.append(params)
+        self.params = params
         return self
 
     def execute(self, **kwargs):
+        self.refresh(None)  # google-auth refreshes in before_request, ahead of the API call
+        self.calls.append(dict(self.params))
         page = self.pages.pop(0)
         if isinstance(page, Exception):
             raise page
@@ -196,6 +202,26 @@ def test_incomplete_page_never_returns_partial_snapshot(calendar, capsys, failur
     assert error.value.code == code and error.value.extra
     assert [call.get("pageToken") for call in calendar.calls] == [None] + ["more"] * attempts
     assert PRIVATE not in str(error.value.as_dict()) + str(capsys.readouterr())
+
+
+@pytest.mark.parametrize("scope", [
+    "https://www.googleapis.com/auth/calendar",
+    SCOPE + " https://www.googleapis.com/auth/calendar",
+    "",
+])
+def test_conflicting_granted_scope_is_auth_before_any_api_call(calendar, scope):
+    from _lib.connector import ConnectorError
+
+    calendar.token_scope, calendar.pages = scope, [{"items": []}]
+    with pytest.raises(ConnectorError) as error:
+        calendar.read()
+    assert error.value.code == "auth" and not calendar.calls
+
+
+@pytest.mark.parametrize("scope", [None, SCOPE])
+def test_omitted_or_matching_granted_scope_is_accepted(calendar, scope):
+    calendar.token_scope, calendar.pages = scope, [{"items": [event("a")]}]
+    assert [item["id"] for item in calendar.read()] == ["a"]
 
 
 def test_rejects_broad_calendar_consent_before_read(calendar):
