@@ -1,7 +1,7 @@
 ---
 title: "Tagesrückblick"
 description: "Fasse den Tag in deiner Tagesnotiz zusammen und prüfe Vorschläge zur Weiterentwicklung des Vaults."
-sourceRevision: f5d35f0987f6
+sourceRevision: 742d193b910a
 ---
 
 ## Wann du das brauchst
@@ -80,4 +80,5 @@ Filed two articles under [[intelligence/ai/example-feed/agents-in-the-loop|Agent
 - **`skipped (locked)`**. Hook und Job liefen gleichzeitig. Der andere Lauf übernimmt die Arbeit.
 - **`INVALID_NARRATIVE`**. Eine Entität wurde nicht als Wikilink zitiert. Wiederhole den Aufruf.
 - **`INVALID_INDEX`**. Die Markierungen in der Tagesnotiz sind unvollständig. Korrigiere sie von Hand.
+- **`INVALID_TIMEZONE`**. `GILBERTO_TIMEZONE` ist kein IANA-Zonenname (zum Beispiel `Europe/Rome`). Korrigiere oder entferne die Variable.
 - **Beim Annehmen erscheint `error: <CODE>`**. Die Zeile bleibt erhalten. Der nächste Lauf versucht es erneut.

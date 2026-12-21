@@ -162,8 +162,9 @@ _LINK_LINE = re.compile(r"\[[^\]]*\]\([^)]*\)")
 
 def _title(item):
     lines = [l.strip() for l in item["markdown"].replace("\r\n", "\n").split("\n---\n", 1)[-1].splitlines() if l.strip() and l.strip() != "---"]
-    lines = [l for l in lines if not _LINK_LINE.fullmatch(l)] or lines
-    title = lines[0].lstrip("# ").strip() if lines else item["id"]
+    text = [l for l in lines if not _LINK_LINE.fullmatch(l)]
+    links = [re.match(r"\[([^\]]*)\]", l).group(1) for l in lines if _LINK_LINE.fullmatch(l)]
+    title = text[0].lstrip("# ").strip() if text else (links[0] if links and links[0] else item["id"])
     if len(title) > 4 and title.startswith("**") and title.endswith("**"):
         title = title[2:-2].strip()
     return _clean(title)[:120]

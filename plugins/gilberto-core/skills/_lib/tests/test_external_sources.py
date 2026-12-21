@@ -45,6 +45,12 @@ def test_default_analysis_titles_skip_the_original_link_line():
     assert "- [Launch plan](https://x/a) (new)" in block and "[[Open" not in block
 
 
+def test_default_analysis_untitled_page_uses_link_text_not_nested_link():
+    md = "---\ntype: x\n---\n[Open in Notion](https://x/a)\n"
+    block = ex.default_analysis([{"id": "a", "markdown": md, "url": "https://x/a"}], {"a": "new"})
+    assert "- [Open in Notion](https://x/a) (new)" in block and "[[Open" not in block
+
+
 def test_classify_new_edited_unchanged():
     items = [I("a@1"), I("b@2"), I("c@1")]
     assert ex.classify(items, ["a@1", "b@1"]) == {"a@1": "unchanged", "b@2": "edited", "c@1": "new"}
