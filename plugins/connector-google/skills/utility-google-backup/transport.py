@@ -57,7 +57,12 @@ class DriveTransport:
                 raise ConnectorError("auth", reason="Google refused the refresh token; authorize the backup profile again")
             if r.status != 200:
                 backup_http.check(r.status)
-            self._access = _json(r.body).get("access_token")
+            body = _json(r.body)
+            # RFC 6749 5.1: an omitted scope means the grant is unchanged; a reported one must be exactly ours.
+            granted = body.get("scope", SCOPE)
+            if not isinstance(granted, str) or set(granted.split()) != {SCOPE}:
+                raise ConnectorError("auth", reason=f"Google granted a scope other than {SCOPE}; authorize the backup profile again")
+            self._access = body.get("access_token")
             if not self._access:
                 raise ConnectorError("provider", reason="Google returned no access token")
         return self._access
