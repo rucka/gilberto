@@ -12,7 +12,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from _lib import atomic_write, frontmatter, playbook, result, vault_io  # noqa: E402
+from _lib import atomic_write, frontmatter, playbook, reflect_external, result, vault_io  # noqa: E402
 from _lib.result import MechanicError  # noqa: E402
 
 LOCK = "journey/.reflect-day.lock"
@@ -33,6 +33,7 @@ def _parse(argv):
     p.add_argument("step", choices=("prepare", "write"))
     p.add_argument("--date")
     p.add_argument("--narrative-file")
+    p.add_argument("--external-analysis-file")
     return p.parse_args(argv)
 
 
@@ -172,11 +173,19 @@ def _locked(root, fn):
         lock.close()
 
 
-def _prepare(date, root, env, steps):
+def _prepare(date, root, env, steps, sources):
     s = _state(root, date, env, steps)
     agent = [{"step": x, "installed": _find_skill(env, x) is not None} for x in steps if x not in (LINK_DAY, EVOLVE)]
     skipped = s["skipped"] + [f"{a['step']}: STEP_MISSING" for a in agent if not a["installed"]] + (["skipped (idempotent)"] if s["unchanged"] else [])
-    return s["written"], skipped, {"date": date, "note": s["rel"], "entities": s["entities"], "journal": s["journal"], "agentSteps": agent, "unchanged": s["unchanged"]}
+    extra = {"date": date, "note": s["rel"], "entities": s["entities"], "journal": s["journal"], "agentSteps": agent, "unchanged": s["unchanged"]}
+    if sources:
+        external = reflect_external.prepare(root, date, env, sources, s["text"], _span)
+        extra.update(externalSources=external, localUnchanged=s["unchanged"])
+        skipped += [f"{e['id']}: {e['status']}" for e in external if e["status"] not in ("ready", "unchanged")]
+        if any(e["status"] == "ready" for e in external):
+            extra["unchanged"] = False
+            skipped = [x for x in skipped if x != "skipped (idempotent)"]
+    return s["written"], skipped, extra
 
 
 def _narrative(path, entities):
@@ -199,17 +208,37 @@ def _narrative(path, entities):
     return text
 
 
-def _write(a, date, root, env, steps):
+def _write(a, date, root, env, steps, sources):
+    output = reflect_external.load_analysis(a.external_analysis_file, sources)
     s = _state(root, date, env, steps)
     written, skipped = list(s["written"]), list(s["skipped"])
+    text = new = s["text"]
+    eol = "\r\n" if "\r\n" in text else "\n"
+    external = reflect_external.prepare(root, date, env, sources, text, _span)
     if s["unchanged"]:
         skipped.append("skipped (idempotent)")
     else:
         body = _narrative(a.narrative_file, s["entities"])
-        text = s["text"]
-        eol = "\r\n" if "\r\n" in text else "\n"
+        if sources and re.search(r"<!-- /?gilberto:external-reflection", body):
+            raise MechanicError("INVALID_NARRATIVE", detail="external reflection markers are managed")
         block = f"{OPEN}\n{body}\n<!-- gilberto:day-summary-state {s['fp']} -->\n{CLOSE}".replace("\n", eol)
         new = text[:s["span"][0]] + block + text[s["span"][1]:] if s["span"] else _insert(text, block, eol)
+    for entry in external:
+        key, status = entry["id"], entry["status"]
+        if status != "ready":
+            if status != "unchanged":
+                skipped.append(f"{key}: {status}")
+            continue
+        block, error = reflect_external.render(entry, output.get(key))
+        if error:
+            skipped.append(f"{key}: {error}")
+            continue
+        start, end = reflect_external.markers(key)
+        bounds = _span(new, start, end, f"external-reflection {key}")
+        block = block.replace("\n", eol)
+        new = new[:bounds[0]] + block + new[bounds[1]:] if bounds else _insert(new, block, eol)
+    if new != text:
+        skipped = [x for x in skipped if x != "skipped (idempotent)"]
         new = frontmatter.set_key(new, "updated", date)
         try:
             atomic_write.atomic_write(vault_io.resolve(root, s["rel"]), new)
@@ -239,10 +268,11 @@ def main(argv=None, env=None):
         a = _parse(argv)
         root = vault_io.vault_root(env)
         date = _date(a, env)
+        sources = reflect_external.load_config(root)
         steps = _steps(root)
         if a.step == "prepare":
-            return _locked(root, lambda: _prepare(date, root, env, steps))
-        return _locked(root, lambda: _write(a, date, root, env, steps))
+            return _locked(root, lambda: _prepare(date, root, env, steps, sources))
+        return _locked(root, lambda: _write(a, date, root, env, steps, sources))
 
     return result.run(go, argv, env)
 
