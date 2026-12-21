@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -60,6 +61,34 @@ class Google:
         pass
 
 http.client.HTTPSConnection = Google
+
+if os.environ.get("PROFILE") == "service":
+    import sys, types
+    if os.environ["MODE"] == "nonposix":
+        del os.getuid
+    for name in ("google", "google.auth", "google.auth.exceptions", "google.auth.transport",
+                 "google.auth.transport.requests", "google.oauth2", "google.oauth2.service_account"):
+        sys.modules[name] = types.ModuleType(name)
+    class GoogleAuthError(Exception): pass
+    class TransportError(GoogleAuthError): pass
+    sys.modules["google.auth.exceptions"].GoogleAuthError = GoogleAuthError
+    sys.modules["google.auth.exceptions"].TransportError = TransportError
+    sys.modules["google.auth.transport.requests"].Request = lambda: (lambda **kwargs: None)
+    class Credentials:
+        @classmethod
+        def from_service_account_info(cls, key, *, scopes):
+            assert key["private_key"] == "private-fixture-key"
+            assert scopes == ["https://www.googleapis.com/auth/webmasters.readonly"]
+            return cls()
+        def refresh(self, request):
+            with (Path.home() / "calls").open("a") as calls:
+                print("service-account", file=calls)
+            if os.environ["MODE"] == "refreshDenied":
+                raise GoogleAuthError("private-provider-error")
+            if os.environ["MODE"] == "transport":
+                raise TransportError("private-network-error")
+            self.token = "private-access"
+    sys.modules["google.oauth2.service_account"].Credentials = Credentials
 """
 
 
@@ -96,7 +125,7 @@ def vault(tmp_path):
     return root
 
 
-def fetch(root, source=WEEK, profile="work", mode="final", explicit=True, error=None):
+def fetch(root, source=WEEK, profile="work", mode="final", explicit=True, error=None, expected=None):
     fields = f"  profile: {profile}\n" if explicit else ""
     (root / SOURCES / "search.md").write_text(
         f'```yaml\n"{source}":\n  provider: search-console\n  target: projects/blog\n{fields}```\n'
@@ -119,7 +148,8 @@ def fetch(root, source=WEEK, profile="work", mode="final", explicit=True, error=
         assert failure.get("utility_code", failure["code"]) == error
         assert failure["url"] == source
         assert not out["written"] and not out["skipped"]
-    expected = [] if error == "PROFILE_UNRESOLVED" else ["oauth2.googleapis.com", "www.googleapis.com"]
+    if expected is None:
+        expected = [] if error == "PROFILE_UNRESOLVED" else ["oauth2.googleapis.com", "www.googleapis.com"]
     assert calls.read_text().splitlines() == expected
     return out
 
@@ -160,3 +190,60 @@ def test_binding_precedence(vault):
     (vault / "projects/blog/blog.md").write_text("---\nconnectors: {search-console: team}\n---\n")
     assert fetch(vault, profile="team", explicit=False)["written"]
     assert fetch(vault, profile="work")["written"]
+
+def test_service_account_property_replay_and_failure(vault):
+    home = vault.parent
+    profile = vault / "anatomy/integrations/search-console/service.md"
+    profile.write_text("---\nprovider: search-console\nprofile: service\nsecret: keychain:gilberto/search-console/service\n---\n")
+    secret = home / ".config/gilberto/secrets/search-console/service.env"
+    key = home / "google.json"
+    document = dict(type="service_account", token_uri="https://oauth2.googleapis.com/token", private_key="private-fixture-key")
+    key.write_text(json.dumps(document))
+    key.chmod(0o600)
+    def bind(path):
+        value = dict(type="service_account", credential_file=str(path), property=SITE)
+        secret.write_text("GILBERTO_SECRET=" + json.dumps(json.dumps(value)))
+        secret.chmod(0o600)
+    bind(key)
+    expected = ["service-account", "www.googleapis.com"]
+    path, = fetch(vault, profile="service", expected=expected)["written"]
+    note = vault / path
+    assert 'source_profile: "search-console:service"' in note.read_text()
+    note.write_text(note.read_text() + "\nManual edit\n")
+    before = snapshot(vault)
+    assert fetch(vault, profile="service", expected=expected)["skipped"]
+    fetch(vault, profile="service", mode="refreshDenied", error="auth", expected=["service-account"])
+    fetch(vault, profile="service", mode="denied", error="auth", expected=expected)
+    fetch(vault, WEEK.replace(SITE, "sc-domain:other.org"), profile="service", error="auth", expected=[])
+    fetch(vault, profile="service", mode="transport", error="provider", expected=["service-account"])
+    fetch(vault, profile="service", mode="nonposix", error="auth", expected=[])
+    key.chmod(0o644)
+    fetch(vault, profile="service", error="auth", expected=[])
+    key.chmod(0o600)
+    key.write_text(json.dumps(dict(document, universe_domain="example.org")))
+    fetch(vault, profile="service", error="auth", expected=[])
+    key.write_text(json.dumps(dict(document, padding="x" * 70000)))
+    fetch(vault, profile="service", error="auth", expected=[])
+    key.unlink()
+    if hasattr(os, "mkfifo"):
+        os.mkfifo(key)
+        fetch(vault, profile="service", error="auth", expected=[])
+        key.unlink()
+    key.write_text(json.dumps(document))
+    key.chmod(0o600)
+    key.write_text(json.dumps(dict(document, token_uri="https://example.org/token")))
+    fetch(vault, profile="service", error="auth", expected=[])
+    key.write_text(json.dumps(document))
+    link = home / "key-link.json"
+    link.symlink_to(key)
+    bind(link)
+    fetch(vault, profile="service", error="auth", expected=[])
+    inside = vault / "no-key.json"
+    inside.write_text("{}")
+    inside.chmod(0o600)
+    bind(inside)
+    fetch(vault, profile="service", error="auth", expected=[])
+    bind(key)
+    key.unlink()
+    fetch(vault, profile="service", error="auth", expected=[])
+    assert snapshot(vault) == before
