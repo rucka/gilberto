@@ -30,6 +30,9 @@ def test_gilberto_routes_backup_and_setup_restore():
     section = gilberto.split("## Setup restore")[1].split("## Bootstrap")[0]
     assert section.index("Bootstrap") < section.index("restore --kind") < section.index("utility-secrets-import")
     assert "one" in section and "confirmation" in section and "scheduling" in section
+    step = section.split("restore --kind")[1].split("3.")[0]
+    assert "--snapshot" in step and "--plan-token" in step and "--confirm" in step
+    assert "same preview" in step and "plan_token" in step
 
 
 def test_eval_covers_restore_and_the_fresh_setup_flow():

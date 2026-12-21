@@ -37,7 +37,7 @@ Rules:
 Setup asks one question first when no vault exists: fresh vault, or restore from a backup. Restore needs the destination (local or sync folder, Dropbox, Google Drive or Internxt) and, for a provider, its backup profile registered outside chat. Then, in order:
 
 1. Bootstrap below (`gilberto install --non-interactive`) into the target path.
-2. Invoke `gilberto-process-vault-backup` `restore --kind <kind> --target <folder|profile> --into <target path>`: preview, then **one** confirmation, then `--snapshot <previewed name> --confirm`.
+2. Invoke `gilberto-process-vault-backup` `restore --kind <kind> --target <folder|profile> --into <target path>`: preview, then **one** confirmation, then the same command with both values returned by that same preview: `--snapshot <preview.snapshot> --plan-token <preview.plan_token> --confirm`. Never omit the token: the restore is refused and nothing is written.
 3. Offer, never run unasked: `utility-secrets-import` (credentials are not in the backup), re-installing skills with the assistant plugin command, and scheduling backups on this machine.
 
 Skill not installed: give its plugin command, never emulate it. Do not restore into an existing non-vault folder.
