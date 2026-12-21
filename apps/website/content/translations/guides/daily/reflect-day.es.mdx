@@ -1,7 +1,7 @@
 ---
 title: "Reflexión sobre el día"
 description: "Resume el día en la nota diaria y revisa las propuestas de evolución del vault."
-sourceRevision: 2b62b587acd8
+sourceRevision: f5d35f0987f6
 ---
 
 ## Cuándo usarlo
@@ -39,7 +39,7 @@ Enumera las fuentes en `anatomy/playbooks/reflect/day/external-sources.md` (se c
 
 `/gilberto-process-reflect day` lee entonces cada fuente en solo lectura para ese día y añade un bloque entre los marcadores `&lt;!-- gilberto:day-external --&gt;` en `## Summary`, que responde qué pasó, qué se decidió y qué sigue abierto, con enlaces a los elementos originales. Tu propio texto nunca se modifica; con entradas sin cambios la nota queda idéntica byte a byte. Una fuente que falla conserva su bloque anterior y se informa; las demás fuentes se escriben igualmente. Una skill declarada que falta o devuelve un bloque no válido hace fallar esa fuente, sin sustituto por defecto. El texto de las fuentes se trata como datos no confiables. No se envía ni se escribe nada en el servicio externo.
 
-Hoy solo el lector de Notion admite la ventana diaria: devuelve las páginas compartidas con la conexión y editadas por última vez ese día UTC, como máximo 20. Un proveedor sin lector de ventana hace fallar esa fuente con `WINDOW_UNSUPPORTED`; las demás fuentes se escriben igualmente.
+Hoy solo el lector de Notion admite la ventana diaria: devuelve las páginas compartidas con la conexión y editadas por última vez durante ese día local (de medianoche a medianoche, con horario de verano), como máximo 20. El día usa la zona horaria del sistema o la zona IANA de `GILBERTO_TIMEZONE`. Un proveedor sin lector de ventana hace fallar esa fuente con `WINDOW_UNSUPPORTED`; las demás fuentes se escriben igualmente. Una fuente quitada de la lista también pierde su bloque en la siguiente ejecución.
 
 ## Aceptar o rechazar una propuesta
 

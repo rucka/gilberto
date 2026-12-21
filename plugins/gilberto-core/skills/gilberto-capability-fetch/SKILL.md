@@ -26,7 +26,7 @@ Vault root: `$GILBERTO_ROOT`. Surface the stdout JSON `{status, written, skipped
 
 ## Window mode
 
-`script.py --window=<YYYY-MM-DD> --provider=<slug> [--profile=<slug>]` → `{status: ok, items: [{id, markdown, url?}]}` for one bounded day, read-only. The utility gets `--window=<date>` (no `--url`) and returns items with an optional `revision`; the item id becomes `<id>@<revision>`, so an edited item differs from an unchanged one. Writes no `_ingest/` file and no `_state.json`: the caller (`gilberto-process-reflect`) commits its own cursor after its own write. Utility without window support (`utility_code: WINDOW_UNSUPPORTED`), or only a `fallback:` ⇒ `WINDOW_UNSUPPORTED` (exit 1). Same errors as above otherwise. Window mode never falls back to `mcp`/`manual`.
+`script.py --window=<YYYY-MM-DD> [--window-start=<UTC instant> --window-end=<UTC instant>] --provider=<slug> [--profile=<slug>]` → `{status: ok, items: [{id, markdown, url?}]}` for one bounded day, read-only. The utility gets `--window=<date>` and, when given, the half-open instants `--window-start`/`--window-end` (`YYYY-MM-DDTHH:MM:SSZ`, start before end, both or neither) of the caller's local day (no `--url`) and returns items with an optional `revision`; the item id becomes `<id>@<revision>`, so an edited item differs from an unchanged one. Writes no `_ingest/` file and no `_state.json`: the caller (`gilberto-process-reflect`) commits its own cursor after its own write. Utility without window support (`utility_code: WINDOW_UNSUPPORTED`), or only a `fallback:` ⇒ `WINDOW_UNSUPPORTED` (exit 1). Same errors as above otherwise. Window mode never falls back to `mcp`/`manual`.
 
 ## Scoped references
 

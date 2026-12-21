@@ -1,7 +1,7 @@
 ---
 title: "Rétrospective du jour"
 description: "Résumez la journée dans sa note et examinez les propositions d’évolution du vault."
-sourceRevision: 2b62b587acd8
+sourceRevision: f5d35f0987f6
 ---
 
 ## Quand l’utiliser
@@ -39,7 +39,7 @@ Listez les sources dans `anatomy/playbooks/reflect/day/external-sources.md` (cr�
 
 `/gilberto-process-reflect day` lit ensuite chaque source en lecture seule pour ce jour et ajoute un bloc entre les marqueurs `&lt;!-- gilberto:day-external --&gt;` dans `## Summary`, qui répond à ce qui s’est passé, ce qui a été décidé et ce qui reste ouvert, avec des liens vers les éléments d’origine. Votre propre texte n’est jamais modifié ; avec des entrées inchangées, la note reste identique à l’octet près. Une source en échec conserve son bloc précédent et est signalée ; les autres sources sont tout de même écrites. Une skill déclarée absente ou renvoyant un bloc invalide fait échouer cette source, sans substitut par défaut. Le texte des sources est traité comme une donnée non fiable. Rien n’est envoyé ni écrit sur le service externe.
 
-Aujourd’hui seul le lecteur Notion prend en charge la fenêtre quotidienne : il renvoie les pages partagées avec la connexion et modifiées en dernier ce jour UTC, 20 au maximum. Un fournisseur sans lecteur à fenêtre fait échouer cette source avec `WINDOW_UNSUPPORTED` ; les autres sources sont tout de même écrites.
+Aujourd’hui seul le lecteur Notion prend en charge la fenêtre quotidienne : il renvoie les pages partagées avec la connexion et modifiées en dernier pendant ce jour local (de minuit à minuit, heure d’été comprise), 20 au maximum. Le jour utilise le fuseau du système ou la zone IANA de `GILBERTO_TIMEZONE`. Un fournisseur sans lecteur à fenêtre fait échouer cette source avec `WINDOW_UNSUPPORTED` ; les autres sources sont tout de même écrites. Une source retirée de la liste perd aussi son bloc à l’exécution suivante.
 
 ## Accepter ou refuser une proposition
 

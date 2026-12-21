@@ -140,8 +140,12 @@ MAX_WINDOW_PAGES = 20
 WINDOW_ERRORS = (OSError, http.client.HTTPException, ValueError, TypeError, KeyError, AttributeError, RecursionError)
 
 
-def _window_pages(day, token, deadline):
-    """Pages shared with the connection and last edited on day (UTC), newest first, bounded."""
+def _instant(stamp):
+    return datetime.datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone(datetime.timezone.utc)
+
+
+def _window_pages(start, end, token, deadline):
+    """Pages shared with the connection last edited in [start, end), newest first, bounded."""
     body = {"filter": {"property": "object", "value": "page"}, "sort": {"direction": "descending", "timestamp": "last_edited_time"}, "page_size": 100}
     found, cursors = [], set()
     while True:
@@ -150,11 +154,12 @@ def _window_pages(day, token, deadline):
             raise ValueError
         for page in batch["results"]:
             stamp = page["last_edited_time"]
-            if not isinstance(stamp, str) or len(stamp) < 10:
+            if not isinstance(stamp, str):
                 raise ValueError
-            if stamp[:10] < day:
+            edited = _instant(stamp)
+            if edited < start:
                 return found
-            if stamp[:10] == day and page["object"] == "page" and page.get("in_trash") is not True and page.get("archived") is not True:
+            if edited < end and page["object"] == "page" and page.get("in_trash") is not True and page.get("archived") is not True:
                 found.append(page)
                 if len(found) == MAX_WINDOW_PAGES:
                     return found
@@ -186,12 +191,12 @@ def _title(page):
     return ""
 
 
-def _window(day, profile):
+def _window(day, start, end, profile):
     token = _token(profile)
     deadline = time.monotonic() + 115
     items = []
     try:
-        for page in _window_pages(day, token, deadline):
+        for page in _window_pages(start, end, token, deadline):
             key = _window_key(page)
             blocks = list(_blocks(key, token, deadline, {key}))
             try:
@@ -260,6 +265,8 @@ def _run(argv, env):
     parser = result.ArgParser(prog="utility-notion-read", allow_abbrev=False)
     parser.add_argument("--url")
     parser.add_argument("--window")
+    parser.add_argument("--window-start")
+    parser.add_argument("--window-end")
     parser.add_argument("--profile", required=True)
     try:
         args = parser.parse_args(argv)
@@ -269,9 +276,18 @@ def _run(argv, env):
         raise ConnectorError("provider", reason="supply exactly one of --url or --window")
     if args.window:
         try:
-            datetime.date.fromisoformat(args.window)
+            day = datetime.date.fromisoformat(args.window)
+            if bool(args.window_start) != bool(args.window_end):
+                raise ValueError
+            start, end = (_instant(args.window_start), _instant(args.window_end)) if args.window_start else (
+                datetime.datetime.combine(day, datetime.time.min, datetime.timezone.utc),
+                datetime.datetime.combine(day + datetime.timedelta(days=1), datetime.time.min, datetime.timezone.utc))
+            if start >= end:
+                raise ValueError
         except ValueError:
-            raise ConnectorError("provider", reason="--window must be YYYY-MM-DD") from None
+            raise ConnectorError("provider", reason="--window must be YYYY-MM-DD, with optional ordered --window-start/--window-end instants") from None
+    elif args.window_start or args.window_end:
+        raise ConnectorError("provider", reason="--window-start and --window-end need --window")
     else:
         key = _page_id(args.url)
     try:
@@ -280,7 +296,7 @@ def _run(argv, env):
     except (result.MechanicError, OSError, ValueError):
         raise ConnectorError("provider", reason="check GILBERTO_ROOT and bind the Notion profile to one reference scope") from None
     if args.window:
-        return _window(args.window, args.profile)
+        return _window(args.window, start, end, args.profile)
     _, blocks = _read(args.url, args.profile)
     body = f"[Open in Notion]({args.url})\n\n{_summary(blocks)}\n"
     return [{"id": key, "markdown": connector.normalize_item(body, args.url, f"notion:{args.profile}")}]

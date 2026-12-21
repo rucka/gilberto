@@ -1,6 +1,8 @@
 import json
 import os
 
+import pytest
+
 WIN = "2026-03-05"
 
 
@@ -10,6 +12,20 @@ def test_window_passes_window_and_composes_revision_ids(fetch, utility):
     assert code == 0 and [(i["id"], i.get("url")) for i in out["items"]] == [("a@r2", "https://x/a"), ("b", None)]
     assert out["items"][0]["markdown"].endswith("# A")
     assert utility.args("utility-syn-read") == [f"--window={WIN}", "--profile=work"]
+
+
+def test_window_bounds_are_passed_to_the_reader(fetch, utility):
+    path = utility("utility-syn-read", items=[])
+    s, e = "2026-03-04T23:00:00Z", "2026-03-05T23:00:00Z"
+    code, out, _ = fetch(f"--window={WIN}", f"--window-start={s}", f"--window-end={e}", "--provider=syn", "--profile=work", env={"GILBERTO_UTILITY_PATH": path})
+    assert code == 0
+    assert utility.args("utility-syn-read") == [f"--window={WIN}", f"--window-start={s}", f"--window-end={e}", "--profile=work"]
+
+
+@pytest.mark.parametrize("extra", [["--window-start=2026-03-04T23:00:00Z"], ["--window-start=x", "--window-end=y"], ["--window-start=2026-03-06T00:00:00Z", "--window-end=2026-03-05T00:00:00Z"]])
+def test_window_bounds_must_be_a_valid_pair(fetch, extra):
+    code, out, _ = fetch(f"--window={WIN}", *extra, "--provider=syn")
+    assert code == 1 and out["errors"][0]["code"] == "INVALID_ARGS"
 
 
 def test_window_writes_nothing(fetch, utility):

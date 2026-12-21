@@ -130,9 +130,9 @@ def test_ac3_valid_source_still_runs_beside_invalid(ext):
 def test_ac4_fetch_is_read_only_bounded_day_and_default_analysis(ext):
     ext.utility("aaa", [A1])
     ext.sources(SRC)
-    code, out = ext.run()
+    code, out = ext.run(GILBERTO_TIMEZONE="UTC")
     assert code == 0 and out["status"] == "ok" and DAY in out["written"]
-    assert ext.log.strip() == "utility-aaa-read --window=2026-03-05 --profile=work"
+    assert ext.log.strip() == "utility-aaa-read --window=2026-03-05 --window-start=2026-03-05T00:00:00Z --window-end=2026-03-06T00:00:00Z --profile=work"
     n = ext.note
     assert "<!-- gilberto:ext id=team-a -->" in n and "(new)" in n and "https://x/1" in n and "ship friday" not in n.split("Decided")[0]
     assert ext.state["team-a"]["ids"] == ["m1@1"]
@@ -229,6 +229,48 @@ def test_ac8_invalid_declaration_keeps_prior_block_others_written(ext):
     n = ext.note
     assert n.split("<!-- gilberto:ext id=team-a -->")[1].split("<!-- /gilberto")[0] == prior_a
     assert "https://x/b1" in n
+
+
+def test_f4_fetch_receives_vault_zone_bounds(ext):
+    ext.utility("aaa", [A1])
+    ext.sources(SRC)
+    code, out = ext.run(GILBERTO_TIMEZONE="Europe/Rome")
+    assert code == 0
+    assert "--window=2026-03-05" in ext.log and "--window-start=2026-03-04T23:00:00Z" in ext.log and "--window-end=2026-03-05T23:00:00Z" in ext.log
+
+
+def test_f4_invalid_zone_fails_before_any_fetch(ext):
+    ext.utility("aaa", [A1])
+    ext.sources(SRC)
+    code, out = ext.run(GILBERTO_TIMEZONE="Mars/Base")
+    assert code == 1 and out["errors"][0]["code"] == "INVALID_TIMEZONE" and ext.log == ""
+
+
+def _block(ext, sid):
+    parts = ext.note.split(f"<!-- gilberto:ext id={sid} -->")
+    return parts[1].split("<!-- /gilberto")[0] if len(parts) > 1 else None
+
+
+def test_f3_removed_source_pruned_when_others_unchanged(ext):
+    ext.utility("aaa", [A1])
+    ext.utility("bbb", [{"id": "b1", "markdown": "# B one", "url": "https://x/b1"}])
+    ext.sources(SRC + "- id: team-b\n  provider: bbb\n  profile: work\n")
+    ext.run()
+    assert _block(ext, "team-a") and _block(ext, "team-b")
+    ext.sources("- id: team-b\n  provider: bbb\n  profile: work\n")
+    code, out = ext.run()
+    assert code == 0 and _block(ext, "team-a") is None and _block(ext, "team-b")
+
+
+def test_f3_removing_last_source_drops_managed_block_keeps_manual_text(ext):
+    ext.utility("aaa", [A1])
+    ext.sources(SRC)
+    ext.run()
+    assert "gilberto:day-external" in ext.note
+    ext.sources("# No sources yet\n")
+    code, out = ext.run()
+    assert code == 0 and "gilberto:day-external" not in ext.note and "gilberto:ext id=" not in ext.note
+    assert "## Summary" in ext.note and ext.log.count("aaa") == 1
 
 
 def test_window_unsupported_is_reported_per_source(ext):

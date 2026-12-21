@@ -58,7 +58,7 @@ Check the summary and open the original link. Confirm `type`, `created`, `source
 
 ## Read one day (reflect external sources)
 
-`script.py --window=YYYY-MM-DD --profile=work` (no `--url`) returns the pages the connection can see that were last edited on that UTC day, newest first, at most 20. Each item has `id`, `revision` (last edit time), `url` and a Markdown reference with the title and brief points. Read-only: one search plus page block reads, nothing written to Notion or the vault. Used by `gilberto-process-reflect day external` through Fetch; the profile still needs one reference scope. Only pages shared with the connection are visible.
+`script.py --window=YYYY-MM-DD --profile=work` (no `--url`) returns the pages the connection can see that were last edited that day, newest first, at most 20. Without bounds the day is the UTC day; Reflect passes `--window-start=<UTC instant> --window-end=<UTC instant>` (half open) for the local day of the vault zone, so edits are matched by instant. Each item has `id`, `revision` (last edit time), `url` and a Markdown reference with the title and brief points. Read-only: one search plus page block reads, nothing written to Notion or the vault. Used by `gilberto-process-reflect day external` through Fetch; the profile still needs one reference scope. Only pages shared with the connection are visible.
 
 ## Recover
 

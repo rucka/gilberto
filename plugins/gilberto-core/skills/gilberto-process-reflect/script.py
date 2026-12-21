@@ -40,7 +40,7 @@ def _parse(argv):
 
 def _date(a, env):
     if a.date is None:
-        return (datetime.datetime.fromisoformat(env["GILBERTO_NOW"]) if env.get("GILBERTO_NOW") else datetime.datetime.now()).strftime("%Y-%m-%d")
+        return (datetime.datetime.fromisoformat(env["GILBERTO_NOW"]) if env.get("GILBERTO_NOW") else datetime.datetime.now(external_sources.zone(env))).strftime("%Y-%m-%d")
     try:
         return datetime.date.fromisoformat(a.date).isoformat()
     except ValueError:
@@ -173,11 +173,11 @@ def _state(root, date, env, steps):
     return {"rel": rel, "text": text, "span": span, "entities": entities, "journal": journal, "fp": fp, "unchanged": bool(stored and stored.group(1) == fp), "skipped": skipped, "written": written}
 
 
-def _fetch_window(s, date, env, root):
+def _fetch_window(s, date, env, root, bounds):
     script = _find_skill(env, FETCH)
     if script is None:
         raise MechanicError("STEP_MISSING", step=FETCH)
-    out, err = _sub(script, [f"--window={date}", f"--provider={s['provider']}", f"--profile={s['profile']}"], {**env, "GILBERTO_ROOT": root})
+    out, err = _sub(script, [f"--window={date}", f"--window-start={bounds[0]}", f"--window-end={bounds[1]}", f"--provider={s['provider']}", f"--profile={s['profile']}"], {**env, "GILBERTO_ROOT": root})
     items = out.get("items") if out else None
     if err or not isinstance(items, list) or not all(isinstance(i, dict) and isinstance(i.get("id"), str) and isinstance(i.get("markdown"), str) for i in items):
         raise MechanicError("FETCH_FAILED", reason=err or "INVALID_ITEMS")
@@ -198,21 +198,43 @@ def _analyze(s, items, status, date, env):
     return external_sources.validate_block(out.get("block"), items)
 
 
+def _store(root, rel, date, text, span, blocks):
+    """Write the managed day-external block (none left -> drop it) and bump `updated`."""
+    eol = "\r\n" if "\r\n" in text else "\n"
+    if blocks:
+        outer = external_sources.render(blocks, eol)
+        new = text[:span[0]] + outer + text[span[1]:] if span else _insert(text, outer, eol)
+    else:
+        head, tail = text[:span[0]].rstrip("\r\n"), text[span[1]:].lstrip("\r\n")
+        new = head + eol + (eol + tail if tail else "")
+    try:
+        atomic_write.atomic_write(vault_io.resolve(root, rel), frontmatter.set_key(new, "updated", date))
+    except OSError:
+        raise MechanicError("WRITE_FAILED")
+
+
 def _external(date, root, env, steps):
     sources, errors = external_sources.load(root)
     if not sources and not errors:
-        return [], ["skipped (no external sources)"]
+        rel = f"journey/{date[:4]}/{date[5:7]}/{date}.md"
+        text = _read(root, rel)
+        span = _span(text, EXT_OPEN, EXT_CLOSE, "day-external") if text else None
+        if not span:
+            return [], ["skipped (no external sources)"]
+        _store(root, rel, date, text, span, {})
+        return [rel], []
+    bounds = external_sources.day_bounds(date, env)
     st = _state(root, date, env, steps)
-    text, eol = st["text"], "\r\n" if "\r\n" in st["text"] else "\n"
+    text = st["text"]
     span = _span(text, EXT_OPEN, EXT_CLOSE, "day-external")
-    have = external_sources.parse_blocks(text[span[0]:span[1]]) if span else {}
+    stored = external_sources.parse_blocks(text[span[0]:span[1]]) if span else {}
     declared = {s["id"] for s in sources} | {e["source"] for e in errors if e.get("source")}
-    have = {k: v for k, v in have.items() if k in declared}
+    have = {k: v for k, v in stored.items() if k in declared}
     state = external_sources.load_state(root)
     blocks, commit, errors = {}, {}, list(errors)
     for s in sources:
         try:
-            items = _fetch_window(s, date, env, root)
+            items = _fetch_window(s, date, env, root, bounds)
             if not items:
                 continue
             prior = state.get(s["id"], {})
@@ -225,12 +247,9 @@ def _external(date, root, env, steps):
         except MechanicError as e:
             errors.append({**e.as_dict(), "source": s["id"]})
     written, skipped = list(st["written"]), list(st["skipped"])
-    if blocks:
-        outer = external_sources.render({**have, **blocks}, eol)
-        new = text[:span[0]] + outer + text[span[1]:] if span else _insert(text, outer, eol)
-        new = frontmatter.set_key(new, "updated", date)
+    if blocks or len(have) != len(stored):
+        _store(root, st["rel"], date, text, span, {**have, **blocks})
         try:
-            atomic_write.atomic_write(vault_io.resolve(root, st["rel"]), new)
             external_sources.save_state(root, {**state, **commit})
         except OSError:
             raise MechanicError("WRITE_FAILED")

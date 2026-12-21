@@ -156,7 +156,7 @@ def _supports_scoped_markdown(path):
 
 
 def _run_utility(name, path, root, entry, env, profile):
-    argv = [sys.executable, path] + ([f"--url={entry['url']}"] if entry.get("url") else []) + ([f"--window={entry['_window']}"] if entry.get("_window") else []) + ([f"--profile={profile}"] if profile else [])
+    argv = [sys.executable, path] + ([f"--url={entry['url']}"] if entry.get("url") else []) + ([f"--window={entry['_window']}"] + ([f"--window-start={entry['_start']}", f"--window-end={entry['_end']}"] if entry.get("_start") else []) if entry.get("_window") else []) + ([f"--profile={profile}"] if profile else [])
     bad = lambda **x: MechanicError("UTILITY_ERROR", utility=name, **x)
     try:
         p = subprocess.run(argv, env={"GILBERTO_CORE_SKILLS": SKILLS, **os.environ, **env, "GILBERTO_ROOT": root}, capture_output=True, text=True, timeout=TIMEOUT)
@@ -228,9 +228,9 @@ def dispatch(root, entry, env):
     return "manual", {"url": entry.get("url"), "utility": name, "hint": runner["hint"]}
 
 
-def fetch_window(root, provider, profile, date, env):
+def fetch_window(root, provider, profile, date, env, bounds=None):
     """Read-only bounded-day fetch -> [{id, markdown, url?}]; id = utility id + "@" + provider revision. No _ingest write, no state: the caller commits its own cursor."""
-    entry = {"provider": provider, "pillar": "reflect", "_window": date, **({"profile": profile} if profile else {})}
+    entry = {"provider": provider, "pillar": "reflect", "_window": date, **({"_start": bounds[0], "_end": bounds[1]} if bounds else {}), **({"profile": profile} if profile else {})}
     try:
         kind, items = dispatch(root, entry, env)
     except MechanicError as e:
@@ -258,7 +258,16 @@ def _window(a, env):
         datetime.date.fromisoformat(a.window)
     except ValueError:
         raise MechanicError("INVALID_ARGS", detail="invalid --window date")
-    return fetch_window(vault_io.vault_root(env), a.provider, a.profile, a.window, env)
+    bounds = None
+    if a.window_start or a.window_end:
+        try:
+            pair = [datetime.datetime.strptime(v, "%Y-%m-%dT%H:%M:%SZ") for v in (a.window_start, a.window_end)]
+        except (TypeError, ValueError):
+            raise MechanicError("INVALID_ARGS", detail="--window-start/--window-end need UTC instants YYYY-MM-DDTHH:MM:SSZ")
+        if pair[0] >= pair[1]:
+            raise MechanicError("INVALID_ARGS", detail="--window-start must precede --window-end")
+        bounds = (a.window_start, a.window_end)
+    return fetch_window(vault_io.vault_root(env), a.provider, a.profile, a.window, env, bounds)
 
 
 def _load_state(root, e):
@@ -338,6 +347,8 @@ def _run(argv, env):
     p.add_argument("--pillar")
     p.add_argument("--source")
     p.add_argument("--window")
+    p.add_argument("--window-start")
+    p.add_argument("--window-end")
     p.add_argument("--provider")
     p.add_argument("--profile")
     a = p.parse_args(argv)

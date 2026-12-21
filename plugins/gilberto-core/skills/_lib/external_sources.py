@@ -7,9 +7,11 @@ Body grammar (one source per list item; no other prose is allowed outside headin
     skill: <skill name>      # optional analysis skill
 Pure helpers: parse/validate, id diff, default analysis, block validation/render, state file. No network, no vault note write.
 """
+import datetime
 import json
 import os
 import re
+import zoneinfo
 
 from . import integrations, playbook, vault_io
 from .atomic_write import atomic_write
@@ -111,6 +113,33 @@ def load(root):
     return sources, errors
 
 
+def zone(env):
+    """Vault zone: IANA name in GILBERTO_TIMEZONE -> tzinfo, unset -> None (system local)."""
+    name = env.get("GILBERTO_TIMEZONE")
+    if not name:
+        return None
+    try:
+        return zoneinfo.ZoneInfo(name)
+    except (ValueError, OSError, KeyError):
+        raise MechanicError("INVALID_TIMEZONE", detail="GILBERTO_TIMEZONE must be an IANA zone name")
+
+
+def day_bounds(date, env):
+    """Local calendar day [midnight, next midnight) of the vault zone -> two UTC instants.
+
+    Zone: IANA name in GILBERTO_TIMEZONE, else the system local zone. DST days are 23/25 hours.
+    """
+    tz = zone(env)
+    day = datetime.date.fromisoformat(date)
+
+    def instant(d):
+        local = datetime.datetime.combine(d, datetime.time.min)
+        local = local.replace(tzinfo=tz) if tz else local.astimezone()
+        return local.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    return instant(day), instant(day + datetime.timedelta(days=1))
+
+
 def base_id(item_id):
     return item_id.rsplit("@", 1)[0]
 
@@ -121,9 +150,23 @@ def classify(items, prior_ids):
     return {i["id"]: "unchanged" if i["id"] in seen else "edited" if base_id(i["id"]) in bases else "new" for i in items}
 
 
+def _clean(text):
+    """Drop comment markers until none is left (removal can splice a new one)."""
+    while "<!--" in text or "-->" in text:
+        text = text.replace("<!--", "").replace("-->", "")
+    return text
+
+
+_LINK_LINE = re.compile(r"\[[^\]]*\]\([^)]*\)")
+
+
 def _title(item):
     lines = [l.strip() for l in item["markdown"].replace("\r\n", "\n").split("\n---\n", 1)[-1].splitlines() if l.strip() and l.strip() != "---"]
-    return (lines[0].lstrip("# ").strip() if lines else item["id"]).replace("<!--", "").replace("-->", "")[:120]
+    lines = [l for l in lines if not _LINK_LINE.fullmatch(l)] or lines
+    title = lines[0].lstrip("# ").strip() if lines else item["id"]
+    if len(title) > 4 and title.startswith("**") and title.endswith("**"):
+        title = title[2:-2].strip()
+    return _clean(title)[:120]
 
 
 def _link(item):

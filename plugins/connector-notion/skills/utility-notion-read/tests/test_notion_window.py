@@ -126,6 +126,23 @@ def test_window_rejects_foreign_or_mismatched_links(win, link):
     assert code == 1 and out["errors"][0]["code"] == "provider"
 
 
+def test_window_bounds_half_open_instants(win):
+    invoke, requests = win
+    s, e = "2026-12-20T23:00:00Z", "2026-12-21T23:00:00Z"
+    code, out = invoke(
+        search(page(1, "2026-12-21T23:00:00.000Z"), page(2, "2026-12-21T22:59:59.999Z"), page(3, "2026-12-20T23:00:00.000Z"), page(4, "2026-12-20T22:59:59.999Z")),
+        blocks(), blocks(),
+        argv=("--window", "2026-12-21", "--window-start", s, "--window-end", e, "--profile", "work"))
+    assert code == 0 and [i["id"] for i in out["items"]] == [pid(2).replace("-", ""), pid(3).replace("-", "")]
+
+
+@pytest.mark.parametrize("extra", [("--window-start", "2026-12-20T23:00:00Z"), ("--window-start", "x", "--window-end", "y"), ("--window-start", "2026-12-21T00:00:00Z", "--window-end", "2026-12-20T00:00:00Z")])
+def test_window_bounds_must_be_valid_pair(win, extra):
+    invoke, requests = win
+    code, out = invoke(argv=("--window", DAY, *extra, "--profile", "work"))
+    assert code == 1 and out["errors"][0]["code"] == "provider" and requests == []
+
+
 def test_window_empty_day(win):
     invoke, _ = win
     code, out = invoke(search(page(1, "2026-12-01T10:00:00.000Z")))

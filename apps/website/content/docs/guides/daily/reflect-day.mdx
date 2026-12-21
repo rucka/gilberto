@@ -38,7 +38,7 @@ List sources in `anatomy/playbooks/reflect/day/external-sources.md` (seeded empt
 
 `/gilberto-process-reflect day` then reads each source read-only for that day and adds one block between `<!-- gilberto:day-external -->` markers in `## Summary`, answering what happened, was decided and is still open, with links to the original items. Your own text is never changed; unchanged inputs leave the note byte-identical. A failing source keeps its previous block and is reported; other sources are still written. A declared skill that is missing or returns an invalid block fails that source, with no default substitute. Source text is treated as untrusted data. Nothing is sent or written to the external service.
 
-Today only the Notion reader supports the daily window: it returns pages shared with the connection and last edited that UTC day, at most 20. A provider without a window reader fails that source with `WINDOW_UNSUPPORTED`; other sources are still written.
+Today only the Notion reader supports the daily window: it returns pages shared with the connection and last edited during that local day (midnight to midnight, DST included), at most 20. The day uses the system time zone, or the IANA zone in `GILBERTO_TIMEZONE`. A provider without a window reader fails that source with `WINDOW_UNSUPPORTED`; other sources are still written. A source removed from the list also loses its block on the next run.
 
 ## Accept or decline a proposal
 

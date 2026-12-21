@@ -1,7 +1,7 @@
 ---
 title: "Tagesrückblick"
 description: "Fasse den Tag in deiner Tagesnotiz zusammen und prüfe Vorschläge zur Weiterentwicklung des Vaults."
-sourceRevision: 2b62b587acd8
+sourceRevision: f5d35f0987f6
 ---
 
 ## Wann du das brauchst
@@ -39,7 +39,7 @@ Liste Quellen in `anatomy/playbooks/reflect/day/external-sources.md` auf (leer a
 
 `/gilberto-process-reflect day` liest dann jede Quelle schreibgeschützt für diesen Tag und fügt zwischen den Markierungen `&lt;!-- gilberto:day-external --&gt;` in `## Summary` einen Block hinzu, der beantwortet, was passiert ist, was entschieden wurde und was noch offen ist, mit Links zu den Originalelementen. Dein eigener Text wird nie geändert; bei unveränderten Eingaben bleibt die Notiz byteidentisch. Eine fehlschlagende Quelle behält ihren vorherigen Block und wird gemeldet; die anderen Quellen werden trotzdem geschrieben. Eine deklarierte Skill, die fehlt oder einen ungültigen Block liefert, lässt diese Quelle fehlschlagen, ohne Standardersatz. Quelltext wird als nicht vertrauenswürdige Daten behandelt. Am externen Dienst wird nichts gesendet oder geschrieben.
 
-Derzeit unterstützt nur der Notion-Reader das Tagesfenster: Er liefert Seiten, die mit der Verbindung geteilt und an diesem UTC-Tag zuletzt bearbeitet wurden, höchstens 20. Ein Provider ohne Fenster-Reader lässt diese Quelle mit `WINDOW_UNSUPPORTED` fehlschlagen; die anderen Quellen werden trotzdem geschrieben.
+Derzeit unterstützt nur der Notion-Reader das Tagesfenster: Er liefert Seiten, die mit der Verbindung geteilt und an diesem lokalen Tag (Mitternacht bis Mitternacht, inklusive Sommerzeit) zuletzt bearbeitet wurden, höchstens 20. Der Tag nutzt die Systemzeitzone oder die IANA-Zone in `GILBERTO_TIMEZONE`. Ein Provider ohne Fenster-Reader lässt diese Quelle mit `WINDOW_UNSUPPORTED` fehlschlagen; die anderen Quellen werden trotzdem geschrieben. Eine aus der Liste entfernte Quelle verliert beim nächsten Lauf auch ihren Block.
 
 ## Vorschlag annehmen oder ablehnen
 
