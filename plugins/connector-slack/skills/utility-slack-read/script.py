@@ -4,6 +4,7 @@ import os
 import re
 import sys
 import time
+from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode
 
@@ -92,12 +93,14 @@ def _authorize(url, profile, deadline=None):
     return token, team, channel, root
 
 
-def _thread(token, channel, root, deadline):
+def _thread(token, channel, root, deadline, max_pages=None):
     params = {"channel": channel, "ts": root, "limit": 200}
     cursors = set()
     messages = {}
     invalid = ConnectorError("provider", reason="incomplete Slack thread, retry the original link")
     while True:
+        if max_pages and len(cursors) == max_pages:
+            raise ConnectorError("provider", reason="Slack thread exceeds the journal read limit")
         page = _call("GET", "/api/conversations.replies?" + urlencode(params), token, deadline)
         if not page["ok"]:
             error = page.get("error")
@@ -130,7 +133,7 @@ def _thread(token, channel, root, deadline):
         params["cursor"] = cursor
     if root not in messages or messages[root].get("reply_count", len(messages) - 1) != len(messages) - 1:
         raise invalid
-    return [_render(messages[ts]) for ts in sorted(messages)]
+    return [messages[ts] for ts in sorted(messages)]
 
 
 def _render(message):
@@ -142,19 +145,49 @@ def _render(message):
     return f"{author} · {message['ts']}\n\n    {literal}"
 
 
+def _journal_items(messages, day, workspace, team, channel):
+    rows = []
+    bad = ConnectorError("provider", reason="incomplete or oversized Slack journal data")
+    for message in messages:
+        ts = message["ts"]
+        edited = message.get("edited")
+        revision = ts if edited is None else edited.get("ts") if isinstance(edited, dict) else None
+        if not isinstance(revision, str) or not re.fullmatch(r"[0-9]{10}\.[0-9]{6}", revision) or revision < ts:
+            raise bad
+        if datetime.fromtimestamp(int(revision.split(".")[0]), timezone.utc).date() != day:
+            continue
+        text = message.get("text")
+        if not isinstance(text, str) or len(text) > 4096:
+            raise bad
+        if not text.strip():
+            continue
+        permalink = f"{workspace}archives/{channel}/p{ts.replace('.', '')}"
+        rows.append({"id": f"{team}:{channel}:{ts}", "revision": revision, "text": text, "url": permalink})
+        if len(rows) > 64:
+            raise bad
+    return rows
+
+
 def _run(argv, env):
     parser = result.ArgParser(prog="utility-slack-read", allow_abbrev=False)
     parser.add_argument("--url", required=True)
     parser.add_argument("--profile", required=True)
+    parser.add_argument("--journal-date", type=date.fromisoformat)
     try:
         args = parser.parse_args(argv)
     except result.MechanicError:
         raise ConnectorError("provider", reason="supply --url and --profile") from None
     deadline = time.monotonic() + 115  # Leave time for JSON output before Fetch's 120s timeout.
     token, team, channel, root = _authorize(args.url, args.profile, deadline)
-    messages = _thread(token, channel, root, deadline)
+    messages = _thread(token, channel, root, deadline, max_pages=5 if args.journal_date else None)
+    if args.journal_date:
+        workspace, _, _ = _parse_link(args.url)
+        items = _journal_items(messages, args.journal_date, workspace, team, channel)
+        if any(token in row["text"] for row in items):
+            raise ConnectorError("provider", reason="remove the exposed Slack token and rotate it before retrying")
+        return items
     profile = f"slack:{args.profile}"
-    markdown = connector.normalize_item("\n\n".join(messages) + "\n", args.url, profile)
+    markdown = connector.normalize_item("\n\n".join(map(_render, messages)) + "\n", args.url, profile)
     if token in markdown:
         raise ConnectorError("provider", reason="remove the exposed Slack token and rotate it before retrying")
     return [{"id": f"{profile}:{team}:{channel}:{root}", "markdown": markdown}]

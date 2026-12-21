@@ -4,9 +4,13 @@ import hashlib
 import json
 import os
 import re
+import subprocess
+import sys
+import tempfile
 from urllib.parse import urlsplit
 
-from . import frontmatter, vault_io
+from . import fetch_sources, frontmatter, integrations, vault_io
+from .connector import CODES
 from .result import MechanicError
 
 CONFIG = "anatomy/playbooks/reflect/day/external-sources.md"
@@ -61,14 +65,23 @@ def load_config(root):
             raise ValueError
         ids, groups, result = set(), {}, []
         for source in sources:
-            required = {"id", "adapter", "profile"}
-            if not isinstance(source, dict) or not required <= source.keys() <= required | {"analysis_skill", "group"}:
+            if not isinstance(source, dict):
                 raise ValueError
-            key, profile = source["id"], source["profile"]
+            adapter = source.get("adapter")
+            required = {"id", "adapter"} | ({"profile"} if adapter == "local-intake" else {"source"})
+            if not required <= source.keys() <= required | {"analysis_skill", "group"}:
+                raise ValueError
+            key, profile = source["id"], source.get("profile")
+            if adapter == "local-intake" and not _slug(profile):
+                raise ValueError
+            if adapter == "fetch-source":
+                selector = source["source"]
+                if not isinstance(selector, dict) or selector.keys() != {"pillar", "contributor", "source_id"} or not all(map(_slug, selector.values())):
+                    raise ValueError
             group, skill = source.get("group"), source.get("analysis_skill", "default")
-            if not all(map(_slug, (key, profile, skill))) or ("group" in source and not _slug(group)):
+            if not all(map(_slug, (key, skill))) or ("group" in source and not _slug(group)):
                 raise ValueError
-            if source["adapter"] != "local-intake" or key in ids or source.get("analysis_skill") == "default":
+            if adapter not in ("local-intake", "fetch-source") or key in ids or source.get("analysis_skill") == "default":
                 raise ValueError
             if group and "analysis_skill" in source and groups.setdefault(group, skill) != skill:
                 raise ValueError
@@ -76,7 +89,7 @@ def load_config(root):
             result.append(source)
         return [{**s, "analysis_skill": s.get("analysis_skill", groups.get(s.get("group"), "default"))} for s in result]
     except (OSError, ValueError, RecursionError, MechanicError):
-        raise MechanicError("INVALID_EXTERNAL_CONFIG", file=CONFIG, detail="use event day and a JSON external_sources list with unique IDs, local-intake adapter, profile and optional analysis skill/group")
+        raise MechanicError("INVALID_EXTERNAL_CONFIG", file=CONFIG, detail="use event day and a JSON external_sources list with unique IDs, local-intake with profile or fetch-source with exact declaration, plus optional analysis skill/group")
 
 
 def _skill_status(env, name):
@@ -109,34 +122,121 @@ def _url(value):
         return False
 
 
-def _items(root, date, key, profile):
+def _items_path(root, date, key):
     rel = f"journal/external-inbox/{date}/{key}.json"
+    path = vault_io.resolve(root, rel)
+    if path != os.path.join(root, rel) or not os.path.isfile(path) and os.path.exists(path):
+        raise ValueError
+    return rel, path
+
+
+def _validate_items(payload):
+    if not isinstance(payload, list) or len(payload) > 64:
+        raise ValueError
+    items = {}
+    required = {"id", "revision", "url", "text"}
+    for row in payload:
+        if not isinstance(row, dict) or not required <= row.keys() <= required | {"vault_ref"}:
+            raise ValueError
+        if not all(isinstance(row[k], str) for k in row):
+            raise ValueError
+        if not ITEM_ID.fullmatch(row["id"]) or not ITEM_ID.fullmatch(row["revision"]) or not _url(row["url"]):
+            raise ValueError
+        if not row["text"].strip() or len(row["text"]) > 4096 or row["id"] in items:
+            raise ValueError
+        if "vault_ref" in row and not REF.fullmatch(row["vault_ref"]):
+            raise ValueError
+        items[row["id"]] = row
+    return [items[k] for k in sorted(items)]
+
+
+def _bind(root, source):
+    entry = fetch_sources.exact_source(root, source["source"])
+    if entry.get("provider") != "slack":
+        raise MechanicError("EXTERNAL_PROVIDER_UNSUPPORTED")
     try:
-        path = vault_io.resolve(root, rel)
-        if path != os.path.join(root, rel) or not os.path.isfile(path) and os.path.exists(path):
-            raise ValueError
+        profile = entry.get("profile") or fetch_sources.resolve_profile(root, entry)
+        # Fetch routes reference-scoped data to an isolated layout; the daily note is global.
+        if integrations.resolve_scope(root, "slack", profile):
+            raise MechanicError("EXTERNAL_SOURCE_SCOPE")
+    except MechanicError as e:
+        raise MechanicError(e.code) from None
+    except (OSError, ValueError, RecursionError):
+        raise MechanicError("INVALID_EXTERNAL_SOURCE") from None
+    origin = hashlib.sha256(json.dumps([source["source"], entry["url"], profile], sort_keys=True).encode()).hexdigest()
+    return entry["url"], profile, origin
+
+
+def _items(root, date, source):
+    origin = None
+    if source["adapter"] == "fetch-source":
+        try:
+            _, profile, origin = _bind(root, source)
+        except MechanicError as e:
+            return None, e.code
+        except (OSError, ValueError, RecursionError):
+            return None, "INVALID_EXTERNAL_SOURCE"
+    else:
+        profile = source["profile"]
+    try:
+        _, path = _items_path(root, date, source["id"])
         payload = _json(_read(path))
-        if not isinstance(payload, dict) or payload.keys() != {"profile", "items"} or payload["profile"] != profile or not isinstance(payload["items"], list) or len(payload["items"]) > 64:
+        fields = {"profile", "items"} | ({"origin"} if origin is not None else set())
+        if not isinstance(payload, dict) or payload.keys() != fields or payload["profile"] != profile or payload.get("origin") != origin:
             raise ValueError
-        items = {}
-        required = {"id", "revision", "url", "text"}
-        for row in payload["items"]:
-            if not isinstance(row, dict) or not required <= row.keys() <= required | {"vault_ref"}:
-                raise ValueError
-            if not all(isinstance(row[k], str) for k in row):
-                raise ValueError
-            if not ITEM_ID.fullmatch(row["id"]) or not ITEM_ID.fullmatch(row["revision"]) or not _url(row["url"]):
-                raise ValueError
-            if not (0 < len(row["text"].strip())) or len(row["text"]) > 4096 or row["id"] in items:
-                raise ValueError
-            if "vault_ref" in row and not REF.fullmatch(row["vault_ref"]):
-                raise ValueError
-            items[row["id"]] = row
-        return [items[k] for k in sorted(items)], None
+        return _validate_items(payload["items"]), None
     except FileNotFoundError:
         return None, "EXTERNAL_INPUT_MISSING"
     except (OSError, ValueError, RecursionError, MechanicError):
         return None, "INVALID_EXTERNAL_INPUT"
+
+
+def collect(root, date, env, source):
+    """Explicit, one-source offline-intake bridge. No Fetch writes, fallback or cursor."""
+    url, profile, origin = _bind(root, source)
+    reader = fetch_sources.registered_slack_reader(root, env)
+    argv = [sys.executable, reader, f"--url={url}", f"--profile={profile}", f"--journal-date={date}"]
+    bad = lambda **x: MechanicError("EXTERNAL_COLLECT_FAILED", **x)
+    try:
+        rel, path = _items_path(root, date, source["id"])
+        raw = subprocess.run(argv, env={**os.environ, **env, "GILBERTO_ROOT": root,
+                                        "GILBERTO_CORE_SKILLS": fetch_sources.SKILLS},
+                             capture_output=True, timeout=120)
+        if len(raw.stdout) > LIMIT:
+            raise ValueError
+        out = _json(raw.stdout)
+        if raw.returncode:
+            code = out["errors"][0]["code"]
+            raise bad(utility_code=code if code in CODES else "provider")
+        if not isinstance(out, dict) or out.keys() != {"items"}:
+            raise ValueError
+        items = _validate_items(out["items"])
+        if any(set(row) != {"id", "revision", "url", "text"} for row in items):
+            raise ValueError
+        encoded = json.dumps({"profile": profile, "origin": origin, "items": items},
+                             sort_keys=True, ensure_ascii=False) + "\n"
+        if len(encoded.encode("utf-8")) > LIMIT:
+            raise ValueError
+        try:
+            if _read(path) == encoded:
+                return [], ["skipped (idempotent)"]
+        except FileNotFoundError:
+            pass
+        folder = os.path.dirname(path)
+        os.makedirs(folder, mode=0o700, exist_ok=True)
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=folder, delete=False) as f:
+            tmp = f.name
+            try:
+                f.write(encoded)
+                f.flush()
+                os.fsync(f.fileno())
+                os.replace(tmp, path)
+            finally:
+                if os.path.isfile(tmp):
+                    os.unlink(tmp)
+        return [rel], []
+    except (OSError, ValueError, IndexError, KeyError, TypeError, RecursionError, subprocess.TimeoutExpired):
+        raise bad(utility_code="provider") from None
 
 
 def markers(key):
@@ -153,7 +253,7 @@ def prepare(root, date, env, sources, text, span):
             continue
         start, end = markers(key)
         bounds = span(text, start, end, f"external-reflection {key}")
-        items, error = _items(root, date, key, source["profile"])
+        items, error = _items(root, date, source)
         if not items:
             results.append({"id": key, "status": error or "EXTERNAL_INPUT_EMPTY"})
             continue

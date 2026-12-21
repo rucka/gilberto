@@ -35,6 +35,10 @@ Run `gilberto-capability-fetch --pillar=work --source=slack`. An explicit profil
 
 Compare the single `_ingest/` note to Slack. Check source, creation date, type, `source_profile: slack:work`, parent and chronological replies with author IDs, timestamps and text. Edit the note and repeat with the same source, URL and profile. Verify `already-fetched`, unchanged edits and unchanged `anatomy/playbooks/work/sources/slack/_state.json`. A denied or incomplete read must add neither note nor fetched ID.
 
+## Journal reuse
+
+REFLECT may opt into the existing thread declaration using a unique `source_id` and the existing profile binding. The dedicated `--journal-date=YYYY-MM-DD` reader mode returns only original message links and latest message revisions created or edited on that UTC date, with a five-page and 64-item safety ceiling. Keep normal Fetch capture unchanged. Use REFLECT's explicit collector rather than scheduling this utility on its own.
+
 ## Recovery
 
 Return Fetch JSON unchanged. Explain remedies separately. For `PROFILE_UNRESOLVED`, add a binding before retrying. For `UTILITY_ERROR`, use `utility_code`.

@@ -30,8 +30,9 @@ EMPTY = "_no activity_"
 def _parse(argv):
     p = result.ArgParser(prog="gilberto-process-reflect")
     p.add_argument("cadence", choices=("day",))
-    p.add_argument("step", choices=("prepare", "write"))
+    p.add_argument("step", choices=("prepare", "write", "collect-external"))
     p.add_argument("--date")
+    p.add_argument("--source")
     p.add_argument("--narrative-file")
     p.add_argument("--external-analysis-file")
     return p.parse_args(argv)
@@ -269,6 +270,13 @@ def main(argv=None, env=None):
         root = vault_io.vault_root(env)
         date = _date(a, env)
         sources = reflect_external.load_config(root)
+        if a.step == "collect-external":
+            source = next((s for s in sources if s["id"] == a.source and s["adapter"] == "fetch-source"), None)
+            if source is None or a.narrative_file or a.external_analysis_file:
+                raise MechanicError("INVALID_ARGS", detail="collect-external requires --source with one fetch-source ID")
+            return _locked(root, lambda: reflect_external.collect(root, date, env, source))
+        if a.source is not None:
+            raise MechanicError("INVALID_ARGS", detail="--source is only for collect-external")
         steps = _steps(root)
         if a.step == "prepare":
             return _locked(root, lambda: _prepare(date, root, env, steps, sources))
