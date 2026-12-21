@@ -163,6 +163,23 @@ def test_revoked_refresh_token_is_auth_error(t, fake):
     assert err(lambda: t.put("v/a", b"x")).code == "auth"
 
 
+SCOPES = ("files.content.read", "files.content.write", "files.metadata.read")
+
+
+def test_setup_guide_requires_exactly_the_three_app_folder_scopes():
+    guide = (SKILL / "SKILL.md").read_text()
+    assert all(f"`{s}`" in guide for s in SCOPES)
+    assert "App folder" in guide and "Full Dropbox" not in guide.replace("not Full Dropbox", "")
+
+
+def test_missing_metadata_scope_is_auth_on_exists_and_list(t, fake):
+    t.put("v/objects/abc", b"data")
+    for call in (lambda: t.exists("v/objects/abc"), lambda: t.list("v/")):
+        t._token()
+        fake.fail = [403]
+        assert err(call).code == "auth"
+
+
 def test_unregistered_profile_is_auth_error(mod):
     assert err(lambda: mod.DropboxTransport("nope", mod.ENV)).code == "auth"
 
