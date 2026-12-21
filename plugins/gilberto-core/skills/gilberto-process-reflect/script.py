@@ -204,6 +204,7 @@ def _external(date, root, env, steps):
     text, eol = st["text"], "\r\n" if "\r\n" in st["text"] else "\n"
     span = _span(text, EXT_OPEN, EXT_CLOSE, "day-external")
     have = external_sources.parse_blocks(text[span[0]:span[1]]) if span else {}
+    have = {k: v for k, v in have.items() if k in {s["id"] for s in sources}}
     state = external_sources.load_state(root)
     blocks, commit, errors = {}, {}, list(errors)
     for s in sources:

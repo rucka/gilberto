@@ -123,7 +123,7 @@ def classify(items, prior_ids):
 
 def _title(item):
     lines = [l.strip() for l in item["markdown"].replace("\r\n", "\n").split("\n---\n", 1)[-1].splitlines() if l.strip() and l.strip() != "---"]
-    return (lines[0].lstrip("# ").strip() if lines else item["id"])[:120]
+    return (lines[0].lstrip("# ").strip() if lines else item["id"]).replace("<!--", "").replace("-->", "")[:120]
 
 
 def _link(item):

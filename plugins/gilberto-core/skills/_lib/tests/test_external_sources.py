@@ -28,6 +28,11 @@ def test_render_parse_roundtrip_and_eol():
     assert "\r\n" in ex.render(blocks, "\r\n") and ex.parse_blocks(ex.render(blocks, "\r\n")) == blocks
 
 
+def test_default_analysis_strips_comment_markers_from_title():
+    items = [{"id": "a", "markdown": "# x <!-- y --> z", "url": "https://x/a"}]
+    ex.validate_block(ex.default_analysis(items, {"a": "new"}), items)
+
+
 def test_default_analysis_passes_own_validation():
     items = [I("a@1", "https://x/a")]
     ex.validate_block(ex.default_analysis(items, {"a@1": "new"}), items)
