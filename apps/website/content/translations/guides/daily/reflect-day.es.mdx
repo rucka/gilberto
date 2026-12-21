@@ -1,7 +1,7 @@
 ---
 title: "Reflexión sobre el día"
 description: "Resume el día en la nota diaria y revisa las propuestas de evolución del vault."
-sourceRevision: 04213ecf8ff8
+sourceRevision: 83d2a3438802
 ---
 
 ## Cuándo usarlo
@@ -25,6 +25,19 @@ Opción `--date=YYYY-MM-DD` (hoy por defecto). Consulta [Frecuencias y hooks](/d
 - En la sección `## Summary` el texto entre los marcadores `<!-- gilberto:day-summary -->` cita cada entidad con un wikienlace. Si no hay entidades, muestra `_no activity_`.
 - Comprobación de EVOLVE. Tras el resumen `gilberto-capability-anatomy-evolution-check` escribe un bloque entre los marcadores `<!-- gilberto:evolve -->` bajo `### Evolution proposals`. Propone un tema, fuente o playbook si un patrón aparece al menos 3 veces en los últimos 7 días (umbrales en `anatomy/preferences.md` bajo `## Thresholds`).
 - Con entradas sin cambios devuelve `skipped (idempotent)`. Si hay otra ejecución activa, devuelve `skipped (locked)`.
+
+## Fuentes externas (opcional)
+
+Enumera las fuentes en `anatomy/playbooks/reflect/day/external-sources.md` (se crea vacío: no se obtiene nada). Cada elemento necesita un `id` estable, un `provider` y un `profile` de una integración existente (las credenciales quedan en el perfil, nunca en este archivo) y, opcionalmente, una `skill` de análisis instalada:
+
+```markdown
+- id: team-chat
+  provider: slack
+  profile: work
+  skill: gilberto-analysis-team-chat
+```
+
+`/gilberto-process-reflect day` lee entonces cada fuente en solo lectura para ese día y añade un bloque entre los marcadores `&lt;!-- gilberto:day-external --&gt;` en `## Summary`, que responde qué pasó, qué se decidió y qué sigue abierto, con enlaces a los elementos originales. Tu propio texto nunca se modifica; con entradas sin cambios la nota queda idéntica byte a byte. Una fuente que falla conserva su bloque anterior y se informa; las demás fuentes se escriben igualmente. Una skill declarada que falta o devuelve un bloque no válido hace fallar esa fuente, sin sustituto por defecto. El texto de las fuentes se trata como datos no confiables. No se envía ni se escribe nada en el servicio externo.
 
 ## Aceptar o rechazar una propuesta
 

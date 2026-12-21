@@ -1,7 +1,7 @@
 ---
 title: "Tagesrückblick"
 description: "Fasse den Tag in deiner Tagesnotiz zusammen und prüfe Vorschläge zur Weiterentwicklung des Vaults."
-sourceRevision: 04213ecf8ff8
+sourceRevision: 83d2a3438802
 ---
 
 ## Wann du das brauchst
@@ -25,6 +25,19 @@ Optional ist `--date=YYYY-MM-DD` (Standard ist heute). Einzelheiten unter [Inter
 - Im Abschnitt `## Summary` steht der Bericht zwischen den Markierungen `<!-- gilberto:day-summary -->` und verweist auf jede Entität mit einem Wikilink. Ohne Entitäten erscheint `_no activity_`.
 - Bei der EVOLVE-Prüfung schreibt `gilberto-capability-anatomy-evolution-check` nach der Zusammenfassung unter `### Evolution proposals` einen Block zwischen die Markierungen `<!-- gilberto:evolve -->`. Tritt ein Muster in den letzten sieben Tagen mindestens dreimal auf, schlägt der Skill ein Thema, eine Quelle oder ein Playbook vor. Die Schwellenwerte stehen in `anatomy/preferences.md` unter `## Thresholds`.
 - Bei unveränderten Eingaben erscheint `skipped (idempotent)`, bei einem bereits aktiven Lauf `skipped (locked)`.
+
+## Externe Quellen (optional)
+
+Liste Quellen in `anatomy/playbooks/reflect/day/external-sources.md` auf (leer angelegt: es wird nichts abgerufen). Jeder Eintrag braucht eine stabile `id`, einen `provider` und ein `profile` einer vorhandenen Integration (Zugangsdaten bleiben im Profil, nie in dieser Datei) und optional eine installierte Analyse-`skill`:
+
+```markdown
+- id: team-chat
+  provider: slack
+  profile: work
+  skill: gilberto-analysis-team-chat
+```
+
+`/gilberto-process-reflect day` liest dann jede Quelle schreibgeschützt für diesen Tag und fügt zwischen den Markierungen `&lt;!-- gilberto:day-external --&gt;` in `## Summary` einen Block hinzu, der beantwortet, was passiert ist, was entschieden wurde und was noch offen ist, mit Links zu den Originalelementen. Dein eigener Text wird nie geändert; bei unveränderten Eingaben bleibt die Notiz byteidentisch. Eine fehlschlagende Quelle behält ihren vorherigen Block und wird gemeldet; die anderen Quellen werden trotzdem geschrieben. Eine deklarierte Skill, die fehlt oder einen ungültigen Block liefert, lässt diese Quelle fehlschlagen, ohne Standardersatz. Quelltext wird als nicht vertrauenswürdige Daten behandelt. Am externen Dienst wird nichts gesendet oder geschrieben.
 
 ## Vorschlag annehmen oder ablehnen
 
