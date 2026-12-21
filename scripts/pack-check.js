@@ -44,6 +44,8 @@ try {
       errors.push(`${t.name}: workspace: in packed manifest`)
     if (JSON.stringify(manifest.bin ?? null) !== JSON.stringify(t.bin ?? null))
       errors.push(`${t.name}: bin is ${JSON.stringify(manifest.bin)}`)
+    const caches = list.filter(l => /(^|\/)(__pycache__|\.pytest_cache)(\/|$)|\.py[co]$/.test(l))
+    if (caches.length) errors.push(`${t.name}: ${caches.length} Python cache entries in tarball`)
     for (const f of t.files)
       if (!list.some(l => l === `package/${f}` || l.startsWith(`package/${f}/`)))
         errors.push(`${t.name}: ${f} missing from tarball`)

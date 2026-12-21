@@ -75,6 +75,15 @@ beforeAll(() => {
   for (const f of ['package.json', 'README.md']) cpSync(join(cliDir, f), join(cli, f))
   cpSync(join(cliDir, 'scripts'), join(cli, 'scripts'), { recursive: true })
   cpSync(join(repoRoot, 'plugins'), join(tmp, 'plugins'), { recursive: true })
+  for (const [dir, file] of [
+    ['gilberto-core/skills/_lib/__pycache__', 'x.cpython-311.pyc'],
+    ['gilberto-core/skills/_lib/tests/__pycache__', 'test_x.cpython-311-pytest-8.pyc'],
+    ['gilberto-core/skills/_lib/.pytest_cache', 'README.md'],
+    ['gilberto-core/skills/_lib', 'old.pyo'],
+  ] as const) {
+    mkdirSync(join(tmp, 'plugins', dir), { recursive: true })
+    writeFileSync(join(tmp, 'plugins', dir, file), 'x')
+  }
   transpileTree(join(cliDir, 'src'), join(cli, 'dist'))
   writeFileSync(join(cli, 'dist', 'cli.js'), '#!/usr/bin/env node\n')
   execFileSync('node', ['scripts/postbuild.js'], { cwd: cli, stdio: 'pipe' })
@@ -110,6 +119,13 @@ describe('r0-2 bundled plugins ship inside the CLI package', () => {
       .filter(f => !packed.includes(f))
     expect(missing).toEqual([])
     expect(packed.filter(f => /\.eval\.ya?ml$/.test(f))).toEqual([])
+  })
+
+  it('W-318 packs no Python bytecode or test caches, keeps sources', () => {
+    expect(
+      packed.filter(f => /(^|\/)(__pycache__|\.pytest_cache)(\/|$)|\.py[co]$/.test(f)),
+    ).toEqual([])
+    expect(packed).toContain('plugins/gilberto-core/skills/_lib/connector.py')
   })
 
   it('W-r0-2b resolveSource(gilberto-core) from the packed layout resolves inside the package', () => {
