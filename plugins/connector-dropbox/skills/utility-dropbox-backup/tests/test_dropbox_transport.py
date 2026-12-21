@@ -171,6 +171,7 @@ def test_setup_guide_requires_exactly_the_three_app_folder_scopes():
     guide = (SKILL / "SKILL.md").read_text()
     sentence = next(l for l in guide.splitlines() if "exactly these scopes" in l).split("exactly these scopes")[1].split(". ")[0]
     assert set(re.findall(r"`([a-z_.]+)`", sentence)) == set(SCOPES)
+    assert "scopes the token actually received" in guide and "lock" in guide
     assert "App folder" in guide and "Full Dropbox" not in guide.replace("not Full Dropbox", "")
 
 
