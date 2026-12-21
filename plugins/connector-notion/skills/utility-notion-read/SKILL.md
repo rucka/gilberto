@@ -56,6 +56,10 @@ Run `gilberto-capability-fetch --pillar=work --source=notion`. Fetch supplies th
 
 Check the summary and open the original link. Confirm `type`, `created`, `source` and `source_profile: notion:work`. Folder layout writes under `scopes/acme/_ingest/`. Tag layout writes under `_ingest/` with `scope: acme`. Edit the note and repeat. Expect `already-fetched`, unchanged edits and unchanged `anatomy/playbooks/work/sources/notion/_state.json`. In a disposable vault, repeat with a separately configured profile denied access. Check that the failure changes neither notes nor state.
 
+## Read one day (reflect external sources)
+
+`script.py --window=YYYY-MM-DD --profile=work` (no `--url`) returns the pages the connection can see that were last edited that day, newest first, at most 20. Without bounds the day is the UTC day; Reflect passes `--window-start=<UTC instant> --window-end=<UTC instant>` (half open) for the local day of the vault zone, so edits are matched by instant. Each item has `id`, `revision` (last edit time), `url` and a Markdown reference with the title and brief points. Read-only: one search plus page block reads, nothing written to Notion or the vault. Used by `gilberto-process-reflect day external` through Fetch; the profile still needs one reference scope. Only pages shared with the connection are visible.
+
 ## Recover
 
 Return Fetch JSON unchanged. Explain the cause and corrective action for the resolved profile separately. Fix `PROFILE_UNRESOLVED` by selecting a profile. For `INVALID_INTEGRATION` or `INVALID_SCOPE`, check the profile file, registry account, layout and storage above. For `UTILITY_ERROR`, use `utility_code`.
