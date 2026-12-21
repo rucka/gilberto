@@ -1,7 +1,7 @@
 ---
 title: "Riflessione sulla giornata"
 description: "Riassumi la giornata nella nota giornaliera e valuta le proposte di evoluzione del vault."
-sourceRevision: 83d2a3438802
+sourceRevision: 2b62b587acd8
 ---
 
 ## Quando usarlo
@@ -38,6 +38,8 @@ Elenca le fonti in `anatomy/playbooks/reflect/day/external-sources.md` (creato v
 ```
 
 `/gilberto-process-reflect day` legge poi ogni fonte in sola lettura per quel giorno e aggiunge un blocco tra i marcatori `&lt;!-- gilberto:day-external --&gt;` in `## Summary`, che risponde a cosa è successo, cosa è stato deciso e cosa resta aperto, con link agli elementi originali. Il tuo testo non viene mai modificato; con input invariati la nota resta identica byte per byte. Una fonte che fallisce mantiene il blocco precedente e viene segnalata; le altre fonti vengono comunque scritte. Una skill dichiarata ma mancante, o che restituisce un blocco non valido, fa fallire quella fonte, senza sostituti predefiniti. Il testo delle fonti è trattato come dato non attendibile. Non viene inviato né scritto nulla sul servizio esterno.
+
+Oggi solo il reader Notion supporta la finestra giornaliera: restituisce le pagine condivise con la connessione e modificate quel giorno (UTC), al massimo 20. Un provider senza reader a finestra fa fallire quella sorgente con `WINDOW_UNSUPPORTED`; le altre sorgenti vengono comunque scritte.
 
 ## Accettare o rifiutare una proposta
 
