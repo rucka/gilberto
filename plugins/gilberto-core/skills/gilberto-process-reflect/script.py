@@ -85,7 +85,9 @@ def _sub(script, args, env, stdin=None):
         return None, "FAILED"
     if r.returncode != 0 or not isinstance(out, dict) or out.get("status") == "error":
         errs = out.get("errors") if isinstance(out, dict) else None
-        return None, (errs[0].get("code") if errs and isinstance(errs[0], dict) else None) or "FAILED"
+        err = errs[0] if errs and isinstance(errs[0], dict) else {}
+        utility = err.get("utility_code")
+        return None, (utility if err.get("code") == "UTILITY_ERROR" and isinstance(utility, str) and re.fullmatch(r"[A-Za-z_-]{1,32}", utility) else err.get("code")) or "FAILED"
     return out, None
 
 
@@ -204,7 +206,8 @@ def _external(date, root, env, steps):
     text, eol = st["text"], "\r\n" if "\r\n" in st["text"] else "\n"
     span = _span(text, EXT_OPEN, EXT_CLOSE, "day-external")
     have = external_sources.parse_blocks(text[span[0]:span[1]]) if span else {}
-    have = {k: v for k, v in have.items() if k in {s["id"] for s in sources}}
+    declared = {s["id"] for s in sources} | {e["source"] for e in errors if e.get("source")}
+    have = {k: v for k, v in have.items() if k in declared}
     state = external_sources.load_state(root)
     blocks, commit, errors = {}, {}, list(errors)
     for s in sources:

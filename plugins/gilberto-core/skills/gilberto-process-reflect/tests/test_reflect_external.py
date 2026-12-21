@@ -211,9 +211,24 @@ def test_ac8_failed_provider_keeps_prior_block_and_cursor_others_written(ext):
     ext.utility("bbb", [{"id": "b1", "markdown": "# B one", "url": "https://x/b1"}, {"id": "b2", "markdown": "# B two", "url": "https://x/b2"}])
     code, out = ext.run()
     assert out["status"] == "partial" and out["errors"][0]["source"] == "team-a" and out["errors"][0]["code"] == "FETCH_FAILED"
+    assert out["errors"][0]["reason"] == "auth"
     n = ext.note
     assert n.split("<!-- gilberto:ext id=team-a -->")[1].split("<!-- /gilberto")[0] == prior_a
     assert "https://x/b2" in n and ext.state["team-a"] == st and ext.state["team-b"]["ids"] == ["b1", "b2"]
+
+
+def test_ac8_invalid_declaration_keeps_prior_block_others_written(ext):
+    ext.utility("aaa", [A1])
+    ext.sources(SRC)
+    ext.run()
+    prior_a = ext.note.split("<!-- gilberto:ext id=team-a -->")[1].split("<!-- /gilberto")[0]
+    ext.utility("bbb", [{"id": "b1", "markdown": "# B one", "url": "https://x/b1"}])
+    ext.sources("- id: team-a\n  provider: aaa\n  profile: nope\n- id: team-b\n  provider: bbb\n  profile: work\n")
+    code, out = ext.run()
+    assert out["status"] == "partial" and out["errors"][0]["reason"] == "unknown-profile"
+    n = ext.note
+    assert n.split("<!-- gilberto:ext id=team-a -->")[1].split("<!-- /gilberto")[0] == prior_a
+    assert "https://x/b1" in n
 
 
 def test_window_unsupported_is_reported_per_source(ext):
