@@ -22,6 +22,7 @@ class Fake:
         self.token_ok = True
         self.expire_first = False
         self.tokens = 0
+        self.token_scope = None
         self.page_size = 2
         self.n = 0
 
@@ -63,7 +64,8 @@ def server(fake):
                 if not fake.token_ok:
                     return self._json({"error": "invalid_grant"}, 400)
                 fake.tokens += 1
-                return self._json({"access_token": f"at{fake.tokens}"})
+                extra = {} if fake.token_scope is None else {"scope": fake.token_scope}
+                return self._json({"access_token": f"at{fake.tokens}", **extra})
             if fake.fail:
                 return self._send(fake.fail.pop(0), fake.fail_body)
             auth = self.headers.get("Authorization", "")
@@ -145,6 +147,28 @@ def err(fn):
     with pytest.raises(ConnectorError) as e:
         fn()
     return e.value
+
+
+@pytest.mark.parametrize("scope", [
+    "https://www.googleapis.com/auth/drive",
+    SCOPE + " https://www.googleapis.com/auth/drive.readonly",
+    "https://www.googleapis.com/auth/drive.readonly",
+    "",
+    7,
+])
+def test_conflicting_granted_scope_is_auth_before_any_drive_call(t, fake, scope):
+    fake.token_scope = scope
+    assert err(lambda: t.put("v/a", b"x")).code == "auth"
+    assert err(lambda: t.exists("v/a")).code == "auth"
+    assert {path for _, path in fake.log} == {"/token"}
+    assert not fake.nodes
+
+
+@pytest.mark.parametrize("scope", [None, SCOPE])
+def test_omitted_or_matching_granted_scope_is_accepted(t, fake, scope):
+    fake.token_scope = scope
+    t.put("v/a", b"x")
+    assert t.get("v/a") == b"x"
 
 
 def test_contract_roundtrip_and_overwrite(t, fake):
