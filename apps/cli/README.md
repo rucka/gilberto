@@ -55,4 +55,4 @@ Exit codes: `0` declined overwrite, `1` target is a file, `2` vault exists, `13`
 
 ## Smoke
 
-CI workflow `.github/workflows/bootstrap-smoke.yml` runs `test/smoke/bootstrap.sh` on ubuntu/macOS × Node 22/24 against the packed CLI. Local re-run: `pnpm cli:smoke` (builds, packs, installs to a temp prefix; `pnpm cli:smoke launchd` on macOS for the plist branch, HOME redirected to a temp dir). Assertions: `test/smoke/assertions.sh`. Prints `metric: install_duration_seconds=<n>`; budget 180s (`SMOKE_BUDGET_SECONDS`). `SMOKE_STEPS_5_6=1` also asserts plugins/anatomy steps (owned by #58).
+CI workflow `.github/workflows/bootstrap-smoke.yml` runs `test/smoke/bootstrap.sh` on Linux, macOS and Windows with Node 22 against the packed CLI. Local re-run: `pnpm cli:smoke` (builds, packs, installs to a temp prefix; `pnpm cli:smoke launchd` on macOS for the plist branch, HOME redirected to a temp dir). Assertions: `test/smoke/assertions.sh`. Prints `metric: install_duration_seconds=<n>`; budget 180s (`SMOKE_BUDGET_SECONDS`). `SMOKE_STEPS_5_6=1` also asserts plugins/anatomy steps (owned by #58).
