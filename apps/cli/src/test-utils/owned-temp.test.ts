@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { OwnedTempFixtures } from '../../../../scripts/test-utils/owned-temp.mjs'
+import { runAndCleanup } from './owned-temp.js'
 
 let base: string
 beforeEach(() => {
@@ -85,6 +86,32 @@ describe('fixture ownership', () => {
     expect(readFileSync(activeFile, 'utf8')).toBe('untouched')
   })
 
+  it('releases parents before deleting children and protects descendants of parents that must stay', async () => {
+    const owner = new OwnedTempFixtures()
+    const active = owner.create('parent-', base)
+    const child = owner.create('child-', active)
+    const childFile = sentinel(child)
+    const retained = owner.create('parent-', base)
+    const retainedChild = owner.create('child-', retained)
+    const retainedFile = sentinel(retainedChild)
+    const clean = owner.create('parent-', base)
+    const cleanChild = owner.create('child-', clean)
+    owner.retain(retained)
+    owner.releaseBeforeRemoval(active, () => {
+      expect(existsSync(child)).toBe(true)
+      throw new Error('parent resource still active')
+    })
+    owner.releaseBeforeRemoval(clean, () => {
+      expect(existsSync(cleanChild)).toBe(true)
+    })
+    await expect(owner.dispose()).rejects.toMatchObject({
+      errors: [expect.objectContaining({ message: 'parent resource still active' })],
+    })
+    expect(readFileSync(childFile, 'utf8')).toBe('untouched')
+    expect(readFileSync(retainedFile, 'utf8')).toBe('untouched')
+    expect(existsSync(clean)).toBe(false)
+  })
+
   it('continues after a removal error and preserves shared resources on failed release', async () => {
     let blocked = ''
     const owner = new OwnedTempFixtures((path, options) => {
@@ -106,4 +133,26 @@ describe('fixture ownership', () => {
     await expect(shared.dispose()).rejects.toThrow(held)
     expect(existsSync(held)).toBe(true)
   })
+})
+
+it('preserves both the original assertion and cleanup failure', () => {
+  const original = new Error('original assertion')
+  const cleanupFailure = new Error('simulated EACCES')
+  const fail = () => {
+    throw original
+  }
+  const cleanup = () => {
+    throw cleanupFailure
+  }
+  expect(() => runAndCleanup(fail, () => undefined)).toThrow(original)
+  expect(() => runAndCleanup(() => undefined, cleanup)).toThrow(cleanupFailure)
+  try {
+    runAndCleanup(fail, cleanup)
+    expect.fail('must throw both failures')
+  } catch (error) {
+    expect(error).toMatchObject({
+      errors: [original, cleanupFailure],
+      message: expect.stringContaining('original assertion'),
+    })
+  }
 })

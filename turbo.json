@@ -30,7 +30,8 @@
       "dependsOn": ["^build"]
     },
     "@gilberto/website#ts:check": {
-      "dependsOn": ["^build", "build"]
+      "dependsOn": ["^build", "build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/test-utils/**"]
     },
     "lint": {
       "dependsOn": ["^build"]

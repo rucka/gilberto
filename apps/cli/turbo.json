@@ -8,6 +8,9 @@
     },
     "test": {
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/test-utils/**"]
+    },
+    "ts:check": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/test-utils/**"]
     }
   }
 }

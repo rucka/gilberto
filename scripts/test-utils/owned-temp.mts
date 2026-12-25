@@ -15,7 +15,7 @@ function childOf(parent: string, child: string): boolean {
   return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)
 }
 
-function removeOwned(fixture: Fixture, remove: typeof rmSync): void {
+function isOwned(fixture: Fixture): boolean {
   const path = fixture.path
   try {
     const current = lstatSync(path, { bigint: true })
@@ -26,10 +26,15 @@ function removeOwned(fixture: Fixture, remove: typeof rmSync): void {
       realpathSync(dirname(path)) !== dirname(path)
     )
       throw new Error(`Fixture identity changed; retained ${path}`)
-    remove(path, { recursive: true, force: true, maxRetries: 2 })
+    return true
   } catch (error) {
     if (!missing(error)) throw error
+    return false
   }
+}
+
+function removeOwned(fixture: Fixture, remove: typeof rmSync): void {
+  if (isOwned(fixture)) remove(fixture.path, { recursive: true, force: true, maxRetries: 2 })
 }
 
 /** One owner per test-file invocation. Never accepts pre-existing paths as owned. */
@@ -84,25 +89,55 @@ export class OwnedTempFixtures {
         `Could not release shared fixture resources; retained: ${fixtures.map(f => f.path).join(', ')}`,
       )
     }
+    // Finish every release and identify unsafe scopes before deleting any descendant.
+    const protectedPaths = new Set<string>()
     for (const fixture of fixtures) {
-      let failed = false
+      if (fixture.retained) protectedPaths.add(fixture.path)
       for (const close of fixture.release) {
         try {
           await close()
         } catch (error) {
           errors.push(error)
-          failed = true
+          protectedPaths.add(fixture.path)
         }
       }
-      if (failed || fixture.retained || retained.some(path => childOf(fixture.path, path))) {
+    }
+    for (const fixture of fixtures) {
+      if (protectedPaths.has(fixture.path)) continue
+      try {
+        isOwned(fixture)
+      } catch (error) {
+        errors.push(error)
+        protectedPaths.add(fixture.path)
+      }
+    }
+    for (const fixture of fixtures) {
+      if (
+        [...protectedPaths].some(
+          path =>
+            path === fixture.path || childOf(path, fixture.path) || childOf(fixture.path, path),
+        )
+      ) {
         retained.push(fixture.path)
         continue
       }
       try {
+        // Revalidate owned ancestors before touching a nested root.
+        for (const parent of fixtures.filter(f => childOf(f.path, fixture.path))) {
+          try {
+            isOwned(parent)
+          } catch (error) {
+            protectedPaths.add(parent.path)
+            throw error
+          }
+        }
         removeOwned(fixture, this.remove)
       } catch (error) {
-        errors.push(error)
-        retained.push(fixture.path)
+        if (!missing(error)) {
+          errors.push(error)
+          protectedPaths.add(fixture.path)
+          retained.push(fixture.path)
+        }
       }
     }
     if (errors.length > 0)

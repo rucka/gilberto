@@ -1,9 +1,10 @@
 import { execFile, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import { expect, it } from 'vitest'
 import { fixtures, ownedTempRoot } from './owned-temp.js'
+import { tempFootprint } from '../../../../scripts/test-utils/temp-footprint.mjs'
 
 const cwd = resolve(import.meta.dirname, '../..')
 const runner = join(cwd, 'node_modules/vitest/vitest.mjs')
@@ -13,11 +14,12 @@ const environment = (root: string, mode: string, extra: Record<string, string> =
   TMPDIR: root,
   TEMP: root,
   TMP: root,
+  NODE_DISABLE_COMPILE_CACHE: '1',
+  JITI_FS_CACHE: '0',
+  TSX_DISABLE_CACHE: '1',
   GILBERTO_FIXTURE_PROBE_MODE: mode,
   ...extra,
 })
-const leftovers = (root: string) =>
-  readdirSync(root).filter(name => /^(gilberto-wizard-|vault-|plug-)/.test(name))
 
 it.each(['success', 'assertion-failure', 'setup-failure'])(
   'fixture roots are removed after %s',
@@ -27,6 +29,7 @@ it.each(['success', 'assertion-failure', 'setup-failure'])(
     mkdirSync(decoy)
     const borrowed = join(root, 'borrowed')
     mkdirSync(borrowed)
+    const before = tempFootprint(root, [borrowed])
     const r = spawnSync(process.execPath, args, {
       cwd,
       env: environment(root, mode, { GILBERTO_FIXTURE_PROBE_BORROWED: borrowed }),
@@ -40,7 +43,7 @@ it.each(['success', 'assertion-failure', 'setup-failure'])(
       expect(r.stdout + r.stderr).toContain('original assertion failure')
     if (mode === 'setup-failure')
       expect(r.stdout + r.stderr).toContain('intentional fixture setup failure')
-    expect(leftovers(root)).toEqual(['vault-foreign'])
+    expect(tempFootprint(root, [borrowed])).toEqual(before)
     expect(existsSync(decoy)).toBe(true)
     expect(existsSync(borrowed)).toBe(true)
     if (mode !== 'setup-failure')
@@ -52,6 +55,7 @@ it.each(['success', 'assertion-failure', 'setup-failure'])(
 it('overlapping invocations preserve peer fixtures until the peer finishes', async () => {
   const root = ownedTempRoot('lifecycle-overlap-')
   const control = ownedTempRoot('lifecycle-control-')
+  const before = tempFootprint(root)
   const launch = (label: string) =>
     promisify(execFile)(process.execPath, args, {
       cwd,
@@ -75,5 +79,5 @@ it('overlapping invocations preserve peer fixtures until the peer finishes', asy
       'Overlapping fixture probes failed',
     )
   }
-  expect(leftovers(root)).toEqual([])
+  expect(tempFootprint(root)).toEqual(before)
 }, 40000)

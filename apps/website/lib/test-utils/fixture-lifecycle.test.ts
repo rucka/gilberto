@@ -1,8 +1,9 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { expect, it } from 'vitest'
 import { fixtures, ownedTempRoot } from './owned-temp'
+import { tempFootprint } from '../../../../scripts/test-utils/temp-footprint.mjs'
 
 const cwd = resolve(import.meta.dirname, '../..')
 const runner = join(cwd, 'node_modules/vitest/vitest.mjs')
@@ -12,6 +13,7 @@ it.each(['success', 'assertion-failure', 'setup-failure'])(
     const root = ownedTempRoot('docs-lifecycle-probe-')
     const decoy = join(root, 'docs-staleness-foreign')
     mkdirSync(decoy)
+    const before = tempFootprint(root)
     const r = spawnSync(
       process.execPath,
       [runner, 'run', '--config', 'lib/test-utils/fixture-probe.config.ts'],
@@ -22,6 +24,9 @@ it.each(['success', 'assertion-failure', 'setup-failure'])(
           TMPDIR: root,
           TEMP: root,
           TMP: root,
+          NODE_DISABLE_COMPILE_CACHE: '1',
+          JITI_FS_CACHE: '0',
+          TSX_DISABLE_CACHE: '1',
           GILBERTO_FIXTURE_PROBE_MODE: mode,
         },
         encoding: 'utf8',
@@ -35,9 +40,7 @@ it.each(['success', 'assertion-failure', 'setup-failure'])(
       expect(r.stdout + r.stderr).toContain('original docs assertion failure')
     if (mode === 'setup-failure')
       expect(r.stdout + r.stderr).toContain('intentional docs setup failure')
-    expect(readdirSync(root).filter(name => name.startsWith('docs-staleness-'))).toEqual([
-      'docs-staleness-foreign',
-    ])
+    expect(tempFootprint(root)).toEqual(before)
     expect(existsSync(decoy)).toBe(true)
   },
   40000,

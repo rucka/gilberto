@@ -94,13 +94,14 @@ it('uses a synthetic fixture', () => {
 
 The shared `OwnedTempFixtures` tracks exact newly created paths and filesystem identity,
 checks that the path is still the directory it allocated, and never follows symlinks when
-removing it. A retained or unsafe nested root protects its owning ancestor. Missing roots
-are harmless; independent cleanup continues even if an owned release or removal fails,
+removing it. Releases finish before any deletion. A retained or unsafe root protects its owned
+ancestors and descendants. Missing roots are harmless; independent cleanup continues even if an owned release or removal fails,
 and Vitest reports cleanup errors without replacing the test's original failure.
 Retained evidence must be reported separately and cleaned only with a later explicit decision.
 
-Run repeated/overlapping tests against a private temporary base and compare directory count
-and allocated disk blocks before and after. Child-probe Vitest suites validate success,
+Run repeated/overlapping tests against a private temporary base and compare all entries,
+directory counts and allocated disk blocks before and after. Exclude only explicit retained
+paths; report runner caches and deliberately retained evidence separately. Child-probe Vitest suites validate success,
 assertion/setup failures and peer isolation without touching existing temporary directories.
 A forcibly killed process cannot promise teardown: preserve its state for investigation.
 Unrelated migration fixtures and historical QA leftovers are not garbage-collected by this contract.

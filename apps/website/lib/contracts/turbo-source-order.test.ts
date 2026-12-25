@@ -40,3 +40,17 @@ it('keys CLI test results on the shared fixture helper', () => {
     expect.arrayContaining(['$TURBO_DEFAULT$', '$TURBO_ROOT$/scripts/test-utils/**']),
   )
 })
+
+it('keys both type checks on the shared fixture helper', () => {
+  const cliTurbo = JSON.parse(
+    readFileSync(join(REPO, 'apps/cli/turbo.json'), 'utf8'),
+  ) as typeof turbo
+  for (const inputs of [
+    cliTurbo.tasks['ts:check']?.inputs,
+    turbo.tasks['@gilberto/website#ts:check']?.inputs,
+  ]) {
+    expect(inputs).toEqual(
+      expect.arrayContaining(['$TURBO_DEFAULT$', '$TURBO_ROOT$/scripts/test-utils/**']),
+    )
+  }
+})

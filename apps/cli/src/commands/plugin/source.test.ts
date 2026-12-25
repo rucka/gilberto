@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { resolveSource } from './source.js'
 import { gitRepo, makePlugin, write } from './testkit.js'
 
-import { ownedTempRoot } from '../../test-utils/owned-temp.js'
+import { ownedTempRoot, runAndCleanup } from '../../test-utils/owned-temp.js'
 
 const m = (name: string) => ({ name, description: 'd', gilberto: { kind: 'core' } })
 
@@ -35,12 +35,10 @@ describe('resolveSource', () => {
   it('single-plugin repo url -> clone, cleanup removes temp', () => {
     const url = gitRepo(makePlugin(m('single')))
     const s = resolveSource(url, bundled())
-    try {
+    runAndCleanup(() => {
       expect(s.dirs).toHaveLength(1)
       expect(existsSync(join(s.dirs[0]!, '.claude-plugin', 'plugin.json'))).toBe(true)
-    } finally {
-      s.cleanup()
-    }
+    }, s.cleanup)
     expect(existsSync(s.dirs[0]!)).toBe(false)
   })
 
@@ -50,11 +48,9 @@ describe('resolveSource', () => {
     makePlugin(m('b'), {}, parent, 'b')
     makePlugin(m('c'), {}, parent, 'docs-only/nested')
     const s = resolveSource(gitRepo(parent), bundled())
-    try {
+    runAndCleanup(() => {
       expect(s.dirs.map(d => d.split('/').pop()).sort()).toEqual(['a', 'b'])
-    } finally {
-      s.cleanup()
-    }
+    }, s.cleanup)
   })
 
   it('repo without any manifest -> error', () => {

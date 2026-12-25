@@ -6,7 +6,7 @@ import { parsePluginCommand } from './parser.js'
 import { resolveSource } from './source.js'
 import { gitRepo, makePlugin, makeVault, pillarFiles, pillarManifest, write } from './testkit.js'
 
-import { ownedTempRoot } from '../../test-utils/owned-temp.js'
+import { ownedTempRoot, runAndCleanup } from '../../test-utils/owned-temp.js'
 
 let tmpRoot = ''
 const leftovers = (): string[] => readdirSync(tmpRoot).filter(n => n.startsWith('gilberto-plugin-'))
@@ -57,11 +57,9 @@ describe('AC2 temp clone removed', () => {
 
   it('C-r0-3e control: temp dir does exist while source is live, gone after cleanup', () => {
     const s = resolveSource(gitRepo(makePlugin(pillarManifest('live'), pillarFiles)))
-    try {
+    runAndCleanup(() => {
       expect(leftovers()).toHaveLength(1)
-    } finally {
-      s.cleanup()
-    }
+    }, s.cleanup)
     expect(leftovers()).toEqual([])
   })
 })
