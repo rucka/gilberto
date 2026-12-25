@@ -69,6 +69,8 @@
 - [Run live connector smoke tests during prerelease QA](.pair/adoption/decision-log/2026-12-12-connector-prerelease-live-smoke.md)
 - [Enable the Pair solo-maintainer approval path](.pair/adoption/decision-log/2026-12-12-pair-solo-maintainer-approval.md)
 - [Migrate delivery to Pair 0.6](.pair/adoption/decision-log/2026-12-12-pair-workflow-migration.md)
+- [ADL — Path A entry renamed to the single `/gilberto` skill](.pair/adoption/decision-log/2026-12-16-gilberto-single-conversational-skill.md)
+- [ADL — Vault backup format, credentials, exclusions](.pair/adoption/decision-log/2026-12-16-vault-backup-format.md)
 
 ## How-To Guides
 
