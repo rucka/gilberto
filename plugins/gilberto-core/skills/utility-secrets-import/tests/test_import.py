@@ -73,10 +73,22 @@ def test_bad_bundle_writes_nothing(import_, bundle_home, path, kind):  # AC-4
     before = store_dir(bundle_home)
     raw = Path(path).read_bytes()
     env = {bundle.ENV: "nope"} if kind == "wrong" else ENV
-    Path(path).write_bytes({"wrong": raw, "corrupt": raw[:60] + b"X" + raw[61:], "truncated": raw[:-7], "empty": b""}[kind])
+    corrupted = corrupt_bundle(raw)
+    assert corrupted != raw
+    Path(path).write_bytes({"wrong": raw, "corrupt": corrupted, "truncated": raw[:-7], "empty": b""}[kind])
     code, res, err = import_("--in", path, env=env)
     assert code == 1 and res["errors"][0]["code"] == "BUNDLE_DECRYPT_FAILED"
     assert store_dir(bundle_home) == before
+
+
+def corrupt_bundle(raw):
+    return raw[:60] + bytes([raw[60] ^ 1]) + raw[61:]
+
+
+def test_corruption_changes_every_possible_byte():
+    for value in range(256):
+        raw = b"a" * 60 + bytes([value]) + b"b"
+        assert corrupt_bundle(raw) != raw
 
 
 def test_unknown_version_refused(import_, bundle_home, tmp_path):  # edge: version unknown
