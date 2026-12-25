@@ -1,6 +1,4 @@
-import { mkdtempSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { makeVault, SEED_PLUGINS as SEED } from './testkit.js'
 import {
@@ -13,11 +11,13 @@ import {
   setEnabled,
 } from './registry.js'
 
+import { ownedTempRoot } from '../../test-utils/owned-temp.js'
+
 const row = (name: string) => ({ name, version: '1.0.0', installed: '2026-01-01', routes: {} })
 
 describe('registry', () => {
   it('not a vault -> error', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'novault-'))
+    const dir = ownedTempRoot('novault-')
     expect(() => assertVault(dir)).toThrow(/not a vault/)
     expect(() => readRows(dir)).toThrow(/not a vault/)
   })

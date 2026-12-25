@@ -1,6 +1,4 @@
-import { mkdtempSync, readdirSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { readdirSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CommandDeps } from '../types.js'
 import { handlePluginCommand } from './handler.js'
@@ -8,11 +6,13 @@ import { parsePluginCommand } from './parser.js'
 import { resolveSource } from './source.js'
 import { gitRepo, makePlugin, makeVault, pillarFiles, pillarManifest, write } from './testkit.js'
 
+import { ownedTempRoot } from '../../test-utils/owned-temp.js'
+
 let tmpRoot = ''
 const leftovers = (): string[] => readdirSync(tmpRoot).filter(n => n.startsWith('gilberto-plugin-'))
 
 beforeEach(() => {
-  tmpRoot = mkdtempSync(join(tmpdir(), 'cleanup-tmp-'))
+  tmpRoot = ownedTempRoot('cleanup-tmp-')
   vi.stubEnv('TMPDIR', tmpRoot)
 })
 afterEach(() => vi.unstubAllEnvs())
@@ -49,7 +49,7 @@ describe('AC2 temp clone removed', () => {
   })
 
   it('B-r0-3d resolveSource repo without manifest -> no temp left', () => {
-    const parent = mkdtempSync(join(tmpdir(), 'empty-'))
+    const parent = ownedTempRoot('empty-')
     write(parent, 'README.md', 'x')
     expect(() => resolveSource(gitRepo(parent))).toThrow(/no plugin found/)
     expect(leftovers()).toEqual([])

@@ -1,10 +1,11 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { installPlugin } from './install.js'
 import { makePlugin, makeVault, pillarFiles, pillarManifest, write } from './testkit.js'
 import { updatePlugin } from './update.js'
+
+import { ownedTempRoot } from '../../test-utils/owned-temp.js'
 
 const PB = 'anatomy/playbooks/surface/daily/p.md'
 const PREFS = 'anatomy/preferences.md'
@@ -22,7 +23,7 @@ const snapshot = (root: string): string[] =>
 const read = (vault: string, rel: string): string => readFileSync(join(vault, rel), 'utf8')
 
 function setup(extra: Record<string, unknown> = {}, files: Record<string, string> = pillarFiles) {
-  const root = mkdtempSync(join(tmpdir(), 'bundled-'))
+  const root = ownedTempRoot('bundled-')
   const publish = (m: Record<string, unknown>, f: Record<string, string>): void => {
     rmSync(join(root, 'p'), { recursive: true, force: true })
     makePlugin(m, f, root, 'p')

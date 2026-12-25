@@ -1,10 +1,11 @@
-import { mkdtempSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { installPlugin } from './install.js'
 import { makePlugin, makeVault, pillarFiles, pillarManifest, write } from './testkit.js'
 import { updatePlugin } from './update.js'
+
+import { ownedTempRoot } from '../../test-utils/owned-temp.js'
 
 const PREFS = 'anatomy/preferences.md'
 const names = (n: number): string[] => Array.from({ length: n }, (_, i) => `S${i}`)
@@ -24,7 +25,7 @@ const snapshot = (root: string): string[] =>
     .sort()
 
 function setup(n: number) {
-  const root = mkdtempSync(join(tmpdir(), 'bundled-'))
+  const root = ownedTempRoot('bundled-')
   const publish = (tweak: string) =>
     makePlugin(
       pillarManifest('p', { preferences: './preferences.md' }),
