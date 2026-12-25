@@ -1,9 +1,10 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+
+import { ownedTempRoot } from './test-utils/owned-temp.js'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 const prettierBin = join(repoRoot, 'tools/prettier-config/node_modules/.bin/prettier')
@@ -35,7 +36,7 @@ describe('prettier gate (r0-2)', () => {
   })
 
   it('still flags an unformatted file outside the ignore list', () => {
-    const f = join(mkdtempSync(join(tmpdir(), 'prettier-gate-')), 'probe.js')
+    const f = join(ownedTempRoot('prettier-gate-'), 'probe.js')
     writeFileSync(f, 'const   a =  1\n')
     expect(listDifferent([f]).map(p => resolve(repoRoot, p))).toEqual([f])
   })

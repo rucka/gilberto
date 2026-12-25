@@ -5,6 +5,12 @@
     "build": {
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/plugins/**"],
       "outputs": ["dist/**", "plugins/**"]
+    },
+    "test": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/test-utils/**"]
+    },
+    "ts:check": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/test-utils/**"]
     }
   }
 }

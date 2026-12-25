@@ -1,12 +1,11 @@
-import { mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { marketplaceHas } from './marketplace.js'
 import { write } from './testkit.js'
 
+import { ownedTempRoot } from '../../test-utils/owned-temp.js'
+
 const home = (json?: string): NodeJS.ProcessEnv => {
-  const h = mkdtempSync(join(tmpdir(), 'home-'))
+  const h = ownedTempRoot('home-')
   if (json !== undefined) write(h, '.claude/plugins/installed_plugins.json', json)
   return { HOME: h }
 }

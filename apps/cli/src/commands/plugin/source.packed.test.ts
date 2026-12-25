@@ -3,7 +3,6 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   realpathSync,
@@ -11,12 +10,13 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { defaultBundledRoot, resolveSource } from './source.js'
+
+import { ownedTempRoot } from '../../test-utils/owned-temp.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const cliDir = join(here, '..', '..', '..')
@@ -40,6 +40,7 @@ function listFiles(dir: string, base = dir): string[] {
 function transpileTree(srcDir: string, outDir: string): void {
   for (const e of readdirSync(srcDir, { withFileTypes: true })) {
     const from = join(srcDir, e.name)
+    if (e.name === 'test-utils' || e.name === 'testkit.ts') continue
     if (e.isDirectory()) transpileTree(from, join(outDir, e.name))
     else if (e.name.endsWith('.ts') && !e.name.endsWith('.test.ts') && !e.name.endsWith('.d.ts')) {
       mkdirSync(outDir, { recursive: true })
@@ -69,7 +70,7 @@ catch (e) { console.log(JSON.stringify({ ok: false, out: e.message })) }
 }
 
 beforeAll(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'packed-'))
+  tmp = ownedTempRoot('packed-')
   const cli = join(tmp, 'apps', 'cli')
   mkdirSync(join(cli, 'dist'), { recursive: true })
   for (const f of ['package.json', 'README.md']) cpSync(join(cliDir, f), join(cli, f))
@@ -107,8 +108,6 @@ beforeAll(() => {
   mkdirSync(pkgDir)
   execFileSync('tar', ['-xzf', join(dest, info[0]!.filename), '-C', pkgDir, '--strip-components=1'])
 }, 120_000)
-
-afterAll(() => rmSync(tmp, { recursive: true, force: true }))
 
 describe('r0-2 bundled plugins ship inside the CLI package', () => {
   it('W-r0-2a packs runtime plugin files and excludes skill eval suites', () => {

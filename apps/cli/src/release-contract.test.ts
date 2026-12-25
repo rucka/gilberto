@@ -1,10 +1,11 @@
 import { spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
 import { delimiter, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+
+import { ownedTempRoot } from './test-utils/owned-temp.js'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 const require = createRequire(import.meta.url)
@@ -79,7 +80,7 @@ function runPublish(
   version = '0.1.0-pre.0',
   missingArtifact = false,
 ) {
-  const dir = mkdtempSync(join(tmpdir(), 'publish-'))
+  const dir = ownedTempRoot('publish-')
   const stateFile = join(dir, 'state.json')
   writeFileSync(stateFile, JSON.stringify(state))
   const artifacts = [`gilberto-${version}.tgz`, `foomakers-gilberto-vault-bootstrap-${version}.tgz`]
@@ -202,7 +203,7 @@ describe('release notes extractor (AC1/AC2)', () => {
     expect(extractNotes('', '0.1.0')).toBeNull()
   })
   it('CLI prints the section, exit 1 when missing', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'notes-'))
+    const dir = ownedTempRoot('notes-')
     const f = join(dir, 'CHANGELOG.md')
     writeFileSync(f, CHANGELOG)
     const run = (v: string) =>
@@ -215,7 +216,7 @@ describe('release notes extractor (AC1/AC2)', () => {
 })
 
 it('pre-push isolates Git fixtures from the repository being pushed', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'release-hook-'))
+  const dir = ownedTempRoot('release-hook-')
   const pnpm = join(dir, 'pnpm')
   writeFileSync(pnpm, '#!/bin/sh\n[ -z "$GIT_DIR" ] && [ -z "$GIT_WORK_TREE" ]\n')
   chmodSync(pnpm, 0o755)

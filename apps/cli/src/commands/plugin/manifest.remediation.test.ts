@@ -1,11 +1,12 @@
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { validateManifest } from './manifest.js'
 
+import { ownedTempRoot } from '../../test-utils/owned-temp.js'
+
 function plugin(manifest: unknown, dirs: string[] = ['skills/a']): string {
-  const dir = mkdtempSync(join(tmpdir(), 'manifest-rem-'))
+  const dir = ownedTempRoot('manifest-rem-')
   mkdirSync(join(dir, '.claude-plugin'))
   writeFileSync(join(dir, '.claude-plugin', 'plugin.json'), JSON.stringify(manifest))
   for (const d of dirs) mkdirSync(join(dir, d), { recursive: true })
@@ -70,7 +71,7 @@ describe('r0-2 pillar consistency without gilberto.pillar', () => {
 
 describe('r0-3 symlink containment', () => {
   it('W-r0-3 symlink escaping plugin dir rejected', () => {
-    const outside = mkdtempSync(join(tmpdir(), 'manifest-outside-'))
+    const outside = ownedTempRoot('manifest-outside-')
     const dir = plugin({ ...base, skills: ['./skills/evil'], gilberto: { kind: 'core' } }, [
       'skills',
     ])

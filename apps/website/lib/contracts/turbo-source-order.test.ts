@@ -23,10 +23,35 @@ it('keys website test results on the repository sources read by the docs contrac
       '$TURBO_DEFAULT$',
       '$TURBO_ROOT$/plugins/**',
       '$TURBO_ROOT$/apps/cli/src/**',
+      '$TURBO_ROOT$/apps/cli/turbo.json',
+      '$TURBO_ROOT$/scripts/test-utils/**',
     ]),
   )
 })
 
 it('waits for website source generation to finish before starting tests', () => {
   expect(turbo.tasks['@gilberto/website#test']?.dependsOn).toContain('ts:check')
+})
+
+it('keys CLI test results on the shared fixture helper', () => {
+  const cliTurbo = JSON.parse(
+    readFileSync(join(REPO, 'apps/cli/turbo.json'), 'utf8'),
+  ) as typeof turbo
+  expect(cliTurbo.tasks.test?.inputs).toEqual(
+    expect.arrayContaining(['$TURBO_DEFAULT$', '$TURBO_ROOT$/scripts/test-utils/**']),
+  )
+})
+
+it('keys both type checks on the shared fixture helper', () => {
+  const cliTurbo = JSON.parse(
+    readFileSync(join(REPO, 'apps/cli/turbo.json'), 'utf8'),
+  ) as typeof turbo
+  for (const inputs of [
+    cliTurbo.tasks['ts:check']?.inputs,
+    turbo.tasks['@gilberto/website#ts:check']?.inputs,
+  ]) {
+    expect(inputs).toEqual(
+      expect.arrayContaining(['$TURBO_DEFAULT$', '$TURBO_ROOT$/scripts/test-utils/**']),
+    )
+  }
 })

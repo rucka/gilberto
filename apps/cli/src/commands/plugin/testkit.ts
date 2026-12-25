@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { registryPath } from './registry.js'
+
+import { ownedTempRoot } from '../../test-utils/owned-temp.js'
 
 const SEED = `---
 type: anatomy-plugins
@@ -17,7 +18,7 @@ type: anatomy-plugins
 export const SEED_PLUGINS = SEED
 
 export function makeVault(content = SEED): string {
-  const vault = mkdtempSync(join(tmpdir(), 'vault-'))
+  const vault = ownedTempRoot('vault-')
   mkdirSync(join(vault, 'anatomy'))
   writeFileSync(registryPath(vault), content)
   return vault
@@ -31,7 +32,7 @@ export function write(root: string, rel: string, content: string): void {
 export function makePlugin(
   manifest: Record<string, unknown>,
   files: Record<string, string> = {},
-  parent = mkdtempSync(join(tmpdir(), 'plug-')),
+  parent = ownedTempRoot('plug-'),
   dir = '.',
 ): string {
   const root = join(parent, dir)

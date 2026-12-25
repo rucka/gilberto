@@ -1,7 +1,8 @@
-import { spawnSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { fixtures } from '../../../../test-utils/owned-temp.js'
 import { makeCtx, tmpRoot } from '../test-utils/index.js'
 import { hooksStep } from './07-hooks.js'
 
@@ -56,26 +57,63 @@ const stubBin = async (script: string) => {
 }
 const PATHS = (bin: string) => `${bin}:/usr/bin:/bin`
 
-const run = (args: string[], env: Record<string, string> = {}, input = '') =>
-  spawnSync('sh', args, {
-    encoding: 'utf8',
-    input,
-    timeout: 20000,
-    env: { PATH: '/usr/bin:/bin', ...env },
+// Dispatchers intentionally background a stub. A detached process group lets teardown
+// confirm every process spawned by this file has exited, even when an assertion fails.
+const ownedGroups = new Set<number>()
+const groupAlive = (id: number): boolean => {
+  try {
+    process.kill(-id, 0)
+    return true
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ESRCH') return false
+    throw error
+  }
+}
+fixtures.releaseBeforeAllRemoval(async () => {
+  for (let i = 0; i < 200; i++) {
+    for (const id of ownedGroups) if (!groupAlive(id)) ownedGroups.delete(id)
+    if (ownedGroups.size === 0) return
+    await sleep(25)
+  }
+  throw new Error('Hook subprocess group still active; retaining its test fixtures')
+})
+const run = (args: string[], env: Record<string, string> = {}, input = '', timeout = 20000) =>
+  new Promise<{ status: number | null; stdout: string; stderr: string }>((resolve, reject) => {
+    const child = spawn('sh', args, { detached: true, env: { PATH: '/usr/bin:/bin', ...env } })
+    if (child.pid !== undefined) ownedGroups.add(child.pid)
+    let stdout = ''
+    let stderr = ''
+    child.stdout.setEncoding('utf8').on('data', (data: string) => {
+      stdout += data
+    })
+    child.stderr.setEncoding('utf8').on('data', (data: string) => {
+      stderr += data
+    })
+    child.stdin.on('error', () => undefined)
+    child.stdin.end(input)
+    const timer = setTimeout(() => child.kill(), timeout)
+    child.once('error', error => {
+      clearTimeout(timer)
+      reject(error)
+    })
+    child.once('close', status => {
+      clearTimeout(timer)
+      resolve({ status, stdout, stderr })
+    })
   })
 const shC = (command: string) => run(['-c', command])
 
 describe('ROW-r0-1 shell-safe vault path (command level: sh -c <settings command>)', () => {
   it('ROW-r0-1f control: plain path hook command runs dispatcher', async () => {
     const { command } = await install('plain')
-    const r = shC(command('PreCompact'))
+    const r = await shC(command('PreCompact'))
     expect(r.status).toBe(0)
     expect(r.stderr).toBe('')
   })
 
   it('ROW-r0-1a space in vault path: hook command runs dispatcher', async () => {
     const { command } = await install('My Vault')
-    const r = shC(command('PreCompact'))
+    const r = await shC(command('PreCompact'))
     expect(r.status).toBe(0)
     expect(r.stderr).toBe('')
   })
@@ -84,7 +122,7 @@ describe('ROW-r0-1 shell-safe vault path (command level: sh -c <settings command
     'ROW-r0-1g space in vault path: %s hook command runs dispatcher',
     async ev => {
       const { command } = await install('My Vault')
-      const r = shC(command(ev))
+      const r = await shC(command(ev))
       expect(r.status).toBe(0)
       expect(r.stderr).toBe('')
     },
@@ -92,7 +130,7 @@ describe('ROW-r0-1 shell-safe vault path (command level: sh -c <settings command
 
   it('ROW-r0-1b command substitution in path: hook command has no expansion side effect', async () => {
     const { command } = await install('v$(echo INJECTED 1>&2)')
-    const r = shC(command('PreCompact'))
+    const r = await shC(command('PreCompact'))
     expect(r.stderr).not.toContain('INJECTED')
     expect(r.status).toBe(0)
     expect(r.stderr).toBe('')
@@ -100,7 +138,7 @@ describe('ROW-r0-1 shell-safe vault path (command level: sh -c <settings command
 
   it('ROW-r0-1k backtick in path: hook command has no expansion side effect', async () => {
     const { command } = await install('w`echo INJECTED 1>&2`')
-    const r = shC(command('PreCompact'))
+    const r = await shC(command('PreCompact'))
     expect(r.stderr).not.toContain('INJECTED')
     expect(r.status).toBe(0)
     expect(r.stderr).toBe('')
@@ -108,14 +146,14 @@ describe('ROW-r0-1 shell-safe vault path (command level: sh -c <settings command
 
   it('ROW-r0-1l dollar var in path: hook command does not expand $X', async () => {
     const { command } = await install('lit$X')
-    const r = run(['-c', command('PreCompact')], { X: 'zzz' })
+    const r = await run(['-c', command('PreCompact')], { X: 'zzz' })
     expect(r.status).toBe(0)
     expect(r.stderr).toBe('')
   })
 
   it('ROW-r0-1d single quote in path: hook command runs dispatcher', async () => {
     const { command } = await install("it's mine")
-    const r = shC(command('PreCompact'))
+    const r = await shC(command('PreCompact'))
     expect(r.status).toBe(0)
     expect(r.stderr).toBe('')
   })
@@ -124,7 +162,7 @@ describe('ROW-r0-1 shell-safe vault path (command level: sh -c <settings command
     'ROW-r0-1i %s hook command with double quote / backslash in path (%s)',
     async (ev, name) => {
       const { command } = await install(name)
-      const r = shC(command(ev))
+      const r = await shC(command(ev))
       expect(r.status).toBe(0)
       expect(r.stderr).toBe('')
     },
@@ -134,7 +172,7 @@ describe('ROW-r0-1 shell-safe vault path (command level: sh -c <settings command
 describe('ROW-r0-1 shell-safe vault path (dispatcher level: sh <dispatcher file>)', () => {
   it.each(HOSTILE)('ROW-r0-1c PreCompact dispatcher: no expansion side effect (%s)', async name => {
     const { dispatcher } = await install(name)
-    const r = run([dispatcher('PreCompact')])
+    const r = await run([dispatcher('PreCompact')])
     expect(r.stderr).not.toContain('INJECTED')
     expect(r.status).toBe(0)
     expect(r.stderr).toBe('')
@@ -144,7 +182,7 @@ describe('ROW-r0-1 shell-safe vault path (dispatcher level: sh <dispatcher file>
     'ROW-r0-1h %s dispatcher: no expansion side effect (%s)',
     async (ev, name) => {
       const { dispatcher } = await install(name)
-      const r = run([dispatcher(ev)])
+      const r = await run([dispatcher(ev)])
       expect(r.stderr).not.toContain('INJECTED')
       expect(r.status).toBe(0)
       expect(r.stderr).toBe('')
@@ -153,7 +191,7 @@ describe('ROW-r0-1 shell-safe vault path (dispatcher level: sh <dispatcher file>
 
   it('ROW-r0-1d2 control: single quote in path, dispatcher works', async () => {
     const { dispatcher } = await install("it's mine")
-    const r = run([dispatcher('PreCompact')])
+    const r = await run([dispatcher('PreCompact')])
     expect(r.status).toBe(0)
     expect(r.stderr).toBe('')
   })
@@ -162,7 +200,7 @@ describe('ROW-r0-1 shell-safe vault path (dispatcher level: sh <dispatcher file>
     'ROW-r0-1j control: %s dispatcher with double quote / backslash in path (%s)',
     async (ev, name) => {
       const { dispatcher } = await install(name)
-      const r = run([dispatcher(ev)])
+      const r = await run([dispatcher(ev)])
       expect(r.status).toBe(0)
       expect(r.stderr).toBe('')
     },
@@ -172,7 +210,7 @@ describe('ROW-r0-1 shell-safe vault path (dispatcher level: sh <dispatcher file>
     const { base, root, dispatcher } = await install('lit$X', [SKILLS.PreCompact])
     const log = join(base, 'cwd.log')
     const bin = await stubBin(`pwd > "$LOG"`)
-    run([dispatcher('PreCompact')], { PATH: PATHS(bin), X: 'zzz', LOG: log })
+    await run([dispatcher('PreCompact')], { PATH: PATHS(bin), X: 'zzz', LOG: log })
     expect([root, await realpath(root)]).toContain((await waitFor(log)).trim())
   })
 })
@@ -189,7 +227,7 @@ describe('ROW-r0-2 re-entry guard', () => {
     const count = join(base, 'count.log')
     const bin = await stubBin(recursiveStub)
     const d = dispatcher(ev)
-    run([d], {
+    await run([d], {
       PATH: PATHS(bin),
       COUNT: count,
       REENTER: d,
@@ -221,7 +259,7 @@ describe('ROW-r0-2 re-entry guard', () => {
       ])
       const count = join(base, 'count.log')
       const bin = await stubBin(recursiveStub)
-      run([dispatcher(x)], {
+      await run([dispatcher(x)], {
         PATH: PATHS(bin),
         COUNT: count,
         REENTER: dispatcher(y),
@@ -237,7 +275,7 @@ describe('ROW-r0-2 re-entry guard', () => {
     const { base, dispatcher } = await install('once', [SKILLS.SessionStart])
     const count = join(base, 'count.log')
     const bin = await stubBin(recursiveStub)
-    run([dispatcher('SessionStart')], { PATH: PATHS(bin), COUNT: count })
+    await run([dispatcher('SessionStart')], { PATH: PATHS(bin), COUNT: count })
     await waitFor(count)
     await sleep(300)
     expect((await read(count)).trim().split('\n')).toEqual(['x'])
@@ -249,7 +287,7 @@ describe('ROW-r0-3 PreCompact transcript', () => {
     const { base, dispatcher } = await install('pc', [SKILLS.PreCompact])
     const log = join(base, 'argv.log')
     const bin = await stubBin(`{ echo "ARGV: $*"; env; } > "$LOG"`)
-    const r = run([dispatcher('PreCompact')], { PATH: PATHS(bin), LOG: log }, input)
+    const r = await run([dispatcher('PreCompact')], { PATH: PATHS(bin), LOG: log }, input)
     return { r, logged: await waitFor(log) }
   }
 
@@ -300,9 +338,13 @@ describe('marketplace skills without local files', () => {
   it.each(EVENTS)('%s dispatches from the vault with its process arguments', async ev => {
     const { base, root, dispatcher } = await install('My Vault')
     const log = join(base, 'marketplace.log')
-    const bin = await stubBin('pwd > "$LOG"; printf "%s\\n" "$@" >> "$LOG"')
+    // Publish the complete log atomically. A deliberately slow second write exposes
+    // the race where waitFor previously returned after only the cwd was written.
+    const bin = await stubBin(
+      '{ pwd; sleep 0.5; printf "%s\\n" "$@"; } > "$LOG.tmp"; mv "$LOG.tmp" "$LOG"',
+    )
     const input = JSON.stringify({ transcript_path: '/tmp/a transcript.jsonl' })
-    const result = run([dispatcher(ev)], { PATH: PATHS(bin), LOG: log }, input)
+    const result = await run([dispatcher(ev)], { PATH: PATHS(bin), LOG: log }, input)
     const logged = await waitFor(log)
     expect(result.status).toBe(0)
     expect([root, await realpath(root)]).toContain(logged.split('\n')[0])
@@ -333,12 +375,12 @@ describe('marketplace hook guards and failures', () => {
       const shellCommand =
         process.env['GILBERTO_SYNC_PROBE'] === 'settings' ? `${installed}; sleep 2` : installed
       const args = level === 'settings' ? ['-c', shellCommand] : [file]
-      const result = spawnSync('sh', args, {
-        encoding: 'utf8',
-        input: '',
-        timeout: 5000,
-        env: { PATH: PATHS(bin), STARTED: started, FINISHED: finished },
-      })
+      const result = await run(
+        args,
+        { PATH: PATHS(bin), STARTED: started, FINISHED: finished },
+        '',
+        5000,
+      )
       const finishedAtReturn = await read(finished)
       expect(await waitFor(started)).toContain('started')
       expect(await waitFor(finished)).toContain('finished')
@@ -354,7 +396,7 @@ describe('marketplace hook guards and failures', () => {
     await writeFile(join(root, 'anatomy/preferences.md'), '- session-start: off\n')
     const log = join(base, 'log')
     const bin = await stubBin('echo called > "$LOG"')
-    expect(run([dispatcher('SessionStart')], { PATH: PATHS(bin), LOG: log }).status).toBe(0)
+    expect((await run([dispatcher('SessionStart')], { PATH: PATHS(bin), LOG: log })).status).toBe(0)
     await sleep(300)
     expect(await read(log)).toBe('')
   })
@@ -363,19 +405,19 @@ describe('marketplace hook guards and failures', () => {
     const log = join(base, 'log')
     const bin = await stubBin('echo called >> "$LOG"')
     const env = { PATH: PATHS(bin), LOG: log }
-    expect(run([dispatcher('SessionEnd')], env).status).toBe(0)
+    expect((await run([dispatcher('SessionEnd')], env)).status).toBe(0)
     await waitFor(log)
-    expect(run([dispatcher('SessionEnd')], env).status).toBe(0)
+    expect((await run([dispatcher('SessionEnd')], env)).status).toBe(0)
     await sleep(300)
     expect((await read(log)).trim()).toBe('called')
   })
   it.each(EVENTS)('%s exits zero when Claude is missing or fails', async ev => {
     const missing = await install(`missing-${ev}`)
-    expect(run([missing.dispatcher(ev)]).status).toBe(0)
+    expect((await run([missing.dispatcher(ev)])).status).toBe(0)
     const failed = await install(`failed-${ev}`)
     const log = join(failed.base, 'failed.log')
     const bin = await stubBin('echo called > "$LOG"; exit 1')
-    expect(run([failed.dispatcher(ev)], { PATH: PATHS(bin), LOG: log }).status).toBe(0)
+    expect((await run([failed.dispatcher(ev)], { PATH: PATHS(bin), LOG: log })).status).toBe(0)
     expect(await waitFor(log)).toContain('called')
   })
 })
