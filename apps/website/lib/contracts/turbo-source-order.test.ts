@@ -33,7 +33,9 @@ it('waits for website source generation to finish before starting tests', () => 
 })
 
 it('keys CLI test results on the shared fixture helper', () => {
-  const cliTurbo = JSON.parse(readFileSync(join(REPO, 'apps/cli/turbo.json'), 'utf8')) as typeof turbo
+  const cliTurbo = JSON.parse(
+    readFileSync(join(REPO, 'apps/cli/turbo.json'), 'utf8'),
+  ) as typeof turbo
   expect(cliTurbo.tasks.test?.inputs).toEqual(
     expect.arrayContaining(['$TURBO_DEFAULT$', '$TURBO_ROOT$/scripts/test-utils/**']),
   )
