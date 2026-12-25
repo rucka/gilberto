@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { Command } from 'commander'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -103,7 +103,8 @@ const patchDispatcherCase = (dir: string): void => {
 const buildVariant = (root: string, variant: Variant, emit: boolean): { dir: string } & Tsc => {
   const dir = join(root, variant)
   mkdirSync(join(dir, 'src'), { recursive: true })
-  const skipTests = (p: string): boolean => !p.endsWith('.test.ts')
+  const skipTests = (p: string): boolean =>
+    !p.endsWith('.test.ts') && !['test-utils', 'testkit.ts'].includes(basename(p))
   cpSync(join(cliDir, 'src/commands'), join(dir, 'src/commands'), {
     recursive: true,
     filter: skipTests,

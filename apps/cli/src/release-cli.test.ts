@@ -1,10 +1,11 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+
+import { ownedTempRoot } from './test-utils/owned-temp.js'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 const require = createRequire(import.meta.url)
@@ -264,7 +265,7 @@ describe('real git deps', () => {
     realDeps: (r: string) => RunDeps
   }
   function repo() {
-    const base = mkdtempSync(join(tmpdir(), 'rel-'))
+    const base = ownedTempRoot('rel-')
     const bare = join(base, 'o.git')
     const wc = join(base, 'wc')
     git(base, 'init', '--bare', '-b', 'main', bare)

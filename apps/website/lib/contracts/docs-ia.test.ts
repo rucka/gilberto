@@ -1,9 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { mkdirSync, mkdtempSync, readdirSync, statSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { DOCS, frontmatter, mdxFiles } from './docs-tree'
+
+import { ownedTempRoot } from '../test-utils/owned-temp'
 
 /** every directory under root (excl. root) lacking meta.json or index.mdx */
 const incomplete = (root: string): string[] =>
@@ -62,7 +63,7 @@ describe('docs information architecture', () => {
   })
 
   it('directory contract flags a directory missing meta.json/index', () => {
-    const root = mkdtempSync(join(tmpdir(), 'docs-ia-'))
+    const root = ownedTempRoot('docs-ia-')
     mkdirSync(join(root, 'guides', 'zzz'), { recursive: true })
     writeFileSync(join(root, 'guides', 'zzz', 'a.mdx'), '')
     writeFileSync(join(root, 'guides', 'meta.json'), '{}')

@@ -18,6 +18,6 @@
       "#ui/*": ["src/ui/*"]
     }
   },
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "../../scripts/test-utils/**/*.mts"],
   "exclude": ["node_modules", "dist"]
 }

@@ -6,6 +6,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     globals: true,
+    setupFiles: ['./src/test-utils/setup.ts'],
     passWithNoTests: true,
     coverage: {
       provider: 'v8',

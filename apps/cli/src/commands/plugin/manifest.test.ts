@@ -1,15 +1,10 @@
-import {
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  existsSync,
-  readFileSync,
-  writeFileSync,
-} from 'node:fs'
+import { mkdirSync, readdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseManifest, validateManifest } from './manifest.js'
+
+import { ownedTempRoot } from '../../test-utils/owned-temp.js'
 
 const base = {
   name: 'p',
@@ -19,7 +14,7 @@ const base = {
 }
 
 function plugin(manifest: unknown, dirs: string[] = ['skills/a']): string {
-  const dir = mkdtempSync(join(tmpdir(), 'manifest-'))
+  const dir = ownedTempRoot('manifest-')
   mkdirSync(join(dir, '.claude-plugin'))
   writeFileSync(
     join(dir, '.claude-plugin', 'plugin.json'),
@@ -153,7 +148,7 @@ describe('validateManifest', () => {
   })
 
   it('missing manifest -> error with file path', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'manifest-'))
+    const dir = ownedTempRoot('manifest-')
     expect(errorsOf(validateManifest(dir))).toContain(join(dir, '.claude-plugin', 'plugin.json'))
   })
 })

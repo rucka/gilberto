@@ -1,5 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { CommandDeps } from '../types.js'
@@ -7,6 +6,8 @@ import { handlePluginCommand } from './handler.js'
 import { readRows } from './registry.js'
 import { parsePluginCommand } from './parser.js'
 import { gitRepo, makePlugin, makeVault, pillarFiles, pillarManifest, write } from './testkit.js'
+
+import { ownedTempRoot } from '../../test-utils/owned-temp.js'
 
 type Ctx = { deps: CommandDeps; out: string[]; warn: string[]; err: string[] }
 
@@ -26,7 +27,7 @@ const run = (c: Ctx, args: string[], options: Record<string, unknown> = {}) =>
   handlePluginCommand(parsePluginCommand(options, args), c.deps)
 
 const bundledRoot = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'bundled-'))
+  const root = ownedTempRoot('bundled-')
   makePlugin(pillarManifest('pulse-health'), pillarFiles, root, 'pulse-health')
   makePlugin(
     { name: 'sk', description: 'd', skills: ['./skills/x'], gilberto: { kind: 'core' } },
@@ -57,7 +58,7 @@ describe('plugin install/remove handler', () => {
 
   it('AC3 multi repo: valid installed, invalid named, exit non-zero', async () => {
     const vault = makeVault()
-    const parent = mkdtempSync(join(tmpdir(), 'multi-'))
+    const parent = ownedTempRoot('multi-')
     makePlugin(pillarManifest('good'), pillarFiles, parent, 'good')
     makePlugin({ name: 'bad', gilberto: { kind: 'zzz' } }, {}, parent, 'bad')
     const c = ctx(vault)
@@ -68,7 +69,7 @@ describe('plugin install/remove handler', () => {
 
   it('AC4 invalid manifest -> rejects, nothing written', async () => {
     const vault = makeVault()
-    const root = mkdtempSync(join(tmpdir(), 'bundled-'))
+    const root = ownedTempRoot('bundled-')
     makePlugin({ name: 'bad' }, {}, root, 'bad')
     await expect(
       run(ctx(vault, { GILBERTO_PLUGINS_DIR: root }), ['install', 'bad']),
@@ -87,7 +88,7 @@ describe('plugin install/remove handler', () => {
 
   it('AC6 skills hint: not detected -> /plugin install; detected -> present', async () => {
     const root = bundledRoot()
-    const home = mkdtempSync(join(tmpdir(), 'home-'))
+    const home = ownedTempRoot('home-')
     const c1 = ctx(makeVault(), { GILBERTO_PLUGINS_DIR: root, HOME: home })
     await run(c1, ['install', 'sk'])
     expect(c1.out.join('')).toContain('/plugin install sk')
@@ -156,9 +157,7 @@ describe('plugin list/enable/disable handler', () => {
   })
 
   it('AC1 list outside a vault errors', async () => {
-    await expect(run(ctx(mkdtempSync(join(tmpdir(), 'nv-'))), ['list'])).rejects.toThrow(
-      /not a vault/,
-    )
+    await expect(run(ctx(ownedTempRoot('nv-')), ['list'])).rejects.toThrow(/not a vault/)
   })
 })
 

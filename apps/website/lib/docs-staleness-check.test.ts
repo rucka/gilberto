@@ -1,10 +1,10 @@
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { REPO } from './contracts/docs-tree'
 import { findDrift, readSources, type Sources } from './docs-staleness-check'
+
+import { fixture, put } from './test-utils/docs-fixture'
 
 const clean: Sources = {
   skills: ['gilberto-process-act', 'utility-humanize'],
@@ -61,26 +61,6 @@ describe('findDrift', () => {
     ).toHaveLength(3)
   })
 })
-
-const put = (root: string, rel: string, text = ''): void => {
-  mkdirSync(dirname(join(root, rel)), { recursive: true })
-  writeFileSync(join(root, rel), text)
-}
-
-const fixture = (): string => {
-  const root = mkdtempSync(join(tmpdir(), 'docs-staleness-'))
-  const docs = 'apps/website/content/docs'
-  put(root, 'plugins/core/skills/gilberto-process-act/SKILL.md')
-  put(root, 'plugins/core/skills/_lib/x.py')
-  put(root, 'plugins/MANIFEST.md')
-  put(root, `${docs}/reference/skills.mdx`, '`gilberto-process-act`')
-  put(root, `${docs}/guides/act/send.mdx`, 'uses `gilberto-process-act`')
-  put(root, 'apps/cli/src/commands/install/metadata.ts')
-  put(root, 'apps/cli/src/commands/_shared/x.ts')
-  put(root, 'apps/cli/src/commands/index.ts')
-  put(root, `${docs}/reference/cli.mdx`, '## gilberto install')
-  return root
-}
 
 describe('readSources', () => {
   it('reads skill dirs, command dirs and the docs, skipping _private and files', () => {

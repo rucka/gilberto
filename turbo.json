@@ -16,6 +16,8 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/plugins/**",
         "$TURBO_ROOT$/apps/cli/src/**",
+        "$TURBO_ROOT$/apps/cli/turbo.json",
+        "$TURBO_ROOT$/scripts/test-utils/**",
         "$TURBO_ROOT$/README.md",
         "$TURBO_ROOT$/RELEASE.md",
         "$TURBO_ROOT$/.github/workflows/**",
@@ -29,7 +31,8 @@
       "dependsOn": ["^build"]
     },
     "@gilberto/website#ts:check": {
-      "dependsOn": ["^build", "build"]
+      "dependsOn": ["^build", "build"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/scripts/test-utils/**"]
     },
     "lint": {
       "dependsOn": ["^build"]

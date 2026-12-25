@@ -1,6 +1,5 @@
-import { mkdtemp, readdir } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { readdir } from 'node:fs/promises'
+import { ownedTempRoot } from '../../../../test-utils/owned-temp.js'
 import type { InstallCommandConfig } from '../../parser.js'
 import type { WizardPrompts } from '../prompts.js'
 import type { StepContext } from '../types.js'
@@ -58,6 +57,6 @@ export const makeCtx = (over: CtxOverrides = {}) => {
   return { ctx, calls, lines, out }
 }
 
-export const tmpRoot = (): Promise<string> => mkdtemp(join(tmpdir(), 'gilberto-wizard-'))
+export const tmpRoot = async (): Promise<string> => ownedTempRoot('gilberto-wizard-')
 
 export const listing = (dir: string): Promise<string[]> => readdir(dir, { recursive: true })
