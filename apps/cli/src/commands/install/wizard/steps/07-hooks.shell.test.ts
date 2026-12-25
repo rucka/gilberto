@@ -300,7 +300,11 @@ describe('marketplace skills without local files', () => {
   it.each(EVENTS)('%s dispatches from the vault with its process arguments', async ev => {
     const { base, root, dispatcher } = await install('My Vault')
     const log = join(base, 'marketplace.log')
-    const bin = await stubBin('pwd > "$LOG"; printf "%s\\n" "$@" >> "$LOG"')
+    // Publish the complete log atomically. A deliberately slow second write exposes
+    // the race where waitFor previously returned after only the cwd was written.
+    const bin = await stubBin(
+      '{ pwd; sleep 0.5; printf "%s\\n" "$@"; } > "$LOG.tmp"; mv "$LOG.tmp" "$LOG"',
+    )
     const input = JSON.stringify({ transcript_path: '/tmp/a transcript.jsonl' })
     const result = run([dispatcher(ev)], { PATH: PATHS(bin), LOG: log }, input)
     const logged = await waitFor(log)
