@@ -23,6 +23,7 @@ it('keys website test results on the repository sources read by the docs contrac
       '$TURBO_DEFAULT$',
       '$TURBO_ROOT$/plugins/**',
       '$TURBO_ROOT$/apps/cli/src/**',
+      '$TURBO_ROOT$/apps/cli/turbo.json',
       '$TURBO_ROOT$/scripts/test-utils/**',
     ]),
   )
