@@ -18,6 +18,9 @@ Classify the request, then follow exactly one row.
 | CLI action: `install`, `plugin list\|install\|enable\|disable\|update\|remove` | State the exact command. Write → ask explicit confirmation, offer `--dry-run` first (`plugin enable\|disable\|install\|update\|remove` support it). Run, report outcome |
 | `status`, `update`, or any operation no command/skill provides | Say unsupported (`status`, `update` are placeholders). Run nothing. Offer a supported alternative if any |
 | Back up, schedule a backup, check backup status, list snapshots or restore the vault | Invoke `gilberto-process-vault-backup`. Restore with no vault: Setup restore (below) |
+| Look up or edit a person or company | Invoke `gilberto-capability-network-people` or `gilberto-capability-network-companies`. Assign levels via `gilberto-capability-network-level` and rebuild links via `gilberto-capability-network-refresh-index` |
+| Change personal context in `me/me.md` | Route edits through `gilberto-capability-me-update` |
+| Summarize project statuses | Invoke `gilberto-capability-projects-status` |
 | Vault operation (process, mechanic, utility) | Invoke the installed owning skill (`gilberto-process-*`, `mechanic-*`, `utility-*`). Its confirmations stay in force |
 | Question about vault, structure or usage | Answer from, in order: vault `anatomy/`, `gilberto <cmd> --help`, installed `SKILL.md` descriptions, docs site `https://gilberto.foomakers.com`. Cite the source. Unknown → say so, never guess |
 | Mixed | Answer first, then propose the action |

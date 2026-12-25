@@ -177,3 +177,39 @@ def test_manifest_and_reflect_dispatch(vault, invoke):
         '---\nevent: "day"\ndispatch_to: ' + json.dumps(names) + '\n---\n')
     steps = invoke("process-reflect", "day", "prepare")["agentSteps"]
     assert set(names) <= {s["step"] for s in steps if s["installed"]}
+
+
+@pytest.mark.parametrize("extra", ["name: one\nname: two", "name:\n  - retained", 'name: "<!-- gilberto:context -->"'])
+def test_ambiguous_metadata_never_corrupts_notes(vault, invoke, extra):
+    invoke("network-people", "create", "--slug=ada", "--body=Original")
+    path = vault / "network/people/ada.md"
+    path.write_text(path.read_text().replace("topics: []", f"topics: []\n{extra}"))
+    old = path.read_bytes()
+    invoke("network-people", "update", "--slug=ada", '--frontmatter={"name":"Edited"}', error="INVALID_FRONTMATTER")
+    assert path.read_bytes() == old
+
+
+def test_malformed_input_is_atomic(vault, invoke, tree):
+    before = tree(vault)
+    invoke("network-people", "create", "--slug=ada", '--frontmatter={"name":"<!-- gilberto:context -->"}', error="INVALID_FRONTMATTER")
+    invoke("network-people", "create", "--slug=ada", "--body=<!-- /gilberto:context -->", error="INVALID_CONTEXT")
+    invoke("me-update", error="INVALID_ARGS")
+    invoke("network-people", "delete", "--slug=ada", "--conf", error="INVALID_ARGS")
+    assert tree(vault) == before
+    assert invoke("projects-status")["projects"] == []
+    assert invoke("network-people", "list")["entities"] == []
+
+
+def test_invalid_encoding_and_failed_writes_leave_notes(vault, invoke, monkeypatch):
+    from _lib import atomic_write
+
+    def fail(*args):
+        raise OSError("disk full")
+
+    path = vault / "me/me.md"
+    path.write_bytes(b"\xff")
+    invoke("me-update", "--body=Test", error="INVALID_ENCODING")
+    assert path.read_bytes() == b"\xff"
+    monkeypatch.setattr(atomic_write, "atomic_write", fail)
+    invoke("network-people", "create", "--slug=ada", error="IO_ERROR")
+    assert not (vault / "network/people").exists()

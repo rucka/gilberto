@@ -7,6 +7,8 @@ description: SURFACE step — `morning-briefing` fills `## Briefing` in today's 
 
 SURFACE step. You compose the narrative; `script.py` does every filesystem action. Never use the network, never read or write outside `$GILBERTO_ROOT`. `morning-briefing` is unattended: never ask questions. Archetypes: `morning-briefing` (default), `weekly`, `pre-meeting`, `on-demand` — invoked as `/gilberto-process-surface <archetype> [flags]`.
 
+For project status and contact lookups, use `gilberto-capability-projects-status` and the `read` or `list` verbs of `gilberto-capability-network-people` or `gilberto-capability-network-companies`. Cite their wikilinks. Keep briefings read-only for these notes.
+
 ## First run: activation
 
 ```bash
