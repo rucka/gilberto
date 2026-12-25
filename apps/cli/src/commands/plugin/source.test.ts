@@ -35,9 +35,12 @@ describe('resolveSource', () => {
   it('single-plugin repo url -> clone, cleanup removes temp', () => {
     const url = gitRepo(makePlugin(m('single')))
     const s = resolveSource(url, bundled())
-    expect(s.dirs).toHaveLength(1)
-    expect(existsSync(join(s.dirs[0]!, '.claude-plugin', 'plugin.json'))).toBe(true)
-    s.cleanup()
+    try {
+      expect(s.dirs).toHaveLength(1)
+      expect(existsSync(join(s.dirs[0]!, '.claude-plugin', 'plugin.json'))).toBe(true)
+    } finally {
+      s.cleanup()
+    }
     expect(existsSync(s.dirs[0]!)).toBe(false)
   })
 
@@ -47,8 +50,11 @@ describe('resolveSource', () => {
     makePlugin(m('b'), {}, parent, 'b')
     makePlugin(m('c'), {}, parent, 'docs-only/nested')
     const s = resolveSource(gitRepo(parent), bundled())
-    expect(s.dirs.map(d => d.split('/').pop()).sort()).toEqual(['a', 'b'])
-    s.cleanup()
+    try {
+      expect(s.dirs.map(d => d.split('/').pop()).sort()).toEqual(['a', 'b'])
+    } finally {
+      s.cleanup()
+    }
   })
 
   it('repo without any manifest -> error', () => {

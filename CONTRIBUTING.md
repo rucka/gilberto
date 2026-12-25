@@ -79,13 +79,17 @@ Example from a CLI Vitest file (the setup file registers file-level teardown):
 
 ```ts
 import { fixtures, ownedTempRoot } from './test-utils/owned-temp.js'
-const root = ownedTempRoot('example-')
-// Register cleanup immediately, before assertions or subsequent setup can fail.
-fixtures.releaseBeforeRemoval(root, async () => {
-  // Await the close/stop of resources owned by this fixture here.
+import { it } from 'vitest'
+
+it('uses a synthetic fixture', () => {
+  const root = ownedTempRoot('example-')
+  // Register cleanup immediately, before assertions or subsequent setup can fail.
+  fixtures.releaseBeforeRemoval(root, async () => {
+    // Await the close/stop of resources owned by this fixture here.
+  })
+  // Populate the synthetic root and run assertions. Teardown also runs on failure.
+  // To deliberately keep diagnostic evidence: fixtures.retain(root)
 })
-// Populate the synthetic root and run assertions. Teardown also runs on failure.
-// To deliberately keep diagnostic evidence: fixtures.retain(root)
 ```
 
 The shared `OwnedTempFixtures` tracks exact newly created paths and filesystem identity,

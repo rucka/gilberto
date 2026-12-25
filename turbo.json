@@ -16,6 +16,7 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/plugins/**",
         "$TURBO_ROOT$/apps/cli/src/**",
+        "$TURBO_ROOT$/scripts/test-utils/**",
         "$TURBO_ROOT$/README.md",
         "$TURBO_ROOT$/RELEASE.md",
         "$TURBO_ROOT$/.github/workflows/**",

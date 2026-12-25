@@ -13,7 +13,7 @@ import {
 import { dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { defaultBundledRoot, resolveSource } from './source.js'
 
 import { ownedTempRoot } from '../../test-utils/owned-temp.js'
@@ -108,8 +108,6 @@ beforeAll(() => {
   mkdirSync(pkgDir)
   execFileSync('tar', ['-xzf', join(dest, info[0]!.filename), '-C', pkgDir, '--strip-components=1'])
 }, 120_000)
-
-afterAll(() => rmSync(tmp, { recursive: true, force: true }))
 
 describe('r0-2 bundled plugins ship inside the CLI package', () => {
   it('W-r0-2a packs runtime plugin files and excludes skill eval suites', () => {

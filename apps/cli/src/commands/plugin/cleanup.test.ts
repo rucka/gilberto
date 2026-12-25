@@ -57,8 +57,11 @@ describe('AC2 temp clone removed', () => {
 
   it('C-r0-3e control: temp dir does exist while source is live, gone after cleanup', () => {
     const s = resolveSource(gitRepo(makePlugin(pillarManifest('live'), pillarFiles)))
-    expect(leftovers()).toHaveLength(1)
-    s.cleanup()
+    try {
+      expect(leftovers()).toHaveLength(1)
+    } finally {
+      s.cleanup()
+    }
     expect(leftovers()).toEqual([])
   })
 })
