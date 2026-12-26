@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { MANIFEST_PATH } from './manifest.js'
 
@@ -9,8 +9,9 @@ export type PluginSource = { dirs: string[]; cleanup: () => void }
 
 export const defaultBundledRoot = (): string => {
   const here = dirname(fileURLToPath(import.meta.url))
+  const fromSource = basename(resolve(here, '../..')) === 'src'
   const packaged = resolve(here, '../../../plugins')
-  return existsSync(packaged) ? packaged : resolve(here, '../../../../../plugins')
+  return !fromSource && existsSync(packaged) ? packaged : resolve(here, '../../../../../plugins')
 }
 
 const URL_RE = /^(https?:\/\/|ssh:\/\/|git:\/\/|file:\/\/|git@)|\.git$/
