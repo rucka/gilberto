@@ -119,6 +119,7 @@ def _parser():
     repair.add_argument("--include-sensitive", action="store_true")
     repair.add_argument("--resume-plan", action="store_true", help="reuse private local inventory hints")
     repair.add_argument("--refresh-plan", action="store_true", help="rebuild existing hints from a fresh inventory")
+    repair.add_argument("--seed-hints", help="absolute local file with one independently obtained digest per line")
     ls = sub.add_parser("list")
     ls.add_argument("--destination", action="append")
     rs = sub.add_parser("restore")
@@ -233,8 +234,8 @@ def _verify(args, env):
 
 
 def _repair(args, env):
-    if args.refresh_plan and not args.resume_plan:
-        raise MechanicError("INVALID_ARGS", detail="--refresh-plan requires --resume-plan")
+    if (args.refresh_plan or args.seed_hints is not None) and not args.resume_plan:
+        raise MechanicError("INVALID_ARGS", detail="--refresh-plan or --seed-hints requires --resume-plan")
     if not args.confirm or not args.single_writer:
         raise MechanicError("INVALID_ARGS", detail="repair requires --confirm and --single-writer (no concurrent sync or provider writes)")
     if not os.path.isabs(args.from_local) or not 1 <= args.max_objects <= 100:
@@ -252,7 +253,7 @@ def _repair(args, env):
             home = env.get("HOME") or env.get("USERPROFILE") or os.path.expanduser("~")
             plan = backup_repair_plan.RepairPlan(home=home, root=root, source=source.base,
                                                  destination=dest, vault_id=cfg["vault_id"],
-                                                 snapshot=args.snapshot, refresh=args.refresh_plan)
+                                                 snapshot=args.snapshot, refresh=args.refresh_plan, seed_hints=args.seed_hints)
         result = backup.repair_missing(transport, source, cfg["vault_id"], args.snapshot,
                                        limit=args.max_objects, include_sensitive=args.include_sensitive, plan=plan)
     return [], [], {"status": "repair-batch", "destination": dest["name"], "verification_scope": "remote", **result}

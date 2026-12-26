@@ -42,7 +42,7 @@ class RepairPlan:
     absence. The repair mechanic must still verify each object and manifest.
     """
 
-    def __init__(self, *, home, root, source, destination, vault_id, snapshot, refresh=False):
+    def __init__(self, *, home, root, source, destination, vault_id, snapshot, refresh=False, seed_hints=None):
         if not os.path.isabs(home):
             raise _plan_error("plan home must be an absolute local path")
         self.identity = {
@@ -65,6 +65,13 @@ class RepairPlan:
         backup._real_base(self.directory)
         self.store = backup.LocalTransport(self.directory)
         self.refresh = refresh
+        self.seed_hints = seed_hints
+        if seed_hints is not None:
+            if not os.path.isabs(seed_hints):
+                raise _plan_error("seed hints must be an absolute regular local file")
+            real_seed = os.path.realpath(seed_hints)
+            if any(_inside(os.path.realpath(p), real_seed) for p in (root, source)):
+                raise _plan_error("seed hints must be outside the vault and source store")
         self._raw = None
         self._record = None
         self._expected = None
@@ -142,6 +149,36 @@ class RepairPlan:
             raise MechanicError("BACKUP_REPAIR_PLAN_IO", reason="checkpoint readback differs")
         self._raw, self._record = data, record
 
+    def _read_seed(self):
+        """An explicit digest-only file is a bounded hint input, never a manifest."""
+        path = self.seed_hints
+        backup._real_base(os.path.dirname(path))
+        bound = 66 * len(self._expected)
+        try:
+            info = os.lstat(path)
+            if not stat.S_ISREG(info.st_mode) or info.st_size > bound:
+                raise _plan_error("seed hints must be a bounded regular file")
+            fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+            with os.fdopen(fd, "rb") as f:
+                actual = os.fstat(f.fileno())
+                if not stat.S_ISREG(actual.st_mode) or actual.st_size > bound:
+                    raise _plan_error("seed hints must be a bounded regular file")
+                raw = f.read(bound + 1)
+        except OSError:
+            raise _plan_error("cannot read seed hints") from None
+        if len(raw) > bound:
+            raise _plan_error("seed hints exceed the manifest-derived size bound")
+        try:
+            lines = raw.replace(b"\r\n", b"\n").decode("ascii").split("\n")
+        except UnicodeError:
+            raise _plan_error("seed hints are not digest-only ASCII") from None
+        if lines[-1] == "":
+            lines.pop()
+        if (any(not backup._SHA.fullmatch(d) or d not in self._expected for d in lines)
+                or len(set(lines)) != len(lines)):
+            raise _plan_error("seed hints contain invalid, duplicate or foreign digests")
+        return sorted(lines)
+
     def prepare(self, pinned, expected, inventory):
         """Read a validated checkpoint, or enumerate exactly once if new/refresh."""
         self._expected = set(expected)
@@ -155,12 +192,15 @@ class RepairPlan:
                 raise _plan_error("malformed checkpoint JSON") from None
             self._record = self._validate(record, digest)
             if not self.refresh:
-                return list(record["pending"]), False
-        pending = inventory()
+                if self.seed_hints is not None:
+                    raise MechanicError("INVALID_ARGS", detail="existing plan requires --refresh-plan to replace hints")
+                return list(record["pending"]), False, False
+        seeded = self.seed_hints is not None
+        pending = self._read_seed() if seeded else inventory()
         record = {"version": VERSION, "identity": self.identity, "manifest_sha256": digest, "pending": pending}
         self._validate(record, digest)
         self._save(record)
-        return list(pending), True
+        return list(pending), not seeded, seeded
 
     def assert_current(self):
         if self._read() != self._raw:

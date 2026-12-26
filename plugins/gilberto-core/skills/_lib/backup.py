@@ -449,7 +449,7 @@ def _repair_missing_once(transport, source, vault_id, name, limit, include_sensi
         listed = set(transport.list(prefix))
         return sorted(digest for digest in expected if prefix + digest not in listed)
 
-    missing, inventory_scanned = plan.prepare(pinned, expected, inventory) if plan is not None else (inventory(), True)
+    missing, inventory_scanned, hints_seeded = plan.prepare(pinned, expected, inventory) if plan is not None else (inventory(), True, False)
     uploaded, already_present = 0, 0
     try:
         for digest in missing[:limit]:
@@ -494,7 +494,7 @@ def _repair_missing_once(transport, source, vault_id, name, limit, include_sensi
         raise MechanicError(e.code, **{**e.extra, "snapshot": name, "uploaded": uploaded,
                                        "already_present": already_present}) from None
     if plan is not None:
-        return {"snapshot": name, "plan_id": plan.id, "inventory_scanned": inventory_scanned,
+        return {"snapshot": name, "plan_id": plan.id, "inventory_scanned": inventory_scanned, "hints_seeded": hints_seeded,
                 "initial_hints": len(missing), "uploaded": uploaded, "already_present": already_present,
                 "remaining_hints": len(missing) - uploaded - already_present, "coverage": "verification-required"}
     return {"snapshot": name, "initial_missing": len(missing), "uploaded": uploaded,

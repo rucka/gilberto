@@ -791,3 +791,81 @@ def test_resume_plan_stops_if_local_manifest_changes_during_batch(cli, resumable
     code, out = cli(*args, "--max-objects", "1")
     assert code == 1 and out["errors"][0]["code"] == "BACKUP_MANIFEST_CHANGED"
     assert remote.puts == []
+
+
+def test_seeded_plan_uses_digest_hints_only_and_never_claims_completeness(cli, tmp_path, resumable_repair):
+    remote, store, source, vid, snapshot, args, plan_dir = resumable_repair
+    manifest = backup.read_snapshot(source, vid, snapshot)
+    digests = sorted({f["sha256"] for f in manifest["files"]})
+    hint = tmp_path / "verified-inventory-hints.txt"
+    hint.write_text(digests[0] + "\n")
+    code, out = cli(*args, "--seed-hints", str(hint), "--max-objects", "100")
+    assert code == 0 and out["hints_seeded"] is True and out["inventory_scanned"] is False
+    assert out["remaining_hints"] == 0 and out["coverage"] == "verification-required"
+    assert len(remote.puts) == 1 and remote.lists == 0
+    code, checked = cli("verify", "--destination", "internxt", "--snapshot", snapshot, "--full")
+    assert code == 1 and checked["errors"][0]["code"] == "BACKUP_INCOMPLETE"
+    assert checked["errors"][0]["missing_objects"] == len(digests) - 1
+    code, out = cli(*args, "--seed-hints", str(hint))
+    assert code == 1 and out["errors"][0]["code"] == "INVALID_ARGS"  # cannot silently replace plan
+    hint.write_text("\n".join(digests[1:]) + "\n")
+    code, out = cli(*args, "--refresh-plan", "--seed-hints", str(hint), "--max-objects", "100")
+    assert code == 0 and out["hints_seeded"] and not out["inventory_scanned"]
+    assert out["remaining_hints"] == 0 and backup.verify_snapshot(remote, vid, snapshot, full=True)["integrity"] == "verified"
+
+
+@pytest.mark.parametrize("invalid", ["foreign", "duplicate", "metadata", "blankline", "oversized"])
+def test_seed_rejects_nonmember_duplicate_malformed_or_oversized_hints(cli, tmp_path, resumable_repair, invalid):
+    remote, store, source, vid, snapshot, args, plan_dir = resumable_repair
+    digest = backup.read_snapshot(source, vid, snapshot)["files"][0]["sha256"]
+    content = {"foreign": "f" * 64, "duplicate": digest + "\n" + digest,
+               "metadata": '{"destination":"something"}', "blankline": digest + "\n\n",
+               "oversized": digest * 1000}[invalid]
+    hint = tmp_path / "hints.txt"
+    hint.write_text(content)
+    code, out = cli(*args, "--seed-hints", str(hint), "--max-objects", "1")
+    assert code == 1 and out["errors"][0]["code"] == "BACKUP_REPAIR_PLAN_INVALID"
+    assert remote.puts == [] and remote.lists == 0
+    assert not plan_dir.exists()
+
+
+def test_seed_requires_abs_regular_outside_vault_and_source(cli, vault, tmp_path, resumable_repair):
+    remote, store, source, vid, snapshot, args, plan_dir = resumable_repair
+    digest = backup.read_snapshot(source, vid, snapshot)["files"][0]["sha256"]
+    good = tmp_path / "hints.txt"
+    good.write_text(digest)
+    link = tmp_path / "link.txt"
+    link.symlink_to(good)
+    inside = Path(vault) / "hints.txt"
+    inside.write_text(digest)
+    for path in (str(link), str(inside), "relative.txt", str(tmp_path)):
+        code, out = cli(*args, "--seed-hints", path, "--max-objects", "1")
+        assert code == 1 and out["errors"][0]["code"] in ("INVALID_ARGS", "UNSAFE_PATH", "BACKUP_REPAIR_PLAN_INVALID")
+    assert remote.puts == [] and remote.lists == 0
+
+
+def test_empty_seed_reports_verification_required_without_writes(cli, tmp_path, resumable_repair):
+    remote, store, source, vid, snapshot, args, plan_dir = resumable_repair
+    hint = tmp_path / "empty-hints.txt"
+    hint.write_bytes(b"")
+    code, out = cli(*args, "--seed-hints", str(hint), "--max-objects", "100")
+    assert code == 0 and out["hints_seeded"] and out["remaining_hints"] == 0
+    assert out["coverage"] == "verification-required" and "remaining_missing" not in out
+    assert remote.puts == [] and remote.lists == 0
+    assert cli("verify", "--destination", "internxt", "--snapshot", snapshot, "--full")[0] == 1
+
+
+def test_seed_refresh_does_not_override_mismatched_identity(cli, vault, tmp_path, resumable_repair):
+    remote, store, source, vid, snapshot, args, plan_dir = resumable_repair
+    hint = tmp_path / "hints.txt"
+    digest = backup.read_snapshot(source, vid, snapshot)["files"][0]["sha256"]
+    hint.write_text(digest)
+    assert cli(*args, "--seed-hints", str(hint), "--max-objects", "1")[0] == 0
+    checkpoint = next(plan_dir.glob("*.json"))
+    before, puts = checkpoint.read_bytes(), list(remote.puts)
+    cfg = backup_config.load(vault)
+    cfg["destinations"][0]["target"] = "default/other-folder"
+    backup_config.save(vault, cfg)
+    code, out = cli(*args, "--refresh-plan", "--seed-hints", str(hint))
+    assert code == 1 and out["errors"][0]["code"] == "BACKUP_REPAIR_PLAN_INVALID"
+    assert remote.puts == puts and remote.lists == 0 and checkpoint.read_bytes() == before
