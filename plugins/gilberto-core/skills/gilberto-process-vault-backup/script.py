@@ -46,7 +46,14 @@ def transport_for(dest, env):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     profile, _, folder = dest["target"].partition("/")
-    return mod.make(profile, env, folder) if folder else mod.make(profile, env)
+    transport = mod.make(profile, env, folder) if folder else mod.make(profile, env)
+    # A filesystem sync-folder acknowledgement is not a provider acknowledgement.
+    # Custom adapters must expressly implement remote verification, not merely
+    # reuse the local transport under a cloud destination label.
+    if isinstance(transport, backup.LocalTransport) or getattr(transport, "verification_scope", None) != "remote":
+        raise MechanicError("BACKUP_SCOPE_UNVERIFIED", destination=dest.get("name", dest["kind"]),
+                            reason="cloud backup requires a remote-verifying provider adapter; use kind local for a sync folder")
+    return transport
 
 
 def probe(transport):
@@ -98,6 +105,18 @@ def _parser():
     r.add_argument("--include-sensitive", action="store_true")
     r.add_argument("--unattended", action="store_true")
     sub.add_parser("status")
+    v = sub.add_parser("verify")
+    v.add_argument("--destination")
+    v.add_argument("--snapshot", required=True)
+    v.add_argument("--full", action="store_true", help="download and hash every referenced object")
+    repair = sub.add_parser("repair")
+    repair.add_argument("--destination", required=True)
+    repair.add_argument("--snapshot", required=True)
+    repair.add_argument("--from-local", required=True, help="local store containing the exact same manifest")
+    repair.add_argument("--max-objects", type=int, default=10)
+    repair.add_argument("--confirm", action="store_true")
+    repair.add_argument("--single-writer", action="store_true", help="confirm no concurrent provider writes or sync")
+    repair.add_argument("--include-sensitive", action="store_true")
     ls = sub.add_parser("list")
     ls.add_argument("--destination", action="append")
     rs = sub.add_parser("restore")
@@ -127,9 +146,10 @@ def _configure(args, env):
     name = "".join(c if c.isalnum() else "-" for c in name.lower()).strip("-")
     target = f"{args.target}/{args.folder}" if args.folder and kind != "local" else args.target
     dest = backup_config.check_destination({"name": name, "kind": kind, "target": target})
-    probe(transport_for(dest, env))
+    transport = transport_for(dest, env)
+    probe(transport)
     cfg = backup_config.add(root, dest)
-    return [backup_config.REL], [], {"destination": dest["name"], "vault_id": cfg["vault_id"]}
+    return [backup_config.REL], [], {"destination": dest["name"], "vault_id": cfg["vault_id"], "verification_scope": transport.verification_scope}
 
 
 def _run_one(root, cfg, dest, env, args):
@@ -140,14 +160,16 @@ def _run_one(root, cfg, dest, env, args):
     verified = (_state(root).get("_verified") or {}).get(name)
     verified = dict(verified) if isinstance(verified, dict) else {}
     try:
-        out = backup.run(root, transport_for(dest, env), cfg["vault_id"], include_sensitive=args.include_sensitive, verified=verified)
+        transport = transport_for(dest, env)
+        out = backup.run(root, transport, cfg["vault_id"], include_sensitive=args.include_sensitive, verified=verified)
     except MechanicError as e:
         if e.code == "BACKUP_LOCKED":  # another run is in progress: nothing failed, nothing to record
             return {"destination": name, "status": "skipped", "reason": "another backup is running"}
         _record(root, name, {"status": "error", "error": e.code}, verified)
         return {"destination": name, "status": "error", **e.as_dict()}
-    _record(root, name, {"status": "ok", "snapshot": out["snapshot"]}, verified)
-    return {"destination": name, "status": "ok", **out}
+    scope = transport.verification_scope
+    _record(root, name, {"status": "ok", "snapshot": out["snapshot"], "verification_scope": scope}, verified)
+    return {"destination": name, "status": "ok", "verification_scope": scope, **out}
 
 
 def _run(args, env):
@@ -165,8 +187,9 @@ def _run(args, env):
 
 def _snapshots(dest, cfg, env):
     try:
-        names = sorted(s["name"] for s in backup.list_snapshots(transport_for(dest, env), cfg["vault_id"]))
-        return {"count": len(names), "latest": names[-1] if names else None, "names": names}
+        transport = transport_for(dest, env)
+        names = sorted(s["name"] for s in backup.list_snapshots(transport, cfg["vault_id"]))
+        return {"count": len(names), "latest": names[-1] if names else None, "names": names, "verification_scope": transport.verification_scope}
     except MechanicError as e:
         return {"error": e.as_dict()}
 
@@ -175,7 +198,14 @@ def _status(args, env):
     root = _root(args, env)
     cfg = backup_config.load(root)
     state = _state(root)
-    dests = [{**d, "last": state.get(d["name"]), "snapshots": {k: v for k, v in _snapshots(d, cfg, env).items() if k != "names"}} for d in cfg["destinations"]]
+    def last(d):
+        entry = state.get(d["name"])
+        if isinstance(entry, dict) and entry.get("status") == "ok" and "verification_scope" not in entry:
+            # Old success records do not prove whether a cloud adapter was local.
+            return {**entry, "status": "unverified", "verification_scope": "unknown"}
+        return entry
+
+    dests = [{**d, "last": last(d), "snapshots": {k: v for k, v in _snapshots(d, cfg, env).items() if k != "names"}} for d in cfg["destinations"]]
     return [], [], {"vault_id": cfg["vault_id"], "cadence": cfg["cadence"], "destinations": dests}
 
 
@@ -183,6 +213,39 @@ def _list(args, env):
     root = _root(args, env)
     cfg = backup_config.load(root)
     return [], [], {"destinations": [{"name": d["name"], **_snapshots(d, cfg, env)} for d in backup_config.pick(cfg, args.destination)]}
+
+
+def _verify(args, env):
+    root = _root(args, env)
+    cfg = backup_config.load(root)
+    results = []
+    for dest in backup_config.pick(cfg, [args.destination] if args.destination else None):
+        transport = transport_for(dest, env)
+        try:
+            coverage = backup.verify_snapshot(transport, cfg["vault_id"], args.snapshot, full=args.full)
+        except MechanicError as e:
+            raise MechanicError(e.code, **e.extra, destination=dest["name"],
+                                verification_scope=transport.verification_scope) from None
+        results.append({"destination": dest["name"], "verification_scope": transport.verification_scope, **coverage})
+    return [], [], {"results": results}
+
+
+def _repair(args, env):
+    if not args.confirm or not args.single_writer:
+        raise MechanicError("INVALID_ARGS", detail="repair requires --confirm and --single-writer (no concurrent sync or provider writes)")
+    if not os.path.isabs(args.from_local) or not 1 <= args.max_objects <= 100:
+        raise MechanicError("INVALID_ARGS", detail="repair requires an absolute --from-local and --max-objects 1–100")
+    root = _root(args, env)
+    cfg = backup_config.load(root)
+    dest = backup_config.pick(cfg, [args.destination])[0]
+    if dest["kind"] not in backup_config.CLOUD:
+        raise MechanicError("BACKUP_SCOPE_UNVERIFIED", reason="repair destination must be a remote provider")
+    with backup.lock(root):
+        transport = transport_for(dest, env)
+        source = backup.LocalTransport(args.from_local)
+        result = backup.repair_missing(transport, source, cfg["vault_id"], args.snapshot,
+                                       limit=args.max_objects, include_sensitive=args.include_sensitive)
+    return [], [], {"status": "repair-batch", "destination": dest["name"], "verification_scope": "remote", **result}
 
 
 def _restore(args, env):
@@ -263,7 +326,7 @@ def _unschedule(args, env):
     return [], [], {"job": job}
 
 
-COMMANDS = {"configure": _configure, "run": _run, "status": _status, "list": _list, "restore": _restore, "recover": _recover, "schedule": _schedule, "unschedule": _unschedule}
+COMMANDS = {"configure": _configure, "run": _run, "status": _status, "verify": _verify, "repair": _repair, "list": _list, "restore": _restore, "recover": _recover, "schedule": _schedule, "unschedule": _unschedule}
 
 
 def _dispatch(argv, env):

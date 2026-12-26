@@ -71,6 +71,25 @@ New machine: run the `/gilberto` setup, choose restore, point it at the destinat
 {"status":"ok","written":["20261216T155533Z"],"skipped":[],"errors":[],"results":[{"destination":"offsite","status":"ok","snapshot":"20261216T155533Z","uploaded":2,"reused":0,"repaired":0,"files":2,"excluded":[{"path":".cache","reason":"cache"},{"path":"_secrets/k.env","reason":"sensitive"}],"sensitive_excluded":["_secrets/k.env"]}]}
 ```
 
+## Verify remote coverage and repair
+
+A local or sync-folder destination verifies local storage only. Its status reports `verification_scope: local`, not successful cloud delivery. Cloud connectors must explicitly implement remote verification; a local adapter configured under a cloud provider name is refused. Old success records without scope are displayed as unverified.
+
+```bash
+python3 script.py verify --destination <name> --snapshot <UTC>
+python3 script.py verify --destination <name> --snapshot <UTC> --full
+```
+
+The first command checks that every manifest object address appears in the selected store; the second also checks every object's bytes and size. A missing address is an error, not a complete backup. A full remote verification may be expensive and rate-limited.
+
+For Internxt, when a remote manifest exists but some objects are missing, a bounded repair can read the matching local backup store. Verify no concurrent sync or other writer and confirm the destination, snapshot, source and batch size first:
+
+```bash
+python3 script.py repair --destination <name> --snapshot <UTC> --from-local <absolute backup store> --max-objects 10 --confirm --single-writer
+```
+
+The source manifest must be byte-identical. The repair verifies each local object's digest, rechecks remote absence, makes one write attempt, and verifies the result. It never deletes objects or changes manifests. Every remote call during repair is single-attempt. On rate limits, conflicts or uncertain writes, stop and wait; resume from a fresh inventory. A batch's remaining count is based on its initial inventory; rerun independent verification. A single writer is mandatory because provider writes cannot guarantee atomic create-if-absent. Other providers without the single-attempt capability refuse repair. Do not repair sensitive entries without explicit opt-in.
+
 ## Troubleshooting
 
 - **`auth`**: the `<profile>-backup` profile is missing or rejected (Internxt: `internxt login`, then `internxt webdav enable`). Register it and retry.
