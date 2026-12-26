@@ -1,8 +1,6 @@
 import datetime
-import hashlib
 import importlib.util
 import os
-import re
 import sys
 
 SKILLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -13,8 +11,7 @@ from _lib.intelligence import PILLAR, UNCATEGORIZED  # noqa: E402
 from _lib.intelligence import dirs as _dirs, scan as _scan, target as _target  # noqa: E402
 from _lib.atomic_write import Transaction, atomic_write  # noqa: E402
 from _lib.result import MechanicError  # noqa: E402
-
-START, END = "<!-- gilberto:index -->", "<!-- /gilberto:index -->"
+from _lib.managed_block import START, END, merge as _merge  # noqa: E402
 
 
 def _forge_topic():
@@ -91,28 +88,6 @@ def _source_jobs(folder, sources, n, today, sp, jobs, log_bad):
         _bucket_jobs(base, node, today, sp, jobs)
         for k in sorted(bad):
             log_bad.append(f"unsplittable bucket: {PILLAR}/{base}/_index/{k}")
-
-
-def _merge(rel, text, new, today, created, start=START, end=END, code="INVALID_INDEX"):
-    """-> new note text, or None when the block is unchanged. Bytes outside the block keep their terminators."""
-    if text.count(start) != 1 or text.count(end) != 1 or text.index(start) > text.index(end):
-        if text.count(start) or text.count(end):
-            raise MechanicError(code, path=rel)
-        if text.endswith("\n"):
-            eol = "\r\n" if text.endswith("\r\n") else "\n"
-        else:
-            eol = "\r\n" if "\r\n" in text else "\n"
-        sep = "" if not text or re.search(r"\n\r?\n\Z", text) else (eol if text.endswith("\n") else eol * 2)
-        merged = f"{text}{sep}{new.replace(chr(10), eol)}{eol}"
-    else:
-        a, b = text.index(start), text.index(end) + len(end)
-        if hashlib.sha256(text[a:b].replace("\r\n", "\n").encode()).digest() == hashlib.sha256(new.encode()).digest():
-            return None
-        eol = "\r\n" if text.startswith("\r\n", a + len(start)) else "\n"
-        merged = text[:a] + new.replace("\n", eol) + text[b:]
-    if not created and merged.startswith(("---\n", "---\r\n")):
-        merged = frontmatter.set_key(merged, "updated", today)
-    return merged
 
 
 def _run(argv, env, prog="gilberto-capability-intelligence-refresh-index"):
