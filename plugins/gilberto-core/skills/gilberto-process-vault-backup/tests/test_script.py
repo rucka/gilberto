@@ -382,3 +382,45 @@ def test_confirm_rejects_target_changed_after_preview(cli, vault, dest):
     code, out = cli('restore', '--snapshot', prev['snapshot'], '--plan-token', prev['plan_token'], '--confirm')
     assert code == 1 and out['errors'][0]['code'] == 'RESTORE_PLAN_CHANGED'
     assert open(os.path.join(vault, 'notes/a.md')).read() == 'new user edit'
+
+
+def test_cloud_connector_must_not_accept_a_local_sync_ack(cli, vault, tmp_path):
+    plugin = tmp_path / "connector-internxt-sync" / "skills" / "utility-internxt-backup"
+    plugin.mkdir(parents=True)
+    staged = tmp_path / "staged"
+    (plugin / "transport.py").write_text(
+        "from _lib import backup\n"
+        "def make(profile, env, folder=None):\n"
+        "    return backup.LocalTransport(env['STAGED'])\n"
+    )
+    env = {"GILBERTO_CONNECTORS_DIR": str(tmp_path), "STAGED": str(staged)}
+    code, out = cli("configure", "--kind", "internxt", "--target", "default", env=env)
+    assert code == 1 and out["errors"][0]["code"] == "BACKUP_SCOPE_UNVERIFIED"
+    assert not staged.exists()
+    backup_config.add(vault, {"name": "internxt", "kind": "internxt", "target": "default"})
+    code, out = cli("run", env=env)
+    assert code == 1 and out["errors"][0]["results"][0]["code"] == "BACKUP_SCOPE_UNVERIFIED"
+    assert not staged.exists()
+    assert cli("status", env=env)[1]["destinations"][0]["last"]["status"] == "error"
+
+
+def test_local_scope_and_remote_coverage_verified_separately(cli, vault, dest):
+    cli("configure", "--kind", "local", "--target", dest)
+    code, out = cli("run")
+    snapshot = out["results"][0]["snapshot"]
+    assert code == 0 and out["results"][0]["verification_scope"] == "local"
+    code, out = cli("verify", "--snapshot", snapshot)
+    assert code == 0
+    v = out["results"][0]
+    assert v["verification_scope"] == "local"
+    assert v["missing_objects"] == 0 and v["integrity"] == "not-checked"
+    assert cli("verify", "--snapshot", snapshot, "--full")[1]["results"][0]["integrity"] == "verified"
+    cfg = backup_config.load(vault)
+    t = backup.LocalTransport(os.path.join(dest, "gilberto-backup"))
+    m = backup.read_snapshot(t, cfg["vault_id"], snapshot)
+    missing = m["files"][0]["sha256"]
+    Path(t._path(f"{cfg['vault_id']}/objects/{missing}")).unlink()
+    code, out = cli("verify", "--snapshot", snapshot)
+    assert code == 1 and out["errors"][0]["code"] == "BACKUP_INCOMPLETE"
+    assert out["errors"][0]["missing_objects"] == 1
+    assert backup.latest(t, cfg["vault_id"]) == snapshot
