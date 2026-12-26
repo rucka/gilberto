@@ -88,7 +88,7 @@ For Internxt, when a remote manifest exists but some objects are missing, a boun
 python3 script.py repair --destination <name> --snapshot <UTC> --from-local <absolute backup store> --max-objects 10 --confirm --single-writer
 ```
 
-The source manifest must be byte-identical. The repair verifies each local object's digest, rechecks remote absence, makes one write attempt, and verifies the result. It never deletes objects or changes manifests. On rate limits, conflicts or uncertain writes, stop and wait; resume from a fresh inventory. A batch's remaining count is based on its initial inventory; rerun independent verification. A single writer is mandatory because provider writes cannot guarantee atomic create-if-absent. Other providers without the single-attempt capability refuse repair. Do not repair sensitive entries without explicit opt-in.
+The source manifest must be byte-identical. The repair verifies each local object's digest, rechecks remote absence, makes one write attempt, and verifies the result. It never deletes objects or changes manifests. Every remote call during repair is single-attempt. On rate limits, conflicts or uncertain writes, stop and wait; resume from a fresh inventory. A batch's remaining count is based on its initial inventory; rerun independent verification. A single writer is mandatory because provider writes cannot guarantee atomic create-if-absent. Other providers without the single-attempt capability refuse repair. Do not repair sensitive entries without explicit opt-in.
 
 ## Troubleshooting
 

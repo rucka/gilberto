@@ -487,6 +487,10 @@ class RemoteRepairFixture:
     def put_missing(self, key, data):
         self.put(key, data)
 
+    def repair_session(self):
+        import contextlib
+        return contextlib.nullcontext()
+
 
 def test_repair_pinned_manifest_only_missing_and_resumable(vault, tmp_path):
     source = backup.LocalTransport(str(tmp_path / "source"))
@@ -585,3 +589,57 @@ def test_repair_stops_on_manifest_change_before_write(vault, tmp_path):
     remote = Changed(store)
     assert code(lambda: backup.repair_missing(remote, source, VID, snapshot, sleep=lambda _: None)).code == "BACKUP_MANIFEST_CHANGED"
     assert remote.puts == []
+
+
+def test_verify_refuses_manifest_changed_during_inventory(vault, tmp_path):
+    class Changed(backup.LocalTransport):
+        mutate = False
+
+        def list(self, prefix):
+            result = super().list(prefix)
+            if self.mutate:
+                self.put(self.manifest_key, b"different")
+            return result
+
+    d = Changed(str(tmp_path / "d"))
+    snapshot = backup.run(vault, d, VID, now=T0)["snapshot"]
+    d.manifest_key = f"{VID}/snapshots/{snapshot}.json"
+    d.mutate = True
+    assert code(lambda: backup.verify_snapshot(d, VID, snapshot)).code == "BACKUP_MANIFEST_CHANGED"
+
+
+def test_repair_enters_no_retry_scope_before_first_provider_read(vault, tmp_path):
+    import contextlib
+
+    source = backup.LocalTransport(str(tmp_path / "source"))
+    store = backup.LocalTransport(str(tmp_path / "remote"))
+    snapshot = backup.run(vault, source, VID, now=T0)["snapshot"]
+    manifest_key = f"{VID}/snapshots/{snapshot}.json"
+    store.put(manifest_key, source.get(manifest_key))
+
+    class Strict(RemoteRepairFixture):
+        active = False
+        observations = []
+
+        @contextlib.contextmanager
+        def repair_session(self):
+            self.active = True
+            try:
+                yield
+            finally:
+                self.active = False
+
+        def get(self, key):
+            assert self.active
+            self.observations.append("get")
+            return super().get(key)
+
+        def list(self, prefix):
+            assert self.active
+            self.observations.append("list")
+            raise ConnectorError("rate-limit")
+
+    remote = Strict(store)
+    err = code(lambda: backup.repair_missing(remote, source, VID, snapshot, sleep=lambda _: None))
+    assert err.code == "rate-limit" and remote.observations == ["get", "list"]
+    assert remote.puts == [] and not remote.active

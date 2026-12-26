@@ -1,5 +1,6 @@
 """Internxt backup transport `put|get|exists|list` over the CLI's local WebDAV (127.0.0.1, pinned certificate).
 No credentials are stored by Gilberto: the Internxt CLI session (`internxt login`, `internxt webdav enable`) is the only secret."""
+import contextlib
 import hashlib
 import http.client
 import json
@@ -52,6 +53,7 @@ class InternxtTransport:
         except (OSError, UnicodeError):
             raise ConnectorError("auth", reason="run internxt login and internxt webdav enable") from None
         self._made = set()
+        self._repair_active = False
 
     def _once(self, method, path, body=None, headers=None):
         # The CLI certificate names the host as a DNS name: verify the chain against that certificate only, then require an exact peer match.
@@ -81,7 +83,22 @@ class InternxtTransport:
                 return status, data
             backup_http.check(status, "check internxt webdav status")
 
+        if self._repair_active:
+            try:
+                return go()
+            except OSError:
+                raise ConnectorError("provider", reason="repair request failed; stop and recheck before retry") from None
         return backup_http.with_retry(go, self.sleep)
+
+    @contextlib.contextmanager
+    def repair_session(self):
+        """Rate-limited repair cannot safely retry any provider request."""
+        previous = self._repair_active
+        self._repair_active = True
+        try:
+            yield
+        finally:
+            self._repair_active = previous
 
     def _path(self, key):
         return f"{self.root}/{backup.safe_rel(key)}"

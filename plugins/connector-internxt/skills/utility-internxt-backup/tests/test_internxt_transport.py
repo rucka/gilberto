@@ -340,3 +340,30 @@ def test_repair_put_refuses_replacement_response_without_retry(mod, dav):
         t.put_missing(f"v/objects/{mod.backup.sha256(b'data')}", b"data")
     assert e.value.code == "provider"
     assert [method for method, _ in dav.log] == ["PUT"]
+
+
+@pytest.mark.parametrize("method,operation", [
+    ("GET", lambda t: t.get("v/objects/x")),
+    ("PROPFIND", lambda t: t.list("v/objects/")),
+    ("PROPFIND", lambda t: t.exists("v/objects/x")),
+    ("MKCOL", None),
+])
+def test_repair_scope_stops_immediately_at_rate_limit(mod, dav, method, operation):
+    from _lib.connector import ConnectorError
+
+    t = mod.InternxtTransport("default", {"HOME": str(dav.home), "GILBERTO_INTERNXT_PORT": str(dav.port)}, sleep=lambda _: None)
+    dav.fail.extend([429, 500])
+    if method == "MKCOL":
+        operation = lambda t: t.put_missing(f"v/objects/{mod.backup.sha256(b'data')}", b"data")
+    with pytest.raises(ConnectorError) as e, t.repair_session():
+        operation(t)
+    assert e.value.code == "rate-limit"
+    assert [m for m, _ in dav.log] == [method]
+    assert dav.fail == [500]
+    dav.fail.clear()
+
+    # Normal backup regains its bounded retry semantics after repair exits.
+    dav.log.clear()
+    dav.fail.extend([429, 404])
+    assert not t.exists("v/objects/x")
+    assert [m for m, _ in dav.log] == ["PROPFIND", "PROPFIND"]

@@ -397,7 +397,9 @@ def _expected_objects(manifest, vault_id, name):
 def verify_snapshot(transport, vault_id, name, full=False):
     """Read-only manifest/address coverage; optional exact byte verification.
     An inventory proves address presence, not the hashes or decryptability of the bytes."""
-    manifest = read_snapshot(transport, vault_id, name)
+    manifest_key = f"{vault_id}/snapshots/{safe_rel(name)}.json"
+    pinned = transport.get(manifest_key)
+    manifest = _decode_snapshot(pinned, name)
     expected = _expected_objects(manifest, vault_id, name)
     prefix = f"{vault_id}/objects/"
     keys = set(transport.list(prefix))
@@ -405,6 +407,8 @@ def verify_snapshot(transport, vault_id, name, full=False):
     result = {"snapshot": name, "files": len(manifest["files"]), "unique_objects": len(expected),
               "missing_objects": missing, "integrity": "not-checked"}
     if missing:
+        if transport.get(manifest_key) != pinned:
+            raise MechanicError("BACKUP_MANIFEST_CHANGED", snapshot=name, reason="manifest changed during verification")
         raise MechanicError("BACKUP_INCOMPLETE", **result)
     if full:
         for digest, size in expected.items():
@@ -412,6 +416,8 @@ def verify_snapshot(transport, vault_id, name, full=False):
             if len(data) != size:
                 raise MechanicError("INVALID_SNAPSHOT", snapshot=name, reason="object size mismatch")
         result["integrity"] = "verified"
+    if transport.get(manifest_key) != pinned:
+        raise MechanicError("BACKUP_MANIFEST_CHANGED", snapshot=name, reason="manifest changed during verification")
     return result
 
 
@@ -421,10 +427,15 @@ def repair_missing(transport, source, vault_id, name, limit=10, include_sensitiv
     Each batch is bounded, idempotent and stops on observation or provider errors."""
     if not isinstance(source, LocalTransport) or isinstance(transport, LocalTransport) or getattr(transport, "verification_scope", None) != "remote":
         raise MechanicError("BACKUP_SCOPE_UNVERIFIED", reason="repair requires a local source and remote provider transport")
-    if not callable(getattr(transport, "put_missing", None)):
-        raise MechanicError("BACKUP_REPAIR_UNSUPPORTED", reason="remote adapter has no single-attempt missing-object write")
+    if not callable(getattr(transport, "put_missing", None)) or not callable(getattr(transport, "repair_session", None)):
+        raise MechanicError("BACKUP_REPAIR_UNSUPPORTED", reason="remote adapter has no single-attempt repair capability")
     if type(limit) != int or not 1 <= limit <= 100:
         raise MechanicError("INVALID_ARGS", detail="repair --max-objects must be 1–100")
+    with transport.repair_session():
+        return _repair_missing_once(transport, source, vault_id, name, limit, include_sensitive, sleep)
+
+
+def _repair_missing_once(transport, source, vault_id, name, limit, include_sensitive, sleep):
     manifest_key = f"{vault_id}/snapshots/{safe_rel(name)}.json"
     pinned = transport.get(manifest_key)
     if source.get(manifest_key) != pinned:
