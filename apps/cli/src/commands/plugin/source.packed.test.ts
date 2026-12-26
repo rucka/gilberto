@@ -52,9 +52,9 @@ function transpileTree(srcDir: string, outDir: string): void {
   }
 }
 
-function resolveFromPacked(arg: string): { ok: boolean; out: string } {
+function probeSource(arg: string, base = join(pkgDir, 'dist')): { ok: boolean; out: string } {
   const script = join(tmp, 'probe.mjs')
-  const entry = join(pkgDir, 'dist', 'commands', 'plugin', 'source.js')
+  const entry = join(base, 'commands', 'plugin', 'source.js')
   writeFileSync(
     script,
     `import { resolveSource } from ${JSON.stringify(entry)}
@@ -128,7 +128,7 @@ describe('r0-2 bundled plugins ship inside the CLI package', () => {
   })
 
   it('W-r0-2b resolveSource(gilberto-core) from the packed layout resolves inside the package', () => {
-    const r = resolveFromPacked('gilberto-core')
+    const r = probeSource('gilberto-core')
     expect(r.ok, r.out).toBe(true)
     const [dir] = JSON.parse(r.out) as string[]
     expect(dir).toBeDefined()
@@ -137,7 +137,7 @@ describe('r0-2 bundled plugins ship inside the CLI package', () => {
   })
 
   it('B-r0-2c unknown name from the packed layout lists gilberto-core as bundled', () => {
-    const r = resolveFromPacked('nope')
+    const r = probeSource('nope')
     expect(r.ok).toBe(false)
     expect(r.out).toMatch(/bundled: [^"]*gilberto-core/)
   })
@@ -149,7 +149,7 @@ describe('r0-2 bundled plugins ship inside the CLI package', () => {
   })
 
   it('C-r0-2e traversal-like name is still rejected from the packed layout', () => {
-    const r = resolveFromPacked('../x')
+    const r = probeSource('../x')
     expect(r.ok).toBe(false)
     expect(r.out).toMatch(/unknown plugin/)
   })
@@ -161,5 +161,21 @@ describe('r0-2 bundled plugins ship inside the CLI package', () => {
       existsSync(join(defaultBundledRoot(), 'gilberto-core', '.claude-plugin', 'plugin.json')),
     ).toBe(true)
     expect(existsSync(join(dir!, '.claude-plugin', 'plugin.json'))).toBe(true)
+  })
+
+  it('resolves source plugins while the generated plugin directory is incomplete', () => {
+    const root = join(tmp, 'checkout')
+    const cli = join(root, 'apps', 'cli')
+    const src = join(cli, 'src')
+    mkdirSync(join(cli, 'plugins'), { recursive: true })
+    cpSync(join(pkgDir, 'package.json'), join(cli, 'package.json'))
+    cpSync(join(pkgDir, 'dist', 'commands', 'plugin'), join(src, 'commands', 'plugin'), {
+      recursive: true,
+    })
+    cpSync(join(pkgDir, PLUGIN_JSON), join(root, PLUGIN_JSON))
+
+    const r = probeSource('gilberto-core', src)
+    expect(r.ok, r.out).toBe(true)
+    expect(JSON.parse(r.out)).toEqual([join(root, 'plugins', 'gilberto-core')])
   })
 })
