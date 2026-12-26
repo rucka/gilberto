@@ -250,7 +250,7 @@ def test_schedule_unknown_opt_in(cli, vault):
 def test_connector_transport_is_resolved_from_the_plugin_dir(tmp_path):
     plug = tmp_path / "connector-dropbox" / "skills" / "utility-dropbox-backup"
     plug.mkdir(parents=True)
-    (plug / "transport.py").write_text("def make(profile, env):\n    return ('dropbox', profile)\n")
+    (plug / "transport.py").write_text("class T(tuple):\n    verification_scope = 'remote'\ndef make(profile, env):\n    return T(('dropbox', profile))\n")
     t = script.transport_for({"kind": "dropbox", "target": "work", "name": "d"}, {"GILBERTO_CONNECTORS_DIR": str(tmp_path), "HOME": str(tmp_path)})
     assert t == ("dropbox", "work")
 
@@ -269,7 +269,7 @@ def test_second_run_verifies_reused_local_objects_and_status_stays_small(cli, va
     out = cli("run")[1]["results"][0]
     assert out["uploaded"] == 0 and out["reused"] > 0 and gets
     last = cli("status")[1]["destinations"][0]["last"]
-    assert set(last) == {"status", "snapshot", "at"}
+    assert set(last) == {"status", "snapshot", "at", "verification_scope"} and last["verification_scope"] == "local"
 
 
 def test_confirm_without_a_pinned_snapshot_writes_nothing(cli, vault, dest):
@@ -318,7 +318,7 @@ def test_newest_installed_connector_version_wins(tmp_path, order):
     for v in order:
         d = tmp_path / f"dropbox-{v}" / "skills" / "utility-dropbox-backup"
         d.mkdir(parents=True)
-        (d / "transport.py").write_text(f"def make(profile, env):\n    return '{v}'\n")
+        (d / "transport.py").write_text(f"class T(str):\n    verification_scope = 'remote'\ndef make(profile, env):\n    return T('{v}')\n")
     t = script.transport_for({"kind": "dropbox", "target": "work", "name": "d"}, {"GILBERTO_CONNECTORS_DIR": str(tmp_path), "HOME": str(tmp_path)})
     assert t == "1.10.0"
 
@@ -327,7 +327,7 @@ def test_provider_folder_is_stored_and_reaches_the_connector(cli, vault, tmp_pat
     plug = tmp_path / "connector-dropbox" / "skills" / "utility-dropbox-backup"
     plug.mkdir(parents=True)
     (plug / "transport.py").write_text(
-        "import os\nclass T:\n    def __init__(self, p, f):\n        self.p, self.f = p, f\n"
+        "import os\nclass T:\n    verification_scope = 'remote'\n    def __init__(self, p, f):\n        self.p, self.f = p, f\n"
         "    def put(self, k, d):\n        open(os.path.join(os.environ['PROBE_OUT']), 'w').write(f'{self.p}|{self.f}')\n"
         "    def get(self, k):\n        return b'gilberto-backup-probe'\n"
         "def make(profile, env, folder=None):\n    return T(profile, folder)\n"
@@ -424,3 +424,82 @@ def test_local_scope_and_remote_coverage_verified_separately(cli, vault, dest):
     assert code == 1 and out["errors"][0]["code"] == "BACKUP_INCOMPLETE"
     assert out["errors"][0]["missing_objects"] == 1
     assert backup.latest(t, cfg["vault_id"]) == snapshot
+
+
+@pytest.mark.parametrize("adapter", [
+    "class T: pass\ndef make(profile, env): return T()\n",
+    "from _lib import backup\nclass T(backup.LocalTransport): verification_scope = 'remote'\n"
+    "def make(profile, env): return T(env['STAGED'])\n",
+])
+def test_cloud_scope_requires_explicit_remote_and_rejects_local_subclass(cli, tmp_path, adapter):
+    plugin = tmp_path / "connector-internxt" / "skills" / "utility-internxt-backup"
+    plugin.mkdir(parents=True)
+    (plugin / "transport.py").write_text(adapter)
+    code, out = cli("configure", "--kind", "internxt", "--target", "default",
+                    env={"GILBERTO_CONNECTORS_DIR": str(tmp_path), "STAGED": str(tmp_path / "staged")})
+    assert code == 1 and out["errors"][0]["code"] == "BACKUP_SCOPE_UNVERIFIED"
+
+
+def test_remote_verification_reports_inventory_and_hash_failures_without_writes(cli, vault, tmp_path, monkeypatch):
+    # Remote fake deliberately uses an independent store, not the local sync folder.
+    remote = backup.LocalTransport(str(tmp_path / "remote"))
+    local = backup.LocalTransport(str(tmp_path / "local"))
+    backup_config.add(vault, {"name": "internxt", "kind": "internxt", "target": "default"})
+    vid = backup_config.load(vault)["vault_id"]
+    snapshot = backup.run(vault, local, vid)["snapshot"]
+    manifest_key = f"{vid}/snapshots/{snapshot}.json"
+    manifest_bytes = local.get(manifest_key)
+    manifest = json.loads(manifest_bytes)
+    remote.put(manifest_key, manifest_bytes)
+
+    class Remote:
+        verification_scope = "remote"
+
+        def list(self, prefix):
+            return remote.list(prefix)
+
+        def get(self, key):
+            return remote.get(key)
+
+    monkeypatch.setattr(script, "transport_for", lambda *_: Remote())
+    code, out = cli("verify", "--snapshot", snapshot)
+    assert code == 1
+    assert out["errors"][0]["missing_objects"] == len({f["sha256"] for f in manifest["files"]})
+    assert out["errors"][0]["verification_scope"] == "remote"
+    for entry in manifest["files"]:
+        key = f"{vid}/objects/{entry['sha256']}"
+        remote.put(key, local.get(key))
+    assert cli("verify", "--snapshot", snapshot, "--full")[1]["results"][0]["integrity"] == "verified"
+    remote.put(key, b"wrong")
+    assert cli("verify", "--snapshot", snapshot)[0] == 0  # presence only
+    code, out = cli("verify", "--snapshot", snapshot, "--full")
+    assert code == 1 and out["errors"][0]["code"] == "HASH_MISMATCH"
+    assert remote.get(manifest_key) == manifest_bytes
+
+    def rate_limited(_):
+        raise ConnectorError("rate-limit")
+    monkeypatch.setattr(remote, "list", rate_limited)
+    assert cli("verify", "--snapshot", snapshot)[1]["errors"][0]["code"] == "rate-limit"
+
+
+def test_legacy_success_is_unverified_until_new_scoped_run(cli, vault, dest):
+    cli("configure", "--kind", "local", "--target", dest)
+    snapshot = cli("run")[1]["results"][0]["snapshot"]
+    state = Path(vault) / backup.STATE_NAME
+    data = json.loads(state.read_text())
+    del data["local-gilberto"]["verification_scope"]
+    state.write_text(json.dumps(data))
+    last = cli("status")[1]["destinations"][0]["last"]
+    assert last["status"] == "unverified" and last["snapshot"] == snapshot
+    assert cli("run")[0] == 0
+    assert cli("status")[1]["destinations"][0]["last"]["verification_scope"] == "local"
+
+
+def test_repair_command_demands_confirmed_single_writer_and_remote_destination(cli, vault, dest):
+    cli("configure", "--kind", "local", "--target", dest)
+    result = cli("run")[1]["results"][0]
+    args = ("repair", "--destination", "local-gilberto", "--snapshot", result["snapshot"], "--from-local", dest)
+    assert cli(*args)[1]["errors"][0]["code"] == "INVALID_ARGS"
+    assert cli(*args, "--confirm")[1]["errors"][0]["code"] == "INVALID_ARGS"
+    assert cli(*args, "--confirm", "--single-writer")[1]["errors"][0]["code"] == "BACKUP_SCOPE_UNVERIFIED"
+    assert cli(*args, "--confirm", "--single-writer", "--max-objects", "101")[1]["errors"][0]["code"] == "INVALID_ARGS"

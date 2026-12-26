@@ -435,7 +435,7 @@ def test_provider_checksum_avoids_download_and_detects_corruption(vault, tmp_pat
     f = backup.read_snapshot(d, VID, first['snapshot'])['files'][0]
     d.gets = 0
     assert backup.run(vault, d, VID, now=T1)['reused'] == 3
-    assert d.gets == 0
+    assert d.gets == 1  # manifest readback only; object checksum avoids downloads
     d.put(f"{VID}/objects/{f['sha256']}", b'corrupted')
     assert backup.run(vault, d, VID, now=T1)['repaired'] == 1
     assert backup.fetch_verified(d, VID, f['sha256'])
@@ -451,3 +451,137 @@ def test_first_upload_corruption_does_not_publish_snapshot(vault, tmp_path):
         backup.run(vault, dest, VID, now=T0)
     assert error.value.code == 'HASH_MISMATCH'
     assert backup.list_snapshots(dest, VID) == []
+
+
+def test_snapshot_manifest_must_be_read_back_before_success(vault, tmp_path):
+    class LostManifest(backup.LocalTransport):
+        def put(self, key, data):
+            if "/snapshots/" not in key:
+                super().put(key, data)
+
+    d = LostManifest(str(tmp_path / "d"))
+    assert code(lambda: backup.run(vault, d, VID, now=T0)).code == "not-found"
+    assert backup.list_snapshots(d, VID) == []
+
+
+class RemoteRepairFixture:
+    verification_scope = "remote"
+
+    def __init__(self, store):
+        self.store = store
+        self.puts = []
+
+    def get(self, key):
+        return self.store.get(key)
+
+    def list(self, prefix):
+        return self.store.list(prefix)
+
+    def exists(self, key):
+        return self.store.exists(key)
+
+    def put(self, key, data):
+        self.puts.append(key)
+        self.store.put(key, data)
+
+    def put_missing(self, key, data):
+        self.put(key, data)
+
+
+def test_repair_pinned_manifest_only_missing_and_resumable(vault, tmp_path):
+    source = backup.LocalTransport(str(tmp_path / "source"))
+    remote = RemoteRepairFixture(backup.LocalTransport(str(tmp_path / "remote")))
+    snapshot = backup.run(vault, source, VID, now=T0)["snapshot"]
+    manifest_key = f"{VID}/snapshots/{snapshot}.json"
+    manifest = source.get(manifest_key)
+    remote.store.put(manifest_key, manifest)
+    m = json.loads(manifest)
+    key = f"{VID}/objects/{m['files'][0]['sha256']}"
+    remote.store.put(key, source.get(key))
+
+    first = backup.repair_missing(remote, source, VID, snapshot, limit=1, sleep=lambda _: None)
+    assert first["uploaded"] == 1 and first["remaining_missing"] == 1
+    assert key not in remote.puts
+    second = backup.repair_missing(remote, source, VID, snapshot, limit=1, sleep=lambda _: None)
+    assert second["uploaded"] == 1 and second["remaining_missing"] == 0
+    assert remote.store.get(manifest_key) == manifest
+    assert backup.verify_snapshot(remote, VID, snapshot, full=True)["integrity"] == "verified"
+    assert backup.repair_missing(remote, source, VID, snapshot, limit=1, sleep=lambda _: None)["uploaded"] == 0
+
+
+def test_repair_refuses_changed_or_corrupt_source_and_provider_rate_limit(vault, tmp_path):
+    source = backup.LocalTransport(str(tmp_path / "source"))
+    remote = RemoteRepairFixture(backup.LocalTransport(str(tmp_path / "remote")))
+    snapshot = backup.run(vault, source, VID, now=T0)["snapshot"]
+    manifest_key = f"{VID}/snapshots/{snapshot}.json"
+    manifest = source.get(manifest_key)
+    remote.store.put(manifest_key, manifest + b" ")
+    fn = lambda: backup.repair_missing(remote, source, VID, snapshot, limit=2, sleep=lambda _: None)
+    assert code(fn).code == "BACKUP_MANIFEST_CHANGED"
+    assert remote.puts == []
+    remote.store.put(manifest_key, manifest)
+
+    entries = sorted({f["sha256"] for f in json.loads(manifest)["files"]})
+    key = f"{VID}/objects/{entries[0]}"
+    raw = source.get(key)
+    source.put(key, b"corrupt")
+    assert code(fn).code == "HASH_MISMATCH"
+    assert remote.puts == []
+    source.put(key, raw)
+
+    class RateLimited(RemoteRepairFixture):
+        def put(self, key, data):
+            if self.puts:
+                raise ConnectorError("rate-limit")
+            super().put(key, data)
+
+    limited = RateLimited(remote.store)
+    err = code(lambda: backup.repair_missing(limited, source, VID, snapshot, limit=2, sleep=lambda _: None))
+    assert err.code == "rate-limit" and err.extra["uploaded"] == 1
+    assert len(limited.puts) == 1
+    assert remote.store.get(manifest_key) == manifest
+
+
+def test_repair_never_overwrites_valid_objects_even_when_inventory_is_stale(vault, tmp_path):
+    source = backup.LocalTransport(str(tmp_path / "source"))
+    store = backup.LocalTransport(str(tmp_path / "remote"))
+    snapshot = backup.run(vault, source, VID, now=T0)["snapshot"]
+    manifest_key = f"{VID}/snapshots/{snapshot}.json"
+    manifest = source.get(manifest_key)
+    store.put(manifest_key, manifest)
+    for f in json.loads(manifest)["files"]:
+        key = f"{VID}/objects/{f['sha256']}"
+        store.put(key, source.get(key))
+
+    class Stale(RemoteRepairFixture):
+        def list(self, prefix):
+            return []
+
+    remote = Stale(store)
+    result = backup.repair_missing(remote, source, VID, snapshot, limit=10, sleep=lambda _: None)
+    assert result["already_present"] == 3 and result["uploaded"] == 0 and remote.puts == []
+
+    class Inconsistent(Stale):
+        def get(self, key):
+            if "/objects/" in key:
+                raise ConnectorError("not-found")
+            return super().get(key)
+    remote = Inconsistent(store)
+    assert code(lambda: backup.repair_missing(remote, source, VID, snapshot, sleep=lambda _: None)).code == "BACKUP_REPAIR_CONFLICT"
+    assert remote.puts == []
+
+
+def test_repair_stops_on_manifest_change_before_write(vault, tmp_path):
+    source = backup.LocalTransport(str(tmp_path / "source"))
+    store = backup.LocalTransport(str(tmp_path / "remote"))
+    snapshot = backup.run(vault, source, VID, now=T0)["snapshot"]
+    manifest_key = f"{VID}/snapshots/{snapshot}.json"
+    store.put(manifest_key, source.get(manifest_key))
+
+    class Changed(RemoteRepairFixture):
+        def list(self, prefix):
+            self.store.put(manifest_key, b"different")
+            return super().list(prefix)
+    remote = Changed(store)
+    assert code(lambda: backup.repair_missing(remote, source, VID, snapshot, sleep=lambda _: None)).code == "BACKUP_MANIFEST_CHANGED"
+    assert remote.puts == []

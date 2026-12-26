@@ -34,6 +34,8 @@ def _not_found(body):
 
 
 class DropboxTransport:
+    verification_scope = "remote"
+
     def __init__(self, profile, env, sleep=time.sleep, folder=None):
         self.sleep = sleep
         self.root = "/" + backup.folder_name(folder)

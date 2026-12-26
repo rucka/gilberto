@@ -12,3 +12,5 @@ Prerequisites, done by the owner in a terminal: `internxt login`, then `internxt
 - Contract: `put|get|exists|list` under `/gilberto-backup/<vault-id>/` in the Drive. Nothing is ever deleted.
 - Errors: `auth` (login, WebDAV or certificate), `rate-limit`, `not-found`, `provider` (WebDAV down: run `internxt webdav status`).
 - Scheduled runs write here only when the destination has `auto_write: [backup]`; WebDAV must be running at that time.
+
+The transport declares remote verification scope. The repair-only `put_missing` operation makes a single PUT attempt on a hash-matching absent object after the backup process observes absence; it does not retry an ambiguous write. A single writer is required because the server may not enforce conditional PUT. Do not use a local File Provider adapter to claim remote verification.

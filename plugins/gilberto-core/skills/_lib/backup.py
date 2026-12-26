@@ -11,6 +11,7 @@ import re
 import secrets as _rand
 import shutil
 import sys
+import time
 
 from .connector import ConnectorError
 from .result import MechanicError
@@ -106,6 +107,8 @@ def _real_base(base):
 
 class LocalTransport:
     """Transport contract `put|get|exists|list` over a local or sync-synced folder; symlinks are never followed."""
+
+    verification_scope = "local"
 
     def __init__(self, base):
         self.base = base
@@ -333,7 +336,11 @@ def run(root, transport, vault_id, now=None, include_sensitive=False, verified=N
         name = _name(now, {s["name"] for s in list_snapshots(transport, vault_id)})
         created = (now or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
         manifest = {"version": VERSION, "vault_id": vault_id, "created": created, "files": entries, "excluded": excluded}
-        transport.put(f"{vault_id}/snapshots/{name}.json", json.dumps(manifest, indent=1).encode())
+        manifest_key = f"{vault_id}/snapshots/{name}.json"
+        manifest_bytes = json.dumps(manifest, indent=1).encode()
+        transport.put(manifest_key, manifest_bytes)
+        if transport.get(manifest_key) != manifest_bytes:
+            raise MechanicError("HASH_MISMATCH", snapshot=name, reason="manifest readback differs")
         return {"snapshot": name, "uploaded": uploaded, "reused": reused, "repaired": repaired, "files": len(entries), "excluded": excluded, "sensitive_excluded": [e["path"] for e in excluded if e["reason"] == "sensitive"]}
 
 
@@ -355,9 +362,13 @@ def latest(transport, vault_id):
 
 def read_snapshot(transport, vault_id, name):
     """-> validated manifest; INVALID_SNAPSHOT on malformed, UNSAFE_PATH on a path escaping the vault."""
+    return _decode_snapshot(transport.get(f"{vault_id}/snapshots/{safe_rel(name)}.json"), name)
+
+
+def _decode_snapshot(data, name):
     bad = lambda reason: MechanicError("INVALID_SNAPSHOT", snapshot=name, reason=reason)
     try:
-        m = json.loads(transport.get(f"{vault_id}/snapshots/{safe_rel(name)}.json"))
+        m = json.loads(data)
     except ValueError:
         raise bad("not json")
     if not isinstance(m, dict) or m.get("version") != VERSION or not isinstance(m.get("files"), list):
@@ -369,6 +380,98 @@ def read_snapshot(transport, vault_id, name):
         if _reserved(safe_rel(f.get("path"))):
             raise MechanicError("UNSAFE_PATH", input=f["path"], reason="reserved path")
     return m
+
+
+def _expected_objects(manifest, vault_id, name):
+    if manifest.get("vault_id") != vault_id:
+        raise MechanicError("INVALID_SNAPSHOT", snapshot=name, reason="vault id mismatch")
+    expected = {}
+    for entry in manifest["files"]:
+        digest, size = entry["sha256"], entry["size"]
+        if digest in expected and expected[digest] != size:
+            raise MechanicError("INVALID_SNAPSHOT", snapshot=name, reason="inconsistent object sizes")
+        expected[digest] = size
+    return expected
+
+
+def verify_snapshot(transport, vault_id, name, full=False):
+    """Read-only manifest/address coverage; optional exact byte verification.
+    An inventory proves address presence, not the hashes or decryptability of the bytes."""
+    manifest = read_snapshot(transport, vault_id, name)
+    expected = _expected_objects(manifest, vault_id, name)
+    prefix = f"{vault_id}/objects/"
+    keys = set(transport.list(prefix))
+    missing = sum(prefix + digest not in keys for digest in expected)
+    result = {"snapshot": name, "files": len(manifest["files"]), "unique_objects": len(expected),
+              "missing_objects": missing, "integrity": "not-checked"}
+    if missing:
+        raise MechanicError("BACKUP_INCOMPLETE", **result)
+    if full:
+        for digest, size in expected.items():
+            data = fetch_verified(transport, vault_id, digest)
+            if len(data) != size:
+                raise MechanicError("INVALID_SNAPSHOT", snapshot=name, reason="object size mismatch")
+        result["integrity"] = "verified"
+    return result
+
+
+def repair_missing(transport, source, vault_id, name, limit=10, include_sensitive=False, sleep=time.sleep):
+    """Repair only absent addresses in one pinned snapshot, never modify its manifest.
+    Caller must exclude other writers; provider requests have no atomic create-if-absent.
+    Each batch is bounded, idempotent and stops on observation or provider errors."""
+    if not isinstance(source, LocalTransport) or isinstance(transport, LocalTransport) or getattr(transport, "verification_scope", None) != "remote":
+        raise MechanicError("BACKUP_SCOPE_UNVERIFIED", reason="repair requires a local source and remote provider transport")
+    if not callable(getattr(transport, "put_missing", None)):
+        raise MechanicError("BACKUP_REPAIR_UNSUPPORTED", reason="remote adapter has no single-attempt missing-object write")
+    if type(limit) != int or not 1 <= limit <= 100:
+        raise MechanicError("INVALID_ARGS", detail="repair --max-objects must be 1–100")
+    manifest_key = f"{vault_id}/snapshots/{safe_rel(name)}.json"
+    pinned = transport.get(manifest_key)
+    if source.get(manifest_key) != pinned:
+        raise MechanicError("BACKUP_MANIFEST_CHANGED", snapshot=name, reason="local and remote manifests differ")
+    manifest = _decode_snapshot(pinned, name)
+    expected = _expected_objects(manifest, vault_id, name)
+    sensitive = {entry["sha256"] for entry in manifest["files"]
+                 if _sensitive(entry["path"].split("/")[-1]) or SENSITIVE_DIRS.intersection(entry["path"].split("/")[:-1])}
+    prefix = f"{vault_id}/objects/"
+    listed = set(transport.list(prefix))
+    missing = sorted(digest for digest in expected if prefix + digest not in listed)
+    uploaded, already_present = 0, 0
+    try:
+        for digest in missing[:limit]:
+            if digest in sensitive and not include_sensitive:
+                raise MechanicError("BACKUP_SENSITIVE_REPAIR_REQUIRED", reason="explicit --include-sensitive required")
+            payload = fetch_verified(source, vault_id, digest)
+            if len(payload) != expected[digest]:
+                raise MechanicError("INVALID_SNAPSHOT", snapshot=name, reason="local object size mismatch")
+            sleep(0.5)
+            if transport.get(manifest_key) != pinned:
+                raise MechanicError("BACKUP_MANIFEST_CHANGED", snapshot=name, reason="remote manifest changed")
+            key = prefix + digest
+            try:
+                current = transport.get(key)
+            except ConnectorError as e:
+                if e.code != "not-found":
+                    raise
+            else:
+                if sha256(current) != digest or len(current) != expected[digest]:
+                    raise MechanicError("HASH_MISMATCH", sha256=digest, reason="existing remote object differs; use normal repair run")
+                already_present += 1
+                continue
+            if transport.exists(key):
+                raise MechanicError("BACKUP_REPAIR_CONFLICT", reason="object exists but cannot be read; stop instead of replacing it")
+            transport.put_missing(key, payload)
+            if fetch_verified(transport, vault_id, digest) != payload:
+                raise MechanicError("HASH_MISMATCH", sha256=digest)
+            uploaded += 1
+        if transport.get(manifest_key) != pinned:
+            raise MechanicError("BACKUP_MANIFEST_CHANGED", snapshot=name, reason="remote manifest changed")
+    except MechanicError as e:
+        raise MechanicError(e.code, **{**e.extra, "snapshot": name, "uploaded": uploaded,
+                                       "already_present": already_present}) from None
+    return {"snapshot": name, "initial_missing": len(missing), "uploaded": uploaded,
+            "already_present": already_present, "remaining_missing": len(missing) - uploaded - already_present,
+            "coverage": "not-rechecked"}
 
 
 def fetch_verified(transport, vault_id, digest):

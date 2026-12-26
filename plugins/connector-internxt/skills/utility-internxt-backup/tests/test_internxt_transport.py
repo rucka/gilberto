@@ -313,3 +313,30 @@ def test_corrupt_empty_object_fails_restore_then_backup_repairs(mod, dav, tmp_pa
     assert backup.run(str(root), t, "vid", now="2026-12-16T11:00:00Z")["repaired"] == 1
     backup.apply_restore(t, "vid", backup.latest(t, "vid"), str(tmp_path / "ok"))
     assert (tmp_path / "ok" / "_ingest" / ".gitkeep").read_bytes() == b""
+
+
+def test_repair_put_is_single_attempt_on_rate_limit(mod, dav):
+    from _lib.connector import ConnectorError
+
+    t = mod.InternxtTransport("default", {"HOME": str(dav.home), "GILBERTO_INTERNXT_PORT": str(dav.port)}, sleep=lambda _: None)
+    t.put("v/objects/existing", b"existing")  # establish parent collections
+    dav.log.clear()
+    dav.fail.append(429)
+    with pytest.raises(ConnectorError) as e:
+        t.put_missing(f"v/objects/{mod.backup.sha256(b'data')}", b"data")
+    assert e.value.code == "rate-limit"
+    assert [method for method, _ in dav.log] == ["PUT"]
+    assert f"/gilberto-backup/v/objects/{mod.backup.sha256(b'data')}" not in dav.files
+
+
+def test_repair_put_refuses_replacement_response_without_retry(mod, dav):
+    from _lib.connector import ConnectorError
+
+    t = mod.InternxtTransport("default", {"HOME": str(dav.home), "GILBERTO_INTERNXT_PORT": str(dav.port)}, sleep=lambda _: None)
+    t.put("v/objects/existing", b"existing")
+    dav.log.clear()
+    dav.fail.append(204)
+    with pytest.raises(ConnectorError) as e:
+        t.put_missing(f"v/objects/{mod.backup.sha256(b'data')}", b"data")
+    assert e.value.code == "provider"
+    assert [method for method, _ in dav.log] == ["PUT"]

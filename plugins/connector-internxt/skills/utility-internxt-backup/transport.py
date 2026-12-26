@@ -33,6 +33,8 @@ def _is_empty_key(key):
 
 
 class InternxtTransport:
+    verification_scope = "remote"
+
     def __init__(self, profile, env, sleep=time.sleep, folder=None):
         if profile != "default":
             raise ConnectorError("profile-unresolved", reason="use default for the active Internxt account")
@@ -98,6 +100,27 @@ class InternxtTransport:
             data = EMPTY_MARKER
         self._mkcols(key)
         self._call("PUT", self._path(key), data, {"Content-Type": "application/octet-stream"})
+
+    def put_missing(self, key, data):
+        """One repair write attempt. Never replay an ambiguous write or 429.
+        The caller just verified absence and excludes concurrent writers. The
+        server may not enforce If-None-Match, so this is not a CAS guarantee."""
+        parts = backup.safe_rel(key).split("/")
+        if len(parts) != 3 or parts[1] != "objects" or parts[2] != backup.sha256(data):
+            raise ConnectorError("provider", reason="repair requires a content-addressed object matching its key")
+        if len(data) > LIMIT:
+            raise ConnectorError("provider", reason="object too large for WebDAV")
+        payload = EMPTY_MARKER if not data and _is_empty_key(key) else data
+        self._mkcols(key)
+        try:
+            status, _ = self._once("PUT", self._path(key), payload,
+                                   {"Content-Type": "application/octet-stream", "If-None-Match": "*"})
+            if status in (200, 204, 409, 412):
+                raise ConnectorError("provider", reason="repair did not report a new object; recheck inventory without retry")
+            if status != 201:
+                backup_http.check(status, "check internxt webdav status")
+        except OSError:
+            raise ConnectorError("provider", reason="repair write outcome uncertain; recheck inventory before retry") from None
 
     def get(self, key):
         try:
