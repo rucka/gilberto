@@ -25,7 +25,8 @@ describe('generated apps/cli/plugins (r1-5)', () => {
       mkdirSync(dir, { recursive: true })
       for (let j = 0; j < 40; j++) writeFileSync(join(dir, `note-${j}.md`), 'data')
     }
-    const build = () => promisify(execFile)(process.execPath, ['scripts/postbuild.js'], { cwd: cli })
+    const build = () =>
+      promisify(execFile)(process.execPath, ['scripts/postbuild.js'], { cwd: cli })
     await build()
     const results = await Promise.allSettled(Array.from({ length: 5 }, build))
     expect(results.filter(r => r.status === 'rejected')).toEqual([])
