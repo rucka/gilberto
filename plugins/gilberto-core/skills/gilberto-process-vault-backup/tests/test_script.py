@@ -503,3 +503,106 @@ def test_repair_command_demands_confirmed_single_writer_and_remote_destination(c
     assert cli(*args, "--confirm")[1]["errors"][0]["code"] == "INVALID_ARGS"
     assert cli(*args, "--confirm", "--single-writer")[1]["errors"][0]["code"] == "BACKUP_SCOPE_UNVERIFIED"
     assert cli(*args, "--confirm", "--single-writer", "--max-objects", "101")[1]["errors"][0]["code"] == "INVALID_ARGS"
+
+
+@pytest.fixture
+def resumable_repair(cli, vault, tmp_path, monkeypatch):
+    import contextlib
+    backup_config.add(vault, {"name": "internxt", "kind": "internxt", "target": "default/vault-backup"})
+    vid = backup_config.load(vault)["vault_id"]
+    source = backup.LocalTransport(str(tmp_path / "source"))
+    store = backup.LocalTransport(str(tmp_path / "remote"))
+    snapshot = backup.run(vault, source, vid)["snapshot"]
+    key = f"{vid}/snapshots/{snapshot}.json"
+    manifest = source.get(key)
+    store.put(key, manifest)
+
+    class Remote:
+        verification_scope = "remote"
+        lists = 0
+        puts = []
+        fail_after = None
+
+        def repair_session(self):
+            return contextlib.nullcontext()
+
+        def get(self, key):
+            return store.get(key)
+
+        def list(self, prefix):
+            self.lists += 1
+            return store.list(prefix)
+
+        def exists(self, key):
+            return store.exists(key)
+
+        def put_missing(self, key, data):
+            if self.fail_after is not None and len(self.puts) >= self.fail_after:
+                raise ConnectorError("rate-limit")
+            assert not store.exists(key)
+            self.puts.append(key)
+            store.put(key, data)
+
+    remote = Remote()
+    monkeypatch.setattr(script, "transport_for", lambda *_: remote)
+    args = ("repair", "--destination", "internxt", "--snapshot", snapshot, "--from-local", source.base,
+            "--confirm", "--single-writer", "--resume-plan")
+    plan_dir = Path(vault).parent / ".gilberto" / "repair-plans"
+    return remote, store, source, vid, snapshot, args, plan_dir
+
+
+def test_resumable_repair_lists_once_and_requires_final_verification(cli, resumable_repair):
+    remote, store, source, vid, snapshot, args, plan_dir = resumable_repair
+    code, first = cli(*args, "--max-objects", "1")
+    assert code == 0 and first["uploaded"] == 1 and first["inventory_scanned"] is True
+    assert remote.lists == 1
+    paths = list(plan_dir.glob("*.json"))
+    assert len(paths) == 1 and paths[0].stat().st_mode & 0o077 == 0
+    code, second = cli(*args, "--max-objects", "100")
+    assert code == 0 and second["remaining_hints"] == 0
+    assert second["inventory_scanned"] is False and remote.lists == 1
+    assert second["coverage"] == "verification-required"
+    assert "remaining_missing" not in second
+    assert backup.verify_snapshot(remote, vid, snapshot, full=True)["integrity"] == "verified"
+
+
+def test_resume_after_rate_limit_keeps_verified_progress_and_no_relist(cli, resumable_repair):
+    remote, store, source, vid, snapshot, args, plan_dir = resumable_repair
+    remote.fail_after = 1
+    code, out = cli(*args, "--max-objects", "3")
+    assert code == 1 and out["errors"][0]["code"] == "rate-limit"
+    assert out["errors"][0]["uploaded"] == 1 and remote.lists == 1
+    written = tuple(remote.puts)
+    remote.fail_after = None
+    code, resumed = cli(*args, "--max-objects", "100")
+    assert code == 0 and resumed["remaining_hints"] == 0 and remote.lists == 1
+    assert all(remote.puts.count(k) == 1 for k in written)
+    assert backup.verify_snapshot(remote, vid, snapshot, full=True)["integrity"] == "verified"
+
+
+def test_plan_exhaustion_is_not_coverage_and_explicit_refresh_repicks_loss(cli, resumable_repair):
+    remote, store, source, vid, snapshot, args, plan_dir = resumable_repair
+    assert cli(*args, "--max-objects", "100")[0] == 0
+    key = remote.puts[-1]
+    Path(store._path(key)).unlink()
+    before = len(remote.puts)
+    code, exhausted = cli(*args, "--max-objects", "100")
+    assert code == 0 and exhausted["remaining_hints"] == 0
+    assert exhausted["coverage"] == "verification-required" and remote.lists == 1
+    assert len(remote.puts) == before and not store.exists(key)
+    code, refreshed = cli(*args, "--refresh-plan", "--max-objects", "1")
+    assert code == 0 and refreshed["inventory_scanned"] is True and remote.lists == 2
+    assert store.exists(key) and len(remote.puts) == before + 1
+
+
+def test_malformed_plan_cannot_authorize_digest_outside_manifest(cli, resumable_repair):
+    remote, store, source, vid, snapshot, args, plan_dir = resumable_repair
+    assert cli(*args, "--max-objects", "1")[0] == 0
+    plan = next(plan_dir.glob("*.json"))
+    data = json.loads(plan.read_text())
+    data["pending"].append("f" * 64)
+    plan.write_text(json.dumps(data))
+    before = list(remote.puts)
+    code, out = cli(*args, "--max-objects", "100")
+    assert code == 1 and out["errors"][0]["code"] == "BACKUP_REPAIR_PLAN_INVALID"
+    assert remote.puts == before and remote.lists == 1
