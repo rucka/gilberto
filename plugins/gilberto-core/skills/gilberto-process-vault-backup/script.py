@@ -11,7 +11,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 
-from _lib import atomic_write, backup, backup_config, backup_schedule, integrations, result, vault_io  # noqa: E402
+from _lib import atomic_write, backup, backup_config, backup_repair_plan, backup_schedule, integrations, result, vault_io  # noqa: E402
 from _lib.connector import ConnectorError  # noqa: E402
 from _lib.result import MechanicError  # noqa: E402
 
@@ -117,6 +117,8 @@ def _parser():
     repair.add_argument("--confirm", action="store_true")
     repair.add_argument("--single-writer", action="store_true", help="confirm no concurrent provider writes or sync")
     repair.add_argument("--include-sensitive", action="store_true")
+    repair.add_argument("--resume-plan", action="store_true", help="reuse private local inventory hints")
+    repair.add_argument("--refresh-plan", action="store_true", help="rebuild existing hints from a fresh inventory")
     ls = sub.add_parser("list")
     ls.add_argument("--destination", action="append")
     rs = sub.add_parser("restore")
@@ -231,6 +233,8 @@ def _verify(args, env):
 
 
 def _repair(args, env):
+    if args.refresh_plan and not args.resume_plan:
+        raise MechanicError("INVALID_ARGS", detail="--refresh-plan requires --resume-plan")
     if not args.confirm or not args.single_writer:
         raise MechanicError("INVALID_ARGS", detail="repair requires --confirm and --single-writer (no concurrent sync or provider writes)")
     if not os.path.isabs(args.from_local) or not 1 <= args.max_objects <= 100:
@@ -243,8 +247,14 @@ def _repair(args, env):
     with backup.lock(root):
         transport = transport_for(dest, env)
         source = backup.LocalTransport(args.from_local)
+        plan = None
+        if args.resume_plan:
+            home = env.get("HOME") or env.get("USERPROFILE") or os.path.expanduser("~")
+            plan = backup_repair_plan.RepairPlan(home=home, root=root, source=source.base,
+                                                 destination=dest, vault_id=cfg["vault_id"],
+                                                 snapshot=args.snapshot, refresh=args.refresh_plan)
         result = backup.repair_missing(transport, source, cfg["vault_id"], args.snapshot,
-                                       limit=args.max_objects, include_sensitive=args.include_sensitive)
+                                       limit=args.max_objects, include_sensitive=args.include_sensitive, plan=plan)
     return [], [], {"status": "repair-batch", "destination": dest["name"], "verification_scope": "remote", **result}
 
 

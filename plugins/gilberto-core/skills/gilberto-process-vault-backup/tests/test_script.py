@@ -557,7 +557,9 @@ def test_resumable_repair_lists_once_and_requires_final_verification(cli, resuma
     assert code == 0 and first["uploaded"] == 1 and first["inventory_scanned"] is True
     assert remote.lists == 1
     paths = list(plan_dir.glob("*.json"))
-    assert len(paths) == 1 and paths[0].stat().st_mode & 0o077 == 0
+    assert len(paths) == 1
+    if os.name != "nt":
+        assert paths[0].stat().st_mode & 0o077 == 0
     code, second = cli(*args, "--max-objects", "100")
     assert code == 0 and second["remaining_hints"] == 0
     assert second["inventory_scanned"] is False and remote.lists == 1
@@ -606,3 +608,186 @@ def test_malformed_plan_cannot_authorize_digest_outside_manifest(cli, resumable_
     code, out = cli(*args, "--max-objects", "100")
     assert code == 1 and out["errors"][0]["code"] == "BACKUP_REPAIR_PLAN_INVALID"
     assert remote.puts == before and remote.lists == 1
+
+
+def test_resume_hint_for_valid_remote_object_skips_and_corruption_stops(cli, resumable_repair):
+    remote, store, source, vid, snapshot, args, plan_dir = resumable_repair
+    assert cli(*args, "--max-objects", "1")[0] == 0
+    plan = next(plan_dir.glob("*.json"))
+    first = json.loads(plan.read_text())["pending"][0]
+    key = f"{vid}/objects/{first}"
+    store.put(key, source.get(key))
+    before = list(remote.puts)
+    code, out = cli(*args, "--max-objects", "1")
+    assert code == 0 and out["already_present"] == 1 and out["uploaded"] == 0
+    assert remote.puts == before and remote.lists == 1
+    next_digest = json.loads(plan.read_text())["pending"][0]
+    store.put(f"{vid}/objects/{next_digest}", b"corrupt")
+    old = plan.read_bytes()
+    code, out = cli(*args, "--max-objects", "1")
+    assert code == 1 and out["errors"][0]["code"] == "HASH_MISMATCH"
+    assert plan.read_bytes() == old and remote.puts == before
+
+
+def test_plan_binding_refuses_manifest_and_destination_change(cli, vault, resumable_repair):
+    remote, store, source, vid, snapshot, args, plan_dir = resumable_repair
+    assert cli(*args, "--max-objects", "1")[0] == 0
+    plan = next(plan_dir.glob("*.json"))
+    old = plan.read_bytes()
+    before = list(remote.puts)
+    key = f"{vid}/snapshots/{snapshot}.json"
+    original = source.get(key)
+    source.put(key, original + b" ")
+    store.put(key, original + b" ")
+    code, out = cli(*args, "--max-objects", "1")
+    assert code == 1 and out["errors"][0]["code"] == "BACKUP_MANIFEST_CHANGED"
+    assert remote.puts == before and plan.read_bytes() == old
+    source.put(key, original)
+    store.put(key, original)
+    cfg = backup_config.load(vault)
+    cfg["destinations"][0]["target"] = "default/other-folder"
+    backup_config.save(vault, cfg)
+    code, out = cli(*args, "--max-objects", "1")
+    assert code == 1 and out["errors"][0]["code"] == "BACKUP_REPAIR_PLAN_INVALID"
+    assert remote.puts == before and plan.read_bytes() == old and remote.lists == 1
+
+
+def test_plan_checkpoint_failure_preserves_hint_and_fresh_retry_skips_valid(cli, resumable_repair, monkeypatch):
+    remote, store, source, vid, snapshot, args, plan_dir = resumable_repair
+    original = backup.LocalTransport.put
+    writes = []
+    def fail_second_plan_write(self, key, data):
+        if self.base == str(plan_dir):
+            writes.append(key)
+            if len(writes) == 2:
+                raise ConnectorError("provider", reason="disk error")
+        return original(self, key, data)
+    monkeypatch.setattr(backup.LocalTransport, "put", fail_second_plan_write)
+    code, out = cli(*args, "--max-objects", "3")
+    assert code == 1 and out["errors"][0]["code"] == "BACKUP_REPAIR_PLAN_IO"
+    assert out["errors"][0]["uploaded"] == 1 and len(remote.puts) == 1
+    plan = next(plan_dir.glob("*.json"))
+    assert remote.puts[0].split("/")[-1] == json.loads(plan.read_text())["pending"][0]
+    monkeypatch.setattr(backup.LocalTransport, "put", original)
+    code, resumed = cli(*args, "--max-objects", "100")
+    assert code == 0 and resumed["already_present"] == 1 and resumed["remaining_hints"] == 0
+    assert remote.lists == 1 and len(set(remote.puts)) == len(remote.puts)
+    assert backup.verify_snapshot(remote, vid, snapshot, full=True)["integrity"] == "verified"
+
+
+def test_plan_ambiguous_write_readback_fails_then_resume_without_overwrite(cli, resumable_repair, monkeypatch):
+    remote, store, source, vid, snapshot, args, plan_dir = resumable_repair
+    original = remote.get
+    def fail_readback(key):
+        if key in remote.puts:
+            raise ConnectorError("rate-limit")
+        return original(key)
+    monkeypatch.setattr(remote, "get", fail_readback)
+    code, out = cli(*args, "--max-objects", "1")
+    assert code == 1 and out["errors"][0]["code"] == "rate-limit"
+    assert out["errors"][0]["uploaded"] == 0 and len(remote.puts) == 1
+    plan = next(plan_dir.glob("*.json"))
+    assert remote.puts[0].split("/")[-1] == json.loads(plan.read_text())["pending"][0]
+    monkeypatch.setattr(remote, "get", original)
+    code, out = cli(*args, "--max-objects", "100")
+    assert code == 0 and out["already_present"] == 1 and out["remaining_hints"] == 0
+    assert len(set(remote.puts)) == len(remote.puts) and remote.lists == 1
+
+
+def test_refresh_failure_preserves_existing_plan(cli, resumable_repair, monkeypatch):
+    remote, store, source, vid, snapshot, args, plan_dir = resumable_repair
+    assert cli(*args, "--max-objects", "1")[0] == 0
+    plan = next(plan_dir.glob("*.json"))
+    old, before = plan.read_bytes(), list(remote.puts)
+    def fail(_):
+        raise ConnectorError("rate-limit")
+    monkeypatch.setattr(remote, "list", fail)
+    code, out = cli(*args, "--refresh-plan", "--max-objects", "1")
+    assert code == 1 and out["errors"][0]["code"] == "rate-limit"
+    assert plan.read_bytes() == old and remote.puts == before
+
+
+def test_resume_plan_refuses_unsafe_home_and_symlink_plan(cli, vault, tmp_path, resumable_repair):
+    remote, store, source, vid, snapshot, args, plan_dir = resumable_repair
+    code, out = cli(*args, "--max-objects", "1", env={"HOME": vault})
+    assert code == 1 and out["errors"][0]["code"] == "BACKUP_REPAIR_PLAN_INVALID"
+    assert not remote.puts and remote.lists == 0
+    assert cli(*args, "--max-objects", "1")[0] == 0
+    plan = next(plan_dir.glob("*.json"))
+    replacement = tmp_path / "external-plan"
+    replacement.write_bytes(plan.read_bytes())
+    plan.unlink()
+    plan.symlink_to(replacement)
+    before = list(remote.puts)
+    code, out = cli(*args, "--max-objects", "2")
+    assert code == 1 and out["errors"][0]["code"] == "UNSAFE_PATH"
+    assert remote.puts == before and remote.lists == 1
+
+
+def test_plan_duplicate_json_keys_are_invalid_even_on_refresh(cli, resumable_repair):
+    remote, store, source, vid, snapshot, args, plan_dir = resumable_repair
+    assert cli(*args, "--max-objects", "1")[0] == 0
+    plan = next(plan_dir.glob("*.json"))
+    original = plan.read_text()
+    plan.write_text('{"version":1,' + original[1:])
+    before = list(remote.puts)
+    code, out = cli(*args, "--refresh-plan", "--max-objects", "1")
+    assert code == 1 and out["errors"][0]["code"] == "BACKUP_REPAIR_PLAN_INVALID"
+    assert remote.puts == before and remote.lists == 1
+
+
+def test_plan_source_binding_refuses_copy_to_other_store(cli, tmp_path, resumable_repair):
+    import shutil
+    remote, store, source, vid, snapshot, args, plan_dir = resumable_repair
+    assert cli(*args, "--max-objects", "1")[0] == 0
+    other = tmp_path / "other-source"
+    shutil.copytree(source.base, other)
+    moved = tuple(str(other) if v == source.base else v for v in args)
+    before = list(remote.puts)
+    code, out = cli(*moved, "--max-objects", "100")
+    assert code == 1 and out["errors"][0]["code"] == "BACKUP_REPAIR_PLAN_INVALID"
+    assert remote.puts == before and remote.lists == 1
+
+
+def test_plan_hint_does_not_authorize_sensitive_object(cli, vault, resumable_repair):
+    remote, store, source, vid, snapshot, args, plan_dir = resumable_repair
+    write(vault, "_secrets/private.txt", "synthetic-sensitive")
+    newer = backup.run(vault, source, vid, now="2027-01-01T00:00:00Z", include_sensitive=True)["snapshot"]
+    manifest_key = f"{vid}/snapshots/{newer}.json"
+    manifest = source.get(manifest_key)
+    store.put(manifest_key, manifest)
+    sensitive = next(f["sha256"] for f in json.loads(manifest)["files"] if f["path"].startswith("_secrets/"))
+    for f in json.loads(manifest)["files"]:
+        if f["sha256"] != sensitive:
+            key = f"{vid}/objects/{f['sha256']}"
+            store.put(key, source.get(key))
+    selected = tuple(newer if v == snapshot else v for v in args)
+    code, out = cli(*selected, "--max-objects", "1")
+    assert code == 1 and out["errors"][0]["code"] == "BACKUP_SENSITIVE_REPAIR_REQUIRED"
+    assert remote.puts == [] and remote.lists == 1
+    code, out = cli(*selected, "--max-objects", "1")
+    assert code == 1 and out["errors"][0]["code"] == "BACKUP_SENSITIVE_REPAIR_REQUIRED"
+    assert remote.puts == [] and remote.lists == 1
+
+
+def test_refresh_flag_requires_resumable_plan(cli, resumable_repair):
+    remote, store, source, vid, snapshot, args, plan_dir = resumable_repair
+    no_plan = tuple(v for v in args if v != "--resume-plan")
+    code, out = cli(*no_plan, "--refresh-plan")
+    assert code == 1 and out["errors"][0]["code"] == "INVALID_ARGS"
+    assert remote.puts == [] and remote.lists == 0
+
+
+def test_resume_plan_stops_if_local_manifest_changes_during_batch(cli, resumable_repair, monkeypatch):
+    remote, store, source, vid, snapshot, args, plan_dir = resumable_repair
+    key = f"{vid}/snapshots/{snapshot}.json"
+    before = source.get(key)
+    original = remote.list
+    def mutate_source(prefix):
+        result = original(prefix)
+        source.put(key, before + b" ")
+        return result
+    monkeypatch.setattr(remote, "list", mutate_source)
+    code, out = cli(*args, "--max-objects", "1")
+    assert code == 1 and out["errors"][0]["code"] == "BACKUP_MANIFEST_CHANGED"
+    assert remote.puts == []

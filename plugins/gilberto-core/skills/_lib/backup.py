@@ -421,7 +421,7 @@ def verify_snapshot(transport, vault_id, name, full=False):
     return result
 
 
-def repair_missing(transport, source, vault_id, name, limit=10, include_sensitive=False, sleep=time.sleep):
+def repair_missing(transport, source, vault_id, name, limit=10, include_sensitive=False, sleep=time.sleep, plan=None):
     """Repair only absent addresses in one pinned snapshot, never modify its manifest.
     Caller must exclude other writers; provider requests have no atomic create-if-absent.
     Each batch is bounded, idempotent and stops on observation or provider errors."""
@@ -432,10 +432,10 @@ def repair_missing(transport, source, vault_id, name, limit=10, include_sensitiv
     if type(limit) != int or not 1 <= limit <= 100:
         raise MechanicError("INVALID_ARGS", detail="repair --max-objects must be 1–100")
     with transport.repair_session():
-        return _repair_missing_once(transport, source, vault_id, name, limit, include_sensitive, sleep)
+        return _repair_missing_once(transport, source, vault_id, name, limit, include_sensitive, sleep, plan)
 
 
-def _repair_missing_once(transport, source, vault_id, name, limit, include_sensitive, sleep):
+def _repair_missing_once(transport, source, vault_id, name, limit, include_sensitive, sleep, plan):
     manifest_key = f"{vault_id}/snapshots/{safe_rel(name)}.json"
     pinned = transport.get(manifest_key)
     if source.get(manifest_key) != pinned:
@@ -445,17 +445,24 @@ def _repair_missing_once(transport, source, vault_id, name, limit, include_sensi
     sensitive = {entry["sha256"] for entry in manifest["files"]
                  if _sensitive(entry["path"].split("/")[-1]) or SENSITIVE_DIRS.intersection(entry["path"].split("/")[:-1])}
     prefix = f"{vault_id}/objects/"
-    listed = set(transport.list(prefix))
-    missing = sorted(digest for digest in expected if prefix + digest not in listed)
+    def inventory():
+        listed = set(transport.list(prefix))
+        return sorted(digest for digest in expected if prefix + digest not in listed)
+
+    missing, inventory_scanned = plan.prepare(pinned, expected, inventory) if plan is not None else (inventory(), True)
     uploaded, already_present = 0, 0
     try:
         for digest in missing[:limit]:
+            if plan is not None:
+                plan.assert_current()
             if digest in sensitive and not include_sensitive:
                 raise MechanicError("BACKUP_SENSITIVE_REPAIR_REQUIRED", reason="explicit --include-sensitive required")
             payload = fetch_verified(source, vault_id, digest)
             if len(payload) != expected[digest]:
                 raise MechanicError("INVALID_SNAPSHOT", snapshot=name, reason="local object size mismatch")
             sleep(0.5)
+            if plan is not None and source.get(manifest_key) != pinned:
+                raise MechanicError("BACKUP_MANIFEST_CHANGED", snapshot=name, reason="local source manifest changed")
             if transport.get(manifest_key) != pinned:
                 raise MechanicError("BACKUP_MANIFEST_CHANGED", snapshot=name, reason="remote manifest changed")
             key = prefix + digest
@@ -468,6 +475,8 @@ def _repair_missing_once(transport, source, vault_id, name, limit, include_sensi
                 if sha256(current) != digest or len(current) != expected[digest]:
                     raise MechanicError("HASH_MISMATCH", sha256=digest, reason="existing remote object differs; use normal repair run")
                 already_present += 1
+                if plan is not None:
+                    plan.done(digest)
                 continue
             if transport.exists(key):
                 raise MechanicError("BACKUP_REPAIR_CONFLICT", reason="object exists but cannot be read; stop instead of replacing it")
@@ -475,11 +484,19 @@ def _repair_missing_once(transport, source, vault_id, name, limit, include_sensi
             if fetch_verified(transport, vault_id, digest) != payload:
                 raise MechanicError("HASH_MISMATCH", sha256=digest)
             uploaded += 1
+            if plan is not None:
+                plan.done(digest)
+        if plan is not None:
+            plan.assert_current()
         if transport.get(manifest_key) != pinned:
             raise MechanicError("BACKUP_MANIFEST_CHANGED", snapshot=name, reason="remote manifest changed")
     except MechanicError as e:
         raise MechanicError(e.code, **{**e.extra, "snapshot": name, "uploaded": uploaded,
                                        "already_present": already_present}) from None
+    if plan is not None:
+        return {"snapshot": name, "plan_id": plan.id, "inventory_scanned": inventory_scanned,
+                "initial_hints": len(missing), "uploaded": uploaded, "already_present": already_present,
+                "remaining_hints": len(missing) - uploaded - already_present, "coverage": "verification-required"}
     return {"snapshot": name, "initial_missing": len(missing), "uploaded": uploaded,
             "already_present": already_present, "remaining_missing": len(missing) - uploaded - already_present,
             "coverage": "not-rechecked"}
