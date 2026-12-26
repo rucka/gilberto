@@ -34,10 +34,12 @@ def test_parse_time():
         assert e.value.code == "INVALID_TIME"
 
 
-def test_command_runs_the_script_without_an_assistant(env):
-    argv = bs.command("script.py", "/v", env)
-    assert argv[1].endswith("backup-launcher.py") and os.path.isabs(argv[2]) and argv[3:] == ["run", "--root", "/v", "--unattended"]
-    assert "claude" not in " ".join(argv)
+@pytest.mark.parametrize("checkout", ["checkout", "claude checkout"])
+def test_command_runs_the_script_without_an_assistant(env, checkout):
+    script = os.path.join(checkout, "script.py")
+    argv = bs.command(script, "/v", env)
+    launcher = os.path.join(env["HOME"], ".gilberto", "backup-launcher.py")
+    assert argv == [sys.executable, launcher, os.path.abspath(script), "run", "--root", "/v", "--unattended"]
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="posix uid")
