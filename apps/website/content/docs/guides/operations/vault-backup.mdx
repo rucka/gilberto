@@ -90,6 +90,18 @@ python3 script.py repair --destination <name> --snapshot <UTC> --from-local <abs
 
 The source manifest must be byte-identical. The repair verifies each local object's digest, rechecks remote absence, makes one write attempt, and verifies the result. It never deletes objects or changes manifests. Every remote call during repair is single-attempt. On rate limits, conflicts or uncertain writes, stop and wait; resume from a fresh inventory. A batch's remaining count is based on its initial inventory; rerun independent verification. A single writer is mandatory because provider writes cannot guarantee atomic create-if-absent. Other providers without the single-attempt capability refuse repair. Do not repair sensitive entries without explicit opt-in.
 
+### Resume large repairs
+
+Add `--resume-plan` to the repair command to create a private local checkpoint under `~/.gilberto/repair-plans/`, outside the vault and source. The first batch inventories the remote store once; subsequent batches use remaining digest hints, bound to the exact destination, vault, snapshot, source and manifest hash. For Internxt the checkpoint also binds the WebDAV port and certificate fingerprint. Keep the same active account throughout recovery. All fresh absence, integrity, manifest and single-writer checks still apply. A validated hint is atomically removed; a failed or ambiguous operation is left for a fresh check on the next explicitly authorized batch. Provider errors stop the batch immediately.
+
+```bash
+python3 script.py repair --destination <name> --snapshot <UTC> --from-local <absolute backup store> --max-objects 20 --confirm --single-writer --resume-plan
+```
+
+When a WebDAV listing is unreliable, the operator can seed a new plan (or an explicitly refreshed matching plan) from an independently obtained missing-object inventory. Supply `--seed-hints <absolute local file>` with one distinct lowercase SHA-256 hex digest per line, outside the vault and source store. No metadata, paths or credentials are accepted; every digest must belong to the freshly pinned manifest. Seeded hints bypass only the initial full listing, not the fresh absence, manifest or byte checks. The result reports `hints_seeded: true` and `inventory_scanned: false`; final independent verification is still mandatory.
+
+`remaining_hints` is not a verified remote missing count. Even when zero, coverage is `verification-required`; independently run `verify --full` before declaring the snapshot recoverable. If verification reports missing addresses, use `--resume-plan --refresh-plan` to explicitly rebuild the valid matching plan from fresh inventory. A corrupt or mismatched plan must not be edited or silently discarded. No plan changes provider rate limits, and repair must never run concurrently with other writers.
+
 ## Troubleshooting
 
 - **`auth`**: the `<profile>-backup` profile is missing or rejected (Internxt: `internxt login`, then `internxt webdav enable`). Register it and retry.

@@ -367,3 +367,88 @@ def test_repair_scope_stops_immediately_at_rate_limit(mod, dav, method, operatio
     dav.fail.extend([429, 404])
     assert not t.exists("v/objects/x")
     assert [m for m, _ in dav.log] == ["PROPFIND", "PROPFIND"]
+
+
+def test_resumable_repair_avoids_repeated_webdav_folder_listing(mod, dav, tmp_path):
+    from _lib import backup, backup_repair_plan
+
+    root, t = backup_vault(mod, dav, tmp_path)
+    source = backup.LocalTransport(str(tmp_path / "source"))
+    snapshot = backup.run(str(root), source, "vid", now="2026-12-16T10:00:00Z")["snapshot"]
+    key = f"vid/snapshots/{snapshot}.json"
+    t.put(key, source.get(key))
+
+    def plan():
+        return backup_repair_plan.RepairPlan(
+            home=str(tmp_path), root=str(root), source=source.base,
+            destination={"name": "internxt", "kind": "internxt", "target": "default"},
+            vault_id="vid", snapshot=snapshot,
+        )
+
+    first = backup.repair_missing(t, source, "vid", snapshot, limit=1, sleep=lambda _: None, plan=plan())
+    assert first["inventory_scanned"] and first["uploaded"] == 1
+    list_count = dav.log.count(("PROPFIND", "/gilberto-backup/vid/objects"))
+    assert list_count == 1
+    second = backup.repair_missing(t, source, "vid", snapshot, limit=10, sleep=lambda _: None, plan=plan())
+    assert not second["inventory_scanned"] and second["remaining_hints"] == 0
+    assert second["coverage"] == "verification-required"
+    assert dav.log.count(("PROPFIND", "/gilberto-backup/vid/objects")) == list_count
+    assert backup.verify_snapshot(t, "vid", snapshot, full=True)["integrity"] == "verified"
+
+
+def test_resumable_repair_rejects_a_changed_webdav_endpoint(mod, dav, tmp_path, monkeypatch):
+    from _lib import backup, backup_repair_plan
+    from _lib.result import MechanicError
+
+    root, transport = backup_vault(mod, dav, tmp_path)
+    source = backup.LocalTransport(str(tmp_path / "source"))
+    snapshot = backup.run(str(root), source, "vid", now="2026-12-16T10:00:00Z")["snapshot"]
+    key = f"vid/snapshots/{snapshot}.json"
+    transport.put(key, source.get(key))
+
+    def plan():
+        return backup_repair_plan.RepairPlan(
+            home=str(tmp_path), root=str(root), source=source.base,
+            destination={"name": "internxt", "kind": "internxt", "target": "default"},
+            vault_id="vid", snapshot=snapshot,
+        )
+
+    backup.repair_missing(transport, source, "vid", snapshot, limit=1, sleep=lambda _: None, plan=plan())
+    other_port = 3005 if dav.port != 3005 else 3006
+    switched = mod.InternxtTransport(
+        "default", {"HOME": str(dav.home), "GILBERTO_INTERNXT_PORT": str(other_port)}, sleep=lambda _: None,
+    )
+    # Simulate another endpoint serving the same manifest and initial object.
+    monkeypatch.setattr(switched, "_once", transport._once)
+    dav.log.clear()
+    with pytest.raises(MechanicError) as failure:
+        backup.repair_missing(switched, source, "vid", snapshot, limit=10, sleep=lambda _: None, plan=plan())
+    assert failure.value.code == "BACKUP_REPAIR_PLAN_INVALID"
+    assert not any(method in {"PUT", "MKCOL"} for method, _ in dav.log)
+
+
+def test_seeded_repair_skips_initial_webdav_inventory_but_checks_live_object(mod, dav, tmp_path):
+    from _lib import backup, backup_repair_plan
+
+    root, t = backup_vault(mod, dav, tmp_path)
+    source = backup.LocalTransport(str(tmp_path / "source"))
+    snapshot = backup.run(str(root), source, "vid", now="2026-12-16T10:00:00Z")["snapshot"]
+    key = f"vid/snapshots/{snapshot}.json"
+    t.put(key, source.get(key))
+    manifest = backup.read_snapshot(source, "vid", snapshot)
+    digest = manifest["files"][0]["sha256"]
+    hint = tmp_path / "hints.txt"
+    hint.write_text(digest + "\n")
+    object_key = f"vid/objects/{digest}"
+    plan = backup_repair_plan.RepairPlan(
+        home=str(tmp_path), root=str(root), source=source.base,
+        destination={"name": "internxt", "kind": "internxt", "target": "default"},
+        vault_id="vid", snapshot=snapshot, seed_hints=str(hint),
+    )
+    out = backup.repair_missing(t, source, "vid", snapshot, limit=1, sleep=lambda _: None, plan=plan)
+    assert out["hints_seeded"] and not out["inventory_scanned"] and out["uploaded"] == 1
+    assert out["coverage"] == "verification-required"
+    assert dav.log.count(("PROPFIND", "/gilberto-backup/vid/objects")) == 0
+    object_path = f"/gilberto-backup/{object_key}"
+    assert ("GET", object_path) in dav.log and ("PROPFIND", object_path) in dav.log and ("PUT", object_path) in dav.log
+    assert backup.fetch_verified(t, "vid", digest) == source.get(object_key)
