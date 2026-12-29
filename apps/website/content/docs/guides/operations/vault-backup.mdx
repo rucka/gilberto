@@ -92,7 +92,7 @@ The source manifest must be byte-identical. The repair verifies each local objec
 
 ### Resume large repairs
 
-Add `--resume-plan` to the repair command to create a private local checkpoint under `~/.gilberto/repair-plans/`, outside the vault and source. The first batch inventories the remote store once; subsequent batches use remaining digest hints, bound to the exact destination, vault, snapshot, source and manifest hash. All fresh absence, integrity, manifest and single-writer checks still apply. A validated hint is atomically removed; a failed or ambiguous operation is left for a fresh check on the next explicitly authorized batch. Provider errors stop the batch immediately.
+Add `--resume-plan` to the repair command to create a private local checkpoint under `~/.gilberto/repair-plans/`, outside the vault and source. The first batch inventories the remote store once; subsequent batches use remaining digest hints, bound to the exact destination, vault, snapshot, source and manifest hash. For Internxt the checkpoint also binds the WebDAV port and certificate fingerprint. Keep the same active account throughout recovery. All fresh absence, integrity, manifest and single-writer checks still apply. A validated hint is atomically removed; a failed or ambiguous operation is left for a fresh check on the next explicitly authorized batch. Provider errors stop the batch immediately.
 
 ```bash
 python3 script.py repair --destination <name> --snapshot <UTC> --from-local <absolute backup store> --max-objects 20 --confirm --single-writer --resume-plan

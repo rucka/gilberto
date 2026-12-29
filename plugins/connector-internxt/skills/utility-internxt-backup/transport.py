@@ -55,6 +55,10 @@ class InternxtTransport:
         self._made = set()
         self._repair_active = False
 
+    @property
+    def repair_endpoint_identity(self):
+        return f"127.0.0.1:{self.port}:{backup.sha256(self.cert.encode('ascii'))}"
+
     def _once(self, method, path, body=None, headers=None):
         # The CLI certificate names the host as a DNS name: verify the chain against that certificate only, then require an exact peer match.
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)

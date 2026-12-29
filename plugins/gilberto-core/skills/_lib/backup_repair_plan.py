@@ -179,8 +179,9 @@ class RepairPlan:
             raise _plan_error("seed hints contain invalid, duplicate or foreign digests")
         return sorted(lines)
 
-    def prepare(self, pinned, expected, inventory):
+    def prepare(self, pinned, expected, inventory, *, endpoint=None):
         """Read a validated checkpoint, or enumerate exactly once if new/refresh."""
+        self.identity["endpoint"] = endpoint
         self._expected = set(expected)
         digest = backup.sha256(pinned)
         self._bound = 16_384 + 70 * len(expected)

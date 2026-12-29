@@ -449,7 +449,11 @@ def _repair_missing_once(transport, source, vault_id, name, limit, include_sensi
         listed = set(transport.list(prefix))
         return sorted(digest for digest in expected if prefix + digest not in listed)
 
-    missing, inventory_scanned, hints_seeded = plan.prepare(pinned, expected, inventory) if plan is not None else (inventory(), True, False)
+    if plan is None:
+        missing, inventory_scanned, hints_seeded = inventory(), True, False
+    else:
+        endpoint = getattr(transport, "repair_endpoint_identity", None)
+        missing, inventory_scanned, hints_seeded = plan.prepare(pinned, expected, inventory, endpoint=endpoint)
     uploaded, already_present = 0, 0
     try:
         for digest in missing[:limit]:

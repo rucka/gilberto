@@ -396,6 +396,37 @@ def test_resumable_repair_avoids_repeated_webdav_folder_listing(mod, dav, tmp_pa
     assert backup.verify_snapshot(t, "vid", snapshot, full=True)["integrity"] == "verified"
 
 
+def test_resumable_repair_rejects_a_changed_webdav_endpoint(mod, dav, tmp_path, monkeypatch):
+    from _lib import backup, backup_repair_plan
+    from _lib.result import MechanicError
+
+    root, transport = backup_vault(mod, dav, tmp_path)
+    source = backup.LocalTransport(str(tmp_path / "source"))
+    snapshot = backup.run(str(root), source, "vid", now="2026-12-16T10:00:00Z")["snapshot"]
+    key = f"vid/snapshots/{snapshot}.json"
+    transport.put(key, source.get(key))
+
+    def plan():
+        return backup_repair_plan.RepairPlan(
+            home=str(tmp_path), root=str(root), source=source.base,
+            destination={"name": "internxt", "kind": "internxt", "target": "default"},
+            vault_id="vid", snapshot=snapshot,
+        )
+
+    backup.repair_missing(transport, source, "vid", snapshot, limit=1, sleep=lambda _: None, plan=plan())
+    other_port = 3005 if dav.port != 3005 else 3006
+    switched = mod.InternxtTransport(
+        "default", {"HOME": str(dav.home), "GILBERTO_INTERNXT_PORT": str(other_port)}, sleep=lambda _: None,
+    )
+    # Simulate another endpoint serving the same manifest and initial object.
+    monkeypatch.setattr(switched, "_once", transport._once)
+    dav.log.clear()
+    with pytest.raises(MechanicError) as failure:
+        backup.repair_missing(switched, source, "vid", snapshot, limit=10, sleep=lambda _: None, plan=plan())
+    assert failure.value.code == "BACKUP_REPAIR_PLAN_INVALID"
+    assert not any(method in {"PUT", "MKCOL"} for method, _ in dav.log)
+
+
 def test_seeded_repair_skips_initial_webdav_inventory_but_checks_live_object(mod, dav, tmp_path):
     from _lib import backup, backup_repair_plan
 
