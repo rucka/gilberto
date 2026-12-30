@@ -93,6 +93,18 @@ def test_private_baseline_counts_paths_and_exclusions(vault, dest, tmp_path):
     assert backup.latest(dest, VID) == r["snapshot"]
 
 
+def test_baseline_rejects_vault_case_alias_before_upload(vault, dest, tmp_path):
+    alias = tmp_path / "VAULT"
+    if not alias.exists():
+        pytest.skip("requires a case-insensitive filesystem")
+    assert alias.samefile(vault)
+    baseline = alias / "notes" / "baseline.json"
+    error = code(lambda: backup.run(vault, dest, VID, now=T0, baseline=str(baseline)))
+    assert error.code == "BACKUP_BASELINE_INVALID"
+    assert not baseline.exists()
+    assert not os.path.exists(dest.base)
+
+
 def test_baseline_detects_source_drift_before_publication(vault, dest, tmp_path, monkeypatch):
     put = dest.put
 
