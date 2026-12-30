@@ -3,6 +3,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -480,6 +481,85 @@ def test_remote_verification_reports_inventory_and_hash_failures_without_writes(
         raise ConnectorError("rate-limit")
     monkeypatch.setattr(remote, "list", rate_limited)
     assert cli("verify", "--snapshot", snapshot)[1]["errors"][0]["code"] == "rate-limit"
+
+
+@pytest.fixture
+def baseline_remote(vault, tmp_path, monkeypatch):
+    write(vault, "notes/copy.md", "alpha")
+    write(vault, "empty", b"")
+    write(vault, "_secrets/private.env", "private")
+    backup_config.add(vault, {"name": "internxt", "kind": "internxt", "target": "default"})
+    store = backup.LocalTransport(str(tmp_path / "remote"))
+    remote = SimpleNamespace(verification_scope="remote", get=store.get, put=store.put,
+                             exists=store.exists, list=store.list)
+    monkeypatch.setattr(script, "transport_for", lambda *_: remote)
+    return remote, backup_config.load(vault)["vault_id"], tmp_path / "private.json"
+
+
+def test_baseline_run_and_full_verify_count_paths_privately(cli, baseline_remote):
+    remote, vid, path = baseline_remote
+    code, run = cli("run", "--baseline", str(path))
+    assert code == 0, run
+    baseline = json.loads(path.read_text())
+    result = run["results"][0]
+    assert result["snapshot"] == baseline["snapshot"]
+    assert result["excluded_by_reason"]["sensitive"] == 1
+    args = ("verify", "--snapshot", result["snapshot"], "--full", "--baseline", str(path))
+    code, checked = cli(*args)
+    assert code == 0, checked
+    verified = checked["results"][0]
+    assert verified["verification_scope"] == "remote" and verified["integrity"] == "verified"
+    assert verified["files"] == result["files"] == 6 and verified["unique_objects"] == 5
+    assert verified["logical_bytes"] == result["logical_bytes"] == sum(f["size"] for f in baseline["files"])
+    digest = backup.sha256(b"alpha")
+    remote.put(f"{vid}/objects/{digest}", b"wrong")
+    code, failed = cli(*args)
+    assert code == 1 and failed["errors"][0]["code"] == "HASH_MISMATCH"
+    for output in (run, checked, failed):
+        for private in ("notes/", "_secrets/", str(path), "alpha", digest, baseline["manifest_sha256"]):
+            assert private not in json.dumps(output)
+
+
+@pytest.mark.parametrize("case", ["inventory", "local", "missing-copy", "metadata", "wrong-snapshot"])
+def test_baseline_verification_requires_exact_remote_snapshot(cli, vault, baseline_remote, case):
+    remote, vid, path = baseline_remote
+    snapshot = backup.run(vault, remote, vid, baseline=str(path))["snapshot"]
+    key = f"{vid}/snapshots/{snapshot}.json"
+    if case == "local":
+        remote.verification_scope = "local"
+    elif case == "missing-copy":
+        # Isolate the path check: all unique objects and the manifest pin still agree.
+        manifest = json.loads(remote.get(key))
+        manifest["files"] = [f for f in manifest["files"] if f["path"] != "notes/copy.md"]
+        remote.put(key, json.dumps(manifest).encode())
+        baseline = json.loads(path.read_text())
+        baseline["manifest_sha256"] = backup.sha256(remote.get(key))
+        path.write_text(json.dumps(baseline))
+    elif case == "metadata":
+        manifest = json.loads(remote.get(key))
+        manifest["created"] = "2000-01-01T00:00:00Z"
+        remote.put(key, json.dumps(manifest, indent=1).encode())
+    elif case == "wrong-snapshot":
+        snapshot = "20000101T000000Z"
+        remote.put(f"{vid}/snapshots/{snapshot}.json", remote.get(key))
+    args = [] if case == "inventory" else ["--full"]
+    code, out = cli("verify", "--snapshot", snapshot, "--baseline", str(path), *args)
+    assert code == 1 and '"verified"' not in json.dumps(out)
+    assert str(path) not in json.dumps(out) and "notes/" not in json.dumps(out)
+    if case != "inventory":
+        assert out["errors"][0]["code"] != "INVALID_ARGS"
+
+
+def test_baseline_run_does_not_report_private_readback_details(cli, baseline_remote):
+    remote, _, path = baseline_remote
+
+    def fail_readback(key):
+        raise ConnectorError("provider", key=key, reason="notes/copy.md")
+
+    remote.get = fail_readback
+    code, out = cli("run", "--baseline", str(path))
+    assert code == 1 and out["errors"][0]["code"] == "BACKUP_FAILED"
+    assert "provider" in json.dumps(out) and "notes/" not in json.dumps(out) and "/objects/" not in json.dumps(out)
 
 
 def test_legacy_success_is_unverified_until_new_scoped_run(cli, vault, dest):

@@ -454,17 +454,35 @@ def _expected_objects(manifest, vault_id, name):
     return expected
 
 
-def verify_snapshot(transport, vault_id, name, full=False):
+def _check_baseline(path, vault_id, name, pinned, manifest):
+    try:
+        record = json.loads(_secure_read(_real_base(path), private=True))
+    except (OSError, ValueError, MechanicError):
+        raise MechanicError("BACKUP_BASELINE_INVALID") from None
+    if record != {"version": VERSION, "vault_id": vault_id, "snapshot": name,
+                  "manifest_sha256": sha256(pinned), "files": manifest["files"]}:
+        raise MechanicError("BACKUP_BASELINE_MISMATCH")
+
+
+def verify_snapshot(transport, vault_id, name, full=False, baseline=None):
     """Read-only manifest/address coverage; optional exact byte verification.
     An inventory proves address presence, not the hashes or decryptability of the bytes."""
+    if baseline is not None:
+        if not full:
+            raise MechanicError("INVALID_ARGS", detail="--baseline requires --full")
+        if isinstance(transport, LocalTransport) or getattr(transport, "verification_scope", None) != "remote":
+            raise MechanicError("BACKUP_SCOPE_UNVERIFIED")
     manifest_key = f"{vault_id}/snapshots/{safe_rel(name)}.json"
     pinned = transport.get(manifest_key)
     manifest = _decode_snapshot(pinned, name)
+    if baseline is not None:
+        _check_baseline(baseline, vault_id, name, pinned, manifest)
     expected = _expected_objects(manifest, vault_id, name)
     prefix = f"{vault_id}/objects/"
     keys = set(transport.list(prefix))
     missing = sum(prefix + digest not in keys for digest in expected)
     result = {"snapshot": name, "files": len(manifest["files"]), "unique_objects": len(expected),
+              "logical_bytes": sum(f["size"] for f in manifest["files"]),
               "missing_objects": missing, "integrity": "not-checked"}
     if missing:
         if transport.get(manifest_key) != pinned:

@@ -102,12 +102,14 @@ def _parser():
     c.add_argument("--name")
     r = sub.add_parser("run")
     r.add_argument("--destination", action="append")
+    r.add_argument("--baseline", help="write a new private inventory outside the vault")
     r.add_argument("--include-sensitive", action="store_true")
     r.add_argument("--unattended", action="store_true")
     sub.add_parser("status")
     v = sub.add_parser("verify")
     v.add_argument("--destination")
     v.add_argument("--snapshot", required=True)
+    v.add_argument("--baseline", help="require exact remote agreement with this private inventory")
     v.add_argument("--full", action="store_true", help="download and hash every referenced object")
     repair = sub.add_parser("repair")
     repair.add_argument("--destination", required=True)
@@ -164,15 +166,25 @@ def _run_one(root, cfg, dest, env, args):
     verified = dict(verified) if isinstance(verified, dict) else {}
     try:
         transport = transport_for(dest, env)
-        out = backup.run(root, transport, cfg["vault_id"], include_sensitive=args.include_sensitive, verified=verified)
+        out = backup.run(root, transport, cfg["vault_id"], include_sensitive=args.include_sensitive,
+                         verified=verified, baseline=args.baseline)
     except MechanicError as e:
         if e.code == "BACKUP_LOCKED":  # another run is in progress: nothing failed, nothing to record
             return {"destination": name, "status": "skipped", "reason": "another backup is running"}
         _record(root, name, {"status": "error", "error": e.code}, verified)
+        if args.baseline is not None:
+            raise MechanicError("BACKUP_FAILED", cause=e.code) from None
         return {"destination": name, "status": "error", **e.as_dict()}
     scope = transport.verification_scope
     _record(root, name, {"status": "ok", "snapshot": out["snapshot"], "verification_scope": scope}, verified)
     return {"destination": name, "status": "ok", "verification_scope": scope, **out}
+
+
+def _destinations(cfg, names, baseline):
+    dests = backup_config.pick(cfg, names)
+    if baseline is not None and len(dests) != 1:
+        raise MechanicError("INVALID_ARGS", detail="--baseline requires one destination")
+    return dests
 
 
 def _run(args, env):
@@ -180,7 +192,7 @@ def _run(args, env):
     if args.unattended:
         env = {**env, "GILBERTO_UNATTENDED": "1"}
     cfg = backup_config.load(root)
-    results = [_run_one(root, cfg, d, env, args) for d in backup_config.pick(cfg, args.destination)]
+    results = [_run_one(root, cfg, d, env, args) for d in _destinations(cfg, args.destination, args.baseline)]
     failed = [r for r in results if r["status"] == "error"]
     if failed:
         raise MechanicError("BACKUP_FAILED", results=results)
@@ -222,11 +234,17 @@ def _verify(args, env):
     root = _root(args, env)
     cfg = backup_config.load(root)
     results = []
-    for dest in backup_config.pick(cfg, [args.destination] if args.destination else None):
-        transport = transport_for(dest, env)
+    for dest in _destinations(cfg, [args.destination] if args.destination else None, args.baseline):
+        transport = None
         try:
-            coverage = backup.verify_snapshot(transport, cfg["vault_id"], args.snapshot, full=args.full)
+            transport = transport_for(dest, env)
+            coverage = backup.verify_snapshot(transport, cfg["vault_id"], args.snapshot, full=args.full,
+                                              baseline=args.baseline)
         except MechanicError as e:
+            if args.baseline is not None:
+                raise MechanicError(e.code) from None
+            if transport is None:
+                raise
             raise MechanicError(e.code, **e.extra, destination=dest["name"],
                                 verification_scope=transport.verification_scope) from None
         results.append({"destination": dest["name"], "verification_scope": transport.verification_scope, **coverage})
