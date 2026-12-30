@@ -1120,12 +1120,17 @@ def apply_restore(transport, vault_id, name, target, now=None, expected_plan=Non
     directories are fsynced; Windows power-loss durability is not verified.
     Path rechecks reduce but do not eliminate concurrent symlink races.
     """
+    def check_confirmation(plan):
+        if expected_plan is not None and not hmac.compare_digest(restore_plan_token(transport, vault_id, name, target, plan), expected_plan):
+            raise MechanicError("RESTORE_PLAN_CHANGED", reason="request a new preview")
+
     if os.path.lexists(_journal_path(target)):
         raise MechanicError("RESTORE_RECOVERY_REQUIRED", reason="run recover --confirm before restoring")
-    if baseline is not None:
-        if not expected_plan:
-            raise MechanicError("INVALID_ARGS")
-        _check_isolated_target(target, source)
+    if baseline is not None and not expected_plan:
+        raise MechanicError("INVALID_ARGS")
+    if expected_plan is not None:
+        # Reject stale previews before creating the target or its persistent lock.
+        check_confirmation(plan_restore(transport, vault_id, name, target, baseline=baseline, source=source))
     else:
         check_target(target)
     made = []
@@ -1139,11 +1144,9 @@ def apply_restore(transport, vault_id, name, target, now=None, expected_plan=Non
     try:
         with lock(target):
             plan = plan_restore(transport, vault_id, name, target, baseline=baseline, source=source, locked=True)
-            if expected_plan is not None and not hmac.compare_digest(restore_plan_token(transport, vault_id, name, target, plan), expected_plan):
-                raise MechanicError("RESTORE_PLAN_CHANGED", reason="request a new preview")
+            check_confirmation(plan)
             approved = {f["path"]: sha256(_secure_read(_dest(target, f["path"]))) for f in plan["overwrite"]}
-            if expected_plan is not None and not hmac.compare_digest(restore_plan_token(transport, vault_id, name, target, plan), expected_plan):
-                raise MechanicError("RESTORE_PLAN_CHANGED", reason="request a new preview")
+            check_confirmation(plan)
             stage = os.path.join(target, f"{STAGING}{ts}-{_rand.token_hex(3)}")
             incoming = plan["new"] + plan["overwrite"]
             try:
@@ -1151,8 +1154,7 @@ def apply_restore(transport, vault_id, name, target, now=None, expected_plan=Non
                 if expected_plan is not None:
                     current = plan_restore(transport, vault_id, name, target, os.path.basename(stage),
                                            baseline=baseline, source=source, locked=True)
-                    if not hmac.compare_digest(restore_plan_token(transport, vault_id, name, target, current), expected_plan):
-                        raise MechanicError("RESTORE_PLAN_CHANGED", reason="request a new preview")
+                    check_confirmation(current)
                 if incoming:
                     _check_restore_files(stage, incoming, staged=True)
                 if plan["overwrite"]:
