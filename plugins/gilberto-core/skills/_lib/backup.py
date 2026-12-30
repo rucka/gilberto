@@ -298,16 +298,15 @@ def _inventory(root, include_sensitive):
 
 
 def _baseline_path(root, path):
-    vault = os.path.realpath(root)
-    path = os.path.abspath(path)
+    path = _real_base(path)
     try:
-        if os.path.commonpath([vault, os.path.realpath(path)]) == vault:
+        if any(parent.samefile(root) for parent in Path(path).parents):
             raise MechanicError("BACKUP_BASELINE_INVALID", reason="baseline must be outside vault")
-    except ValueError:  # separate Windows drives
-        pass
+    except OSError as e:
+        raise MechanicError("BACKUP_BASELINE_IO", reason=e.strerror) from e
     if os.path.lexists(path):
         raise MechanicError("BACKUP_BASELINE_INVALID", reason="baseline already exists")
-    return _real_base(path)
+    return path
 
 
 def _write_baseline(path, record):
