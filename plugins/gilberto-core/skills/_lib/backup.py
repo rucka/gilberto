@@ -12,6 +12,7 @@ import secrets as _rand
 import shutil
 import sys
 import time
+from collections import Counter
 
 from .connector import ConnectorError
 from .result import MechanicError
@@ -174,8 +175,11 @@ def _sensitive(name):
 
 def walk_vault(root, include_sensitive=False):
     """-> (files, excluded). Files are vault-relative POSIX paths; symlinks are never followed."""
+    def failed(error):
+        raise MechanicError("BACKUP_READ_FAILED", reason=error.strerror) from error
+
     files, excluded = [], []
-    for d, dirs, names in os.walk(root):
+    for d, dirs, names in os.walk(root, onerror=failed):
         rel_d = "" if d == root else os.path.relpath(d, root).replace(os.sep, "/")
         join = lambda n: f"{rel_d}/{n}" if rel_d else n
         keep = []
@@ -276,10 +280,53 @@ def _name(now, taken):
 
 def _read_file(root, rel):
     try:
-        with open(os.path.join(root, *rel.split("/")), "rb") as f:
-            return f.read()
+        return _secure_read(os.path.join(os.path.realpath(root), *safe_rel(rel).split("/")))
+    except FileNotFoundError as e:
+        raise MechanicError("BACKUP_SOURCE_CHANGED", reason="file disappeared during backup") from e
     except OSError as e:
-        raise MechanicError("BACKUP_READ_FAILED", path=rel, reason=e.strerror) from e
+        raise MechanicError("BACKUP_READ_FAILED", reason=e.strerror) from e
+
+
+def _inventory(root, include_sensitive):
+    files, excluded = walk_vault(root, include_sensitive)
+    entries = []
+    for rel in files:
+        data = _read_file(root, rel)
+        entries.append({"path": rel, "size": len(data), "sha256": sha256(data)})
+    return entries, excluded
+
+
+def _baseline_path(root, path):
+    vault = os.path.realpath(root)
+    path = os.path.abspath(path)
+    try:
+        if os.path.commonpath([vault, os.path.realpath(path)]) == vault:
+            raise MechanicError("BACKUP_BASELINE_INVALID", reason="baseline must be outside vault")
+    except ValueError:  # separate Windows drives
+        pass
+    if os.path.lexists(path):
+        raise MechanicError("BACKUP_BASELINE_INVALID", reason="baseline already exists")
+    return _real_base(path)
+
+
+def _write_baseline(path, record):
+    directory = None
+    try:
+        if os.name != "nt":
+            directory = _secure_dir(os.path.dirname(path))
+            path = os.path.basename(path)
+        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | _NOFOLLOW, 0o600, dir_fd=directory)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(record, f)
+            f.flush()
+            os.fsync(f.fileno())
+        if directory is not None:
+            os.fsync(directory)
+    except OSError as e:
+        raise MechanicError("BACKUP_BASELINE_IO", reason=e.strerror) from e
+    finally:
+        if directory is not None:
+            os.close(directory)
 
 
 def _intact(transport, key, digest, data=None):
@@ -301,12 +348,15 @@ def _day(now):
     return t.strftime("%Y-%m-%d")
 
 
-def run(root, transport, vault_id, now=None, include_sensitive=False, verified=None):
+def run(root, transport, vault_id, now=None, include_sensitive=False, verified=None, baseline=None):
     """Incremental backup: upload objects not yet present, write the snapshot manifest last.
     `verified` records the date of the last integrity check; existing objects are always rechecked;
     without it every object is downloaded and hashed."""
     today = _day(now)
     with lock(root):
+        if baseline is not None:
+            baseline = _baseline_path(root, baseline)
+            inventory = _inventory(root, include_sensitive)
         files, excluded = walk_vault(root, include_sensitive)
         entries, seen, uploaded, reused, repaired = [], set(), 0, 0, 0
         for rel in files:
@@ -338,10 +388,20 @@ def run(root, transport, vault_id, now=None, include_sensitive=False, verified=N
         manifest = {"version": VERSION, "vault_id": vault_id, "created": created, "files": entries, "excluded": excluded}
         manifest_key = f"{vault_id}/snapshots/{name}.json"
         manifest_bytes = json.dumps(manifest, indent=1).encode()
+        if baseline is not None:
+            if inventory != (entries, excluded) or inventory != _inventory(root, include_sensitive):
+                raise MechanicError("BACKUP_SOURCE_CHANGED", reason="source changed during backup")
+            _write_baseline(baseline, {"version": VERSION, "vault_id": vault_id, "snapshot": name,
+                                       "manifest_sha256": sha256(manifest_bytes), "files": inventory[0]})
         transport.put(manifest_key, manifest_bytes)
         if transport.get(manifest_key) != manifest_bytes:
             raise MechanicError("HASH_MISMATCH", snapshot=name, reason="manifest readback differs")
-        return {"snapshot": name, "uploaded": uploaded, "reused": reused, "repaired": repaired, "files": len(entries), "excluded": excluded, "sensitive_excluded": [e["path"] for e in excluded if e["reason"] == "sensitive"]}
+        result = {"snapshot": name, "uploaded": uploaded, "reused": reused, "repaired": repaired,
+                  "files": len(entries), "logical_bytes": sum(e["size"] for e in entries),
+                  "excluded_by_reason": dict(Counter(e["reason"] for e in excluded))}
+        if baseline is None:
+            result.update(excluded=excluded, sensitive_excluded=[e["path"] for e in excluded if e["reason"] == "sensitive"])
+        return result
 
 
 def list_snapshots(transport, vault_id):

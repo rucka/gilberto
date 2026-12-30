@@ -71,6 +71,42 @@ def test_unreadable_subtree_never_publishes_partial_snapshot(vault, dest, monkey
     assert backup.latest(dest, VID) is None
 
 
+def test_private_baseline_counts_paths_and_exclusions(vault, dest, tmp_path):
+    write(vault, "notes/empty", b"")
+    write(vault, "notes/duplicate", "alpha")
+    write(vault, "notes/.env")
+    write(vault, ".cache/tmp")
+    baseline = tmp_path / "baseline.json"
+    r = backup.run(vault, dest, VID, now=T0, baseline=str(baseline))
+    assert r["files"] == 5 and r["logical_bytes"] == 27
+    assert r["excluded_by_reason"] == {"backup lock": 1, "sensitive": 1, "cache": 1}
+    inventory = json.loads(baseline.read_text())
+    assert inventory["snapshot"] == r["snapshot"] and inventory["vault_id"] == VID
+    assert inventory["files"] == backup.read_snapshot(dest, VID, r["snapshot"])["files"]
+    if os.name != "nt":
+        assert baseline.stat().st_mode & 0o077 == 0
+    original = baseline.read_bytes()
+    code(lambda: backup.run(vault, dest, VID, now=T1, baseline=str(baseline)))
+    assert baseline.read_bytes() == original
+    code(lambda: backup.run(vault, dest, VID, now=T1, baseline=os.path.join(vault, "unsafe")))
+    assert not os.path.exists(os.path.join(vault, "unsafe"))
+    assert backup.latest(dest, VID) == r["snapshot"]
+
+
+def test_baseline_detects_source_drift_before_publication(vault, dest, tmp_path, monkeypatch):
+    put = dest.put
+
+    def mutate(key, data):
+        put(key, data)
+        write(vault, "notes/a.md", "bravo")
+        write(vault, "new.md")
+
+    monkeypatch.setattr(dest, "put", mutate)
+    error = code(lambda: backup.run(vault, dest, VID, now=T0, baseline=str(tmp_path / "baseline")))
+    assert error.code == "BACKUP_SOURCE_CHANGED"
+    assert backup.latest(dest, VID) is None
+
+
 def test_manifest_is_the_last_put(vault, tmp_path):
     order = []
 
