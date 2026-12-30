@@ -129,6 +129,7 @@ def _parser():
     rs.add_argument("--kind")
     rs.add_argument("--target")
     rs.add_argument("--snapshot")
+    rs.add_argument("--baseline", help="compare an isolated restore with this private inventory and the source")
     rs.add_argument("--plan-token")
     rs.add_argument("--into")
     rs.add_argument("--vault-id")
@@ -279,6 +280,9 @@ def _repair(args, env):
 
 def _restore(args, env):
     root = args.root or env.get("GILBERTO_ROOT")
+    if args.baseline is not None and not (args.snapshot and args.into):
+        raise MechanicError("INVALID_ARGS", detail="--baseline requires --snapshot and --into")
+    source = _root(args, env) if args.baseline is not None else None
     target = os.path.abspath(args.into or root or "")
     if not (args.into or root):
         raise MechanicError("INVALID_ARGS", detail="set GILBERTO_ROOT, --root or --into")
@@ -289,7 +293,7 @@ def _restore(args, env):
         dest = backup_config.check_destination({"name": "adhoc", "kind": args.kind, "target": args.target or ""})
     else:
         cfg = backup_config.load(vault_io.vault_root({"GILBERTO_ROOT": root}))
-        dest = backup_config.pick(cfg, [args.destination] if args.destination else None)[0]
+        dest = _destinations(cfg, [args.destination] if args.destination else None, args.baseline)[0]
         vault_id = vault_id or cfg["vault_id"]
     transport = transport_for(dest, env)
     if not vault_id:
@@ -302,14 +306,20 @@ def _restore(args, env):
         raise MechanicError("NO_SNAPSHOT", vault_id=vault_id)
     paths = lambda items: [f["path"] for f in items]
     if not args.confirm:
-        p = backup.plan_restore(transport, vault_id, name, target)
+        p = backup.plan_restore(transport, vault_id, name, target, baseline=args.baseline, source=source)
         token = backup.restore_plan_token(transport, vault_id, name, target, p)
+        if args.baseline is not None:
+            return [], [], {"status": "preview", "snapshot": name, "plan_token": token, "files": len(p["new"]),
+                            "logical_bytes": sum(f["size"] for f in p["new"]), "verification_scope": "remote"}
         return [], [], {
             "status": "preview", "snapshot": name, "plan_token": token, "target": target, "vault_id": vault_id, "created": p["created"],
             "new": paths(p["new"]), "overwrite": paths(p["overwrite"]), "unchanged": paths(p["unchanged"]),
             "local_only": p["local_only"], "excluded": p["excluded"], "note": f"nothing written; rerun with --snapshot {name} --plan-token {token} --confirm to apply",
         }
-    r = backup.apply_restore(transport, vault_id, name, target, expected_plan=args.plan_token)
+    r = backup.apply_restore(transport, vault_id, name, target, expected_plan=args.plan_token,
+                             baseline=args.baseline, source=source)
+    if args.baseline is not None:
+        return [], [], {"status": "restored", "verification_scope": "remote", **r}
     return r["restored"] + r["overwritten"], [], {"status": "restored", **{k: v for k, v in r.items() if k not in ("restored",)}, "target": target}
 
 
@@ -360,6 +370,13 @@ COMMANDS = {"configure": _configure, "run": _run, "status": _status, "verify": _
 
 def _dispatch(argv, env):
     args = _parser().parse_args(argv)
+    if args.cmd == "restore" and args.baseline is not None:
+        try:
+            return _restore(args, env)
+        except MechanicError as e:
+            raise MechanicError(e.code) from None
+        except (OSError, ValueError):
+            raise MechanicError("RESTORE_FAILED") from None
     return COMMANDS[args.cmd](args, env)
 
 
