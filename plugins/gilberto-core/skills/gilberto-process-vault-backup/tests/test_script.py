@@ -618,6 +618,19 @@ def test_baseline_restore_refuses_invalid_preview(cli, vault, isolated_restore, 
     assert not os.path.exists(os.path.join(vault, "nested"))
 
 
+def test_wrong_target_token_leaves_empty_target_ready_for_preview(cli, isolated_restore, tmp_path):
+    target, args = isolated_restore
+    other = tmp_path / "other"
+    other.mkdir()
+    code, preview = cli(*args[:4], str(other), *args[5:])
+    assert code == 0
+    code, out = cli(*args, "--confirm", "--plan-token", preview["plan_token"])
+    assert code == 1 and out["errors"][0]["code"] == "RESTORE_PLAN_CHANGED"
+    assert not list(target.iterdir())
+    code, retry = cli(*args)
+    assert code == 0 and retry["status"] == "preview"
+
+
 @pytest.mark.parametrize("case", ["unbound-token", "changed-manifest", "corrupt-object"])
 def test_baseline_restore_refuses_changed_confirmation(cli, isolated_restore, baseline_remote, case):
     target, args = isolated_restore
