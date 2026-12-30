@@ -57,6 +57,20 @@ def test_first_run_uploads_everything_and_writes_manifest_last(vault, dest):
     assert backup.latest(dest, VID) == r["snapshot"]
 
 
+def test_unreadable_subtree_never_publishes_partial_snapshot(vault, dest, monkeypatch):
+    scandir = os.scandir
+
+    def deny_notes(path):
+        if path == os.path.join(vault, "notes"):
+            raise PermissionError(13, "Permission denied", path)
+        return scandir(path)
+
+    monkeypatch.setattr(os, "scandir", deny_notes)
+    error = code(lambda: backup.run(vault, dest, VID, now=T0))
+    assert error.code == "BACKUP_READ_FAILED"
+    assert backup.latest(dest, VID) is None
+
+
 def test_manifest_is_the_last_put(vault, tmp_path):
     order = []
 
