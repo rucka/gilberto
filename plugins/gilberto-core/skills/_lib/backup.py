@@ -394,6 +394,25 @@ def _packed_payloads(root, entries, packs, chunks):
 
 
 
+@contextlib.contextmanager
+def _temporary_payloads(error_code):
+    try:
+        handle = tempfile.TemporaryFile()
+    except OSError as error:
+        raise MechanicError(error_code, reason=error.strerror) from error
+    try:
+        yield handle
+    except BaseException:
+        with contextlib.suppress(OSError):
+            handle.close()
+        raise
+    else:
+        try:
+            handle.close()
+        except OSError as error:
+            raise MechanicError(error_code, reason=error.strerror) from error
+
+
 def _spool_payloads(spool, payloads):
     sizes = []
     for digest, data in payloads:
@@ -438,7 +457,7 @@ def run(root, transport, vault_id, now=None, include_sensitive=False, verified=N
         if packed:
             entries, excluded = inventory if baseline is not None else _inventory(root, include_sensitive)
             try:
-                spool = resources.enter_context(tempfile.TemporaryFile())
+                spool = resources.enter_context(_temporary_payloads("BACKUP_PREPARE_IO"))
                 payloads = _spool_payloads(spool, _packed_payloads(root, entries, packs, chunks))
             except OSError as error:
                 raise MechanicError("BACKUP_PREPARE_IO", reason=error.strerror) from error
@@ -455,6 +474,7 @@ def run(root, transport, vault_id, now=None, include_sensitive=False, verified=N
             if verified is not None:
                 verified[digest] = today
         uploaded, reused, repaired = counts["uploaded"], counts["reused"], counts["repaired"]
+        resources.close()
         if not packed:
             reused = len(entries) - uploaded - repaired
         name = _name(now, {s["name"] for s in list_snapshots(transport, vault_id)})
@@ -878,10 +898,8 @@ def _read_segments(transport, vault_id, chunks, output=None):
     positions = {}
     workers = getattr(transport, "backup_parallelism", 1)
     with contextlib.ExitStack() as resources:
-        try:
-            cache = resources.enter_context(tempfile.TemporaryFile()) if any(count > 1 for count in uses.values()) else None
-        except OSError as error:
-            raise MechanicError("BACKUP_TEMP_IO", reason=error.strerror) from error
+        shared = any(count > 1 for count in uses.values())
+        cache = resources.enter_context(_temporary_payloads("BACKUP_TEMP_IO")) if shared else None
         data = resources.enter_context(contextlib.closing(backup_pack.transfer(download, jobs(), workers)))
         for digest, segments in chunks.items():
             whole = hashlib.sha256()

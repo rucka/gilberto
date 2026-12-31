@@ -976,7 +976,7 @@ def test_isolated_restore_can_retry_after_transient_download_error(vault, tmp_pa
     assert result["files"] == 3
 
 
-@pytest.mark.parametrize("operation", ["open", "write", "read"])
+@pytest.mark.parametrize("operation", ["open", "write", "read", "close"])
 def test_packed_chunk_cache_failure_is_structured(vault, dest, monkeypatch, operation):
     import errno
     import io
@@ -998,6 +998,12 @@ def test_packed_chunk_cache_failure_is_structured(vault, dest, monkeypatch, oper
                 raise OSError(errno.EIO, "disk read failed")
             return super().read(size)
 
+        def close(self):
+            if not self.closed and operation == "close":
+                super().close()
+                raise OSError(errno.EIO, "disk close failed")
+            return super().close()
+
     def create():
         if operation == "open":
             raise OSError(errno.ENOSPC, "disk full")
@@ -1006,3 +1012,18 @@ def test_packed_chunk_cache_failure_is_structured(vault, dest, monkeypatch, oper
     monkeypatch.setattr(backup.tempfile, "TemporaryFile", create)
     error = code(lambda: backup.verify_snapshot(dest, VID, snapshot, full=True))
     assert error.code == "BACKUP_TEMP_IO"
+
+
+def test_upload_spool_closes_before_manifest_publication(vault, dest, monkeypatch):
+    import errno
+    import io
+
+    class BrokenClose(io.BytesIO):
+        def close(self):
+            if not self.closed:
+                super().close()
+                raise OSError(errno.EIO, "spool close failed")
+
+    monkeypatch.setattr(backup.tempfile, "TemporaryFile", BrokenClose)
+    assert code(lambda: backup.run(vault, dest, VID, packed=True)).code == "BACKUP_PREPARE_IO"
+    assert backup.latest(dest, VID) is None
