@@ -247,9 +247,13 @@ def lock(root):
     (no stale state, no pid probing). The file stays in place so there is no create/unlink race."""
     path = os.path.join(root, LOCK_NAME)
     try:
-        fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+        fd = os.open(path, os.O_RDWR | os.O_CREAT | _NOFOLLOW, 0o600)
     except OSError as e:
         raise MechanicError("BACKUP_READ_FAILED", path=LOCK_NAME, reason=e.strerror) from e
+    info = os.fstat(fd)
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        os.close(fd)
+        raise MechanicError("UNSAFE_PATH", input=LOCK_NAME, reason="invalid lock file")
     try:
         _flock(fd)
     except OSError:
@@ -396,7 +400,17 @@ def _spool_payloads(spool, payloads):
         spool.write(data)
         sizes.append((digest, len(data)))
     spool.seek(0)
-    return ((digest, spool.read(size)) for digest, size in sizes)
+    def replay():
+        for digest, size in sizes:
+            try:
+                data = spool.read(size)
+            except OSError as error:
+                raise MechanicError("BACKUP_PREPARE_IO", reason=error.strerror) from error
+            if len(data) != size or sha256(data) != digest:
+                raise MechanicError("BACKUP_PREPARE_IO", reason="temporary data failed verification")
+            yield digest, data
+
+    return replay()
 
 
 def _store_object(transport, vault_id, item):
@@ -499,12 +513,17 @@ def _decode_snapshot(data, name):
             or m["version"] not in (VERSION, backup_pack.VERSION) or not isinstance(m.get("files"), list)):
         raise bad("unsupported or malformed manifest")
     m.setdefault("excluded", [])
+    paths = set()
     for f in m["files"]:
         if (not isinstance(f, dict) or type(f.get("size")) is not int or f["size"] < 0
                 or not isinstance(f.get("sha256"), str) or not _SHA.fullmatch(f["sha256"])):
             raise bad("malformed file entry")
-        if _reserved(safe_rel(f.get("path"))):
-            raise MechanicError("UNSAFE_PATH", input=f["path"], reason="reserved path")
+        path = safe_rel(f.get("path"))
+        if _reserved(path):
+            raise MechanicError("UNSAFE_PATH", input=path, reason="reserved path")
+        if path in paths:
+            raise bad("duplicate path")
+        paths.add(path)
     if m["version"] == backup_pack.VERSION:
         expected = _expected_objects(m, m.get("vault_id"), name)
         backup_pack.validate(m.get("packs"), m.get("chunks"), expected, name, _SHA.fullmatch)
@@ -768,8 +787,16 @@ def _check_isolated_target(target, source, allowed=()):
     keys = (Path.home() / ".gilberto" / "restore-keys").resolve()
     if Path(source).resolve() in (keys, *keys.parents):
         raise MechanicError("RESTORE_TARGET_REFUSED")
-    if set(os.listdir(directory)) - set(allowed):
+    names = set(os.listdir(directory))
+    if names - {LOCK_NAME, *allowed}:
         raise MechanicError("RESTORE_TARGET_REFUSED")
+    if LOCK_NAME in names:
+        try:
+            info = (directory / LOCK_NAME).lstat()
+        except OSError as error:
+            raise MechanicError("RESTORE_TARGET_REFUSED") from error
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise MechanicError("RESTORE_TARGET_REFUSED")
 
 
 def plan_restore(transport, vault_id, name, target, allowed_stage=None, *, baseline=None, source=None, locked=False):
@@ -779,7 +806,7 @@ def plan_restore(transport, vault_id, name, target, allowed_stage=None, *, basel
     include_sensitive = None
     if baseline is not None:
         _require_remote(transport)
-        _check_isolated_target(target, source, (LOCK_NAME, allowed_stage) if locked else ())
+        _check_isolated_target(target, source, (allowed_stage,) if locked else ())
     else:
         check_target(target, allowed_stage)
     pinned = transport.get(f"{vault_id}/snapshots/{safe_rel(name)}.json")
@@ -788,8 +815,6 @@ def plan_restore(transport, vault_id, name, target, allowed_stage=None, *, basel
     if baseline is not None:
         include_sensitive = _check_baseline(baseline, vault_id, name, pinned, m)
     paths = [f["path"] for f in m["files"]]
-    if len(set(paths)) != len(paths):
-        raise MechanicError("INVALID_SNAPSHOT", snapshot=name, reason="duplicate path")
     new, overwrite, unchanged = [], [], []
     for f in m["files"]:
         dest = _dest(target, f["path"])
@@ -834,20 +859,38 @@ def _stage(transport, vault_id, items, stage):
 
 def _read_segments(transport, vault_id, chunks, output=None):
     def download(segment):
+        if segment is None:
+            return None
         digest, size = segment
         data = fetch_verified(transport, vault_id, digest)
         if len(data) != size:
             raise MechanicError("HASH_MISMATCH", sha256=digest, reason="chunk size differs from manifest")
         return data
 
-    jobs = (segment for segments in chunks.values() for segment in segments)
-    data = backup_pack.transfer(download, jobs, getattr(transport, "backup_parallelism", 1))
-    with contextlib.closing(data):
+    def jobs():
+        seen = set()
+        for segments in chunks.values():
+            for digest, size in segments:
+                yield None if digest in seen else (digest, size)
+                seen.add(digest)
+
+    uses = Counter(digest for segments in chunks.values() for digest, _ in segments)
+    positions = {}
+    workers = getattr(transport, "backup_parallelism", 1)
+    with contextlib.ExitStack() as resources:
+        cache = resources.enter_context(tempfile.TemporaryFile()) if any(count > 1 for count in uses.values()) else None
+        data = resources.enter_context(contextlib.closing(backup_pack.transfer(download, jobs(), workers)))
         for digest, segments in chunks.items():
             whole = hashlib.sha256()
             with output(digest) if output is not None else contextlib.nullcontext() as handle:
-                for _ in segments:
+                for address, size in segments:
                     block = next(data)
+                    if block is None:
+                        cache.seek(positions[address])
+                        block = cache.read(size)
+                    elif uses[address] > 1:
+                        positions[address] = cache.seek(0, os.SEEK_END)
+                        cache.write(block)
                     whole.update(block)
                     if handle is not None:
                         handle.write(block)

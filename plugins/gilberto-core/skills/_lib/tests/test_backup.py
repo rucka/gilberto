@@ -874,3 +874,103 @@ def test_packed_repair_requires_opt_in_for_sensitive_chunks(vault, tmp_path, mon
     error = code(lambda: backup.repair_missing(remote, source, VID, snapshot, sleep=lambda _: None))
     assert error.code == "BACKUP_SENSITIVE_REPAIR_REQUIRED" and remote.puts == []
     assert backup.repair_missing(remote, source, VID, snapshot, include_sensitive=True, sleep=lambda _: None)["uploaded"] > 0
+
+
+def test_full_packed_verification_rejects_duplicate_paths(vault, dest):
+    snapshot = backup.run(vault, dest, VID, packed=True)["snapshot"]
+    manifest = backup.read_snapshot(dest, VID, snapshot)
+    manifest["files"][1]["path"] = manifest["files"][0]["path"]
+    dest.put(f"{VID}/snapshots/{snapshot}.json", json.dumps(manifest).encode())
+    assert code(lambda: backup.verify_snapshot(dest, VID, snapshot, full=True)).code == "INVALID_SNAPSHOT"
+
+
+def test_packed_transfer_stops_dispatch_after_any_worker_fails():
+    import threading
+    import time
+
+    from _lib import backup_pack
+
+    started, dispatched = [], []
+    ready = threading.Barrier(3, timeout=2)
+
+    def transfer(job):
+        started.append(job)
+        if job < 3:
+            ready.wait()
+        if job == 2:
+            raise ValueError("transfer failed")
+        time.sleep(0.04)
+
+    def jobs():
+        for job in range(8):
+            dispatched.append(job)
+            yield job
+
+    with pytest.raises(ValueError, match="transfer failed"):
+        list(backup_pack.transfer(transfer, jobs(), 3))
+    assert set(started) == {0, 1, 2}
+    assert dispatched == [0, 1, 2]
+
+
+def test_packed_chunk_duplicates_are_downloaded_once_for_verify_and_restore(vault, dest, tmp_path, monkeypatch):
+    from _lib import backup_pack
+
+    monkeypatch.setattr(backup_pack, "PACK_LIMIT", 1024)
+    data = b"z" * 3072
+    write(vault, "notes/shared", data)
+    snapshot = backup.run(vault, dest, VID, packed=True)["snapshot"]
+    key = f"{VID}/objects/{backup.sha256(data[:1024])}"
+    gets = Counter()
+    get = dest.get
+
+    def count(address):
+        gets[address] += 1
+        return get(address)
+
+    monkeypatch.setattr(dest, "get", count)
+    assert backup.verify_snapshot(dest, VID, snapshot, full=True)["integrity"] == "verified"
+    assert gets[key] == 1
+    gets.clear()
+    target = tmp_path / "restored"
+    backup.apply_restore(dest, VID, snapshot, str(target))
+    assert gets[key] == 1 and (target / "notes/shared").read_bytes() == data
+
+
+def test_packed_spool_read_failure_is_structured(vault, dest, monkeypatch):
+    import io
+
+    class BrokenSpool(io.BytesIO):
+        def read(self, *args):
+            raise OSError(5, "spool read failed")
+
+    monkeypatch.setattr(backup.tempfile, "TemporaryFile", BrokenSpool)
+    assert code(lambda: backup.run(vault, dest, VID, packed=True)).code == "BACKUP_PREPARE_IO"
+    assert backup.latest(dest, VID) is None
+
+
+def test_isolated_restore_can_retry_after_transient_download_error(vault, tmp_path, monkeypatch):
+    remote = RemoteRepairFixture(backup.LocalTransport(str(tmp_path / "remote")))
+    baseline = str(tmp_path / "baseline.json")
+    snapshot = backup.run(vault, remote, VID, packed=True, baseline=baseline)["snapshot"]
+    target = tmp_path / "restored"
+    target.mkdir()
+    plan = backup.plan_restore(remote, VID, snapshot, str(target), baseline=baseline, source=vault)
+    token = backup.restore_plan_token(remote, VID, snapshot, str(target), plan)
+    get = remote.get
+
+    def failed(key):
+        if "/objects/" in key:
+            raise ConnectorError("rate-limit")
+        return get(key)
+
+    monkeypatch.setattr(remote, "get", failed)
+    with pytest.raises(ConnectorError) as err:
+        backup.apply_restore(remote, VID, snapshot, str(target), expected_plan=token, baseline=baseline, source=vault)
+    assert err.value.code == "rate-limit"
+    assert {p.name for p in target.iterdir()} == {backup.LOCK_NAME}
+
+    monkeypatch.setattr(remote, "get", get)
+    retried = backup.plan_restore(remote, VID, snapshot, str(target), baseline=baseline, source=vault)
+    new_token = backup.restore_plan_token(remote, VID, snapshot, str(target), retried)
+    result = backup.apply_restore(remote, VID, snapshot, str(target), expected_plan=new_token, baseline=baseline, source=vault)
+    assert result["files"] == 3

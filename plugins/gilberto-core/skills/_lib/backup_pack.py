@@ -3,6 +3,7 @@ import hashlib
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from itertools import groupby
+from threading import Lock
 
 from .result import MechanicError
 
@@ -126,14 +127,39 @@ def transfer(function, jobs, workers):
         yield from map(function, jobs)
         return
     pending = deque()
+    guard = Lock()
+    failure = []
+
+    def perform(job):
+        with guard:
+            if failure:
+                raise failure[0]
+        try:
+            return function(job)
+        except BaseException as error:
+            with guard:
+                if not failure:
+                    failure.append(error)
+            raise
+
+    def take():
+        value = pending.popleft().result()
+        with guard:
+            if failure:
+                raise failure[0]
+        return value
+
     with ThreadPoolExecutor(max_workers=workers) as pool:
         try:
             for job in jobs:
-                pending.append(pool.submit(function, job))
+                with guard:
+                    if failure:
+                        raise failure[0]
+                    pending.append(pool.submit(perform, job))
                 if len(pending) == workers:
-                    yield pending.popleft().result()
+                    yield take()
             while pending:
-                yield pending.popleft().result()
+                yield take()
         finally:
             for future in pending:
                 future.cancel()
