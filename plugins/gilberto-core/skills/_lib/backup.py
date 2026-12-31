@@ -878,19 +878,27 @@ def _read_segments(transport, vault_id, chunks, output=None):
     positions = {}
     workers = getattr(transport, "backup_parallelism", 1)
     with contextlib.ExitStack() as resources:
-        cache = resources.enter_context(tempfile.TemporaryFile()) if any(count > 1 for count in uses.values()) else None
+        try:
+            cache = resources.enter_context(tempfile.TemporaryFile()) if any(count > 1 for count in uses.values()) else None
+        except OSError as error:
+            raise MechanicError("BACKUP_TEMP_IO", reason=error.strerror) from error
         data = resources.enter_context(contextlib.closing(backup_pack.transfer(download, jobs(), workers)))
         for digest, segments in chunks.items():
             whole = hashlib.sha256()
             with output(digest) if output is not None else contextlib.nullcontext() as handle:
                 for address, size in segments:
                     block = next(data)
-                    if block is None:
-                        cache.seek(positions[address])
-                        block = cache.read(size)
-                    elif uses[address] > 1:
-                        positions[address] = cache.seek(0, os.SEEK_END)
-                        cache.write(block)
+                    try:
+                        if block is None:
+                            cache.seek(positions[address])
+                            block = cache.read(size)
+                        elif uses[address] > 1:
+                            positions[address] = cache.seek(0, os.SEEK_END)
+                            cache.write(block)
+                    except OSError as error:
+                        raise MechanicError("BACKUP_TEMP_IO", reason=error.strerror) from error
+                    if len(block) != size:
+                        raise MechanicError("BACKUP_TEMP_IO", reason="cached chunk has incorrect size")
                     whole.update(block)
                     if handle is not None:
                         handle.write(block)

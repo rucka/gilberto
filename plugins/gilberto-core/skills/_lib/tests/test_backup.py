@@ -974,3 +974,35 @@ def test_isolated_restore_can_retry_after_transient_download_error(vault, tmp_pa
     new_token = backup.restore_plan_token(remote, VID, snapshot, str(target), retried)
     result = backup.apply_restore(remote, VID, snapshot, str(target), expected_plan=new_token, baseline=baseline, source=vault)
     assert result["files"] == 3
+
+
+@pytest.mark.parametrize("operation", ["open", "write", "read"])
+def test_packed_chunk_cache_failure_is_structured(vault, dest, monkeypatch, operation):
+    import errno
+    import io
+
+    from _lib import backup_pack
+
+    monkeypatch.setattr(backup_pack, "PACK_LIMIT", 1024)
+    write(vault, "notes/duplicate-chunks", b"x" * 3072)
+    snapshot = backup.run(vault, dest, VID, packed=True)["snapshot"]
+
+    class Cache(io.BytesIO):
+        def write(self, data):
+            if operation == "write":
+                raise OSError(errno.ENOSPC, "disk full")
+            return super().write(data)
+
+        def read(self, size):
+            if operation == "read":
+                raise OSError(errno.EIO, "disk read failed")
+            return super().read(size)
+
+    def create():
+        if operation == "open":
+            raise OSError(errno.ENOSPC, "disk full")
+        return Cache()
+
+    monkeypatch.setattr(backup.tempfile, "TemporaryFile", create)
+    error = code(lambda: backup.verify_snapshot(dest, VID, snapshot, full=True))
+    assert error.code == "BACKUP_TEMP_IO"
