@@ -7,6 +7,7 @@ import json
 import os
 import ssl
 import sys
+import threading
 import time
 import urllib.parse
 import xml.etree.ElementTree as ET
@@ -35,6 +36,7 @@ def _is_empty_key(key):
 
 class InternxtTransport:
     verification_scope = "remote"
+    backup_parallelism = 6
 
     def __init__(self, profile, env, sleep=time.sleep, folder=None):
         if profile != "default":
@@ -53,6 +55,7 @@ class InternxtTransport:
         except (OSError, UnicodeError):
             raise ConnectorError("auth", reason="run internxt login and internxt webdav enable") from None
         self._made = set()
+        self._mkdir_lock = threading.Lock()
         self._repair_active = False
 
     @property
@@ -109,10 +112,11 @@ class InternxtTransport:
 
     def _mkcols(self, key):
         parts = backup.safe_rel(key).split("/")[:-1]
-        for path in [self.root, *(f"{self.root}/{'/'.join(parts[:i + 1])}" for i in range(len(parts)))]:
-            if path not in self._made:
-                self._call("MKCOL", path, ok=(201,), allow=(405,))  # 405: already exists
-                self._made.add(path)
+        with self._mkdir_lock:
+            for path in [self.root, *(f"{self.root}/{'/'.join(parts[:i + 1])}" for i in range(len(parts)))]:
+                if path not in self._made:
+                    self._call("MKCOL", path, ok=(201,), allow=(405,))  # 405: already exists
+                    self._made.add(path)
 
     def put(self, key, data):
         if len(data) > LIMIT:
@@ -121,6 +125,18 @@ class InternxtTransport:
             data = EMPTY_MARKER
         self._mkcols(key)
         self._call("PUT", self._path(key), data, {"Content-Type": "application/octet-stream"})
+
+    def verify_object_write(self, key, digest):
+        """Allow bounded visibility delay after a successful ordinary backup PUT."""
+        for delay in (0, 0.5, 2, 5):
+            if delay:
+                self.sleep(delay)
+            try:
+                return backup.sha256(self.get(key)) == digest
+            except ConnectorError as error:
+                if error.code != "not-found":
+                    raise
+        return False
 
     def put_missing(self, key, data):
         """One repair write attempt. Never replay an ambiguous write or 429.

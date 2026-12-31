@@ -1,6 +1,7 @@
 import json
 import os
 import sys
+from collections import Counter
 
 import pytest
 
@@ -55,6 +56,68 @@ def test_first_run_uploads_everything_and_writes_manifest_last(vault, dest):
         assert set(f) == {"path", "size", "sha256"}
         assert dest.exists(f"{VID}/objects/{f['sha256']}")
     assert backup.latest(dest, VID) == r["snapshot"]
+
+
+def test_unreadable_subtree_never_publishes_partial_snapshot(vault, dest, monkeypatch):
+    scandir = os.scandir
+
+    def deny_notes(path):
+        if path == os.path.join(vault, "notes"):
+            raise PermissionError(13, "Permission denied", path)
+        return scandir(path)
+
+    monkeypatch.setattr(os, "scandir", deny_notes)
+    error = code(lambda: backup.run(vault, dest, VID, now=T0))
+    assert error.code == "BACKUP_READ_FAILED"
+    assert backup.latest(dest, VID) is None
+
+
+def test_private_baseline_counts_paths_and_exclusions(vault, dest, tmp_path):
+    write(vault, "notes/empty", b"")
+    write(vault, "notes/duplicate", "alpha")
+    write(vault, "notes/.env")
+    write(vault, ".cache/tmp")
+    baseline = tmp_path / "baseline.json"
+    r = backup.run(vault, dest, VID, now=T0, baseline=str(baseline))
+    assert r["files"] == 5 and r["logical_bytes"] == 27
+    assert r["excluded_by_reason"] == {"backup lock": 1, "sensitive": 1, "cache": 1}
+    inventory = json.loads(baseline.read_text())
+    assert inventory["snapshot"] == r["snapshot"] and inventory["vault_id"] == VID
+    assert inventory["files"] == backup.read_snapshot(dest, VID, r["snapshot"])["files"]
+    if os.name != "nt":
+        assert baseline.stat().st_mode & 0o077 == 0
+    original = baseline.read_bytes()
+    code(lambda: backup.run(vault, dest, VID, now=T1, baseline=str(baseline)))
+    assert baseline.read_bytes() == original
+    code(lambda: backup.run(vault, dest, VID, now=T1, baseline=os.path.join(vault, "unsafe")))
+    assert not os.path.exists(os.path.join(vault, "unsafe"))
+    assert backup.latest(dest, VID) == r["snapshot"]
+
+
+def test_baseline_rejects_vault_case_alias_before_upload(vault, dest, tmp_path):
+    alias = tmp_path / "VAULT"
+    if not alias.exists():
+        pytest.skip("requires a case-insensitive filesystem")
+    assert alias.samefile(vault)
+    baseline = alias / "notes" / "baseline.json"
+    error = code(lambda: backup.run(vault, dest, VID, now=T0, baseline=str(baseline)))
+    assert error.code == "BACKUP_BASELINE_INVALID"
+    assert not baseline.exists()
+    assert not os.path.exists(dest.base)
+
+
+def test_baseline_detects_source_drift_before_publication(vault, dest, tmp_path, monkeypatch):
+    put = dest.put
+
+    def mutate(key, data):
+        put(key, data)
+        write(vault, "notes/a.md", "bravo")
+        write(vault, "new.md")
+
+    monkeypatch.setattr(dest, "put", mutate)
+    error = code(lambda: backup.run(vault, dest, VID, now=T0, baseline=str(tmp_path / "baseline")))
+    assert error.code == "BACKUP_SOURCE_CHANGED"
+    assert backup.latest(dest, VID) is None
 
 
 def test_manifest_is_the_last_put(vault, tmp_path):
@@ -643,3 +706,324 @@ def test_repair_enters_no_retry_scope_before_first_provider_read(vault, tmp_path
     err = code(lambda: backup.repair_missing(remote, source, VID, snapshot, sleep=lambda _: None))
     assert err.code == "rate-limit" and remote.observations == ["get", "list"]
     assert remote.puts == [] and not remote.active
+
+
+def test_packed_backup_reduces_requests_and_preserves_legacy_restore(vault, dest, tmp_path):
+    for i in range(512):
+        write(vault, f"notes/{i}.txt", f"content {i}")
+    write(vault, "notes/duplicate", "alpha")
+    write(vault, "notes/empty", b"")
+    write(vault, "anatomy/anatomy.md", "# Anatomy")
+    legacy = backup.run(vault, dest, VID, now=T0)
+    calls = Counter()
+    get, put = dest.get, dest.put
+
+    def counted_get(key):
+        calls["get"] += "/objects/" in key
+        return get(key)
+
+    def counted_put(key, payload):
+        calls["put"] += "/objects/" in key
+        return put(key, payload)
+
+    dest.get, dest.put = counted_get, counted_put
+    fresh = backup.run(vault, dest, VID, now=T1, packed=True)
+    assert fresh["uploaded"] <= 32 and calls["put"] == fresh["uploaded"]
+    assert calls["get"] <= 2 * 32
+    assert fresh["files"] == legacy["files"]
+    calls.clear()
+    incremental = backup.run(vault, dest, VID, now=T1, packed=True)
+    assert incremental["uploaded"] == 0 and calls["put"] == 0
+    assert calls["get"] == fresh["uploaded"]
+    write(vault, "notes/25.txt", "changed")
+    changed = backup.run(vault, dest, VID, now=T1, packed=True)
+    assert 1 <= changed["uploaded"] <= 2
+
+    for snapshot in (legacy["snapshot"], fresh["snapshot"]):
+        assert backup.verify_snapshot(dest, VID, snapshot, full=True)["integrity"] == "verified"
+        target = tmp_path / snapshot
+        backup.apply_restore(dest, VID, snapshot, str(target))
+        assert (target / "notes/duplicate").read_bytes() == b"alpha"
+        assert (target / "notes/empty").read_bytes() == b""
+        assert (target / "notes/25.txt").read_bytes() == b"content 25"
+
+
+def test_packed_integrity_rejects_bad_member_even_under_matching_pack_address(vault, dest, tmp_path):
+    name = backup.run(vault, dest, VID, now=T0, packed=True)["snapshot"]
+    key = f"{VID}/snapshots/{name}.json"
+    manifest = backup.read_snapshot(dest, VID, name)
+    digest, members = manifest["packs"].popitem()
+    pack = dest.get(f"{VID}/objects/{digest}")
+    bad = pack[:-1] + bytes([pack[-1] ^ 1])
+    bad_digest = backup.sha256(bad)
+    manifest["packs"][bad_digest] = members
+    dest.put(f"{VID}/objects/{bad_digest}", bad)
+    dest.put(key, json.dumps(manifest).encode())
+
+    assert code(lambda: backup.verify_snapshot(dest, VID, name, full=True)).code == "HASH_MISMATCH"
+    target = tmp_path / "restore"
+    assert code(lambda: backup.apply_restore(dest, VID, name, str(target))).code == "HASH_MISMATCH"
+    assert not (target / "notes/a.md").exists()
+
+
+def test_packed_transfer_uses_bounded_concurrency_and_publishes_last(vault, tmp_path):
+    import threading
+
+    class ConcurrentStore(backup.LocalTransport):
+        backup_parallelism = 3
+
+        def __init__(self, base):
+            super().__init__(base)
+            self.arrived = threading.Barrier(self.backup_parallelism, timeout=2)
+            self.guard = threading.Lock()
+            self.writes = 0
+
+        def put(self, key, data):
+            if "/objects/" in key:
+                with self.guard:
+                    self.writes += 1
+                    wait = self.writes <= self.backup_parallelism
+                if wait:
+                    self.arrived.wait()
+            else:
+                assert len(self.list(f"{VID}/objects/")) >= self.backup_parallelism
+            super().put(key, data)
+
+    for i in range(32):
+        write(vault, f"notes/{i}.txt", f"pack data {i}")
+    dest = ConcurrentStore(str(tmp_path / "bounded"))
+    fresh = backup.run(vault, dest, VID, packed=True)
+    assert dest.writes == fresh["uploaded"]
+    assert backup.verify_snapshot(dest, VID, fresh["snapshot"], full=True)["integrity"] == "verified"
+
+
+def test_packed_large_files_split_restore_and_validate_logical_hash(vault, tmp_path, monkeypatch):
+    from _lib import backup_pack
+
+    monkeypatch.setattr(backup_pack, "PACK_LIMIT", 1024)
+    secret = bytes(range(256)) * 12 + b"end"
+    write(vault, "notes/blob", secret)
+    write(vault, "notes/copy", secret)
+    source = backup.LocalTransport(str(tmp_path / "source"))
+    remote = RemoteRepairFixture(backup.LocalTransport(str(tmp_path / "remote")))
+    name = backup.run(vault, source, VID, now=T0, packed=True)["snapshot"]
+    key = f"{VID}/snapshots/{name}.json"
+    manifest = backup.read_snapshot(source, VID, name)
+    logical = backup.sha256(secret)
+    segments = manifest["chunks"][logical]
+    assert [size for _, size in segments] == [1024, 1024, 1024, 3]
+    assert len({digest for digest, _ in segments}) == 2
+
+    remote.put(key, source.get(key))
+    repaired = backup.repair_missing(remote, source, VID, name, sleep=lambda _: None)
+    assert repaired["uploaded"] == len(objects(source))
+    assert backup.verify_snapshot(remote, VID, name, full=True)["integrity"] == "verified"
+
+    target = tmp_path / "restored"
+    backup.apply_restore(remote, VID, name, str(target))
+    for path in ("notes/blob", "notes/copy"):
+        assert (target / path).read_bytes() == secret
+
+    replacement = b"q" * segments[0][1]
+    address = backup.sha256(replacement)
+    segments[0][0] = address
+    remote.put(f"{VID}/objects/{address}", replacement)
+    remote.put(key, json.dumps(manifest).encode())
+    assert code(lambda: backup.verify_snapshot(remote, VID, name, full=True)).code == "HASH_MISMATCH"
+
+
+def test_packed_backup_pins_original_bytes_before_upload(vault, tmp_path, monkeypatch):
+    remote = RemoteRepairFixture(backup.LocalTransport(str(tmp_path / "remote")))
+    for i in range(128):
+        write(vault, f"notes/{i}.txt", f"original {i}")
+    put = remote.put
+
+    def mutate_on_first_upload(key, data):
+        if not remote.puts:
+            for i in range(128):
+                write(vault, f"notes/{i}.txt", f"updated {i}")
+        put(key, data)
+
+    monkeypatch.setattr(remote, "put", mutate_on_first_upload)
+    baseline = str(tmp_path / "baseline.json")
+    name = backup.run(vault, remote, VID, now=T0, packed=True, baseline=baseline)["snapshot"]
+    assert backup.verify_snapshot(remote, VID, name, full=True, baseline=baseline)["integrity"] == "verified"
+    target = tmp_path / "restored"
+    backup.apply_restore(remote, VID, name, str(target))
+    assert (target / "notes/127.txt").read_bytes() == b"original 127"
+    with open(os.path.join(vault, "notes/127.txt")) as current:
+        assert current.read() == "updated 127"
+
+
+def test_packed_repair_requires_opt_in_for_sensitive_chunks(vault, tmp_path, monkeypatch):
+    from _lib import backup_pack
+
+    monkeypatch.setattr(backup_pack, "PACK_LIMIT", 64)
+    write(vault, "_secrets/secret", b"private" * 20)
+    source = backup.LocalTransport(str(tmp_path / "source"))
+    remote = RemoteRepairFixture(backup.LocalTransport(str(tmp_path / "remote")))
+    snapshot = backup.run(vault, source, VID, now=T0, packed=True, include_sensitive=True)["snapshot"]
+    key = f"{VID}/snapshots/{snapshot}.json"
+    remote.put(key, source.get(key))
+    manifest = backup.read_snapshot(source, VID, snapshot)
+    for digest in manifest["packs"]:
+        address = f"{VID}/objects/{digest}"
+        remote.store.put(address, source.get(address))
+    remote.puts.clear()
+
+    error = code(lambda: backup.repair_missing(remote, source, VID, snapshot, sleep=lambda _: None))
+    assert error.code == "BACKUP_SENSITIVE_REPAIR_REQUIRED" and remote.puts == []
+    assert backup.repair_missing(remote, source, VID, snapshot, include_sensitive=True, sleep=lambda _: None)["uploaded"] > 0
+
+
+def test_full_packed_verification_rejects_duplicate_paths(vault, dest):
+    snapshot = backup.run(vault, dest, VID, packed=True)["snapshot"]
+    manifest = backup.read_snapshot(dest, VID, snapshot)
+    manifest["files"][1]["path"] = manifest["files"][0]["path"]
+    dest.put(f"{VID}/snapshots/{snapshot}.json", json.dumps(manifest).encode())
+    assert code(lambda: backup.verify_snapshot(dest, VID, snapshot, full=True)).code == "INVALID_SNAPSHOT"
+
+
+def test_packed_transfer_stops_dispatch_after_any_worker_fails():
+    import threading
+    import time
+
+    from _lib import backup_pack
+
+    started, dispatched = [], []
+    ready = threading.Barrier(3, timeout=2)
+
+    def transfer(job):
+        started.append(job)
+        if job < 3:
+            ready.wait()
+        if job == 2:
+            raise ValueError("transfer failed")
+        time.sleep(0.04)
+
+    def jobs():
+        for job in range(8):
+            dispatched.append(job)
+            yield job
+
+    with pytest.raises(ValueError, match="transfer failed"):
+        list(backup_pack.transfer(transfer, jobs(), 3))
+    assert set(started) == {0, 1, 2}
+    assert dispatched == [0, 1, 2]
+
+
+def test_packed_chunk_duplicates_are_downloaded_once_for_verify_and_restore(vault, dest, tmp_path, monkeypatch):
+    from _lib import backup_pack
+
+    monkeypatch.setattr(backup_pack, "PACK_LIMIT", 1024)
+    data = b"z" * 3072
+    write(vault, "notes/shared", data)
+    snapshot = backup.run(vault, dest, VID, packed=True)["snapshot"]
+    key = f"{VID}/objects/{backup.sha256(data[:1024])}"
+    gets = Counter()
+    get = dest.get
+
+    def count(address):
+        gets[address] += 1
+        return get(address)
+
+    monkeypatch.setattr(dest, "get", count)
+    assert backup.verify_snapshot(dest, VID, snapshot, full=True)["integrity"] == "verified"
+    assert gets[key] == 1
+    gets.clear()
+    target = tmp_path / "restored"
+    backup.apply_restore(dest, VID, snapshot, str(target))
+    assert gets[key] == 1 and (target / "notes/shared").read_bytes() == data
+
+
+def test_packed_spool_read_failure_is_structured(vault, dest, monkeypatch):
+    import io
+
+    class BrokenSpool(io.BytesIO):
+        def read(self, *args):
+            raise OSError(5, "spool read failed")
+
+    monkeypatch.setattr(backup.tempfile, "TemporaryFile", BrokenSpool)
+    assert code(lambda: backup.run(vault, dest, VID, packed=True)).code == "BACKUP_PREPARE_IO"
+    assert backup.latest(dest, VID) is None
+
+
+def test_isolated_restore_can_retry_after_transient_download_error(vault, tmp_path, monkeypatch):
+    remote = RemoteRepairFixture(backup.LocalTransport(str(tmp_path / "remote")))
+    baseline = str(tmp_path / "baseline.json")
+    snapshot = backup.run(vault, remote, VID, packed=True, baseline=baseline)["snapshot"]
+    target = tmp_path / "restored"
+    target.mkdir()
+    plan = backup.plan_restore(remote, VID, snapshot, str(target), baseline=baseline, source=vault)
+    token = backup.restore_plan_token(remote, VID, snapshot, str(target), plan)
+    get = remote.get
+
+    def failed(key):
+        if "/objects/" in key:
+            raise ConnectorError("rate-limit")
+        return get(key)
+
+    monkeypatch.setattr(remote, "get", failed)
+    with pytest.raises(ConnectorError) as err:
+        backup.apply_restore(remote, VID, snapshot, str(target), expected_plan=token, baseline=baseline, source=vault)
+    assert err.value.code == "rate-limit"
+    assert {p.name for p in target.iterdir()} == {backup.LOCK_NAME}
+
+    monkeypatch.setattr(remote, "get", get)
+    retried = backup.plan_restore(remote, VID, snapshot, str(target), baseline=baseline, source=vault)
+    new_token = backup.restore_plan_token(remote, VID, snapshot, str(target), retried)
+    result = backup.apply_restore(remote, VID, snapshot, str(target), expected_plan=new_token, baseline=baseline, source=vault)
+    assert result["files"] == 3
+
+
+@pytest.mark.parametrize("operation", ["open", "write", "read", "close"])
+def test_packed_chunk_cache_failure_is_structured(vault, dest, monkeypatch, operation):
+    import errno
+    import io
+
+    from _lib import backup_pack
+
+    monkeypatch.setattr(backup_pack, "PACK_LIMIT", 1024)
+    write(vault, "notes/duplicate-chunks", b"x" * 3072)
+    snapshot = backup.run(vault, dest, VID, packed=True)["snapshot"]
+
+    class Cache(io.BytesIO):
+        def write(self, data):
+            if operation == "write":
+                raise OSError(errno.ENOSPC, "disk full")
+            return super().write(data)
+
+        def read(self, size):
+            if operation == "read":
+                raise OSError(errno.EIO, "disk read failed")
+            return super().read(size)
+
+        def close(self):
+            if not self.closed and operation == "close":
+                super().close()
+                raise OSError(errno.EIO, "disk close failed")
+            return super().close()
+
+    def create():
+        if operation == "open":
+            raise OSError(errno.ENOSPC, "disk full")
+        return Cache()
+
+    monkeypatch.setattr(backup.tempfile, "TemporaryFile", create)
+    error = code(lambda: backup.verify_snapshot(dest, VID, snapshot, full=True))
+    assert error.code == "BACKUP_TEMP_IO"
+
+
+def test_upload_spool_closes_before_manifest_publication(vault, dest, monkeypatch):
+    import errno
+    import io
+
+    class BrokenClose(io.BytesIO):
+        def close(self):
+            if not self.closed:
+                super().close()
+                raise OSError(errno.EIO, "spool close failed")
+
+    monkeypatch.setattr(backup.tempfile, "TemporaryFile", BrokenClose)
+    assert code(lambda: backup.run(vault, dest, VID, packed=True)).code == "BACKUP_PREPARE_IO"
+    assert backup.latest(dest, VID) is None

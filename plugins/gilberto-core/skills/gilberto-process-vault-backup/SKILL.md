@@ -17,23 +17,25 @@ python3 "$GILBERTO_BACKUP_SKILL_DIR/script.py" <command> [options]
 
 On Windows PowerShell, set `$env:GILBERTO_BACKUP_SKILL_DIR` to the same installed directory and run `python "$env:GILBERTO_BACKUP_SKILL_DIR/script.py" <command> [options]` (or `py -3` when appropriate). Pass paths with spaces as quoted arguments. Output is JSON; exit 1 reports an error.
 
-Format: `gilberto-backup/<vault-id>/objects/<sha256>` + `snapshots/<UTC>.json`. Only new content uploads; the snapshot manifest (path, size, sha256) is written **last**, so an interrupted or failed run leaves the previous snapshot latest. Nothing is ever deleted at the destination. No encryption is added: the provider's applies (Internxt is end-to-end), so say so when the owner asks.
+Internxt writes packed version 2 snapshots for manual and scheduled runs. Small files share packs and large files are divided into 8 MiB blocks. Local capture finishes before upload. Storage counters refer to packs and blocks. Verify and restore check the original file hashes. Current Gilberto also reads version 1 snapshots. Upgrade the restore machine before creating version 2 backups. Use `run --legacy-objects` for a manual backup for older restore clients or `run --packed` to opt in at another destination.
+
+Format: `gilberto-backup/<vault-id>/objects/<sha256>` + `snapshots/<UTC>.json`. Only new or damaged objects are uploaded. The snapshot manifest lists each file’s path, size and SHA-256 and is published after the objects pass readback. Nothing is ever deleted at the destination. No encryption is added: the provider's applies (Internxt is end-to-end), so say so when the owner asks.
 
 ## What is backed up
 
-All user vault data, including `_ingest/`. Excluded and always reported: caches, repository internals (`.git`), pre-restore copies, symlinks, backup lock/state, and sensitive in-vault files (`_secrets/`, `.env`, `*.pem`, `*.key`). Secrets stored outside the vault (keychain) are never included: move them with `utility-secrets-export`. Every run result lists `excluded` and `sensitive_excluded`: disclose them. Include sensitive files only when the owner explicitly asks: `run --include-sensitive`.
+All user vault data, including `_ingest/`. Excluded and always reported: caches, repository internals (`.git`), pre-restore copies, symlinks, backup lock/state, and sensitive in-vault files (`_secrets/`, `.env`, `*.pem`, `*.key`). Secrets stored outside the vault (keychain) are never included: move them with `utility-secrets-export`. Ordinary runs list `excluded` and `sensitive_excluded`. With `--baseline`, report only counts by reason. Include sensitive files only when the owner explicitly asks: `run --include-sensitive`.
 
 ## Commands
 
 | Goal | Command |
 | --- | --- |
-| Add destination | `configure --kind local\|dropbox\|google\|internxt --target <folder\|profile> [--name <slug>]` |
-| Back up now | `run [--destination <name>] [--include-sensitive]` |
+| Add destination | `configure --kind local\|dropbox\|google\|internxt --target <folder\|profile> [--name <slug>] [--folder <new-slug>]` |
+| Back up now | `run [--destination <name>] [--include-sensitive] [--baseline <file>]` |
 | Status | `status` (cadence, last result per destination, snapshot count and latest) |
 | Snapshots | `list [--destination <name>]` |
-| Verify exact snapshot (read-only) | `verify --snapshot <UTC> [--destination <name>] [--full]` |
+| Verify exact snapshot (read-only) | `verify --snapshot <UTC> [--destination <name>] [--full] [--baseline <file>]` |
 | Repair missing Internxt objects | `repair --destination <name> --snapshot <UTC> --from-local <backup store> --max-objects <1–100> --confirm --single-writer [--resume-plan] [--refresh-plan] [--seed-hints <file>]` |
-| Restore | `restore [--destination <name>] [--snapshot <UTC>] [--into <dir>] [--plan-token <token>] [--confirm]` (`--confirm` needs the previewed `--snapshot` and `--plan-token`) |
+| Restore | `restore [--destination <name>] [--snapshot <UTC>] [--into <dir>] [--baseline <file>] [--plan-token <token>] [--confirm]` (`--confirm` needs the previewed `--snapshot` and `--plan-token`) |
 | Schedule | `schedule --time HH:MM [--opt-in <cloud destination>]` · `unschedule` |
 
 - **configure**: `local` target is an absolute folder (a Dropbox/Drive/OneDrive sync folder or mounted path); provider targets are a profile name (`default` for Internxt). It runs a write probe and saves to `anatomy/integrations/backup.md` (references only). Exit 1 `auth`: the owner registers the `<profile>-backup` profile (see the connector's `utility-<provider>-backup` skill) or runs `internxt login` + `internxt webdav enable`; then retry. A missing connector → give the plugin install command (`/plugin install connector-<provider>@gilberto`).
@@ -41,6 +43,19 @@ All user vault data, including `_ingest/`. Excluded and always reported: caches,
 - **schedule**: an OS job (launchd, systemd timer or cron, Task Scheduler) runs `script.py run --unattended` daily, with no assistant. Cloud destinations are refused with `AUTO_WRITE_REQUIRED` until the owner opts in: explain that the scheduled job will upload vault data unattended, and only after an explicit yes rerun with `--opt-in <name>` (recorded as `auto_write: [backup]`, ADR-0003). A scheduled run skips non-opted cloud destinations and adds a pending task. `unschedule` removes the job and revokes unattended cloud opt-in; scheduling again requires explicit consent.
 
   For `AUTO_WRITE_REQUIRED`, name every destination from the error and state the exact proposed command, preserving the requested time and adding `--opt-in <destination>` for each. Ask whether the owner consents to unattended uploads; run the command only after consent. For example, Dropbox destination `dropbox-work` at 02:30 requires `schedule --time 02:30 --opt-in dropbox-work`.
+
+## Fresh Internxt recovery check
+
+Get owner authorization for the upload and full download. Confirm the installed CLI, backup skill and Internxt connector versions and support for `--baseline`. Use the authenticated, certificate-pinned local WebDAV service. Stop competing writers, allow space for staging and restore, and use an unused folder and destination name. Keep the old destinations and history.
+
+1. Run `configure --name <name> --kind internxt --target default --folder <new-slug>`. Require remote scope. Configuration changes the vault, so finish it before measuring the source.
+2. Run `run --destination <name> --baseline <file>` with a new absolute file in a private local directory outside the vault and sync folders. Keep it private. It records eligible paths, sizes, SHA-256 values and the sensitive-file choice. Record the returned snapshot, file count, logical bytes and exclusions by reason. Empty files count. Distinct paths with identical bytes count as separate files. A scan or read failure stops publication. After an Internxt upload, the backup briefly retries a missing readback without sending a second upload. A persistent absence or digest mismatch stops publication. On source drift, stabilize the vault and start again with a new baseline.
+3. Run `verify --destination <name> --snapshot <id> --baseline <file> --full`. Require remote scope, exact baseline agreement and verified integrity. Each shared object needs one full download. On timeout or rate limiting, leave verification outstanding and retry this exact snapshot after recovery.
+4. Preview `restore --destination <name> --snapshot <id> --baseline <file> --into <empty-dir>` in an existing empty directory outside the source vault. Keep the source root selected throughout. Use real paths without symlinks. Stop if declined. Only after explicit confirmation, repeat with `--plan-token <preview-token> --confirm`. The script rechecks staged bytes before applying files, then compares the source and restored files with the baseline. Require zero missing, extra or mismatched eligible paths and matching counts and bytes.
+
+If `BACKUP_SOURCE_CHANGED` or `RESTORE_MISMATCH` occurs after placement, preserve the target for inspection. Use a new empty directory for the next attempt. An earlier preview token may be stale after an upgrade. Preview again before requesting confirmation.
+
+Report versions, scope, aggregate comparisons, exclusion counts, remaining uncertainty and incomplete steps. Keep paths, hashes, contents, tokens and credentials out of shared evidence. Storage usage and object counts alone cannot establish recovery.
 
 ## Verify and repair incomplete snapshots
 

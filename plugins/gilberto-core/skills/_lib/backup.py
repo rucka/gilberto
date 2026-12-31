@@ -11,8 +11,12 @@ import re
 import secrets as _rand
 import shutil
 import sys
+import tempfile
 import time
+from collections import Counter
+from pathlib import Path
 
+from . import backup_pack
 from .connector import ConnectorError
 from .result import MechanicError
 
@@ -174,8 +178,11 @@ def _sensitive(name):
 
 def walk_vault(root, include_sensitive=False):
     """-> (files, excluded). Files are vault-relative POSIX paths; symlinks are never followed."""
+    def failed(error):
+        raise MechanicError("BACKUP_READ_FAILED", reason=error.strerror) from error
+
     files, excluded = [], []
-    for d, dirs, names in os.walk(root):
+    for d, dirs, names in os.walk(root, onerror=failed):
         rel_d = "" if d == root else os.path.relpath(d, root).replace(os.sep, "/")
         join = lambda n: f"{rel_d}/{n}" if rel_d else n
         keep = []
@@ -240,9 +247,13 @@ def lock(root):
     (no stale state, no pid probing). The file stays in place so there is no create/unlink race."""
     path = os.path.join(root, LOCK_NAME)
     try:
-        fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+        fd = os.open(path, os.O_RDWR | os.O_CREAT | _NOFOLLOW, 0o600)
     except OSError as e:
         raise MechanicError("BACKUP_READ_FAILED", path=LOCK_NAME, reason=e.strerror) from e
+    info = os.fstat(fd)
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        os.close(fd)
+        raise MechanicError("UNSAFE_PATH", input=LOCK_NAME, reason="invalid lock file")
     try:
         _flock(fd)
     except OSError:
@@ -274,12 +285,66 @@ def _name(now, taken):
     return name
 
 
-def _read_file(root, rel):
+@contextlib.contextmanager
+def _source_file(root, rel):
     try:
-        with open(os.path.join(root, *rel.split("/")), "rb") as f:
-            return f.read()
+        with _secure_open(os.path.join(os.path.realpath(root), *safe_rel(rel).split("/"))) as handle:
+            yield handle
+    except FileNotFoundError as e:
+        raise MechanicError("BACKUP_SOURCE_CHANGED", reason="file disappeared during backup") from e
     except OSError as e:
-        raise MechanicError("BACKUP_READ_FAILED", path=rel, reason=e.strerror) from e
+        raise MechanicError("BACKUP_READ_FAILED", reason=e.strerror) from e
+
+
+
+def _read_file(root, rel):
+    with _source_file(root, rel) as handle:
+        return handle.read()
+
+
+def _inventory(root, include_sensitive):
+    files, excluded = walk_vault(root, include_sensitive)
+    entries = []
+    for rel in files:
+        digest, size = hashlib.sha256(), 0
+        with _source_file(root, rel) as handle:
+            while data := handle.read(1024 * 1024):
+                size += len(data)
+                digest.update(data)
+        entries.append({"path": rel, "size": size, "sha256": digest.hexdigest()})
+    return entries, excluded
+
+
+def _baseline_path(root, path):
+    path = _real_base(path)
+    try:
+        if any(parent.samefile(root) for parent in Path(path).parents):
+            raise MechanicError("BACKUP_BASELINE_INVALID", reason="baseline must be outside vault")
+    except OSError as e:
+        raise MechanicError("BACKUP_BASELINE_IO", reason=e.strerror) from e
+    if os.path.lexists(path):
+        raise MechanicError("BACKUP_BASELINE_INVALID", reason="baseline already exists")
+    return path
+
+
+def _write_baseline(path, record):
+    directory = None
+    try:
+        if os.name != "nt":
+            directory = _secure_dir(os.path.dirname(path))
+            path = os.path.basename(path)
+        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | _NOFOLLOW, 0o600, dir_fd=directory)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(record, f)
+            f.flush()
+            os.fsync(f.fileno())
+        if directory is not None:
+            os.fsync(directory)
+    except OSError as e:
+        raise MechanicError("BACKUP_BASELINE_IO", reason=e.strerror) from e
+    finally:
+        if directory is not None:
+            os.close(directory)
 
 
 def _intact(transport, key, digest, data=None):
@@ -301,47 +366,140 @@ def _day(now):
     return t.strftime("%Y-%m-%d")
 
 
-def run(root, transport, vault_id, now=None, include_sensitive=False, verified=None):
-    """Incremental backup: upload objects not yet present, write the snapshot manifest last.
-    `verified` records the date of the last integrity check; existing objects are always rechecked;
-    without it every object is downloaded and hashed."""
-    today = _day(now)
-    with lock(root):
-        files, excluded = walk_vault(root, include_sensitive)
-        entries, seen, uploaded, reused, repaired = [], set(), 0, 0, 0
-        for rel in files:
-            data = _read_file(root, rel)
-            digest = sha256(data)
-            entries.append({"path": rel, "size": len(data), "sha256": digest})
-            if digest in seen:
-                continue
+def _file_payloads(root, files, entries):
+    seen = set()
+    for rel in files:
+        data = _read_file(root, rel)
+        digest = sha256(data)
+        entries.append({"path": rel, "size": len(data), "sha256": digest})
+        if digest not in seen:
             seen.add(digest)
-            key = f"{vault_id}/objects/{digest}"
-            if _intact(transport, key, digest, data):
-                reused += 1
-                if verified is not None:
-                    verified[digest] = today
-                continue
-            damaged = transport.exists(key)
-            transport.put(key, data)
-            if not _intact(transport, key, digest, data):
-                raise MechanicError("HASH_MISMATCH", sha256=digest)
-            if damaged:
-                repaired += 1
-            else:
-                uploaded += 1
+            yield digest, data
+
+
+
+def _packed_payloads(root, entries, packs, chunks):
+    # Schedule large files first so their chunks can use the whole transfer window.
+    seen = set()
+    for address, data in backup_pack.segments(entries, lambda rel: _source_file(root, rel), sha256, chunks):
+        if address not in seen:
+            seen.add(address)
+            yield address, data
+    for data, members in backup_pack.payloads(entries, lambda rel: _read_file(root, rel), sha256):
+        digest = sha256(data)
+        if digest in packs or digest in seen:
+            raise MechanicError("INVALID_SNAPSHOT", reason="ambiguous pack address")
+        packs[digest] = members
+        yield digest, data
+
+
+
+@contextlib.contextmanager
+def _temporary_payloads(error_code):
+    try:
+        handle = tempfile.TemporaryFile()
+    except OSError as error:
+        raise MechanicError(error_code, reason=error.strerror) from error
+    try:
+        yield handle
+    except BaseException:
+        with contextlib.suppress(OSError):
+            handle.close()
+        raise
+    else:
+        try:
+            handle.close()
+        except OSError as error:
+            raise MechanicError(error_code, reason=error.strerror) from error
+
+
+def _spool_payloads(spool, payloads):
+    sizes = []
+    for digest, data in payloads:
+        spool.write(data)
+        sizes.append((digest, len(data)))
+    spool.seek(0)
+    def replay():
+        for digest, size in sizes:
+            try:
+                data = spool.read(size)
+            except OSError as error:
+                raise MechanicError("BACKUP_PREPARE_IO", reason=error.strerror) from error
+            if len(data) != size or sha256(data) != digest:
+                raise MechanicError("BACKUP_PREPARE_IO", reason="temporary data failed verification")
+            yield digest, data
+
+    return replay()
+
+
+def _store_object(transport, vault_id, item):
+    digest, data = item
+    key = f"{vault_id}/objects/{digest}"
+    if _intact(transport, key, digest, data):
+        return digest, "reused"
+    damaged = transport.exists(key)
+    transport.put(key, data)
+    verify_write = getattr(transport, "verify_object_write", None)
+    intact = verify_write(key, digest) if verify_write is not None else _intact(transport, key, digest, data)
+    if not intact:
+        raise MechanicError("HASH_MISMATCH", sha256=digest)
+    return digest, "repaired" if damaged else "uploaded"
+
+
+def run(root, transport, vault_id, now=None, include_sensitive=False, verified=None, baseline=None, *, packed=False):
+    """Incremental backup with verified content-addressed writes and manifest publication last."""
+    today = _day(now)
+    with lock(root), contextlib.ExitStack() as resources:
+        if baseline is not None:
+            baseline = _baseline_path(root, baseline)
+            inventory = _inventory(root, include_sensitive)
+        packs, chunks = {}, {}
+        if packed:
+            entries, excluded = inventory if baseline is not None else _inventory(root, include_sensitive)
+            try:
+                spool = resources.enter_context(_temporary_payloads("BACKUP_PREPARE_IO"))
+                payloads = _spool_payloads(spool, _packed_payloads(root, entries, packs, chunks))
+            except OSError as error:
+                raise MechanicError("BACKUP_PREPARE_IO", reason=error.strerror) from error
+            if (entries, excluded) != _inventory(root, include_sensitive):
+                raise MechanicError("BACKUP_SOURCE_CHANGED", reason="source changed during local capture")
+        else:
+            files, excluded = walk_vault(root, include_sensitive)
+            entries = []
+            payloads = _file_payloads(root, files, entries)
+        counts = Counter()
+        workers = getattr(transport, "backup_parallelism", 1) if packed else 1
+        for digest, action in backup_pack.transfer(lambda item: _store_object(transport, vault_id, item), payloads, workers):
+            counts[action] += 1
             if verified is not None:
                 verified[digest] = today
-        reused += len(entries) - len(seen)
+        uploaded, reused, repaired = counts["uploaded"], counts["reused"], counts["repaired"]
+        resources.close()
+        if not packed:
+            reused = len(entries) - uploaded - repaired
         name = _name(now, {s["name"] for s in list_snapshots(transport, vault_id)})
         created = (now or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
         manifest = {"version": VERSION, "vault_id": vault_id, "created": created, "files": entries, "excluded": excluded}
+        if packed:
+            manifest.update(version=backup_pack.VERSION, packs=packs, chunks=chunks)
         manifest_key = f"{vault_id}/snapshots/{name}.json"
         manifest_bytes = json.dumps(manifest, indent=1).encode()
+        if baseline is not None:
+            if not packed and (inventory != (entries, excluded) or inventory != _inventory(root, include_sensitive)):
+                raise MechanicError("BACKUP_SOURCE_CHANGED", reason="source changed during backup")
+            _write_baseline(baseline, {"version": VERSION, "vault_id": vault_id, "snapshot": name, "include_sensitive": include_sensitive,
+                                       "manifest_sha256": sha256(manifest_bytes), "files": inventory[0]})
         transport.put(manifest_key, manifest_bytes)
         if transport.get(manifest_key) != manifest_bytes:
             raise MechanicError("HASH_MISMATCH", snapshot=name, reason="manifest readback differs")
-        return {"snapshot": name, "uploaded": uploaded, "reused": reused, "repaired": repaired, "files": len(entries), "excluded": excluded, "sensitive_excluded": [e["path"] for e in excluded if e["reason"] == "sensitive"]}
+        result = {"snapshot": name, "uploaded": uploaded, "reused": reused, "repaired": repaired,
+                  "files": len(entries), "logical_bytes": sum(e["size"] for e in entries),
+                  "excluded_by_reason": dict(Counter(e["reason"] for e in excluded))}
+        if packed:
+            result.update(format_version=backup_pack.VERSION, storage_objects=sum(counts.values()))
+        if baseline is None:
+            result.update(excluded=excluded, sensitive_excluded=[e["path"] for e in excluded if e["reason"] == "sensitive"])
+        return result
 
 
 def list_snapshots(transport, vault_id):
@@ -371,14 +529,27 @@ def _decode_snapshot(data, name):
         m = json.loads(data)
     except ValueError:
         raise bad("not json")
-    if not isinstance(m, dict) or m.get("version") != VERSION or not isinstance(m.get("files"), list):
+    if (not isinstance(m, dict) or type(m.get("version")) is not int
+            or m["version"] not in (VERSION, backup_pack.VERSION) or not isinstance(m.get("files"), list)):
         raise bad("unsupported or malformed manifest")
     m.setdefault("excluded", [])
+    paths = set()
     for f in m["files"]:
-        if not isinstance(f, dict) or type(f.get("size")) is not int or f["size"] < 0 or not _SHA.fullmatch(str(f.get("sha256"))):
+        if (not isinstance(f, dict) or type(f.get("size")) is not int or f["size"] < 0
+                or not isinstance(f.get("sha256"), str) or not _SHA.fullmatch(f["sha256"])):
             raise bad("malformed file entry")
-        if _reserved(safe_rel(f.get("path"))):
-            raise MechanicError("UNSAFE_PATH", input=f["path"], reason="reserved path")
+        path = safe_rel(f.get("path"))
+        if _reserved(path):
+            raise MechanicError("UNSAFE_PATH", input=path, reason="reserved path")
+        if path in paths:
+            raise bad("duplicate path")
+        paths.add(path)
+    if m["version"] == backup_pack.VERSION:
+        expected = _expected_objects(m, m.get("vault_id"), name)
+        backup_pack.validate(m.get("packs"), m.get("chunks"), expected, name, _SHA.fullmatch)
+    else:
+        m.pop("packs", None)
+        m.pop("chunks", None)
     return m
 
 
@@ -394,27 +565,82 @@ def _expected_objects(manifest, vault_id, name):
     return expected
 
 
-def verify_snapshot(transport, vault_id, name, full=False):
+
+def _storage_objects(manifest, vault_id, name):
+    expected = _expected_objects(manifest, vault_id, name)
+    if "packs" in manifest:
+        chunks = {address: size for segments in manifest["chunks"].values() for address, size in segments}
+        return {**chunks, **{digest: backup_pack.stored_size(members) for digest, members in manifest["packs"].items()}}
+    return expected
+
+
+def _check_packed_payload(manifest, digest, data):
+    if digest in manifest.get("packs", {}):
+        for _ in backup_pack.members_of(data, manifest["packs"][digest], sha256):
+            pass
+
+
+def _require_remote(transport):
+    if isinstance(transport, LocalTransport) or getattr(transport, "verification_scope", None) != "remote":
+        raise MechanicError("BACKUP_SCOPE_UNVERIFIED")
+
+
+def _check_baseline(path, vault_id, name, pinned, manifest):
+    try:
+        record = json.loads(_secure_read(_real_base(path), private=True))
+    except (OSError, ValueError, MechanicError):
+        raise MechanicError("BACKUP_BASELINE_INVALID") from None
+    if not isinstance(record, dict) or type(record.get("include_sensitive")) is not bool:
+        raise MechanicError("BACKUP_BASELINE_INVALID")
+    include_sensitive = record.pop("include_sensitive")
+    if record != {"version": VERSION, "vault_id": vault_id, "snapshot": name,
+                  "manifest_sha256": sha256(pinned), "files": manifest["files"]}:
+        raise MechanicError("BACKUP_BASELINE_MISMATCH")
+    return include_sensitive
+
+
+def verify_snapshot(transport, vault_id, name, full=False, baseline=None):
     """Read-only manifest/address coverage; optional exact byte verification.
     An inventory proves address presence, not the hashes or decryptability of the bytes."""
+    if baseline is not None:
+        if not full:
+            raise MechanicError("INVALID_ARGS", detail="--baseline requires --full")
+        _require_remote(transport)
     manifest_key = f"{vault_id}/snapshots/{safe_rel(name)}.json"
     pinned = transport.get(manifest_key)
     manifest = _decode_snapshot(pinned, name)
-    expected = _expected_objects(manifest, vault_id, name)
+    if baseline is not None:
+        _check_baseline(baseline, vault_id, name, pinned, manifest)
+    expected = _storage_objects(manifest, vault_id, name)
     prefix = f"{vault_id}/objects/"
     keys = set(transport.list(prefix))
     missing = sum(prefix + digest not in keys for digest in expected)
     result = {"snapshot": name, "files": len(manifest["files"]), "unique_objects": len(expected),
+              "logical_bytes": sum(f["size"] for f in manifest["files"]),
               "missing_objects": missing, "integrity": "not-checked"}
+    if "packs" in manifest:
+        result.update(unique_objects=len({entry["sha256"] for entry in manifest["files"]}), storage_objects=len(expected))
     if missing:
         if transport.get(manifest_key) != pinned:
             raise MechanicError("BACKUP_MANIFEST_CHANGED", snapshot=name, reason="manifest changed during verification")
         raise MechanicError("BACKUP_INCOMPLETE", **result)
     if full:
-        for digest, size in expected.items():
+        def verify_one(item):
+            digest, size = item
             data = fetch_verified(transport, vault_id, digest)
             if len(data) != size:
                 raise MechanicError("INVALID_SNAPSHOT", snapshot=name, reason="object size mismatch")
+            _check_packed_payload(manifest, digest, data)
+
+        if "packs" in manifest:
+            workers = getattr(transport, "backup_parallelism", 1)
+            jobs = ((digest, expected[digest]) for digest in manifest["packs"])
+            for _ in backup_pack.transfer(verify_one, jobs, workers):
+                pass
+            _read_segments(transport, vault_id, manifest["chunks"])
+        else:
+            for item in expected.items():
+                verify_one(item)
         result["integrity"] = "verified"
     if transport.get(manifest_key) != pinned:
         raise MechanicError("BACKUP_MANIFEST_CHANGED", snapshot=name, reason="manifest changed during verification")
@@ -441,10 +667,16 @@ def _repair_missing_once(transport, source, vault_id, name, limit, include_sensi
     if source.get(manifest_key) != pinned:
         raise MechanicError("BACKUP_MANIFEST_CHANGED", snapshot=name, reason="local and remote manifests differ")
     manifest = _decode_snapshot(pinned, name)
-    expected = _expected_objects(manifest, vault_id, name)
+    expected = _storage_objects(manifest, vault_id, name)
     sensitive = {entry["sha256"] for entry in manifest["files"]
                  if _sensitive(entry["path"].split("/")[-1]) or SENSITIVE_DIRS.intersection(entry["path"].split("/")[:-1])}
+    if "packs" in manifest:
+        sensitive_packs = {digest for digest, members in manifest["packs"].items()
+                           if any(member in sensitive for member, _ in members)}
+        sensitive = sensitive_packs | {address for digest, segments in manifest["chunks"].items()
+                                       if digest in sensitive for address, _ in segments}
     prefix = f"{vault_id}/objects/"
+
     def inventory():
         listed = set(transport.list(prefix))
         return sorted(digest for digest in expected if prefix + digest not in listed)
@@ -464,6 +696,7 @@ def _repair_missing_once(transport, source, vault_id, name, limit, include_sensi
             payload = fetch_verified(source, vault_id, digest)
             if len(payload) != expected[digest]:
                 raise MechanicError("INVALID_SNAPSHOT", snapshot=name, reason="local object size mismatch")
+            _check_packed_payload(manifest, digest, payload)
             sleep(0.5)
             if plan is not None and source.get(manifest_key) != pinned:
                 raise MechanicError("BACKUP_MANIFEST_CHANGED", snapshot=name, reason="local source manifest changed")
@@ -541,7 +774,8 @@ def restore_plan_token(transport, vault_id, name, target, plan=None):
     for rel in plan["local_only"]:
         path = _dest(target, rel)
         observed.append(["local_only", rel, sha256(_secure_read(path))])
-    payload = json.dumps([vault_id, name, os.path.abspath(target), observed], separators=(",", ":"), ensure_ascii=False)
+    payload = json.dumps([vault_id, name, os.path.abspath(target), plan["manifest_sha256"], plan["source"],
+                          plan["include_sensitive"], observed], separators=(",", ":"), ensure_ascii=False)
     return sha256(payload.encode("utf-8"))
 
 
@@ -565,15 +799,42 @@ def check_target(target, allowed_stage=None):
         raise MechanicError("RESTORE_TARGET_REFUSED", reason="target is not a vault and not empty")
 
 
-def plan_restore(transport, vault_id, name, target, allowed_stage=None):
+def _check_isolated_target(target, source, allowed=()):
+    directory = Path(_real_base(target))
+    if not source or not directory.is_dir() or directory.samefile(source) or any(p.samefile(source) for p in directory.parents):
+        raise MechanicError("RESTORE_TARGET_REFUSED")
+    # The signed journal also writes outside the restore directory.
+    keys = (Path.home() / ".gilberto" / "restore-keys").resolve()
+    if Path(source).resolve() in (keys, *keys.parents):
+        raise MechanicError("RESTORE_TARGET_REFUSED")
+    names = set(os.listdir(directory))
+    if names - {LOCK_NAME, *allowed}:
+        raise MechanicError("RESTORE_TARGET_REFUSED")
+    if LOCK_NAME in names:
+        try:
+            info = (directory / LOCK_NAME).lstat()
+        except OSError as error:
+            raise MechanicError("RESTORE_TARGET_REFUSED") from error
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise MechanicError("RESTORE_TARGET_REFUSED")
+
+
+def plan_restore(transport, vault_id, name, target, allowed_stage=None, *, baseline=None, source=None, locked=False):
     """Read-only preview: files that would be new, overwritten or unchanged, plus local-only files that are kept."""
     if os.path.lexists(_journal_path(target)):
         raise MechanicError("RESTORE_RECOVERY_REQUIRED", reason="run recover --confirm before creating a new preview")
-    check_target(target, allowed_stage)
-    m = read_snapshot(transport, vault_id, name)
+    include_sensitive = None
+    if baseline is not None:
+        _require_remote(transport)
+        _check_isolated_target(target, source, (allowed_stage,) if locked else ())
+    else:
+        check_target(target, allowed_stage)
+    pinned = transport.get(f"{vault_id}/snapshots/{safe_rel(name)}.json")
+    m = _decode_snapshot(pinned, name)
+    _expected_objects(m, vault_id, name)
+    if baseline is not None:
+        include_sensitive = _check_baseline(baseline, vault_id, name, pinned, m)
     paths = [f["path"] for f in m["files"]]
-    if len(set(paths)) != len(paths):
-        raise MechanicError("INVALID_SNAPSHOT", snapshot=name, reason="duplicate path")
     new, overwrite, unchanged = [], [], []
     for f in m["files"]:
         dest = _dest(target, f["path"])
@@ -588,6 +849,8 @@ def plan_restore(transport, vault_id, name, target, allowed_stage=None):
     local = walk_vault(target, include_sensitive=True)[0] if os.path.isdir(target) else []
     keep = sorted(set(local) - set(paths))
     return {
+        "manifest_sha256": sha256(pinned), "source": source, "include_sensitive": include_sensitive,
+        "packs": m.get("packs"), "chunks": m.get("chunks"),
         "snapshot": name, "created": m.get("created"), "new": new, "overwrite": overwrite, "unchanged": unchanged,
         "local_only": keep, "excluded": m["excluded"],
     }
@@ -610,6 +873,84 @@ def _stage(transport, vault_id, items, stage):
         with open(out, "wb") as fh:
             fh.write(data)
         done[f["sha256"]] = out
+
+
+
+
+def _read_segments(transport, vault_id, chunks, output=None):
+    def download(segment):
+        if segment is None:
+            return None
+        digest, size = segment
+        data = fetch_verified(transport, vault_id, digest)
+        if len(data) != size:
+            raise MechanicError("HASH_MISMATCH", sha256=digest, reason="chunk size differs from manifest")
+        return data
+
+    def jobs():
+        seen = set()
+        for segments in chunks.values():
+            for digest, size in segments:
+                yield None if digest in seen else (digest, size)
+                seen.add(digest)
+
+    uses = Counter(digest for segments in chunks.values() for digest, _ in segments)
+    positions = {}
+    workers = getattr(transport, "backup_parallelism", 1)
+    with contextlib.ExitStack() as resources:
+        shared = any(count > 1 for count in uses.values())
+        cache = resources.enter_context(_temporary_payloads("BACKUP_TEMP_IO")) if shared else None
+        data = resources.enter_context(contextlib.closing(backup_pack.transfer(download, jobs(), workers)))
+        for digest, segments in chunks.items():
+            whole = hashlib.sha256()
+            with output(digest) if output is not None else contextlib.nullcontext() as handle:
+                for address, size in segments:
+                    block = next(data)
+                    try:
+                        if block is None:
+                            cache.seek(positions[address])
+                            block = cache.read(size)
+                        elif uses[address] > 1:
+                            positions[address] = cache.seek(0, os.SEEK_END)
+                            cache.write(block)
+                    except OSError as error:
+                        raise MechanicError("BACKUP_TEMP_IO", reason=error.strerror) from error
+                    if len(block) != size:
+                        raise MechanicError("BACKUP_TEMP_IO", reason="cached chunk has incorrect size")
+                    whole.update(block)
+                    if handle is not None:
+                        handle.write(block)
+            if whole.hexdigest() != digest:
+                raise MechanicError("HASH_MISMATCH", sha256=digest, reason="chunks do not match original file")
+        next(data, None)
+
+
+def _stage_packs(transport, vault_id, items, stage, packs, chunks):
+    incoming = {}
+    for entry in items:
+        incoming.setdefault(entry["sha256"], []).append(entry["path"])
+    def destination(path):
+        out = os.path.join(stage, *path.split("/"))
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        return out
+
+    def download(digest):
+        return fetch_verified(transport, vault_id, digest)
+
+    selected = [digest for digest, members in packs.items() if any(member in incoming for member, _ in members)]
+    readers = backup_pack.transfer(download, selected, getattr(transport, "backup_parallelism", 1))
+    with contextlib.closing(readers):
+        for digest, data in zip(selected, readers):
+            for member, value in backup_pack.members_of(data, packs[digest], sha256):
+                for path in incoming.get(member, ()):
+                    with open(destination(path), "wb") as handle:
+                        handle.write(value)
+
+    selected_chunks = {digest: segments for digest, segments in chunks.items() if digest in incoming}
+    _read_segments(transport, vault_id, selected_chunks, lambda digest: open(destination(incoming[digest][0]), "wb"))
+    for digest in selected_chunks:
+        for path in incoming[digest][1:]:
+            shutil.copyfile(destination(incoming[digest][0]), destination(path))
 
 
 def _mkdirs(base, parts, made):
@@ -799,12 +1140,14 @@ def _journal_path(target):
     return os.path.join(target, STAGING + "journal.json")
 
 
-def _secure_read(path, private=False):
+@contextlib.contextmanager
+def _secure_open(path, private=False):
     if os.name == "nt":
         if os.path.islink(path):
             raise MechanicError("UNSAFE_PATH", input=path)
         with open(path, "rb") as f:
-            return f.read()
+            yield f
+        return
     try:
         directory = _secure_dir(os.path.dirname(path))
     except (NotADirectoryError, OSError) as e:
@@ -817,9 +1160,14 @@ def _secure_read(path, private=False):
             info = os.fstat(f.fileno())
             if not stat.S_ISREG(info.st_mode) or (private and (info.st_uid != os.getuid() or info.st_mode & 0o077)):
                 raise MechanicError("RESTORE_JOURNAL_INVALID", reason="unsafe recovery file")
-            return f.read()
+            yield f
     finally:
         os.close(directory)
+
+
+def _secure_read(path, private=False):
+    with _secure_open(path, private) as handle:
+        return handle.read()
 
 
 def _recovery_key(target, create):
@@ -990,16 +1338,40 @@ def recover_restore(target):
         _recover_locked(target)
 
 
-def apply_restore(transport, vault_id, name, target, now=None, expected_plan=None):
+def _check_restore_files(directory, expected, staged=False):
+    """Re-read every file on disk, including separate copies of the same object."""
+    mismatch = "HASH_MISMATCH" if staged else "RESTORE_MISMATCH"
+    try:
+        actual, excluded = _inventory(_real_base(directory), include_sensitive=True)
+    except MechanicError as e:
+        if e.code in ("BACKUP_SOURCE_CHANGED", "BACKUP_READ_FAILED"):
+            raise MechanicError(mismatch) from e
+        raise
+    by_path = lambda entries: {e["path"]: (e["size"], e["sha256"]) for e in entries}
+    if by_path(actual) != by_path(expected) or any(staged or e["path"] != LOCK_NAME for e in excluded):
+        raise MechanicError(mismatch)
+
+
+def apply_restore(transport, vault_id, name, target, now=None, expected_plan=None, *, baseline=None, source=None):
     """Stage and verify, then apply with a signed recovery journal and pre-restore copies.
 
     Explicit recovery is required before a new preview after process termination. POSIX files and
     directories are fsynced; Windows power-loss durability is not verified.
     Path rechecks reduce but do not eliminate concurrent symlink races.
     """
+    def check_confirmation(plan):
+        if expected_plan is not None and not hmac.compare_digest(restore_plan_token(transport, vault_id, name, target, plan), expected_plan):
+            raise MechanicError("RESTORE_PLAN_CHANGED", reason="request a new preview")
+
     if os.path.lexists(_journal_path(target)):
         raise MechanicError("RESTORE_RECOVERY_REQUIRED", reason="run recover --confirm before restoring")
-    check_target(target)
+    if baseline is not None and not expected_plan:
+        raise MechanicError("INVALID_ARGS")
+    if expected_plan is not None:
+        # Reject stale previews before creating the target or its persistent lock.
+        check_confirmation(plan_restore(transport, vault_id, name, target, baseline=baseline, source=source))
+    else:
+        check_target(target)
     made = []
     if not os.path.isdir(target):
         parent = os.path.dirname(os.path.abspath(target))
@@ -1010,18 +1382,23 @@ def apply_restore(transport, vault_id, name, target, now=None, expected_plan=Non
     done, aside_rel = [], None
     try:
         with lock(target):
-            plan = plan_restore(transport, vault_id, name, target)
-            if expected_plan is not None and not hmac.compare_digest(restore_plan_token(transport, vault_id, name, target, plan), expected_plan):
-                raise MechanicError("RESTORE_PLAN_CHANGED", reason="request a new preview")
+            plan = plan_restore(transport, vault_id, name, target, baseline=baseline, source=source, locked=True)
+            check_confirmation(plan)
             approved = {f["path"]: sha256(_secure_read(_dest(target, f["path"]))) for f in plan["overwrite"]}
-            if expected_plan is not None and not hmac.compare_digest(restore_plan_token(transport, vault_id, name, target, plan), expected_plan):
-                raise MechanicError("RESTORE_PLAN_CHANGED", reason="request a new preview")
+            check_confirmation(plan)
             stage = os.path.join(target, f"{STAGING}{ts}-{_rand.token_hex(3)}")
             incoming = plan["new"] + plan["overwrite"]
             try:
-                _stage(transport, vault_id, incoming, stage)
-                if expected_plan is not None and not hmac.compare_digest(restore_plan_token(transport, vault_id, name, target, plan_restore(transport, vault_id, name, target, os.path.basename(stage))), expected_plan):
-                    raise MechanicError("RESTORE_PLAN_CHANGED", reason="request a new preview")
+                if plan["packs"] is None:
+                    _stage(transport, vault_id, incoming, stage)
+                else:
+                    _stage_packs(transport, vault_id, incoming, stage, plan["packs"], plan["chunks"])
+                if expected_plan is not None:
+                    current = plan_restore(transport, vault_id, name, target, os.path.basename(stage),
+                                           baseline=baseline, source=source, locked=True)
+                    check_confirmation(current)
+                if incoming:
+                    _check_restore_files(stage, incoming, staged=True)
                 if plan["overwrite"]:
                     aside_rel = _aside_dir(target, ts)
                     aside = os.path.join(target, *aside_rel.split("/"))
@@ -1050,20 +1427,20 @@ def apply_restore(transport, vault_id, name, target, now=None, expected_plan=Non
                     saved = os.path.join(aside, *parts) if f["path"] in overwritten else None
                     if saved is not None and sha256(_secure_read(dest)) != approved[f["path"]]:
                         raise MechanicError("RESTORE_PLAN_CHANGED", path=dest, reason="file changed; request a new preview")
-                    source = os.path.join(stage, *parts)
-                    with open(source, "rb") as staged_file:
+                    staged_path = os.path.join(stage, *parts)
+                    with open(staged_path, "rb") as staged_file:
                         os.fsync(staged_file.fileno())
                     _real_base(os.path.dirname(dest))
                     _dest(target, f["path"])
                     if os.name == "nt":
                         if saved is None:
-                            os.link(source, dest, follow_symlinks=False)
-                            os.unlink(source)
+                            os.link(staged_path, dest, follow_symlinks=False)
+                            os.unlink(staged_path)
                         else:
-                            os.replace(source, dest)
+                            os.replace(staged_path, dest)
                         _sync_dir(os.path.dirname(dest))
                     else:
-                        _replace_posix(source, dest, f["sha256"], saved is None)
+                        _replace_posix(staged_path, dest, f["sha256"], saved is None)
                     done.append((dest, saved))
                 os.unlink(_journal_path(target))
                 _sync_dir(target)
@@ -1078,6 +1455,12 @@ def apply_restore(transport, vault_id, name, target, now=None, expected_plan=Non
                 raise
             finally:
                 shutil.rmtree(stage, ignore_errors=True)
+            if baseline is not None:
+                # Placement is complete. Never roll back files a concurrent writer may now own.
+                if _inventory(source, plan["include_sensitive"])[0] != incoming:
+                    raise MechanicError("BACKUP_SOURCE_CHANGED")
+                _check_restore_files(target, incoming)
+                return {"snapshot": name, "files": len(incoming), "logical_bytes": sum(f["size"] for f in incoming)}
     except BaseException:
         for d in reversed(made):
             with contextlib.suppress(OSError):

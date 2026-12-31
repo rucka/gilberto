@@ -268,6 +268,55 @@ def test_backup_with_zero_length_put_rejected_then_rerun_uploads_nothing(mod, da
     assert [k for k in dav.files if k.startswith("/gilberto-backup/vid/snapshots/")]
 
 
+def test_full_readback_downloads_every_object_and_rejects_damage(mod, dav, tmp_path, monkeypatch):
+    from _lib import backup
+
+    root, t = backup_vault(mod, dav, tmp_path)
+    snapshot = backup.run(str(root), t, "vid")["snapshot"]
+    dav.log.clear()
+    assert backup.verify_snapshot(t, "vid", snapshot, full=True)["integrity"] == "verified"
+    objects = {k for k in dav.files if "/objects/" in k}
+    assert len(objects) == 3 and objects <= {k for method, k in dav.log if method == "GET"}
+    key = next(k for k in objects if dav.files[k] == b"x")
+    for data, code in [(b"y", "HASH_MISMATCH"), (b"xx", "HASH_MISMATCH"), (None, "BACKUP_INCOMPLETE")]:
+        if data is None:
+            del dav.files[key]
+        else:
+            dav.files[key] = data
+        with pytest.raises(backup.MechanicError) as error:
+            backup.verify_snapshot(t, "vid", snapshot, full=True)
+        assert error.value.code == code
+
+    dav.files[key] = b"x"
+    original = t._once
+
+    def timeout(method, path, *args):
+        if method == "GET" and path == key:
+            raise TimeoutError()
+        return original(method, path, *args)
+
+    monkeypatch.setattr(t, "_once", timeout)
+    assert err(lambda: backup.verify_snapshot(t, "vid", snapshot, full=True)).code == "provider"
+
+
+def test_interrupted_object_put_preserves_previous_snapshot(mod, dav, tmp_path, monkeypatch):
+    from _lib import backup
+
+    root, t = backup_vault(mod, dav, tmp_path)
+    first = backup.run(str(root), t, "vid")["snapshot"]
+    (root / "one.txt").write_bytes(b"changed")
+    original = t._once
+
+    def interrupt(method, path, *args):
+        if method == "PUT" and "/objects/" in path:
+            raise ConnectionResetError()
+        return original(method, path, *args)
+
+    monkeypatch.setattr(t, "_once", interrupt)
+    assert err(lambda: backup.run(str(root), t, "vid")).code == "provider"
+    assert backup.list_snapshots(t, "vid") == [{"name": first}]
+
+
 def test_restore_is_exact_for_empty_and_one_byte_files(mod, dav, tmp_path):
     from _lib import backup
 
@@ -367,6 +416,40 @@ def test_repair_scope_stops_immediately_at_rate_limit(mod, dav, method, operatio
     dav.fail.extend([429, 404])
     assert not t.exists("v/objects/x")
     assert [m for m, _ in dav.log] == ["PROPFIND", "PROPFIND"]
+
+
+@pytest.mark.parametrize("visibility_delay", [1, 10])
+def test_backup_rechecks_delayed_readback_without_replaying_put(mod, dav, tmp_path, monkeypatch, visibility_delay):
+    from _lib import backup
+    from _lib.result import MechanicError
+
+    root, transport = backup_vault(mod, dav, tmp_path)
+    original = transport._once
+    target = None
+    writes = []
+    unavailable = visibility_delay
+
+    def delayed(method, path, *args, **kwargs):
+        nonlocal target, unavailable
+        if method == "PUT" and "/objects/" in path:
+            writes.append(path)
+            if target is None:
+                target = path
+        if method == "GET" and target is not None and path == target and unavailable:
+            unavailable -= 1
+            return 404, b""
+        return original(method, path, *args, **kwargs)
+
+    monkeypatch.setattr(transport, "_once", delayed)
+    if visibility_delay == 1:
+        result = backup.run(str(root), transport, "vid")
+        assert backup.verify_snapshot(transport, "vid", result["snapshot"], full=True)["integrity"] == "verified"
+    else:
+        with pytest.raises(MechanicError) as failure:
+            backup.run(str(root), transport, "vid")
+        assert failure.value.code == "HASH_MISMATCH"
+        assert not any("/snapshots/" in path for path in dav.files)
+    assert target is not None and writes.count(target) == 1
 
 
 def test_resumable_repair_avoids_repeated_webdav_folder_listing(mod, dav, tmp_path):

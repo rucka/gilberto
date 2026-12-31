@@ -13,7 +13,7 @@ Prérequis — `gilberto-core`. Destinations cloud : `connector-dropbox`, `conne
 - Vous voulez une copie du vault hors de cette machine, ou un moyen de le récupérer sur une nouvelle.
 - Skill : `gilberto-process-vault-backup`. Demandez-le à l’assistant, ou lancez directement son `script.py`.
 
-Ce qui est sauvegardé : toutes les données utilisateur, y compris `_ingest/` et le contenu en attente. Toujours signalés, jamais passés sous silence : caches, `.git`, copies de pré-restauration, liens symboliques, verrou et état de la sauvegarde, fichiers sensibles (`_secrets/`, `.env`, `*.pem`, `*.key`). Chaque exécution liste `excluded` et `sensitive_excluded`. Les secrets du trousseau ne sont pas dans la sauvegarde : déplacez-les avec `utility-secrets-export`. La version 1 n’ajoute pas de chiffrement propre ; celui du fournisseur s’applique (Internxt est chiffré de bout en bout).
+Ce qui est sauvegardé : toutes les données utilisateur, y compris `_ingest/` et le contenu en attente. Toujours signalés, jamais passés sous silence : caches, `.git`, copies de pré-restauration, liens symboliques, verrou et état de la sauvegarde, fichiers sensibles (`_secrets/`, `.env`, `*.pem`, `*.key`). Une exécution standard liste les chemins dans `excluded` et `sensitive_excluded`. Avec `--baseline`, `excluded_by_reason` indique uniquement le nombre d’exclusions par motif. Les secrets du trousseau ne sont pas dans la sauvegarde : déplacez-les avec `utility-secrets-export`. La sauvegarde utilise le chiffrement du fournisseur (Internxt est chiffré de bout en bout).
 
 ## Exécution
 
@@ -35,6 +35,8 @@ python3 script.py list [--destination <name>]
 ```
 
 Seul le contenu nouveau est envoyé. Le manifeste du snapshot est écrit en dernier : une exécution échouée laisse donc le snapshot précédent comme dernier. Les objets existants sont vérifiés par hash avant réutilisation et réparés s’ils sont corrompus. Rien n’est jamais supprimé sur la destination.
+
+Internxt utilise des instantanés version 2 pour les sauvegardes manuelles et planifiées. Les petits fichiers sont regroupés et les grands sont découpés en blocs de 8 Mio. Gilberto peut toujours restaurer les instantanés version 1. Mettez à jour la machine de restauration avant de créer des instantanés version 2. Utilisez `run --legacy-objects` pour une sauvegarde manuelle compatible avec les anciens clients.
 
 Planifiez une tâche quotidienne du système (launchd, timer systemd ou cron, Task Scheduler) :
 

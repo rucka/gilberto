@@ -13,7 +13,7 @@ Requiere `gilberto-core`. Destinos en la nube: `connector-dropbox`, `connector-g
 - Quieres una copia del vault fuera de este equipo, o una forma de recuperarlo en uno nuevo.
 - Skill: `gilberto-process-vault-backup`. Pídeselo al asistente o ejecuta directamente su `script.py`.
 
-Qué se copia: todos los datos del usuario, incluidos `_ingest/` y el contenido pendiente. Siempre se informa, nunca en silencio: cachés, `.git`, copias previas a la restauración, enlaces simbólicos, bloqueo y estado de la copia, y archivos sensibles (`_secrets/`, `.env`, `*.pem`, `*.key`). Cada ejecución lista `excluded` y `sensitive_excluded`. Los secretos del llavero no van en la copia: muévelos con `utility-secrets-export`. La versión 1 no añade cifrado propio; se aplica el del proveedor (Internxt es de extremo a extremo).
+Qué se copia: todos los datos del usuario, incluidos `_ingest/` y el contenido pendiente. Siempre se informa, nunca en silencio: cachés, `.git`, copias previas a la restauración, enlaces simbólicos, bloqueo y estado de la copia, y archivos sensibles (`_secrets/`, `.env`, `*.pem`, `*.key`). Una ejecución normal muestra las rutas en `excluded` y `sensitive_excluded`. Con `--baseline`, `excluded_by_reason` solo muestra el número de exclusiones por motivo. Los secretos del llavero no van en la copia: muévelos con `utility-secrets-export`. La copia usa el cifrado del proveedor (Internxt es de extremo a extremo).
 
 ## Ejecución
 
@@ -35,6 +35,8 @@ python3 script.py list [--destination <name>]
 ```
 
 Solo se sube el contenido nuevo. El manifiesto de la instantánea se escribe al final, así que una ejecución fallida deja como última la instantánea anterior. Los objetos existentes se verifican con hash antes de reutilizarlos y se reparan si están dañados. En el destino nunca se borra nada.
+
+Internxt usa instantáneas de versión 2 también para las copias programadas. Agrupa los archivos pequeños y divide los grandes en bloques de 8 MiB. Gilberto sigue restaurando las instantáneas de versión 1. Actualiza el equipo de restauración antes de crear instantáneas de versión 2. Usa `run --legacy-objects` para una copia manual compatible con clientes anteriores.
 
 Programa un trabajo diario del sistema operativo (launchd, temporizador de systemd o cron, Task Scheduler):
 

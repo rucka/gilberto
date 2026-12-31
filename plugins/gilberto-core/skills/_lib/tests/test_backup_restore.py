@@ -624,6 +624,27 @@ def test_new_file_conflict_is_actionable_then_recovery_resumes(src, tmp_path):
     assert not os.path.exists(backup._journal_path(src))
 
 
+@pytest.mark.parametrize("change", ["manifest", "staged-copy"])
+def test_restore_rechecks_before_first_placement(dest, snap, tmp_path, monkeypatch, change):
+    target = str(tmp_path / "fresh")
+    token = backup.restore_plan_token(dest, VID, snap, target)
+    stage = backup._stage
+
+    def change_after_download(transport, vault_id, items, directory):
+        stage(transport, vault_id, items, directory)
+        if change == "manifest":
+            key = f"{VID}/snapshots/{snap}.json"
+            dest.put(key, dest.get(key) + b"\n")
+        else:
+            write(directory, "notes/dup.md", "wrong")
+
+    monkeypatch.setattr(backup, "_stage", change_after_download)
+    monkeypatch.setattr(backup, "_write_journal", lambda *a, **kw: pytest.fail("began applying files"))
+    error = code(lambda: backup.apply_restore(dest, VID, snap, target, expected_plan=token))
+    assert error.code == ("RESTORE_PLAN_CHANGED" if change == "manifest" else "HASH_MISMATCH")
+    assert set(tree(target)) <= {backup.LOCK_NAME}
+
+
 def test_restore_rejects_edit_during_staging(src, dest, snap, tmp_path, monkeypatch):
     target = str(tmp_path / 'vault')
     write(target, 'anatomy/anatomy.md', 'types')

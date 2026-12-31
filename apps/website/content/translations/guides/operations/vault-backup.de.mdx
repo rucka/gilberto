@@ -13,7 +13,7 @@ Erfordert `gilberto-core`. Cloud-Ziele: `connector-dropbox`, `connector-google` 
 - Du willst eine Kopie des Vaults außerhalb dieses Rechners oder einen Weg, ihn auf einem neuen wiederherzustellen.
 - Skill: `gilberto-process-vault-backup`. Bitte den Assistenten oder führe dessen `script.py` direkt aus.
 
-Was gesichert wird: alle Nutzerdaten, einschließlich `_ingest/` und ausstehender Inhalte. Immer gemeldet, nie stillschweigend ausgelassen: Caches, `.git`, Kopien vor der Wiederherstellung, symbolische Links, Backup-Sperre und -Status sowie sensible Dateien (`_secrets/`, `.env`, `*.pem`, `*.key`). Jeder Lauf listet `excluded` und `sensitive_excluded`. Geheimnisse im Schlüsselbund sind nicht im Backup: übertrage sie mit `utility-secrets-export`. Version 1 fügt keine eigene Verschlüsselung hinzu; es gilt die des Anbieters (Internxt ist Ende-zu-Ende-verschlüsselt).
+Was gesichert wird: alle Nutzerdaten, einschließlich `_ingest/` und ausstehender Inhalte. Immer gemeldet, nie stillschweigend ausgelassen: Caches, `.git`, Kopien vor der Wiederherstellung, symbolische Links, Backup-Sperre und -Status sowie sensible Dateien (`_secrets/`, `.env`, `*.pem`, `*.key`). Ein Standardlauf listet Pfade in `excluded` und `sensitive_excluded`. Mit `--baseline` enthält `excluded_by_reason` nur die Anzahl je Ausschlussgrund. Geheimnisse im Schlüsselbund sind nicht im Backup: übertrage sie mit `utility-secrets-export`. Das Backup verwendet die Verschlüsselung des Anbieters (Internxt ist Ende-zu-Ende-verschlüsselt).
 
 ## Ausführen
 
@@ -35,6 +35,8 @@ python3 script.py list [--destination <name>]
 ```
 
 Es wird nur neuer Inhalt hochgeladen. Das Snapshot-Manifest wird zuletzt geschrieben, ein fehlgeschlagener Lauf lässt also den vorherigen Snapshot als neuesten bestehen. Vorhandene Objekte werden vor der Wiederverwendung per Hash geprüft und bei Beschädigung repariert. Am Ziel wird nie etwas gelöscht.
+
+Internxt verwendet auch für geplante Backups Snapshots der Version 2. Kleine Dateien werden gebündelt, große in Blöcke von 8 MiB aufgeteilt. Gilberto kann weiterhin Snapshots der Version 1 wiederherstellen. Aktualisiere den Wiederherstellungsrechner, bevor du Snapshots der Version 2 erstellst. Mit `run --legacy-objects` erstellst du ein manuelles Backup für ältere Clients.
 
 Plane einen täglichen Betriebssystem-Job ein (launchd, systemd-Timer oder cron, Task Scheduler):
 
