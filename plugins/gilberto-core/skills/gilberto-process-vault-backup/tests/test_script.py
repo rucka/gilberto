@@ -513,11 +513,14 @@ def test_baseline_run_and_full_verify_count_paths_privately(cli, baseline_remote
     assert verified["files"] == result["files"] == 6 and verified["unique_objects"] == 5
     assert verified["logical_bytes"] == result["logical_bytes"] == sum(f["size"] for f in baseline["files"])
     digest = backup.sha256(b"alpha")
-    remote.put(f"{vid}/objects/{digest}", b"wrong")
+    manifest = backup.read_snapshot(remote, vid, result["snapshot"])
+    assert result["format_version"] == manifest["version"] == 2
+    pack = next(key for key, members in manifest["packs"].items() if [digest, 5] in members)
+    remote.put(f"{vid}/objects/{pack}", b"wrong")
     code, failed = cli(*args)
     assert code == 1 and failed["errors"][0]["code"] == "HASH_MISMATCH"
     for output in (run, checked, failed):
-        for private in ("notes/", "_secrets/", str(path), "alpha", digest, baseline["manifest_sha256"]):
+        for private in ("notes/", "_secrets/", str(path), "alpha", digest, pack, baseline["manifest_sha256"]):
             assert private not in json.dumps(output)
 
 

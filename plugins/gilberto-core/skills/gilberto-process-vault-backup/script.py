@@ -103,6 +103,11 @@ def _parser():
     r = sub.add_parser("run")
     r.add_argument("--destination", action="append")
     r.add_argument("--baseline", help="write a new private inventory outside the vault")
+    storage = r.add_mutually_exclusive_group()
+    storage.add_argument("--packed", dest="packed", action="store_true", default=None,
+                         help="use version 2 packed snapshots (default for Internxt)")
+    storage.add_argument("--legacy-objects", dest="packed", action="store_false",
+                         help="write version 1 snapshots for compatibility with older clients")
     r.add_argument("--include-sensitive", action="store_true")
     r.add_argument("--unattended", action="store_true")
     sub.add_parser("status")
@@ -167,8 +172,9 @@ def _run_one(root, cfg, dest, env, args):
     verified = dict(verified) if isinstance(verified, dict) else {}
     try:
         transport = transport_for(dest, env)
+        packed = dest["kind"] == "internxt" if args.packed is None else args.packed
         out = backup.run(root, transport, cfg["vault_id"], include_sensitive=args.include_sensitive,
-                         verified=verified, baseline=args.baseline)
+                         verified=verified, baseline=args.baseline, packed=packed)
     except MechanicError as e:
         if e.code == "BACKUP_LOCKED":  # another run is in progress: nothing failed, nothing to record
             return {"destination": name, "status": "skipped", "reason": "another backup is running"}

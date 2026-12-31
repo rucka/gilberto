@@ -13,7 +13,7 @@ sourceRevision: 6a2d62b2c2b6
 - Vuoi una copia del vault fuori da questo computer, o un modo per recuperarlo su uno nuovo.
 - Skill: `gilberto-process-vault-backup`. Chiedi all’assistente, o esegui direttamente il suo `script.py`.
 
-Cosa viene salvato: tutti i dati utente, inclusi `_ingest/` e i contenuti in sospeso. Sempre segnalati, mai in silenzio: cache, `.git`, copie di pre-ripristino, link simbolici, lock e stato del backup, file sensibili (`_secrets/`, `.env`, `*.pem`, `*.key`). Ogni esecuzione elenca `excluded` e `sensitive_excluded`. I segreti del portachiavi non sono nel backup: spostali con `utility-secrets-export`. La versione 1 non aggiunge cifratura propria; vale quella del provider (Internxt è end-to-end).
+Cosa viene salvato: tutti i dati utente, inclusi `_ingest/` e i contenuti in sospeso. Sempre segnalati, mai in silenzio: cache, `.git`, copie di pre-ripristino, link simbolici, lock e stato del backup, file sensibili (`_secrets/`, `.env`, `*.pem`, `*.key`). Ogni esecuzione elenca `excluded` e `sensitive_excluded`. I segreti del portachiavi non sono nel backup: spostali con `utility-secrets-export`. Il backup usa la cifratura del provider (Internxt è end-to-end).
 
 ## Esecuzione
 
@@ -35,6 +35,8 @@ python3 script.py list [--destination <name>]
 ```
 
 Viene caricato solo il contenuto nuovo. Il manifesto dello snapshot è scritto per ultimo, quindi un’esecuzione fallita lascia l’ultimo snapshot precedente. Gli oggetti esistenti sono verificati con hash prima del riuso e riparati se corrotti. Sulla destinazione non viene mai cancellato nulla.
+
+Internxt usa snapshot versione 2 anche per i backup pianificati. Raggruppa i file piccoli e divide quelli grandi in blocchi da 8 MiB. Gilberto continua a ripristinare gli snapshot versione 1. Aggiorna il computer di ripristino prima di creare snapshot versione 2. Usa `run --legacy-objects` per un backup manuale compatibile con i client precedenti.
 
 Pianifica un job giornaliero del sistema operativo (launchd, timer systemd o cron, Task Scheduler):
 

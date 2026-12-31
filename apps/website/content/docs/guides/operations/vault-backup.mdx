@@ -12,7 +12,7 @@ Requires: `gilberto-core`. Cloud destinations: `connector-dropbox`, `connector-g
 - You want a copy of the vault outside this machine, or a way to recover it on a new one.
 - Skill: `gilberto-process-vault-backup`. Ask the assistant, or run its `script.py` directly.
 
-What is backed up: all user data, including `_ingest/` and pending content. Always reported, never silent: caches, `.git`, pre-restore copies, symlinks, backup lock and state, and sensitive files (`_secrets/`, `.env`, `*.pem`, `*.key`). Every run lists `excluded` and `sensitive_excluded`. Keychain secrets are not in the backup: move them with `utility-secrets-export`. Version 1 adds no encryption of its own; the provider's applies (Internxt is end-to-end).
+What is backed up: all user data, including `_ingest/` and pending content. Always reported, never silent: caches, `.git`, pre-restore copies, symlinks, backup lock and state, and sensitive files (`_secrets/`, `.env`, `*.pem`, `*.key`). Every run lists `excluded` and `sensitive_excluded`. Keychain secrets are not in the backup: move them with `utility-secrets-export`. The backup uses the provider's encryption (Internxt is end-to-end).
 
 ## Run
 
@@ -34,6 +34,10 @@ python3 script.py list [--destination <name>]
 ```
 
 Only new content uploads. The snapshot manifest is written last, so a failed run leaves the previous snapshot latest. Existing objects are hash-checked before reuse and repaired when corrupt. Nothing is ever deleted at the destination.
+
+Internxt uses version 2 snapshots for manual and scheduled backups. They capture the vault locally before upload, pack small files together and split large files into 8 MiB blocks. Each run checks the stored bytes and uploads only new or damaged packs and blocks. For these snapshots, `uploaded`, `reused`, `repaired`, and `missing_objects` count storage objects. `files` still counts vault files.
+
+Existing version 1 snapshots keep their format and current Gilberto can restore them. Upgrade your restore machine before creating version 2 snapshots. For a manual run that an older client can restore, use `run --legacy-objects`. Use `run --packed` to write version 2 at another destination.
 
 Schedule a daily OS job (launchd, systemd timer or cron, Task Scheduler):
 
@@ -88,7 +92,7 @@ For Internxt, when a remote manifest exists but some objects are missing, a boun
 python3 script.py repair --destination <name> --snapshot <UTC> --from-local <absolute backup store> --max-objects 10 --confirm --single-writer
 ```
 
-The source manifest must be byte-identical. The repair verifies each local object's digest, rechecks remote absence, makes one write attempt, and verifies the result. It never deletes objects or changes manifests. Every remote call during repair is single-attempt. On rate limits, conflicts or uncertain writes, stop and wait; resume from a fresh inventory. A batch's remaining count is based on its initial inventory; rerun independent verification. A single writer is mandatory because provider writes cannot guarantee atomic create-if-absent. Other providers without the single-attempt capability refuse repair. Do not repair sensitive entries without explicit opt-in.
+The source manifest must be byte-identical. The source store must contain the referenced packs and blocks for version 2. The repair verifies each local object's digest, rechecks remote absence, makes one write attempt, and verifies the result. It never deletes objects or changes manifests. Every remote call during repair is single-attempt. On rate limits, conflicts or uncertain writes, stop and wait; resume from a fresh inventory. A batch's remaining count is based on its initial inventory; rerun independent verification. A single writer is mandatory because provider writes cannot guarantee atomic create-if-absent. Other providers without the single-attempt capability refuse repair. Do not repair sensitive entries without explicit opt-in.
 
 ### Resume large repairs
 

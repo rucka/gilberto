@@ -17,7 +17,9 @@ python3 "$GILBERTO_BACKUP_SKILL_DIR/script.py" <command> [options]
 
 On Windows PowerShell, set `$env:GILBERTO_BACKUP_SKILL_DIR` to the same installed directory and run `python "$env:GILBERTO_BACKUP_SKILL_DIR/script.py" <command> [options]` (or `py -3` when appropriate). Pass paths with spaces as quoted arguments. Output is JSON; exit 1 reports an error.
 
-Format: `gilberto-backup/<vault-id>/objects/<sha256>` + `snapshots/<UTC>.json`. Only new content uploads; the snapshot manifest (path, size, sha256) is written **last**, so an interrupted or failed run leaves the previous snapshot latest. Nothing is ever deleted at the destination. No encryption is added: the provider's applies (Internxt is end-to-end), so say so when the owner asks.
+Internxt writes packed version 2 snapshots for manual and scheduled runs. Small files share packs and large files are divided into 8 MiB blocks. Local capture finishes before upload. Storage counters refer to packs and blocks. Verify and restore check the original file hashes. Current Gilberto also reads version 1 snapshots. Upgrade the restore machine before creating version 2 backups. Use `run --legacy-objects` for a manual backup for older restore clients or `run --packed` to opt in at another destination.
+
+Format: `gilberto-backup/<vault-id>/objects/<sha256>` + `snapshots/<UTC>.json`. Only new or damaged objects are uploaded. The snapshot manifest lists each file’s path, size and SHA-256 and is published after the objects pass readback. Nothing is ever deleted at the destination. No encryption is added: the provider's applies (Internxt is end-to-end), so say so when the owner asks.
 
 ## What is backed up
 
