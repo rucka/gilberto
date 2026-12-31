@@ -13,7 +13,7 @@ sourceRevision: 6a2d62b2c2b6
 - Vuoi una copia del vault fuori da questo computer, o un modo per recuperarlo su uno nuovo.
 - Skill: `gilberto-process-vault-backup`. Chiedi all’assistente, o esegui direttamente il suo `script.py`.
 
-Cosa viene salvato: tutti i dati utente, inclusi `_ingest/` e i contenuti in sospeso. Sempre segnalati, mai in silenzio: cache, `.git`, copie di pre-ripristino, link simbolici, lock e stato del backup, file sensibili (`_secrets/`, `.env`, `*.pem`, `*.key`). Ogni esecuzione elenca `excluded` e `sensitive_excluded`. I segreti del portachiavi non sono nel backup: spostali con `utility-secrets-export`. Il backup usa la cifratura del provider (Internxt è end-to-end).
+Cosa viene salvato: tutti i dati utente, inclusi `_ingest/` e i contenuti in sospeso. Sempre segnalati, mai in silenzio: cache, `.git`, copie di pre-ripristino, link simbolici, lock e stato del backup, file sensibili (`_secrets/`, `.env`, `*.pem`, `*.key`). Un’esecuzione standard elenca i percorsi in `excluded` e `sensitive_excluded`. Con `--baseline`, `excluded_by_reason` riporta solo il numero di esclusioni per motivo. I segreti del portachiavi non sono nel backup: spostali con `utility-secrets-export`. Il backup usa la cifratura del provider (Internxt è end-to-end).
 
 ## Esecuzione
 

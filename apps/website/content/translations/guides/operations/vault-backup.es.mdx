@@ -13,7 +13,7 @@ Requiere `gilberto-core`. Destinos en la nube: `connector-dropbox`, `connector-g
 - Quieres una copia del vault fuera de este equipo, o una forma de recuperarlo en uno nuevo.
 - Skill: `gilberto-process-vault-backup`. Pídeselo al asistente o ejecuta directamente su `script.py`.
 
-Qué se copia: todos los datos del usuario, incluidos `_ingest/` y el contenido pendiente. Siempre se informa, nunca en silencio: cachés, `.git`, copias previas a la restauración, enlaces simbólicos, bloqueo y estado de la copia, y archivos sensibles (`_secrets/`, `.env`, `*.pem`, `*.key`). Cada ejecución lista `excluded` y `sensitive_excluded`. Los secretos del llavero no van en la copia: muévelos con `utility-secrets-export`. La copia usa el cifrado del proveedor (Internxt es de extremo a extremo).
+Qué se copia: todos los datos del usuario, incluidos `_ingest/` y el contenido pendiente. Siempre se informa, nunca en silencio: cachés, `.git`, copias previas a la restauración, enlaces simbólicos, bloqueo y estado de la copia, y archivos sensibles (`_secrets/`, `.env`, `*.pem`, `*.key`). Una ejecución normal muestra las rutas en `excluded` y `sensitive_excluded`. Con `--baseline`, `excluded_by_reason` solo muestra el número de exclusiones por motivo. Los secretos del llavero no van en la copia: muévelos con `utility-secrets-export`. La copia usa el cifrado del proveedor (Internxt es de extremo a extremo).
 
 ## Ejecución
 

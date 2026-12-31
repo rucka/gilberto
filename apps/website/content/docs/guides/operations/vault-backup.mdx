@@ -12,7 +12,7 @@ Requires: `gilberto-core`. Cloud destinations: `connector-dropbox`, `connector-g
 - You want a copy of the vault outside this machine, or a way to recover it on a new one.
 - Skill: `gilberto-process-vault-backup`. Ask the assistant, or run its `script.py` directly.
 
-What is backed up: all user data, including `_ingest/` and pending content. Always reported, never silent: caches, `.git`, pre-restore copies, symlinks, backup lock and state, and sensitive files (`_secrets/`, `.env`, `*.pem`, `*.key`). Every run lists `excluded` and `sensitive_excluded`. Keychain secrets are not in the backup: move them with `utility-secrets-export`. The backup uses the provider's encryption (Internxt is end-to-end).
+What is backed up: all user data, including `_ingest/` and pending content. Always reported, never silent: caches, `.git`, pre-restore copies, symlinks, backup lock and state, and sensitive files (`_secrets/`, `.env`, `*.pem`, `*.key`). A standard run lists paths in `excluded` and `sensitive_excluded`. A run with `--baseline` reports only counts by reason in `excluded_by_reason`. Keychain secrets are not in the backup: move them with `utility-secrets-export`. The backup uses the provider's encryption (Internxt is end-to-end).
 
 ## Run
 

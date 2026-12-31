@@ -13,7 +13,7 @@ Prérequis — `gilberto-core`. Destinations cloud : `connector-dropbox`, `conne
 - Vous voulez une copie du vault hors de cette machine, ou un moyen de le récupérer sur une nouvelle.
 - Skill : `gilberto-process-vault-backup`. Demandez-le à l’assistant, ou lancez directement son `script.py`.
 
-Ce qui est sauvegardé : toutes les données utilisateur, y compris `_ingest/` et le contenu en attente. Toujours signalés, jamais passés sous silence : caches, `.git`, copies de pré-restauration, liens symboliques, verrou et état de la sauvegarde, fichiers sensibles (`_secrets/`, `.env`, `*.pem`, `*.key`). Chaque exécution liste `excluded` et `sensitive_excluded`. Les secrets du trousseau ne sont pas dans la sauvegarde : déplacez-les avec `utility-secrets-export`. La sauvegarde utilise le chiffrement du fournisseur (Internxt est chiffré de bout en bout).
+Ce qui est sauvegardé : toutes les données utilisateur, y compris `_ingest/` et le contenu en attente. Toujours signalés, jamais passés sous silence : caches, `.git`, copies de pré-restauration, liens symboliques, verrou et état de la sauvegarde, fichiers sensibles (`_secrets/`, `.env`, `*.pem`, `*.key`). Une exécution standard liste les chemins dans `excluded` et `sensitive_excluded`. Avec `--baseline`, `excluded_by_reason` indique uniquement le nombre d’exclusions par motif. Les secrets du trousseau ne sont pas dans la sauvegarde : déplacez-les avec `utility-secrets-export`. La sauvegarde utilise le chiffrement du fournisseur (Internxt est chiffré de bout en bout).
 
 ## Exécution
 
