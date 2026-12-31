@@ -418,6 +418,40 @@ def test_repair_scope_stops_immediately_at_rate_limit(mod, dav, method, operatio
     assert [m for m, _ in dav.log] == ["PROPFIND", "PROPFIND"]
 
 
+@pytest.mark.parametrize("visibility_delay", [1, 10])
+def test_backup_rechecks_delayed_readback_without_replaying_put(mod, dav, tmp_path, monkeypatch, visibility_delay):
+    from _lib import backup
+    from _lib.result import MechanicError
+
+    root, transport = backup_vault(mod, dav, tmp_path)
+    original = transport._once
+    target = None
+    writes = []
+    unavailable = visibility_delay
+
+    def delayed(method, path, *args, **kwargs):
+        nonlocal target, unavailable
+        if method == "PUT" and "/objects/" in path:
+            writes.append(path)
+            if target is None:
+                target = path
+        if method == "GET" and target is not None and path == target and unavailable:
+            unavailable -= 1
+            return 404, b""
+        return original(method, path, *args, **kwargs)
+
+    monkeypatch.setattr(transport, "_once", delayed)
+    if visibility_delay == 1:
+        result = backup.run(str(root), transport, "vid")
+        assert backup.verify_snapshot(transport, "vid", result["snapshot"], full=True)["integrity"] == "verified"
+    else:
+        with pytest.raises(MechanicError) as failure:
+            backup.run(str(root), transport, "vid")
+        assert failure.value.code == "HASH_MISMATCH"
+        assert not any("/snapshots/" in path for path in dav.files)
+    assert target is not None and writes.count(target) == 1
+
+
 def test_resumable_repair_avoids_repeated_webdav_folder_listing(mod, dav, tmp_path):
     from _lib import backup, backup_repair_plan
 

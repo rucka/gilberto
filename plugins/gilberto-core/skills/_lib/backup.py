@@ -359,6 +359,7 @@ def run(root, transport, vault_id, now=None, include_sensitive=False, verified=N
             inventory = _inventory(root, include_sensitive)
         files, excluded = walk_vault(root, include_sensitive)
         entries, seen, uploaded, reused, repaired = [], set(), 0, 0, 0
+        verify_write = getattr(transport, "verify_object_write", None)
         for rel in files:
             data = _read_file(root, rel)
             digest = sha256(data)
@@ -374,7 +375,8 @@ def run(root, transport, vault_id, now=None, include_sensitive=False, verified=N
                 continue
             damaged = transport.exists(key)
             transport.put(key, data)
-            if not _intact(transport, key, digest, data):
+            intact = verify_write(key, digest) if verify_write is not None else _intact(transport, key, digest, data)
+            if not intact:
                 raise MechanicError("HASH_MISMATCH", sha256=digest)
             if damaged:
                 repaired += 1

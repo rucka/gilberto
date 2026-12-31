@@ -122,6 +122,18 @@ class InternxtTransport:
         self._mkcols(key)
         self._call("PUT", self._path(key), data, {"Content-Type": "application/octet-stream"})
 
+    def verify_object_write(self, key, digest):
+        """Allow bounded visibility delay after a successful ordinary backup PUT."""
+        for delay in (0, 0.5, 2, 5):
+            if delay:
+                self.sleep(delay)
+            try:
+                return backup.sha256(self.get(key)) == digest
+            except ConnectorError as error:
+                if error.code != "not-found":
+                    raise
+        return False
+
     def put_missing(self, key, data):
         """One repair write attempt. Never replay an ambiguous write or 429.
         The caller just verified absence and excludes concurrent writers. The
